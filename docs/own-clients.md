@@ -599,10 +599,12 @@ their own, with the three kind names the site's design uses.
 - `written_ttl`, only where the client reports the lifetime of its cache writes (Claude Code): `"1h"` or `"5m"`.
   A run whose writes are mixed is refused.
 
-`options` keep their meaning: what the person running the client asked for. A default Claude Code run has no
-`ttl` there, as the proxy's runs without a ttl have none, though the client asked for one hour by itself;
-`written_ttl` says so. A run made with `CLAUDE_CODE_PROMPT_CACHE_TTL=5m` has `"ttl": "5m"`, and
-`build_observed.py` refuses it when `written_ttl` says otherwise.
+`options` hold what reached the provider (since 2026-11-29; until then they held what the person running the client
+asked for, and the proxy's runs without a ttl had none though Provimux asked for one hour on every Claude login). A
+default Claude Code run, which asks for one hour by itself, has `"ttl": "1h"` there: `build_observed.py` refuses
+one whose `written_ttl` is `1h` and whose options do not say so. A run made with `CLAUDE_CODE_PROMPT_CACHE_TTL=5m`
+has `"ttl": "5m"`, and `build_observed.py` refuses it when `written_ttl` says otherwise. Where a proxy, not the
+client, added the lifetime, `added_by_proxy` names it (README, `observed.json`).
 
 **Two new `known` rows** for `claude-subscription` / `claude-code` / `*`, from Anthropic's documentation
 (https://code.claude.com/docs/en/prompt-caching): `ttl_s` 3600 inside the plan's included usage, and `ttl_s` 300

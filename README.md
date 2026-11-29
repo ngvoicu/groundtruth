@@ -218,10 +218,21 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   `claude-subscription`, and so on); the build refuses anything else.
 - **`cache`**: one entry per run. `route` (whose account), `client` (what sent the requests), `model` (the id on that
   route), `options` (anything that changes caching: an explicit ttl, a retention setting, reasoning level) and
-  `checks`, the raw counts per age: `{ "age": "30m", "age_s": 1800, "warm": 3, "total": 3 }`. A run of
-  `harness/probe.py` adds `written_ttl` (`1h` or `5m`)
-  where the client reports the lifetime of its cache writes (Claude Code); a run whose writes are mixed, or whose
-  options ask a ttl its writes do not show, is refused. An own-client run in which no reply reported a cached token
+  `checks`, the raw counts per age: `{ "age": "30m", "age_s": 1800, "warm": 3, "total": 3 }`. `options` hold what
+  reached the provider, not what the client asked for, so a run is filed by the lifetime the provider was asked
+  for. A run of `harness/probe.py` or `harness/agent_gateway.py` adds `written_ttl` (`1h` or `5m`)
+  where the replies report the lifetime of their cache writes (Anthropic's `ephemeral_1h_input_tokens` /
+  `ephemeral_5m_input_tokens`); a run whose writes are mixed, whose options ask a ttl its writes do not show, or
+  whose writes are 1-hour ones while its options do not say `ttl: "1h"`, is refused.
+- `added_by_proxy` (from 2026-11-29): the fields of `options` that a proxy added to the request, which the client
+  did not send: `{"ttl": "1h"}` where Provimux asked Anthropic for the 1-hour cache on a Claude login,
+  `{"prompt_cache_retention": "24h"}` where a configuration rule added it on the Meta login. Each is also in
+  `options` with the same value, and the run's `note` gives the proof (the cache-write split of the provider's usage,
+  the proxy's rule, or what the checks show where the file records no split). `build_observed.py` refuses the key
+  on a client that is not a proxy, for a field the run file records the client sending, and without a note; it
+  refuses a ttl in `options` that the run file shows the client did not send unless this key names it; and on
+  `claude-subscription` it refuses a run through Provimux whose options do not say `ttl: "1h"` (Provimux asks for it
+  on every Claude login, see `known`). Runs with and without the key are different settings for `latest`. An own-client run in which no reply reported a cached token
   measured nothing: it goes in `excluded`, never in `cache`.
 - Three numbers summarise a run, all in seconds, `null` when there is none:
   `all_warm_through_s` (every age up to here was fully warm: **the safe value**), `last_warm_s` (the oldest age with

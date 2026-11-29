@@ -292,6 +292,9 @@ def read_gateway(path):
     if start.get("kind") != "start" or start.get("tool") != "agent_gateway":
         raise SystemExit(f"{path}: not a file of harness/agent_gateway.py")
     control, checks, late, not_counted, answered, accounts, ttls = [], {}, 0, 0, set(), set(), set()
+    # The ttls of the cache markers the client sent (cache_control_ttls of each request, [] for markers without one);
+    # None where no request records them.
+    sent_ttls = None
     for r in rows:
         if r.get("kind") != "request":
             continue
@@ -299,6 +302,8 @@ def read_gateway(path):
             if q.get("account") and not GATEWAY_LABEL.match(q["account"]):
                 raise SystemExit(f"{path}: an account is not a neutral label (publish the file with "
                                  "harness/agent_gateway.py publish): not published")
+            if isinstance(q.get("cache_control_ttls"), list):
+                sent_ttls = (sent_ttls or set()) | {t for t in q["cache_control_ttls"] if isinstance(t, str)}
             for u in q.get("usage_raw") or []:
                 cc = (u.get("usage") or {}).get("cache_creation") or {}
                 for key, ttl in (("ephemeral_1h_input_tokens", "1h"), ("ephemeral_5m_input_tokens", "5m")):
@@ -329,6 +334,7 @@ def read_gateway(path):
         "late": late,
         "effort": start.get("thinking"),
         "written_ttls": sorted(ttls),
+        "sent_ttls": None if sent_ttls is None else sorted(sent_ttls),
         "answered_models": sorted(answered),
         "requested_model": start.get("model"),
         "gateway_login": start.get("login"),
@@ -363,6 +369,7 @@ def read_plain(path):
             continue
         checks.setdefault(round(target / 1000), []).append(bool(c["warm"]))
     control = [bool(j["control"]["warm"])] if j.get("control") else []
+    request = j.get("request") or {}
     return {
         "date": j["startedAt"][:10],
         "started": j["startedAt"],
@@ -372,8 +379,29 @@ def read_plain(path):
         "probe_version": j.get("probeVersion"),
         "tools": {**NO_TOOLS, "probe": j.get("probeVersion")},
         # From probe 0.3.0 the run file records what was sent; --body-extra as given, or None.
-        "body_extra": (j.get("request") or {}).get("bodyExtra"),
+        "body_extra": request.get("bodyExtra"),
+        # From probe 0.3.0 the run file records the request body: the ttls of its cache markers. None before.
+        "sent_ttls": marker_ttls(request["body"]) if isinstance(request.get("body"), dict) else None,
     }
+
+
+def marker_ttls(body):
+    """The ttls of the cache_control markers anywhere in a recorded request body (empty: markers without one, or
+    none)."""
+    found = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            marker = value.get("cache_control")
+            if isinstance(marker, dict) and isinstance(marker.get("ttl"), str):
+                found.add(marker["ttl"])
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+    walk(body)
+    return sorted(found)
 
 
 def summarize(checks):
@@ -478,6 +506,53 @@ def check_own_run(run, client, data, options):
     return written
 
 
+# A lifetime a proxy asks the provider for on every request of a route, whatever the client sends (a proxy-kind
+# client only): Provimux, as CLIProxyAPI, places the cache markers on requests from Claude logins itself and asks
+# Anthropic for the 1-hour cache (the `known` row of claude-subscription / cliproxyapi; results/claude-login-2026-11-16,
+# tier.jsonl). A run on such a route is filed by that lifetime: its options must hold it.
+PROXY_LIFETIMES = {"claude-subscription": {"ttl": "1h"}}
+
+
+def check_lifetime_reached(run, client, data, options, written):
+    """A run is filed by the lifetime that reached the provider, not by the one the client asked for: `options` hold
+    what the provider received, and `added_by_proxy` names the fields of it that a proxy added (the client did not
+    send them). Refused: a field there that is not in the options with the same value, or that the run file records
+    the client sending; a proxy's lifetime without a note to prove it; a ttl the run file shows the client did not send
+    with no added_by_proxy to say who did; replies that wrote the 1-hour cache with options that do not say ttl 1h;
+    a run through a proxy on a route where the proxy always asks for a lifetime (PROXY_LIFETIMES) without it."""
+    added = run.get("added_by_proxy") or {}
+    if added and CLIENT_KINDS.get(client) != "proxy":
+        raise SystemExit(f"{run['id']}: added_by_proxy is only for a run through a proxy, not {client}")
+    sent = data.get("body_extra") or {}
+    for field, value in added.items():
+        if options.get(field) != value:
+            raise SystemExit(f"{run['id']}: added_by_proxy names {field} = {json.dumps(value)}; its options must hold "
+                             "it too (options are what the provider received)")
+        if field in sent:
+            raise SystemExit(f"{run['id']}: added_by_proxy names {field}, which the run file records the client "
+                             "sending")
+    if added and not run.get("note"):
+        raise SystemExit(f"{run['id']}: added_by_proxy needs a note with the proof (the proxy's source or rule, and "
+                         "what the provider reported)")
+    sent_ttls = data.get("sent_ttls")
+    if sent_ttls is not None:
+        if "ttl" in added and sent_ttls:
+            raise SystemExit(f"{run['id']}: added_by_proxy names ttl, but the run file records the client sending "
+                             f"ttl {', '.join(sent_ttls)}")
+        if options.get("ttl") and options["ttl"] not in sent_ttls and added.get("ttl") != options["ttl"]:
+            raise SystemExit(f"{run['id']}: its options say ttl {options['ttl']}, which the run file shows the client "
+                             "did not send: added_by_proxy must say that the proxy asked for it")
+    if written == "1h" and options.get("ttl") != "1h":
+        raise SystemExit(f"{run['id']}: its replies wrote the 1-hour cache: its options must say ttl 1h, the lifetime "
+                         "that reached the provider (with added_by_proxy where a proxy asked for it)")
+    if CLIENT_KINDS.get(client) == "proxy":
+        for field, value in PROXY_LIFETIMES.get(run["route"], {}).items():
+            if options.get(field) != value:
+                raise SystemExit(f"{run['id']}: the proxy asks for {field} {value} on every request of "
+                                 f"{run['route']}: its options must say so (added_by_proxy where the client did not "
+                                 "send it)")
+
+
 def build_cache(manifest):
     links = night_links(ROOT)
     if links:
@@ -511,6 +586,7 @@ def build_cache(manifest):
         check_own_route(run["id"], client, run["route"])
         options = dict(run.get("options") or {})
         written = check_own_run(run, client, data, options)
+        check_lifetime_reached(run, client, data, options, written)
         check_answered_model(run, data)
         night = night_of(run["id"], path)
         if night:
@@ -579,7 +655,7 @@ def build_cache(manifest):
                                  f"(control checks: {len(data['control'])}, first age: {first} s)")
         if planned and not data["control"]:
             raise SystemExit(f"{run['id']}: first_ages needs a control like any run")
-        for key in ("requires", "lacks", "note", "continues", "removed_by_proxy", "first_ages"):
+        for key in ("requires", "lacks", "note", "continues", "removed_by_proxy", "added_by_proxy", "first_ages"):
             if run.get(key):
                 entry[key] = run[key]
         entry["_started"] = data["started"]
@@ -599,7 +675,7 @@ def build_cache(manifest):
         if "continues" not in e:
             continue
         base = by_id.get(e["continues"])
-        same = base and all(base[k] == e[k] for k in ("route", "client", "model", "options"))
+        same = base and all(base.get(k) == e.get(k) for k in ("route", "client", "model", "options", "added_by_proxy"))
         if not same or "_merged" not in base:
             raise SystemExit(f"{e['id']}: continues {e['continues']}, which is missing, differs, or started later")
         merged = {age: list(v) for age, v in base["_merged"].items()}
@@ -622,14 +698,18 @@ def build_cache(manifest):
         if gaps:
             e["unchecked_documented_age_s"] = gaps[0]
 
-    # "latest": the newest run of the same route, client, model and options.
+    # "latest": the newest run of the same route, client, model and options, and the same fields a proxy added (a run
+    # whose client asked for a lifetime is not replaced by one where the proxy did, nor the other way round).
+    def same_setting(e):
+        return (e["route"], e["client"], e["model"], json.dumps(e["options"], sort_keys=True),
+                json.dumps(e.get("added_by_proxy") or {}, sort_keys=True))
     newest = {}
     for e in entries:
-        key = (e["route"], e["client"], e["model"], json.dumps(e["options"], sort_keys=True))
+        key = same_setting(e)
         if key not in newest or e["_started"] > newest[key]["_started"]:
             newest[key] = e
     for e in entries:
-        key = (e["route"], e["client"], e["model"], json.dumps(e["options"], sort_keys=True))
+        key = same_setting(e)
         e["latest"] = newest[key] is e
         del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"]
     entries.sort(key=lambda e: (e["route"], e["model"], e["client"], e["date"], e["id"]))
