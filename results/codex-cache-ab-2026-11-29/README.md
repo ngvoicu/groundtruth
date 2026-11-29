@@ -1,0 +1,60 @@
+# Codex subscription cache, side by side: 2026-11-29
+
+Why did gpt-6.2-sol on the owner's ChatGPT plan (Codex) hold its cache through Codex CLI
+(`own-clients-2026-11-24/CX1`: warm 3 of 3 at 10 minutes) and not through Pi + Provimux
+(`agent-gateway-2026-11-27/S2`: cold 0 of 3 from 10 minutes)? Five ways to reach the same login, interleaved in one
+window (11:41 to 11:55 UTC), made with `harness/codex_cache_ab.py`. Not for `observed.json`: a diagnostic, not a
+lifetime measurement.
+
+- **Arms**: (a) Codex CLI 0.172.0, through `harness/clients.py`'s Codex driver (its state folder, throwaway HOME
+  and sandbox, as on the own-client nights); (b) Pi 1.7.0 straight to the Codex backend over SSE; (c) the same over
+  WebSocket; (d) Pi with pi-provimux 105.0.8 through a scratch Provimux 8.1.8-pmx.1 on its own loopback port (default
+  configuration, request log on, one credential), over SSE as in S2; (e) (b) plus the request header
+  `thread-id: <Pi's session id>`.
+- **One login**: every arm used the Codex CLI login of the own-client nights (`codex-login-1`). Pi's arms were given
+  its access token as the `openai-codex` provider's key, and the scratch gateway the same token without its refresh
+  token, so only Codex CLI can ever refresh it. The scratch gateway's account (`scratch-provimux-account-1`) is that
+  credential.
+- **Method**: gpt-6.2-sol, reasoning low, cache warming off. The same prompt block for every arm: harness/probe.py's
+  prime prompt, 3,000 random words (about 7,200 tokens). Per arm: a baseline (the client's own prompt without a
+  block), a control (primed, checked at 30 seconds), then 5 samples, each its own session, primed in turn (arm order
+  rotated each round) and resumed once at 10 minutes with "Reply with OK only. Do not use any tools.". Warm, as in
+  probe.py and agent_gateway.py: the cache read covers the arm's baseline and at least half of the block. A check
+  counts when its priming and itself were one model request each, answered by gpt-6.2-sol (Pi: the answer's
+  `response.model`; Codex CLI: the session file's own turn), over the arm's transport, by the same account, not late.
+
+| Arm | Baseline (tokens) | Prompt at priming | Control (30 s) | 10 min, warm / counted | Cached at 10 min |
+|---|---:|---:|---|---:|---|
+| a Codex CLI | 17,167 | ~24,300 | warm (24,192 of 24,267) | **5 / 5** | 24,192 ×5 |
+| b Pi direct, SSE | 1,234 | ~8,400 | warm (8,192 of 8,444) | **4 / 5** | 8,192 ×4, 0 |
+| c Pi direct, WebSocket | 1,234 | ~8,350 | warm (8,192 of 8,318) | **5 / 5** | 8,192 ×5 |
+| d Pi + scratch Provimux, SSE | 1,152 | ~8,320 | warm (8,192 of 8,378) | **4 / 5** | 7,936, 8,192, 8,192, 0, 7,936 |
+| e Pi direct, SSE + thread-id | 1,234 | ~8,350 | warm (8,192 of 8,393) | **4 / 5** | 8,192 ×4, 0 |
+
+All 30 controls and checks counted (65 requests, none failed). The three cold checks (b, d and e, one each) were
+three of four checks sent between 11:55:00 and 11:55:07 UTC (checked at 607 to 609 s), from samples primed in
+the same 10 seconds; the Codex CLI check sent in between (11:55:05) and the WebSocket check after them (11:55:12) were
+warm.
+
+**The keys.** Every Pi request carried `prompt_cache_key` equal to its Pi session id (the recorder extension compared
+them, `keys.prompt_cache_key_eq`); Pi builds `session-id` from the same value (seen on a dry run). Arm e carried
+`thread-id` equal to the session id; b, c and d did not. The scratch gateway's request log, read by
+`codex_cache_ab.py keys` (counts only): for all 14 model requests it forwarded, the upstream `prompt_cache_key` and
+`Session-Id` were **equal** to the session id Pi sent (14 of 14 each; 13 of them from this run, 1 from the smoke
+request).
+
+**Reading.** Every arm was warm at 10 minutes, including Pi through Provimux, which S2 found cold at 10 minutes
+(0 of 3) on 2026-11-27. By the brief's key, "all warm: size or the day": the gateway, Pi's request, the transport and
+the `thread-id` header do not explain S2 on this day. Size is not ruled out: S2's block was 700 words (Pi 1.6.0's
+prompt about 2,900 tokens), today's 3,000 words with Pi 1.7.0's 1,234-token prompt. Nor are the versions (Pi 1.6.0
+→ 1.7.0, pi-provimux 105.0.7 → 105.0.8, Provimux 8.1.7-pmx.3 → 8.1.8-pmx.1) or the live gateway's own configuration
+(the scratch one ran Provimux's defaults).
+
+**Quota.** `x-codex-primary-used-percent` 32 at the first answer, 33 at the last (weekly window); secondary 0. No
+answer reported a limit, a wait or a refusal.
+
+**Not as a night run**: the baselines of b to e show 2 model requests: their per-invocation record files had the
+same names as the smoke run's in the same scratch folder, so the smoke request is counted with them (the tool now
+names them by session). Baselines are not judged by that count.
+
+Files: `AB1.jsonl` (one invocation or decision per line), `smoke/smoke.jsonl` (the baselines tried first), `run.sh`.

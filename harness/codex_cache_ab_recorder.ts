@@ -1,0 +1,95 @@
+// Pi extension of harness/codex_cache_ab.py: records, for every model request of one Pi process, what the request
+// carried and what the answer said, to the file named by GT_RECORD (one JSON object per line). It never records a
+// header's value except as "equal to the session id" (true/false), a hash of the ChatGPT account id, and the values
+// of limit headers; never the body, never a token.
+//
+// GT_ADD_THREAD_ID=1 (arm e): adds the request header `thread-id: <the Pi session id>`, as Codex CLI sends it.
+import { createHash } from "node:crypto";
+import { appendFileSync } from "node:fs";
+
+const OUT = process.env.GT_RECORD;
+const ADD_THREAD_ID = process.env.GT_ADD_THREAD_ID === "1";
+const LIMIT = /ratelimit|overage|quota|limit|retry|usage|x-codex-/i;
+const SECRETISH = /(sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|eyJ[A-Za-z0-9_-]{10,}\S*|[A-Za-z0-9_-]{32,})/g;
+
+function rec(obj: Record<string, unknown>): void {
+	if (!OUT) return;
+	appendFileSync(OUT, `${JSON.stringify({ t: new Date().toISOString(), ...obj })}\n`);
+}
+
+function get(headers: Record<string, unknown>, name: string): string | undefined {
+	for (const [k, v] of Object.entries(headers || {})) {
+		if (k.toLowerCase() === name && typeof v === "string") return v;
+	}
+	return undefined;
+}
+
+const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 12);
+
+// biome-ignore lint/suspicious/noExplicitAny: the extension API is loaded by Pi
+export default function (pi: any): void {
+	pi.on("before_provider_headers", (event: any, ctx: any) => {
+		const sid: string = ctx.sessionManager.getSessionId();
+		if (ADD_THREAD_ID) event.headers["thread-id"] = sid;
+		const h = event.headers as Record<string, unknown>;
+		const names = Object.entries(h)
+			.filter(([, v]) => v !== null && v !== undefined)
+			.map(([k]) => k.toLowerCase())
+			.sort();
+		const eq = (n: string) => (get(h, n) === undefined ? null : get(h, n) === sid);
+		const acct = get(h, "chatgpt-account-id");
+		rec({
+			ev: "headers",
+			names,
+			session_id_eq: eq("session-id"),
+			x_client_request_id_eq: eq("x-client-request-id"),
+			thread_id_eq: eq("thread-id"),
+			openai_beta: get(h, "openai-beta") ?? null,
+			account_hash: acct ? hash(acct) : null,
+		});
+	});
+	pi.on("before_provider_request", (event: any, ctx: any) => {
+		const sid: string = ctx.sessionManager.getSessionId();
+		const p = event.payload ?? {};
+		const s = JSON.stringify(p);
+		rec({
+			ev: "request",
+			model: p.model ?? null,
+			effort: p.reasoning?.effort ?? null,
+			prompt_cache_key_eq: p.prompt_cache_key === undefined ? null : p.prompt_cache_key === sid,
+			prompt_cache_retention: p.prompt_cache_retention ?? null,
+			previous_response_id: p.previous_response_id ? "<set>" : null,
+			input_items: Array.isArray(p.input) ? p.input.length : null,
+			bytes: s.length,
+		});
+	});
+	pi.on("after_provider_response", (event: any) => {
+		const h = (event.headers ?? {}) as Record<string, string>;
+		const limits: Record<string, string> = {};
+		for (const [k, v] of Object.entries(h)) {
+			// never an opaque state value (x-codex-turn-state)
+			if (LIMIT.test(k) && !/turn-state/i.test(k) && String(v).length <= 40) limits[k.toLowerCase()] = String(v);
+		}
+		rec({
+			ev: "response",
+			status: event.status,
+			account: get(h, "x-provimux-account") ?? null,
+			auth_kind: get(h, "x-cpa-auth-kind") ?? null,
+			auth_provider: get(h, "x-cpa-auth-provider") ?? null,
+			limit_headers: limits,
+		});
+	});
+	pi.on("provider_stream_event", (event: any) => {
+		const d = event.data ?? {};
+		const type: string | undefined = d.type;
+		if (type === "response.completed" || type === "response.done" || type === "response.incomplete") {
+			const r = d.response ?? {};
+			rec({ ev: "answer", type, model: r.model ?? null, usage: r.usage ?? null, provimux_account: r.provimux_account ?? null });
+		} else if (type === "response.created") {
+			const r = d.response ?? {};
+			rec({ ev: "created", model: r.model ?? null, provimux_account: r.provimux_account ?? null });
+		} else if (type === "error" || type === "response.failed") {
+			rec({ ev: "error", type, text: JSON.stringify(d).slice(0, 600).replace(SECRETISH, "<redacted>") });
+		}
+	});
+}

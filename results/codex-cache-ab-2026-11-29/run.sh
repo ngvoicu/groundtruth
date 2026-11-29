@@ -1,0 +1,13 @@
+#!/bin/bash
+# 2026-11-29: Codex CLI against Pi (SSE, WebSocket, + thread-id) and Pi through a scratch Provimux, one login, one window.
+# S is a new scratch folder under $GROUNDTRUTH_CLIENT_HOME; PIPMX the pi-provimux package. Never port 8317 or 8787.
+cd "$(dirname "$0")/../.."
+T="python3 harness/codex_cache_ab.py"
+$T setup --scratch $S
+$T gateway-up --scratch $S --port 18517                       # 11:40 UTC
+$T run --scratch $S --port 18517 --smoke --outfile $S/smoke.jsonl --extension $PIPMX
+$T run --scratch $S --arms a --smoke --outfile $S/smoke.jsonl  # Codex CLI's model check, after a fix
+$T run --scratch $S --port 18517 --reps 5 --outfile $S/AB1.jsonl --extension $PIPMX   # 11:41 to 11:55 UTC
+$T keys --scratch $S --raw $S/AB1.jsonl                       # equal / not equal, counts only
+$T gateway-down --scratch $S                                  # then the scratch gateway's folder was removed
+$T publish --out results/codex-cache-ab-2026-11-29 $S/AB1.jsonl   # account ids become labels; quota meters only
