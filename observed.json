@@ -155,6 +155,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -214,6 +215,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -328,6 +330,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe's `list` filler (plain numbered sentences): Anthropic answered the default filler of random words on this model with refusals (stop_reason \"refusal\", category \"bio\"; an-haiku-5m, stopped and kept)",
    "latest": true
   },
@@ -388,6 +391,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe's `list` filler (plain numbered sentences): Anthropic answered the default filler of random words on this model with refusals (stop_reason \"refusal\", category \"bio\"; an-haiku-5m, stopped and kept)",
    "latest": true
   },
@@ -444,6 +448,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -498,6 +503,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "unchecked_documented_age_s": 3600,
    "latest": true
   },
@@ -613,6 +619,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -672,6 +679,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -786,6 +794,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -845,6 +854,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -916,6 +926,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -993,6 +1004,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "Google answered MODEL_CAPACITY_EXHAUSTED (503) to many requests for half an hour, which the probe retried; the priming took 12 minutes, the 15 samples overdue by then were primed again, and every check ran within its time. Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58)",
    "latest": true
   },
@@ -1108,6 +1120,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two, priority -15, as CS1 - CS8), pinned by a temporary alias (probe/claude-fable-5-2) that no other login or API key serves; the probe asked for no ttl (its recorded request: a cache_control marker without one), Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login; filed by the lifetime that reached Anthropic. The run file records no cache-write split (probe 0.3.1 keeps only cached-token counts); the 1-hour lifetime shows in its checks: warm in every one through 1 h and cold at 65 min, as LF2 (ttl 1h, same login and build), where Anthropic's 5-minute default (direct-2026-11-17/an-fable-5m, an API key) was cold at 7.5 min. Served by build ngvoicu-local-a64b6855 (from 16:18:13 local); login A rose, the other Claude login and both Claude API keys stayed at 0",
    "added_by_proxy": {
     "ttl": "1h"
@@ -1226,6 +1239,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two, priority -15, as CS1 - CS8), pinned by a temporary alias (probe/claude-fable-5-2) that no other login or API key serves. Served by build ngvoicu-local-a64b6855 (from 16:18:13 local); login A rose, the other Claude login and both Claude API keys stayed at 0",
    "latest": true
   },
@@ -1293,6 +1307,7 @@
     "transport": "sse",
     "cache_warming": "off"
    },
+   "prompt_tokens": 7062,
    "written_ttl": "1h",
    "answered_by": [
     "claude-login-1"
@@ -1418,6 +1433,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe's `list` filler (plain numbered sentences): Anthropic refused the default filler of random words on this model (category \"bio\", CS5 and CS6); the probe asked for no ttl, Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login: Anthropic's usage put every token a request without a ttl wrote on this login under ephemeral_1h_input_tokens, none under 5m (tier.jsonl, this model); filed by the lifetime that reached Anthropic",
    "added_by_proxy": {
     "ttl": "1h"
@@ -1536,6 +1552,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe's `list` filler (plain numbered sentences): Anthropic refused the default filler of random words on this model (category \"bio\", CS5 and CS6)",
    "latest": true
   },
@@ -1651,6 +1668,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe asked for no ttl, Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login: Anthropic's usage put every token a request without a ttl wrote on this login under ephemeral_1h_input_tokens, none under 5m (tier.jsonl, this model); filed by the lifetime that reached Anthropic",
    "added_by_proxy": {
     "ttl": "1h"
@@ -1769,6 +1787,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves",
    "latest": true
   },
@@ -1884,6 +1903,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe asked for no ttl, Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login: Anthropic's usage put every token a request without a ttl wrote on this login under ephemeral_1h_input_tokens, none under 5m (tier.jsonl, this model); filed by the lifetime that reached Anthropic",
    "added_by_proxy": {
     "ttl": "1h"
@@ -2002,6 +2022,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves",
    "latest": true
   },
@@ -2120,6 +2141,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "plain probe through CLIProxyAPI pinned to the Codex login (temporary alias probe/gpt-6-astra). Hit 2 of 3 at 2.5 minutes and 3 of 3 at 5 minutes, then misses at some later ages (1 of 3 at 30 min, 1 h and 2 h). The published 0 means that there is no tested age through which every check hit, not that this route does not cache. Earlier runs of this route started at 5 minutes, or were made by another client (pi, low reasoning, larger prompts), so this is a first look at 2.5 minutes with plain requests, not a comparison that shows a change. Three window requests of 921,500 tokens went to the same login one to two minutes before the priming, and the owner's own sessions use the login. Early misses also occurred without a large request before the priming and without two models priming at once: GS1 and GA1 (logins-gpt-6-2-2026-11-17, GPT-6.2 Sol and Astra, the same evening) each missed 1 of 3 at 2.5 minutes. That does not rule out every kind of load, and it says nothing certain about the cause of this run's misses, which is not established. The missing session_id is not the cause: CLIProxyAPI copies prompt_cache_key into the upstream session id. CL3 (logins-long-2026-11-17), primed about four hours later with no window request before it, continues this run and is published with it: it missed again, and its data end at 2 h (the proxy refused its 4-, 8- and 12-hour checks, and a restart of the Mac cut it off before 24 h). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58); its 2-hour checks ran at 14:27 UTC through build ngvoicu-local-a64b6855 (the owner restarted the proxy at 16:18:13 local), every earlier request through e8d8d777. The Codex login answered those checks: from the restart to 16:29:29 its request counter rose by exactly the 6 two-hour checks of LC1 and LC3 and the OpenAI API key by none, and the alias probe/... exists on that login only",
    "latest": false
   },
@@ -2238,6 +2260,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "probe 0.3.3 through CLIProxyAPI, the request of LC3 with ages out to 24 h (the long schedule plus 24 h). The probe sent prompt_cache_retention \"24h\" (OpenAI's extended retention, as a client asking for the long cache sends it); CLIProxyAPI deletes it before the Codex login, so the login received the plain request, recorded with no option. Proof: the Codex translator deletes prompt_cache_options and prompt_cache_retention from every OpenAI Responses request (commits 2ab25eae \"strip unsupported prompt_cache_options from OpenAI Responses requests\", #4915, and 2005788f \"filter out prompt_cache_retention in OpenAI->Codex responses request conversion\", #5068; codex_executor_request.go: \"OAuth and SIWC credentials reject prompt_cache_options, so they keep the translator's removal\"), and at 18:23 local the login answered 200 to prompt_cache_retention \"bogus-retention\" and prompt_cache_options.ttl \"bogus-ttl\" while it refused an unknown field with 400 \"Unsupported parameter\" (fields-codex.jsonl). Pinned to the Codex login by a temporary alias probe/gpt-6-astra on that login only (/v1/models?include=accounts lists only the Codex login for it; the plain id also has an OpenAI API key); every answer's X-CPA-AUTH-KIND was oauth, and the OpenAI API key's counter stayed at 0. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. Cut off: the 4-, 8- and 12-hour checks were refused by CLIProxyAPI itself (HTTP 400 \"unknown provider for model probe/gpt-6-astra\"; the owner's configuration of 20:50 local had excluded gpt-6-astra from the Codex login; nothing reached OpenAI), and the Mac was restarted at 10:16 local on 2026-11-18, before the 24-hour check, which ended the run. The run file is the probe's progress file as the restart left it (status \"running\"), unchanged. A check that errored counts neither warm nor cold, so this run adds data to 2 h only: no data at 4, 8, 12 or 24 h. The published 0 means that there is no tested age through which every check hit, not that this route does not cache. Early misses also occurred without a large request before the priming and without two models priming at once: GS1 and GA1 (logins-gpt-6-2-2026-11-17, GPT-6.2 Sol and Astra) each missed 1 of 3 at 2.5 minutes. That does not rule out every kind of load, and it says nothing certain about the misses of the earlier models. Their cause is not established.",
    "continues": "logins-2026-11-17/LC3",
    "removed_by_proxy": {
@@ -2380,6 +2403,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "38 of 51 timed checks warm: every check warm through 5 minutes, first mixed age 7.5 minutes, 3 of 3 at 4 hours, all three cold at 8 and 12 hours. The first night's harness recorded wall-clock ages only.",
    "latest": true
   },
@@ -2446,6 +2470,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -2551,6 +2576,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "plain probe through CLIProxyAPI pinned to the Codex login (temporary alias probe/gpt-6-luna). Hit 1 of 3 at 2.5 minutes and 3 of 3 at 5 minutes, then misses at some later ages; cold at 1 h and 75 min, where it stopped. The published 0 means that there is no tested age through which every check hit, not that this route does not cache. Earlier runs of this route started at 5 minutes, or were made by another client (pi, low reasoning, larger prompts), so this is a first look at 2.5 minutes with plain requests, not a comparison that shows a change. Three window requests of 921,500 tokens went to the same login one to two minutes before the priming, and the owner's own sessions use the login. Early misses also occurred without a large request before the priming and without two models priming at once: GS1 and GA1 (logins-gpt-6-2-2026-11-17, GPT-6.2 Sol and Astra, the same evening) each missed 1 of 3 at 2.5 minutes. That does not rule out every kind of load, and it says nothing certain about the cause of this run's misses, which is not established. The missing session_id is not the cause: CLIProxyAPI copies prompt_cache_key into the upstream session id. CL4 (logins-long-2026-11-17) continues this run and is published with it: its control missed (0 of 2,659 tokens read from cache), so it ended there with no check. Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58)",
    "latest": false
   },
@@ -2657,6 +2683,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "probe 0.3.3 through CLIProxyAPI, the request of LC4 with ages out to 24 h (the long schedule plus 24 h). The probe sent prompt_cache_retention \"24h\" (OpenAI's extended retention, as a client asking for the long cache sends it); CLIProxyAPI deletes it before the Codex login, so the login received the plain request, recorded with no option. Proof: the Codex translator deletes prompt_cache_options and prompt_cache_retention from every OpenAI Responses request (commits 2ab25eae \"strip unsupported prompt_cache_options from OpenAI Responses requests\", #4915, and 2005788f \"filter out prompt_cache_retention in OpenAI->Codex responses request conversion\", #5068; codex_executor_request.go: \"OAuth and SIWC credentials reject prompt_cache_options, so they keep the translator's removal\"), and at 18:23 local the login answered 200 to prompt_cache_retention \"bogus-retention\" and prompt_cache_options.ttl \"bogus-ttl\" while it refused an unknown field with 400 \"Unsupported parameter\" (fields-codex.jsonl). Pinned to the Codex login by a temporary alias probe/gpt-6-luna on that login only (/v1/models?include=accounts lists only the Codex login for it; the plain id also has an OpenAI API key); every answer's X-CPA-AUTH-KIND was oauth, and the OpenAI API key's counter stayed at 0. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. Its control missed completely (0 of 2,659 tokens read from cache, at 3 s and again at 10 s), so it ended there with no check: it continues LC4 with that missed control only, by the chief's decision, and Luna was not started again. The published 0 means that there is no tested age through which every check hit, not that this route does not cache. Early misses also occurred without a large request before the priming and without two models priming at once: GS1 and GA1 (logins-gpt-6-2-2026-11-17, GPT-6.2 Sol and Astra) each missed 1 of 3 at 2.5 minutes. That does not rule out every kind of load, and it says nothing certain about the misses of the earlier models. Their cause is not established.",
    "continues": "logins-2026-11-17/LC4",
    "removed_by_proxy": {
@@ -2799,6 +2826,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "22 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 2 of 3 at 5 minutes, last hits 2 of 3 at 50 minutes, all three cold from 60 minutes through 12 hours.",
    "latest": true
   },
@@ -2865,6 +2893,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -2994,6 +3023,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "8 h checks lost to a network outage",
    "latest": false
   },
@@ -3094,6 +3124,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -3211,6 +3242,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "plain probe through CLIProxyAPI pinned to the Codex login (temporary alias probe/gpt-6.1-sol). Hit 2 of 3 at 2.5 minutes and 3 of 3 at 5 minutes, then misses at some later ages (0 of 3 at 1 h, 2 of 3 at 2 h). The published 0 means that there is no tested age through which every check hit, not that this route does not cache. Of the earlier runs of this model on this route, C1 (cpa-8.0.53, 2026-11-04, plain probe with a cache key) also checked from 2.5 minutes and missed at 5 and 7.5 minutes (2 and 1 of 3), X1 started at 5 minutes, and H1, H2 were made by other clients (coding tools, low reasoning, larger prompts), so this is not a comparison that shows a change. Three window requests of 921,500 tokens went to the same login one to two minutes before the priming, and the owner's own sessions use the login. Early misses also occurred without a large request before the priming and without two models priming at once: GS1 and GA1 (logins-gpt-6-2-2026-11-17, GPT-6.2 Sol and Astra, the same evening) each missed 1 of 3 at 2.5 minutes. That does not rule out every kind of load, and it says nothing certain about the cause of this run's misses, which is not established. The missing session_id is not the cause: CLIProxyAPI copies prompt_cache_key into the upstream session id. CL1 (logins-long-2026-11-17), primed about four hours later with no window request before it, continues this run and is published with it: it missed again, and its data end at 2 h (the proxy refused its 4-, 8- and 12-hour checks, and a restart of the Mac cut it off before 24 h). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58); its 2-hour checks ran at 14:27 UTC through build ngvoicu-local-a64b6855 (the owner restarted the proxy at 16:18:13 local), every earlier request through e8d8d777. The Codex login answered those checks: from the restart to 16:29:29 its request counter rose by exactly the 6 two-hour checks of LC1 and LC3 and the OpenAI API key by none, and the alias probe/... exists on that login only",
    "latest": false
   },
@@ -3329,6 +3361,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "probe 0.3.3 through CLIProxyAPI, the request of LC1 with ages out to 24 h (the long schedule plus 24 h). The probe sent prompt_cache_retention \"24h\" (OpenAI's extended retention, as a client asking for the long cache sends it); CLIProxyAPI deletes it before the Codex login, so the login received the plain request, recorded with no option. Proof: the Codex translator deletes prompt_cache_options and prompt_cache_retention from every OpenAI Responses request (commits 2ab25eae \"strip unsupported prompt_cache_options from OpenAI Responses requests\", #4915, and 2005788f \"filter out prompt_cache_retention in OpenAI->Codex responses request conversion\", #5068; codex_executor_request.go: \"OAuth and SIWC credentials reject prompt_cache_options, so they keep the translator's removal\"), and at 18:23 local the login answered 200 to prompt_cache_retention \"bogus-retention\" and prompt_cache_options.ttl \"bogus-ttl\" while it refused an unknown field with 400 \"Unsupported parameter\" (fields-codex.jsonl). Pinned to the Codex login by a temporary alias probe/gpt-6.1-sol on that login only (/v1/models?include=accounts lists only the Codex login for it; the plain id also has an OpenAI API key); every answer's X-CPA-AUTH-KIND was oauth, and the OpenAI API key's counter stayed at 0. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. Cut off: the 4-, 8- and 12-hour checks were refused by CLIProxyAPI itself (HTTP 400 \"unknown provider for model probe/gpt-6.1-sol\"; the owner's configuration of 20:50 local had excluded gpt-6.1-sol from the Codex login; nothing reached OpenAI), and the Mac was restarted at 10:16 local on 2026-11-18, before the 24-hour check, which ended the run. The run file is the probe's progress file as the restart left it (status \"running\"), unchanged. A check that errored counts neither warm nor cold, so this run adds data to 2 h only: no data at 4, 8, 12 or 24 h. The published 0 means that there is no tested age through which every check hit, not that this route does not cache. Early misses also occurred without a large request before the priming and without two models priming at once: GS1 and GA1 (logins-gpt-6-2-2026-11-17, GPT-6.2 Sol and Astra) each missed 1 of 3 at 2.5 minutes. That does not rule out every kind of load, and it says nothing certain about the misses of the earlier models. Their cause is not established.",
    "continues": "logins-2026-11-17/LC1",
    "removed_by_proxy": {
@@ -3429,6 +3462,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -3566,6 +3600,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "11 of its 51 timed checks were late (past 1.1 times the age plus 90 seconds) and are not counted, though 10 of them read warm: 25 of 40 on-time checks warm, not 35 of 51. Only one on-time sample each at 2.5, 5 and 7.5 minutes, all warm. The 5-minute sample measured 323 seconds start to start, about 318 of them inside the priming turn, so its idle time was far shorter than 5 minutes. 2 of 3 warm at 4 hours, all three cold at 8 and 12 hours.",
    "latest": true
   },
@@ -3662,6 +3697,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -3707,6 +3743,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -3776,6 +3813,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "finer ages after X2 was cold at 5 min",
    "latest": false
   },
@@ -3828,6 +3866,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "plain probe through CLIProxyAPI pinned to the Codex login (temporary alias probe/gpt-6.1-terra). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58)",
    "latest": false
   },
@@ -3892,6 +3931,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "probe 0.3.3 through CLIProxyAPI, the request of LC2 with ages out to 24 h (the long schedule plus 24 h). The probe sent prompt_cache_retention \"24h\" (OpenAI's extended retention, as a client asking for the long cache sends it); CLIProxyAPI deletes it before the Codex login, so the login received the plain request, recorded with no option. Proof: the Codex translator deletes prompt_cache_options and prompt_cache_retention from every OpenAI Responses request (commits 2ab25eae \"strip unsupported prompt_cache_options from OpenAI Responses requests\", #4915, and 2005788f \"filter out prompt_cache_retention in OpenAI->Codex responses request conversion\", #5068; codex_executor_request.go: \"OAuth and SIWC credentials reject prompt_cache_options, so they keep the translator's removal\"), and at 18:23 local the login answered 200 to prompt_cache_retention \"bogus-retention\" and prompt_cache_options.ttl \"bogus-ttl\" while it refused an unknown field with 400 \"Unsupported parameter\" (fields-codex.jsonl). Pinned to the Codex login by a temporary alias probe/gpt-6.1-terra on that login only (/v1/models?include=accounts lists only the Codex login for it; the plain id also has an OpenAI API key); every answer's X-CPA-AUTH-KIND was oauth, and the OpenAI API key's counter stayed at 0. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. The published 0 means that there is no tested age through which every check hit, not that this route does not cache. Early misses also occurred without a large request before the priming and without two models priming at once: GS1 and GA1 (logins-gpt-6-2-2026-11-17, GPT-6.2 Sol and Astra) each missed 1 of 3 at 2.5 minutes. That does not rule out every kind of load, and it says nothing certain about the misses of the earlier models. Their cause is not established.",
    "continues": "logins-2026-11-17/LC2",
    "removed_by_proxy": {
@@ -3992,6 +4032,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -4129,6 +4170,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "38 of 51 timed checks warm: every check warm through 25 minutes, first mixed age 30 minutes, one hit at 2 hours, all three cold at 4, 8 and 12 hours. The first night's harness recorded wall-clock ages only.",
    "latest": true
   },
@@ -4225,6 +4267,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -4336,6 +4379,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "plain probe 0.3.3 through CLIProxyAPI (build ngvoicu-local-4c071f30, process of 18:38:51 local), made as logins-2026-11-17/LC3 (no option, 2,500-token prefix, standard schedule, 3 samples per age, 2 primes at a time), pinned to the Codex login by a temporary alias probe/gpt-6.2-astra on that login only (/v1/models?include=accounts lists only the Codex login for it; the plain id also has an OpenAI API key); every answer's X-CPA-AUTH-KIND was oauth. Unlike LC3: no large request went to the login before or during the run, and the two models were not primed at the same moment (Astra started once Sol had finished priming); the login's request counter rose by exactly the runs' own requests, so nothing else used it meanwhile, and the OpenAI API key's stayed at 0. Released by OpenAI on 2026-11-17. The published 0 means that there is no tested age through which every check hit, not that this route does not cache. GS1 and GA1 each missed 1 of 3 at 2.5 minutes (LC1, LC3 and LC4 had missed there too that afternoon): early misses also occurred without a large request before the priming and without two models priming at once. That does not rule out every kind of load, and it says nothing certain about the misses of the earlier models. Their cause is not established.",
    "latest": true
   },
@@ -4474,6 +4518,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "37 of 51 timed checks warm: every check warm through 20 minutes, 2 of 3 at 25 minutes, 3 of 3 at 2 hours, all three cold at 4, 8 and 12 hours. The first night's harness recorded wall-clock ages only.",
    "latest": true
   },
@@ -4509,6 +4554,7 @@
     "transport": "sse",
     "cache_warming": "off"
    },
+   "prompt_tokens": 2880,
    "answered_by": [
     "codex-login-1"
    ],
@@ -4579,6 +4625,7 @@
     "transport": "sse",
     "cache_warming": "off"
    },
+   "prompt_tokens": 2870,
    "answered_by": [
     "codex-login-1"
    ],
@@ -4636,6 +4683,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "plain probe 0.3.3 through CLIProxyAPI (build ngvoicu-local-4c071f30, process of 18:38:51 local), made as logins-2026-11-17/LC1 (no option, 2,500-token prefix, standard schedule, 3 samples per age, 2 primes at a time), pinned to the Codex login by a temporary alias probe/gpt-6.2-sol on that login only (/v1/models?include=accounts lists only the Codex login for it; the plain id also has an OpenAI API key); every answer's X-CPA-AUTH-KIND was oauth. Unlike LC1: no large request went to the login before or during the run, and the two models were not primed at the same moment (Astra started once Sol had finished priming); the login's request counter rose by exactly the runs' own requests, so nothing else used it meanwhile, and the OpenAI API key's stayed at 0. Released by OpenAI on 2026-11-17. The published 0 means that there is no tested age through which every check hit, not that this route does not cache. GS1 and GA1 each missed 1 of 3 at 2.5 minutes (LC1, LC3 and LC4 had missed there too that afternoon): early misses also occurred without a large request before the priming and without two models priming at once. That does not rule out every kind of load, and it says nothing certain about the misses of the earlier models. Their cause is not established.",
    "latest": true
   },
@@ -4774,6 +4822,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "27 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 0 of 3 at 75 minutes, 1 of 3 at 90 minutes, all three cold from 2 hours through 12 hours.",
    "latest": true
   },
@@ -4834,6 +4883,7 @@
     "transport": "sse",
     "cache_warming": "off"
    },
+   "prompt_tokens": 2882,
    "answered_by": [
     "codex-login-1"
    ],
@@ -4923,6 +4973,7 @@
     "transport": "sse",
     "cache_warming": "off"
    },
+   "prompt_tokens": 2879,
    "answered_by": [
     "codex-login-1"
    ],
@@ -4994,6 +5045,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -5113,6 +5165,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -5178,6 +5231,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -5255,6 +5309,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -5374,6 +5429,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -5451,6 +5507,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -5516,6 +5573,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -5635,6 +5693,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -5700,6 +5759,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -5765,6 +5825,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -5902,6 +5963,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "27 of 51 timed checks warm, mixed from 2.5 minutes (1 of 3), none at 7.5 minutes, 2 of 3 at 4 hours, all three cold at 8 and 12 hours: intermittent, the samples do not support a single expiry time. The first night's harness recorded wall-clock ages only.",
    "latest": true
   },
@@ -5968,6 +6030,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -6033,6 +6096,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "latest": true
   },
@@ -6097,6 +6161,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -6168,6 +6233,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -6233,6 +6299,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -6352,6 +6419,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "Its first 30-second control was cold; the second, in a fresh session, was warm. Every check warm through 5 minutes, 0 of 3 at 7.5 minutes, then single hits at 10, 25 and 40 minutes, all three cold from 50 minutes through 2 hours.",
    "latest": true
   },
@@ -6418,6 +6486,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -6483,6 +6552,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "latest": true
   },
@@ -6603,6 +6673,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "9 of 42 timed checks warm: 1 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, scattered hits through 60 minutes, all three cold from 75 minutes through 2 hours: intermittent.",
    "latest": true
   },
@@ -6703,6 +6774,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -6768,6 +6840,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -6887,6 +6960,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "Devin CLI in-process (--process-model in-process) with its cache keepalive off (DEVIN_CACHE_KEEPALIVE_MAX_PINGS=0), like every Devin run of both nights except DV9d. Every check warm to 2 hours, the end of its configured ladder: a lower bound, not an expiry. 41 of 41 timed checks warm as recorded; five of them followed a retried priming that already read warm (the first night's harness retried an empty-response priming in a new session with the same text), and without those five 36 of 36 fresh timed checks were warm, 2 of 2 at 2 hours. One of 42 planned samples was lost. The first night's harness recorded wall-clock ages only.",
    "latest": true
   },
@@ -7011,6 +7085,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "Devin CLI with its own defaults: no --process-model (the client's background daemon) and its cache keepalive as the client sets it. Every other Devin run of both nights, DV9 included, ran in-process with the keepalive off, so this run is a separate setting of the same model; it also differs from DV9 in date, so the difference between the two cannot be put on the daemon alone. Every check warm through 10 minutes, mixed at 15 minutes, 3 of 3 at 50 minutes, all three cold from 60 minutes through 2 hours. Two 5-minute primings returned an empty response and were primed again with fresh prefixes; every timed priming started below its warm threshold.",
    "latest": true
   },
@@ -7077,6 +7152,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -7142,6 +7218,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "latest": true
   },
@@ -7236,6 +7313,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -7301,6 +7379,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -7372,6 +7451,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -7437,6 +7517,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -7502,6 +7583,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -7567,6 +7649,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -7636,6 +7719,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -7701,6 +7785,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -7820,6 +7905,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "11 of 41 timed checks warm: every check warm at 2.5 minutes, last hit at 15 minutes, all three cold from 20 minutes through 2 hours. One 40-minute check made two model calls; it is check-invalid and not counted (41 usable of 42 planned). The first night's harness recorded wall-clock ages only.",
    "latest": true
   },
@@ -7886,6 +7972,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -7951,6 +8038,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "latest": true
   },
@@ -7984,6 +8072,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -8103,6 +8192,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -8168,6 +8258,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -8305,6 +8396,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "11 of 51 timed checks warm: 1 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, 3 of 3 at 30 minutes, 2 of 3 at 60 minutes, all three cold from 75 minutes through 12 hours: intermittent.",
    "latest": true
   },
@@ -8425,6 +8517,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "Its first 30-second control was cold; the second, in a fresh session, was warm. 2 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, 3 of 3 at 40 minutes, last hit 1 of 3 at 90 minutes, all three cold at 2 hours: intermittent.",
    "latest": true
   },
@@ -8491,6 +8584,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -8556,6 +8650,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -8597,6 +8692,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -8734,6 +8830,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "51 of 51 timed checks warm, 3 of 3 at 12 hours, the oldest age tested: a lower bound. The first night's harness recorded wall-clock ages only.",
    "latest": true
   },
@@ -8800,6 +8897,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "with reasoning on, this model resumes only from an earlier cache checkpoint",
    "latest": true
   },
@@ -8842,6 +8940,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -8874,6 +8973,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -8939,6 +9039,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -9004,6 +9105,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -9069,6 +9171,7 @@
     "transport": "sse",
     "cache_warming": "off"
    },
+   "prompt_tokens": 3425,
    "answered_by": [
     "devin-login-1"
    ],
@@ -9193,6 +9296,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe does not send prompt_cache_retention; CLIProxyAPI's payload rule for muse-* adds \"24h\" to every request to the Meta login (in the config since 2026-11-10). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58); its 2-hour checks ran at 14:27 UTC through build ngvoicu-local-a64b6855 (the owner restarted the proxy at 16:18:13 local), answered by the Meta login: its counter rose by exactly the 6 two-hour checks of LM1 and LM3 (muse-* ids have no other account). Warm in all its checks through 2 h, where the standard schedule ends; continued at 4, 8, 12 and 24 h by ML1 (logins-long-2026-11-17), and published with it as one evaluation, whatever it showed (decided on 2026-11-17, before any of ML1's later checks; held in excluded until then). ML1 was cut off by a restart of the Mac before 24 h and has no data at 8 h.",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -9328,6 +9432,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "continues LM1 (warm in all its checks to 2 h), planned at 4, 8, 12 and 24 h, made as it was: the plain probe, no body extra; CLIProxyAPI's payload rule for muse-* adds prompt_cache_retention \"24h\" to every request to the Meta login. muse-* ids have one account, the Meta login (/v1/models?include=accounts); every answer's X-CPA-AUTH-KIND was oauth. The probe also checks at 2.5, 5 and 7.5 min (always), which adds samples to those ages of LM1. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. Cut off: all three 8-hour checks failed after their retries (HTTP 504 from CLIProxyAPI between 02:32 and 02:58 local on 2026-11-18: its lookup of Meta's API host timed out), and the Mac was restarted at 10:16 local on 2026-11-18, before the 24-hour check, which ended the run. The run file is the probe's progress file as the restart left it (status \"running\"), unchanged. A check that errored counts neither warm nor cold, so this run has data at 2.5, 5, 7.5 min, 4 h and 12 h, none at 8 h or 24 h. LM1 and this run are published together, as one evaluation, whatever they show (decided on 2026-11-17, before any of this run's later checks).",
    "continues": "logins-2026-11-17/LM1",
    "added_by_proxy": {
@@ -9392,6 +9497,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -9458,6 +9564,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -9546,6 +9653,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "continues": "ember-2026-11-10/E2",
    "added_by_proxy": {
@@ -9644,6 +9752,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -9733,6 +9842,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe does not send prompt_cache_retention; CLIProxyAPI's payload rule for muse-* adds \"24h\" to every request to the Meta login (in the config since 2026-11-10). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58)",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -9797,6 +9907,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -9918,6 +10029,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": false
   },
   {
@@ -9993,6 +10105,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -10112,6 +10225,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe does not send prompt_cache_retention; CLIProxyAPI's payload rule for muse-* adds \"24h\" to every request to the Meta login (in the config since 2026-11-10). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58); its 2-hour checks ran at 14:27 UTC through build ngvoicu-local-a64b6855 (the owner restarted the proxy at 16:18:13 local), answered by the Meta login: its counter rose by exactly the 6 two-hour checks of LM1 and LM3 (muse-* ids have no other account). Warm in all its checks through 2 h, where the standard schedule ends; continued at 4, 8, 12 and 24 h by ML3 (logins-long-2026-11-17), and published with it as one evaluation, whatever it showed (decided on 2026-11-17, before any of ML3's later checks; held in excluded until then). ML3 was cut off by a restart of the Mac before 24 h and has no data at 8 h.",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -10247,6 +10361,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "continues LM3 (warm in all its checks to 2 h), planned at 4, 8, 12 and 24 h, made as it was: the plain probe, no body extra; CLIProxyAPI's payload rule for muse-* adds prompt_cache_retention \"24h\" to every request to the Meta login. muse-* ids have one account, the Meta login (/v1/models?include=accounts); every answer's X-CPA-AUTH-KIND was oauth. The probe also checks at 2.5, 5 and 7.5 min (always), which adds samples to those ages of LM3. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. Cut off: all three 8-hour checks failed after their retries (HTTP 504 from CLIProxyAPI between 02:32 and 02:58 local on 2026-11-18: its lookup of Meta's API host timed out), and the Mac was restarted at 10:16 local on 2026-11-18, before the 24-hour check, which ended the run. The run file is the probe's progress file as the restart left it (status \"running\"), unchanged. A check that errored counts neither warm nor cold, so this run has data at 2.5, 5, 7.5 min, 4 h and 12 h, none at 8 h or 24 h. LM3 and this run are published together, as one evaluation, whatever they show (decided on 2026-11-17, before any of this run's later checks).",
    "continues": "logins-2026-11-17/LM3",
    "added_by_proxy": {
@@ -10329,6 +10444,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "Muse Code caches its own system prompt but never the conversation",
    "latest": true
   },
@@ -10407,6 +10523,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -10461,6 +10578,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "No age under 4 h was tested in this run; prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -10582,6 +10700,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -10645,6 +10764,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -10738,6 +10858,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -10801,6 +10922,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -10894,6 +11016,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -10987,6 +11110,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11050,6 +11174,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11195,6 +11320,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the run file does not record the request body: the setting is known from the owner's note on this run and its label, and the result agrees (the default run, started the same minute, was cold at 40 minutes)",
    "latest": true
   },
@@ -11289,6 +11415,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11382,6 +11509,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11475,6 +11603,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11568,6 +11697,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11679,6 +11809,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11790,6 +11921,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11852,6 +11984,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -11911,6 +12044,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "latest": true
@@ -11967,6 +12101,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "unchecked_documented_age_s": 3600,
@@ -12030,6 +12165,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -12062,6 +12198,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -12119,6 +12256,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "unchecked_documented_age_s": 3600,
    "latest": true
   },
@@ -12182,6 +12320,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -12299,6 +12438,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -12404,6 +12544,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -12533,6 +12674,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -12652,6 +12794,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -12727,6 +12870,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "latest": false
@@ -12810,6 +12954,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.67 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter); ~6,000-token prompt",
    "latest": false
@@ -12893,6 +13038,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.67 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter); ~6,000-token prompt; the 2.5-minute age again with 10 samples",
    "continues": "openrouter-flash-2026-11-12/F3",
@@ -12977,6 +13123,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.67 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter); ~6,000-token prompt; the 5-minute age again with 10 samples",
    "continues": "openrouter-flash-2026-11-12/F5",
@@ -13055,6 +13202,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 1 check(s) were answered by another upstream than the one their sample was primed on (20m-r2: primed on PrimeIntellect, answered by Morph: cold (0/2528 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "latest": true
   },
@@ -13107,6 +13255,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -13200,6 +13349,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -13234,6 +13384,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -13281,6 +13432,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -13346,6 +13498,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -13407,6 +13560,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "latest": true
@@ -13466,6 +13620,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -13513,6 +13668,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the run ended after its 5m checks, at the next check, on an upstream's answer (HTTP 504 \"The operation was aborted\", after a 429 of Google AI Studio (\"google/gemini-4-carbon is temporarily rate-limited upstream. Please retry shortly, or add …\")), which the probe's --stop-on-refusal read as a rate refusal and did not retry; the checks answered before it stand, later ages untested; OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (5m-r1: primed on Google, answered by Google AI Studio: cold (0/7501 cached); 5m-r3: primed on Google, answered by Google AI Studio: cold (0/7548 cached); 2.5m-r2: primed on Google, answered by Google AI Studio: cold (0/7539 cached); 2.5m-r3~2: primed on Google, answered by Google AI Studio: cold (0/7534 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the same request with a ~2,500-token prompt (openrouter-2026-11-18/google--gemini-4-carbon) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -13573,6 +13729,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the same request with a ~2,500-token prompt (openrouter-2026-11-18/google--gemini-4-hydrogen) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -13631,6 +13788,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -13676,6 +13834,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -13781,6 +13940,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -13900,6 +14060,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the same request with a ~2,500-token prompt (openrouter-2026-11-18/kt--midm-k-3.0-pro) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -14014,6 +14175,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the same request with a ~2,500-token prompt (openrouter-2026-11-18/liquid--lfm-2.5-24b-a2b) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -14062,6 +14224,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the same request with a ~2,500-token prompt (openrouter-2026-11-18/liquid--lfm-3-1.7b) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -14180,6 +14343,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 1 check(s) were answered by another upstream than the one their sample was primed on (2h-r3: primed on Google, answered by Meta: cold (0/2632 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "latest": true
   },
@@ -14256,6 +14420,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.67 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "latest": true
@@ -14357,6 +14522,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -14414,6 +14580,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -14503,6 +14670,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -14578,6 +14746,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -14629,6 +14798,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -14700,6 +14870,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -14751,6 +14922,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -14796,6 +14968,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -14841,6 +15014,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": false
@@ -14900,6 +15074,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "latest": true
@@ -15007,6 +15182,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -15124,6 +15300,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -15241,6 +15418,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -15286,6 +15464,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -15403,6 +15582,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -15520,6 +15700,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (30m-r1: primed on Venice, answered by CoreWeave: cold (0/2872 cached); 1h-r2: primed on DeepInfra, answered by CoreWeave: cold (0/2835 cached); 90m-r1: primed on DeepInfra, answered by CoreWeave: cold (0/2878 cached); 75m-r3: primed on DeepInfra, answered by Darkbloom: cold (0/2849 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "latest": true
   },
@@ -15640,6 +15821,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "paced: --concurrency 1 --prime-pause 3500 (OpenRouter's limit on free requests per minute); the same request with a ~2,500-token prompt (openrouter-2026-11-18/nvidia--nemotron-3.5-super-vl-free) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -15704,6 +15886,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.64 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "latest": true
@@ -15769,6 +15952,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.64 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
    "latest": true
@@ -15864,6 +16048,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe sent its default prefix of about 2,500 tokens; its 74 answered requests reported 8,649 to 8,937 prompt tokens; the records do not show what the difference consists of; the cached counts are of the whole reported prompt",
    "latest": true
   },
@@ -15958,6 +16143,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -16051,6 +16237,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe sent its default prefix of about 2,500 tokens; its 74 answered requests reported 8,691 to 8,914 prompt tokens (the same request to openai/gpt-6-sol reported 2,348 to 2,437 in its 74 answered requests); the records do not show what the difference consists of; the cached counts are of the whole reported prompt",
    "latest": true
   },
@@ -16145,6 +16332,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -16240,6 +16428,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -16333,6 +16522,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe sent its default prefix of about 2,500 tokens; its 74 answered requests reported 8,676 to 8,973 prompt tokens; the records do not show what the difference consists of; the cached counts are of the whole reported prompt",
    "latest": true
   },
@@ -16427,6 +16617,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -16522,6 +16713,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -16615,6 +16807,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the probe sent its default prefix of about 2,500 tokens; its 74 answered requests reported 8,675 to 8,934 prompt tokens; the records do not show what the difference consists of; the cached counts are of the whole reported prompt",
    "latest": true
   },
@@ -16709,6 +16902,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -16796,6 +16990,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (15m-r3: primed on Amazon Bedrock, answered by OpenAI: cold (0/2406 cached); 15m-r2: primed on Amazon Bedrock, answered by OpenAI: cold (0/2396 cached); 20m-r2: primed on Amazon Bedrock, answered by OpenAI: cold (0/2405 cached); 20m-r3: primed on Amazon Bedrock, answered by OpenAI: cold (0/2356 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "latest": true
   },
@@ -16890,6 +17085,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 1 check(s) were answered by another upstream than the one their sample was primed on (15m-r2: primed on Azure, answered by OpenAI: cold (2401/9062 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the probe sent its default prefix of about 2,500 tokens; its 74 answered requests reported 8,906 to 9,175 prompt tokens (the same request to openai/gpt-6.2-sol reported 2,334 to 2,424 in its 71 answered requests); the records do not show what the difference consists of; the cached counts are of the whole reported prompt",
    "latest": true
   },
@@ -16966,6 +17162,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -17023,6 +17220,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "paced: --concurrency 1 --prime-pause 3500 (OpenRouter's limit on free requests per minute)",
    "latest": true
   },
@@ -17056,6 +17254,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "no cache read observed with about 2,500- and 8,000-token prompts (this run and openrouter-2026-11-18/perceptron--perceptron-mk1.5-8k: neither control read a cached token)",
    "latest": true
   },
@@ -17091,6 +17290,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "no cache read observed with about 2,500- and 8,000-token prompts (this run and openrouter-2026-11-18/perceptron--perceptron-mk1.5: neither control read a cached token)",
    "latest": true
   },
@@ -17157,6 +17357,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the same request with a ~2,500-token prompt (openrouter-2026-11-18/prism-ml--ternary-bonsai-2-27b) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -17205,6 +17406,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the same request with a ~2,500-token prompt (openrouter-2026-11-18/prism-ml--ternary-bonsai-2-9b) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement",
    "latest": true
   },
@@ -17317,6 +17519,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -17410,6 +17613,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -17503,6 +17707,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -17554,6 +17759,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -17647,6 +17853,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -17752,6 +17959,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "paced: --concurrency 1 --prime-pause 3500 (OpenRouter's limit on free requests per minute)",
    "latest": true
   },
@@ -17870,6 +18078,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (75m-r1: primed on BaseTen, answered by DigitalOcean: cold (32/2851 cached); 90m-r2: primed on BaseTen, answered by Nebius: cold (0/2824 cached); 2h-r3: primed on BaseTen, answered by Together: cold (16/2839 cached); 2h-r2: primed on CoreWeave, answered by Together: cold (16/2840 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "latest": true
   },
@@ -17988,6 +18197,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18020,6 +18230,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "no cache read observed with about 2,500- and 8,000-token prompts (this run and openrouter-2026-11-18/scaledown--summarize-8k: neither control read a cached token)",
    "latest": true
   },
@@ -18055,6 +18266,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "no cache read observed with about 2,500- and 8,000-token prompts (this run and openrouter-2026-11-18/scaledown--summarize: neither control read a cached token)",
    "latest": true
   },
@@ -18149,6 +18361,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18266,6 +18479,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18329,6 +18543,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18446,6 +18661,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 5 check(s) were answered by another upstream than the one their sample was primed on (75m-r3: primed on SiliconFlow, answered by Venice: cold (0/2643 cached); 90m-r2: primed on SiliconFlow, answered by Venice: cold (0/2690 cached); 90m-r1: primed on SiliconFlow, answered by Venice: cold (0/2670 cached); 2h-r1: primed on SiliconFlow, answered by Venice: cold (0/2709 cached); 2h-r3: primed on GMICloud, answered by Venice: cold (0/2681 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "latest": true
   },
@@ -18492,6 +18708,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18609,6 +18826,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18720,6 +18938,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18813,6 +19032,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18858,6 +19078,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -18927,6 +19148,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -18998,6 +19220,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -19115,6 +19338,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (1h-r3: primed on Xiaomi, answered by Cohere: cold (0/2784 cached); 50m-r1: primed on Xiaomi, answered by Cohere: cold (0/2791 cached); 75m-r2: primed on Xiaomi, answered by Cohere: cold (0/2763 cached); 2h-r1: primed on Xiaomi, answered by Cohere: cold (0/2819 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "latest": true
   },
@@ -19233,6 +19457,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -19350,6 +19575,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -19467,6 +19693,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "lacks": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 without router-for-me/CLIProxyAPI#7284 (no cache markers, no session id for OpenRouter)",
    "latest": true
@@ -19586,6 +19813,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -19667,6 +19895,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.67 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter); ~6,000-token prompt",
    "latest": false
@@ -19750,6 +19979,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.67 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter); ~6,000-token prompt; the 2.5-minute age again with 10 samples",
    "continues": "openrouter-flash-2026-11-12/F2",
@@ -19852,6 +20082,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -19969,6 +20200,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -20086,6 +20318,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "latest": true
   },
   {
@@ -20205,6 +20438,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 2 check(s) were answered by another upstream than the one their sample was primed on (75m-r1: primed on InferenceNet, answered by Wafer: cold (0/7950 cached); 90m-r3: primed on InferenceNet, answered by Morph: cold (0/7962 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the same request with a ~2,500-token prompt (openrouter-2026-11-18/alias-deepseek--deepseek-flash-latest) read no cached token at its control (answered by InferenceNet); this run with ~8,000 tokens read from cache at its control (answered by Wafer) and is the measurement; the alias resolved to deepseek/deepseek-v4.1-flash-1017 in every one of the run's 86 answered requests (generation model deepseek/deepseek-v4.1-flash-20261017); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   },
@@ -20251,6 +20485,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the alias resolved to deepseek/deepseek-v4-pro-0813 in every one of the run's 50 answered requests (generation model deepseek/deepseek-v4-pro-20260813); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   },
@@ -20339,6 +20574,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the alias resolved to openai/gpt-6.2-astra in every one of the run's 71 answered requests (generation model openai/gpt-6.2-astra-20261117); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18. OpenRouter's generation records for the run's replies name two upstreams: Amazon Bedrock answered 61 of the 71 requests and OpenAI 10, each in one attempt; every check was answered by the upstream its sample was primed on (10m-r3, 25m-r3 and 40m-r1 on OpenAI, the other 24 checks on Amazon Bedrock). The three 30-minute checks all missed (0 cached tokens), each sample primed and checked on Amazon Bedrock",
    "latest": true
   },
@@ -20433,6 +20669,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the alias resolved to openai/gpt-6-luna in every one of the run's 74 answered requests (generation model openai/gpt-6-luna-20260922); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   },
@@ -20527,6 +20764,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 2 check(s) were answered by another upstream than the one their sample was primed on (5m-r2: primed on Azure, answered by Amazon Bedrock: cold (0/2378 cached); 15m-r1: primed on Amazon Bedrock, answered by OpenAI: cold (0/2428 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the alias resolved to openai/gpt-6.2-sol in every one of the run's 74 answered requests (generation model openai/gpt-6.2-sol-20261117); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   },
@@ -20621,6 +20859,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the alias resolved to openai/gpt-6.1-terra in every one of the run's 74 answered requests (generation model openai/gpt-6.1-terra-20261026); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   },
@@ -20733,6 +20972,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "the alias resolved to unbiased/pareto-26.10 in every one of the run's 83 answered requests (generation model unbiased/pareto-26.10-20261015); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   },
@@ -20839,6 +21079,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 3 check(s) were answered by another upstream than the one their sample was primed on (20m-r2: primed on Reka, answered by Wafer: cold (0/2661 cached); 1h-r3: primed on Together, answered by Relace: cold (0/2677 cached); 75m-r3: primed on Relace, answered by Venice: cold (0/2680 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the alias resolved to z-ai/glm-5.3-flash in every one of the run's 80 answered requests (generation model z-ai/glm-5.3-flash-20260826); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   },
@@ -20909,6 +21150,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (20m-r1: primed on InferenceNet, answered by Morph: cold (0/2685 cached); 15m-r3: primed on Wafer, answered by Decart: cold (0/2625 cached); 15m-r2: primed on InferenceNet, answered by Fireworks: cold (8/2661 cached); 20m-r3: primed on InferenceNet, answered by DeepInfra: cold (0/2644 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the alias resolved to z-ai/glm-5.3 in every one of the run's 62 answered requests (generation model z-ai/glm-5.3-20260816); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "latest": true
   }

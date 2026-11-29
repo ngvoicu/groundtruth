@@ -178,6 +178,14 @@ python3 harness/agent_gateway.py --model claude-fable-5-2 --login claude --ages 
 python3 harness/agent_gateway.py publish --out results/<folder> <raw>/F1.jsonl   # markers become labels
 ```
 
+**The size of the whole prompt** (Pi's own prompt and tools plus the block) is part of the result: on the Codex plan
+Pi's cache at 10 minutes held 4 times in 10 at about 2,900 tokens and 6 in 6 at 24,000
+([`docs/cache-parity.md`](docs/cache-parity.md), section 1.1). So a run is sized to a whole-prompt target,
+`--prompt-tokens` (default 24,000, the size of a working session), not to a number of words: the control's priming
+gives the tokens per word, a control outside 3% of the target is primed once more at the corrected length, a run
+still outside stops before any sample, and a sample primed outside 3% is not counted. `--words N` gives a fixed block
+instead (the method of the runs of 27 November 2026, 700 words by default then: about 2,900 tokens on the Codex plan).
+
 A run stops at the first answer from an API key (a paid route), at any quota, limit or overage sign, and at its
 list-price budget; two runs on one login never overlap. `publish` replaces each account marker by a neutral label
 (`claude-login-1`) in every file it is given, so nothing that names an account of the gateway is published.
@@ -270,6 +278,11 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   line. The Pi runs of `harness/probe.py` (7 to 11 November 2026) are `pi_extension` `pi-cliproxyapi-provider` (the
   extension pi-provimux was forked from) and `cliproxyapi` `8.0.53` (the proxy before it became Provimux), with no
   version of Pi or of the extension recorded. The own-client runs before the night of 23 November 2026 record none.
+- `prompt_tokens` (from 2026-11-29, on every run): the whole prompt at priming (the client's own prompt and tools
+  plus the block), in tokens as the provider counted them, for a run of `harness/agent_gateway.py`; `null` for every
+  other run. A run that records its target in its start line carries that target, and the build refuses one whose
+  counted checks were primed outside 3% of it. The runs of 27 November 2026, which record none, carry the median of
+  their own primings (S2: 2,879 tokens, a small prompt beside the 24,000 of a working session).
 - `requires` / `lacks` name a CLIProxyAPI change the run had or did not have yet (for OpenRouter, the cache markers
   and session id of router-for-me/CLIProxyAPI#7284). A reader on a build with that change should skip `lacks` runs.
 - `models_dev` is the matching entry in models.dev (`provider/model`) when that route exists there, and
