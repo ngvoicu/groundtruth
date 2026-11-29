@@ -15,3 +15,11 @@ $T publish --out results/codex-cache-ab-2026-11-29 $S/AB1.jsonl   # account ids 
 $T run --scratch $S --arms f --smoke --outfile $S/ttl-probe.jsonl
 $T publish --out results/codex-cache-ab-2026-11-29 $S/ttl-probe.jsonl
 # (had it been accepted: run --arms bf --ages 600,1800 --reps 3)
+# 12:00 UTC, AB2: the same prompt size in every arm (~24.2k tokens: Pi's block 9,700 words), per-request gateway rows
+$T setup --scratch $S
+$T gateway-up --scratch $S --port 18517
+$T run --scratch $S --port 18517 --arms d --smoke --outfile $S/smoke2.jsonl --extension $PIPMX
+$T run --scratch $S --port 18517 --arms abcd --reps 3 --words-a 3000 --words-pi 9700 --outfile $S/AB2.jsonl --extension $PIPMX
+$T keys --scratch $S --raw $S/AB2.jsonl --rows $S/keys-AB2.private.jsonl   # published with response ids hashed
+$T gateway-down --scratch $S                                  # then the scratch gateway's folder was removed
+$T publish --out results/codex-cache-ab-2026-11-29 $S/AB2.jsonl

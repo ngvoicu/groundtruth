@@ -83,6 +83,8 @@ export default function (pi: any): void {
 			ev: "response",
 			status: event.status,
 			account: get(h, "x-provimux-account") ?? null,
+			x_request_id: get(h, "x-request-id") !== undefined,
+			header_names: Object.keys(h).map((k) => k.toLowerCase()).sort(),
 			auth_kind: get(h, "x-cpa-auth-kind") ?? null,
 			auth_provider: get(h, "x-cpa-auth-provider") ?? null,
 			limit_headers: limits,
@@ -99,6 +101,8 @@ export default function (pi: any): void {
 				model: r.model ?? null,
 				usage: r.usage ?? null,
 				prompt_cache_options: r.prompt_cache_options ?? null,
+				response_id: r.id ?? null,
+				service_tier: r.service_tier ?? null,
 				provimux_account: r.provimux_account ?? null,
 			});
 		} else if (type === "response.created") {

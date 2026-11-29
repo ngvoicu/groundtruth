@@ -45,13 +45,42 @@ request).
 
 **Reading.** Every arm was warm at 10 minutes, including Pi through Provimux, which S2 found cold at 10 minutes
 (0 of 3) on 2026-11-27. By the brief's key, "all warm: size or the day": the gateway, Pi's request, the transport and
-the `thread-id` header do not explain S2 on this day. Size is not ruled out: S2's block was 700 words (Pi 1.6.0's
-prompt about 2,900 tokens), today's 3,000 words with Pi 1.7.0's 1,234-token prompt. Nor are the versions (Pi 1.6.0
+the `thread-id` header do not explain S2 on this day. At equal size (AB2, ~24k) the arms still agree, and Pi at
+~8.4k (AB1) was as warm as at ~24k. Size below that is not ruled out: S2's whole prompt was about 2,850 tokens
+(Pi 1.6.0's 1,111 plus a 700-word block). Nor are the versions (Pi 1.6.0
 → 1.7.0, pi-provimux 105.0.7 → 105.0.8, Provimux 8.1.7-pmx.3 → 8.1.8-pmx.1) or the live gateway's own configuration
 (the scratch one ran Provimux's defaults).
 
 **Quota.** `x-codex-primary-used-percent` 32 at the first answer, 33 at the last (weekly window); secondary 0. No
 answer reported a limit, a wait or a refusal.
+
+**Prompt size, and the second round (AB2, 12:01 to 12:14 UTC).** In AB1 the block was the same (about 7,150
+tokens) but the prompts were not: Codex CLI's about 24,300 tokens (its own 17,167, of which about 14,000 is a prefix
+every Codex CLI session shares), Pi's about 8,400 (its own 1,234; through Provimux 1,152). AB2 repeated a to d with
+the **same prompt size**, about 24,100 to 24,350 tokens in every arm: Codex CLI's block 3,000 words as before, Pi's
+9,700 words (about 23,000 tokens), 3 samples per arm at 10 minutes. In both rounds a check is warm only when the cache
+read covers the arm's own prompt and at least half of its test block: Codex CLI's must read at least about 20,750
+tokens, so its shared prefix alone (13,952 on every priming) is cold.
+
+| Arm (AB2, ~24.2k tokens each) | Control (30 s) | 10 min, warm / counted | Cached at 10 min |
+|---|---|---:|---|
+| a Codex CLI | warm (24,192) | **3 / 3** | 24,192 ×3 |
+| b Pi direct, SSE | warm (24,064) | **3 / 3** | 24,064, 23,808, 24,064 |
+| c Pi direct, WebSocket | warm (24,064) | **2 / 3** | 24,064, 0, 24,064 |
+| d Pi + scratch Provimux, SSE | warm (24,064) | **3 / 3** | 23,808, 24,064, 24,064 |
+
+All 16 controls and checks counted (37 requests). The plan's backend reports `cache_write_tokens` 0 on every answer,
+primings included (with `ttl_30m_tokens` and `ttl_12h_tokens` both 0): it does not report cache writes.
+
+**Session ids, per request (AB2).** What Pi sends (b, c): a dry run (no backend) showed `session-id` and
+`x-client-request-id` equal to Pi's session id on the SSE request and on the WebSocket upgrade alike, and the same
+value as `prompt_cache_key`; Pi sends no `x-request-id` and no `thread-id`. Arm d, from the scratch gateway's request
+log, one row per upstream request (`AB2-gateway-requests.jsonl`, 9 of AB2 and the gateway's smoke request): the
+upstream `Session-Id` **equal** to Pi's session id 10 of 10, `prompt_cache_key` **equal** 10 of 10; no `x-request-id`
+in the upstream request or answer (the answer carries `X-Oai-Request-Id`, present 10 of 10); no `x-codex-turn-state`
+sent upstream; every answer has its own response id (10 distinct; published as hashes); `service_tier` not asked for,
+answered `default` (the stream's first events say `auto`). Pi received no `x-request-id` from the gateway either.
+Pi's own records (b, c, d) show `service_tier` `default` and a response id on every answer.
 
 **The 12-hour retention (arm f, added on request).** OpenAI's docs name it `prompt_cache_options: {"ttl": "12h"}`
 (Responses API, GPT-5.6 and later; `30m` is the default). One request at 11:58:38 UTC, Pi straight to the Codex
@@ -64,5 +93,6 @@ message refuses the field itself, not the value, so the plan's backend offers no
 same names as the smoke run's in the same scratch folder, so the smoke request is counted with them (the tool now
 names them by session). Baselines are not judged by that count.
 
-Files: `AB1.jsonl` (one invocation or decision per line), `smoke/smoke.jsonl` (the baselines tried first),
-`ttl-probe.jsonl` (the 12-hour request), `run.sh`.
+Files: `AB1.jsonl` and `AB2.jsonl` (one invocation or decision per line), `AB2-gateway-requests.jsonl` (arm d's
+upstream requests, from the gateway's log), `ttl-probe.jsonl` (the 12-hour request), `smoke/` (the baselines tried
+first), `run.sh`. Response ids are published as hashes and the usage's `attribution` part is dropped.

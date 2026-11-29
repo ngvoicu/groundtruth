@@ -368,6 +368,9 @@ class Arms:
         out["cache_options_sent"] = [r.get("prompt_cache_options") for r in reqs]
         out["cache_options_echoed"] = last.get("prompt_cache_options") if last else None
         out["usage_raw"] = last.get("usage") if last else None
+        out["response_id"] = last.get("response_id") if last else None
+        out["service_tier"] = last.get("service_tier") if last else None
+        out["x_request_id"] = [r.get("x_request_id") for r in resps]
         # transport: an SSE answer fires after_provider_response, a WebSocket answer does not
         out["transport"] = "sse" if resps else ("websocket" if answers else None)
         if arm == "d":
@@ -433,6 +436,9 @@ def run(a):
         log({"kind": "end", "t": now_iso(), "reason": why})
         print(f"end: {why}", flush=True)
 
+    def words(arm):
+        return a.words_a if arm == "a" else a.words_pi
+
     def call(arm, role, sample, text, prime=None, resume=None):
         r = A.invoke(arm, role, sample, text, resume=resume)
         u = cum = None
@@ -488,7 +494,7 @@ def run(a):
         return rec
 
     log({"kind": "start", "t": now_iso(), "tool": "codex_cache_ab", "arms": {x: ARM_DOC[x] for x in arms},
-         "model": MODEL, "effort": EFFORT, "words": WORDS, "filler": "random (harness/probe.py prime_prompt)",
+         "model": MODEL, "effort": EFFORT, "words": {"codex-cli": a.words_a, "pi": a.words_pi}, "filler": "random (harness/probe.py prime_prompt)",
          "reps": a.reps, "check_ages_s": a.ages, "control_age_s": CONTROL_AGE,
          "pi": subprocess.run(["pi", "--version"], capture_output=True, text=True).stdout.strip(),
          "provimux": (subprocess.run(["provimux", "-h"], capture_output=True, text=True).stdout.splitlines() or [""])[0][:120]
@@ -510,7 +516,7 @@ def run(a):
         for arm in arms:
             for k in range(2):
                 sid = f"gt-{tag}-{arm}-c{k}"
-                prec, pr = call(arm, "prime", sid, P.prime_prompt(sid, WORDS))
+                prec, pr = call(arm, "prime", sid, P.prime_prompt(sid, words(arm)))
                 prec["for"] = "control"
                 log(prec)
                 if prec.get("stop"):
@@ -534,7 +540,7 @@ def run(a):
                 k += 1
                 for arm in order:
                     sid = f"gt-{tag}-{arm}-{age // 60}m-{rep}" if len(a.ages) > 1 else f"gt-{tag}-{arm}-{rep}"
-                    prec, pr = call(arm, "prime", sid, P.prime_prompt(sid, WORDS))
+                    prec, pr = call(arm, "prime", sid, P.prime_prompt(sid, words(arm)))
                     log(prec)
                     if prec.get("stop"):
                         return end(prec["stop"])
@@ -569,6 +575,7 @@ def keys(a):
     res = {"log_files": 0, "model_request_logs": 0, "pi_session_known": 0, "upstream_requests": 0,
            "prompt_cache_key": {"equal": 0, "not_equal": 0, "absent": 0},
            "session_id_header": {"equal": 0, "not_equal": 0, "absent": 0}}
+    per_request = []
     sid_re = re.compile(r"(?im)^session[-_]id:\s*(\S+)\s*$")
     for f in files:
         res["log_files"] += 1
@@ -588,9 +595,30 @@ def keys(a):
             k = "absent" if not hm else ("equal" if pi_sid and hm.group(1) == pi_sid else "not_equal")
             res["session_id_header"][k] += 1
             pm = re.search(r'"prompt_cache_key"\s*:\s*"([^"]*)"', sect)
-            k = "absent" if not pm else ("equal" if pi_sid and pm.group(1) == pi_sid else "not_equal")
-            res["prompt_cache_key"][k] += 1
+            k2 = "absent" if not pm else ("equal" if pi_sid and pm.group(1) == pi_sid else "not_equal")
+            res["prompt_cache_key"][k2] += 1
+            # the upstream answer of this request: its headers and the response it names
+            ans = (rest.split("=== API RESPONSE", 1) + [""])[1].split("=== API REQUEST")[0]
+            req_head = sect.split("\n\n")[0] if "\n\n" in sect else sect
+            rid = re.search(r'"id"\s*:\s*"(resp_[^"]+)"', ans)
+            tier_req = re.search(r'"service_tier"\s*:\s*"([^"]*)"', sect)
+            tiers = re.findall(r'"service_tier"\s*:\s*"([^"]*)"', ans)
+            per_request.append({
+                "pi_session": pi_sid if pi_sid in d_sids else ("(not this run)" if pi_sid else None),
+                "upstream_session_id": k, "upstream_prompt_cache_key": k2,
+                "x_request_id_in_upstream_request": bool(re.search(r"(?im)^x-request-id:", sect)),
+                "x_request_id_in_upstream_answer": bool(re.search(r"(?im)^x-request-id:", ans)),
+                "x_oai_request_id_in_upstream_answer": bool(re.search(r"(?im)^x-oai-request-id:", ans)),
+                "x_codex_turn_state_in_upstream_request": bool(re.search(r"(?im)^x-codex-turn-state:", sect)),
+                "response_id": rid.group(1) if rid else None,
+                "service_tier_requested": tier_req.group(1) if tier_req else None,
+                "service_tier_answered": tiers[-1] if tiers else None,  # the last event's (response.completed)
+                "log_time": os.path.basename(f).split("-2026-")[-1][:17] if "-2026-" in os.path.basename(f) else None})
     print(json.dumps(res))
+    if a.rows:
+        with open(a.rows, "w") as f:
+            for r in per_request:
+                f.write(json.dumps(r) + "\n")
 
 
 # --- publishing -----------------------------------------------------------------------------------------------------
@@ -620,6 +648,10 @@ def publish(a):
                 lines = [x for x in (r["stderr"] or "").splitlines() if x.strip() and not x.startswith("Warning:")]
                 r["error_text"] = lines[-1][:200] if lines and not re.search(r"/|@|<redacted>", lines[-1]) else None
                 r["stderr"] = "<kept private>"
+            if isinstance(r.get("usage_raw"), dict):  # the per-message attribution is keyed by the provider's ids
+                r["usage_raw"] = {k: v for k, v in r["usage_raw"].items() if k != "attribution"}
+            if r.get("response_id"):  # an id the provider gives its answer: only a hash of it
+                r["response_id"] = "sha12:" + hashlib.sha256(r["response_id"].encode()).hexdigest()[:12]
             if "limit_headers" in r:  # the quota meters only, nothing else about the account
                 r["limit_headers"] = {k: v for k, v in r["limit_headers"].items() if k.endswith("used-percent")}
             f.write(json.dumps(r) + "\n")
@@ -644,6 +676,8 @@ def main():
     p.add_argument("--arms", default=ARMS)
     p.add_argument("--reps", type=int, default=5)
     p.add_argument("--smoke", action="store_true", help="the baselines only")
+    p.add_argument("--words-a", type=int, default=WORDS, help="block words for Codex CLI (arm a)")
+    p.add_argument("--words-pi", type=int, default=WORDS, help="block words for Pi's arms (to match a's prompt size)")
     p.add_argument("--ages", default=str(CHECK_AGE), help="check ages in seconds, comma-separated (default 600)")
     p.add_argument("--outfile", required=True)
     p.add_argument("--extension", default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))),
@@ -651,6 +685,7 @@ def main():
     p = sub.add_parser("keys")
     p.add_argument("--scratch", required=True)
     p.add_argument("--raw", required=True)
+    p.add_argument("--rows", help="write one row per upstream request here (private: response ids)")
     p = sub.add_parser("publish")
     p.add_argument("--out", required=True)
     p.add_argument("raw")
