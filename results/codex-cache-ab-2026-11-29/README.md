@@ -69,7 +69,7 @@ tokens, so its shared prefix alone (13,952 on every priming) is cold.
 | c Pi direct, WebSocket | warm (24,064) | **2 / 3** | 24,064, 0, 24,064 |
 | d Pi + scratch Provimux, SSE | warm (24,064) | **3 / 3** | 23,808, 24,064, 24,064 |
 
-All 16 controls and checks counted (37 requests). The plan's backend reports `cache_write_tokens` 0 on every answer,
+All 16 controls and checks counted (36 requests). The plan's backend reports `cache_write_tokens` 0 on every answer,
 primings included (with `ttl_30m_tokens` and `ttl_12h_tokens` both 0): it does not report cache writes.
 
 **Session ids, per request (AB2).** What Pi sends (b, c): a dry run (no backend) showed `session-id` and
@@ -92,7 +92,7 @@ every arm, 5 samples per arm at 10 minutes, interleaved as in AB2. Pi's whole pr
 | b Pi direct, SSE | ~2,910 | warm (2,560 of 2,912) | **2 / 5** | 0, 0, 2,816, 0, 2,816 |
 | d Pi + scratch Provimux, SSE | ~2,820 | warm (2,560 of 2,799) | **2 / 5** | 2,560, 0, 0, 0, 2,560 |
 
-All 18 controls and checks counted (36 requests). A cold Pi check read nothing at all (0), not even Pi's own
+All 18 controls and checks counted (39 requests). A cold Pi check read nothing at all (0), not even Pi's own
 1,234-token prompt. Arm d's upstream rows (`AB3-gateway-requests.jsonl`, 13 requests, all of this run): `Session-Id`
 and `prompt_cache_key` equal to Pi's session id 13 of 13; no `x-request-id`; `X-Oai-Request-Id` in every answer; no
 `x-codex-turn-state`; 13 distinct response ids; `service_tier` answered `default`.
