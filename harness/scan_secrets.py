@@ -19,7 +19,9 @@ A value known only to a child process (META_API_KEY, the campaign's OpenRouter k
 into the one process that needs it) cannot be read back at commit time. harness/probe.py and harness/night.py leave
 its fingerprint instead (SHA-256, length and first six characters) in SCAN_FINGERPRINTS (default
 ~/.groundtruth/fingerprints.json, never in the repository), and the scan looks for it. The state folder's path
-(GROUNDTRUTH_CLIENT_HOME, and any path ending in a state folder's name) is searched for as a home path is.
+(GROUNDTRUTH_CLIENT_HOME, and any path ending in a state folder's name) is searched for as a home path is. With
+GROUNDTRUTH_CLIENT_HOME set, the owner's Claude Code token (<client-home>/claude-code/oauth-token) is searched for too,
+in both modes; any `sk-...` shape is found whatever its source.
 
     python3 harness/scan_secrets.py --git <repository>    # every file a commit could take: staged, changed, untracked
 
@@ -66,6 +68,7 @@ SESSION_DB = re.compile(r"\.(?:db|sqlite|sqlite3|db-wal|db-shm|sqlite-wal|sqlite
 # working tree alike.
 CLIENT_FILES = {".claude.json": "Claude Code's settings file",
                 ".credentials.json": "a client's login file (Claude Code)",
+                "oauth-token": "Claude Code's token file (claude setup-token)",
                 "auth.json": "a client's login file (Codex CLI, Muse Code)",
                 "credentials.toml": "a client's login file (Devin CLI)",
                 "history.jsonl": "a client's history", "session_index.jsonl": "a client's session index (Codex CLI)",
@@ -152,7 +155,21 @@ def collect():
             walk(json.load(open(path)))
         except (ValueError, OSError):
             pass
+    client_home_tokens(secrets)
     return secrets
+
+
+def client_home_tokens(secrets):
+    """The owner's Claude Code token (`claude setup-token`) in <client-home>/claude-code/oauth-token, when
+    GROUNDTRUTH_CLIENT_HOME is set and the file is there: searched for, never printed."""
+    home = os.environ.get("GROUNDTRUTH_CLIENT_HOME")
+    try:
+        with open(os.path.join(home, "claude-code", "oauth-token")) if home else open(os.devnull) as f:
+            value = f.read().strip()
+    except OSError:
+        return
+    if len(value) >= 16 and " " not in value:
+        secrets.setdefault(value, "Claude Code's token file (<client-home>/claude-code/oauth-token)")
 
 
 def fingerprint(value):
@@ -274,6 +291,7 @@ def collect_own():
                     secrets.setdefault(value, f"the night's keys file, {name}")
     except OSError:
         pass
+    client_home_tokens(secrets)
     return secrets
 
 

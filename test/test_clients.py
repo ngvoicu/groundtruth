@@ -18,6 +18,8 @@ import clients as C  # noqa: E402
 FIXTURES = os.path.join(HERE, "fixtures", "clients")
 OWN = ("claude", "codex", "devin", "muse")
 CASES = ("prime", "warm", "cold", "two-requests", "quota", "input")
+# Claude Code's login: a made-up setup-token token (split so that no secret scan takes it for one)
+TOKEN = "sk-" + "ant-oat01-" + "FIXTURE-TOKEN-0123456789abcdefghij"
 
 
 def load(path):
@@ -191,14 +193,16 @@ class StateFolder(unittest.TestCase):
         self.base = os.path.join(t, "client-home")
         for d in (self.user, self.repo, self.base, os.path.join(self.base, "claude-code"), os.path.join(self.base, "muse-code")):
             os.makedirs(d)
-        with open(os.path.join(self.base, "claude-code", ".credentials.json"), "w") as f:
-            f.write("{}")  # Claude's login file (finding 1 of the third review: checked before every run)
+        # Claude's login file (finding 1 of the third review: checked before every run): the setup-token token
+        fd = os.open(os.path.join(self.base, "claude-code", "oauth-token"), os.O_WRONLY | os.O_CREAT, 0o600)
+        os.write(fd, TOKEN.encode())
+        os.close(fd)
         self.calls = []
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    STATUS = {"claude": '{"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "max"}',
+    STATUS = {"claude": '{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}',
               "codex": "Logged in using ChatGPT", "devin": "Logged in", "muse": ""}
 
     def run_ok(self, code, out=None):
@@ -216,6 +220,7 @@ class StateFolder(unittest.TestCase):
         argv, env = self.calls[0]
         self.assertEqual(argv, ["claude", "auth", "status", "--json"])
         self.assertEqual(env["CLAUDE_CONFIG_DIR"], home)
+        self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], TOKEN)
         self.assertEqual(env["HOME"], os.path.join(os.path.realpath(self.base), "home", "claude-code"))
         self.assertTrue(os.path.isdir(env["HOME"]), "the throwaway HOME is made with the checks")
 
@@ -299,12 +304,15 @@ class StateFolderReview(StateFolder):
         os.makedirs(os.path.join(self.base, "codex-cli"))
         with self.assertRaisesRegex(SystemExit, "API key"):
             self.folder(C.Codex("m"), self.base, out="Logged in using an API key")
-        with self.assertRaisesRegex(SystemExit, "not a Claude subscription"):
-            self.folder(C.Claude("m"), self.base, out='{"loggedIn":true,"authMethod":"api_key"}')
-        with self.assertRaisesRegex(SystemExit, "not a Claude subscription"):
-            self.folder(C.Claude("m"), self.base, out='{"loggedIn":true,"authMethod":"console"}')
+        for out in ('{"loggedIn":true,"authMethod":"api_key"}', '{"loggedIn":true,"authMethod":"console"}',
+                    '{"loggedIn":true,"authMethod":"claude.ai"}'):  # a stored login is not the token either
+            with self.assertRaisesRegex(SystemExit, "not the subscription token"):
+                self.folder(C.Claude("m"), self.base, out=out)
+        with self.assertRaisesRegex(SystemExit, "API key is in use"):
+            self.folder(C.Claude("m"), self.base,
+                        out='{"loggedIn":true,"authMethod":"oauth_token","apiKeySource":"ANTHROPIC_API_KEY"}')
         with self.assertRaisesRegex(SystemExit, "not Anthropic"):
-            self.folder(C.Claude("m"), self.base, out='{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"bedrock"}')
+            self.folder(C.Claude("m"), self.base, out='{"loggedIn":true,"authMethod":"oauth_token","apiProvider":"bedrock"}')
         with self.assertRaisesRegex(SystemExit, "Logged in using ChatGPT"):
             self.folder(C.Codex("m"), self.base, out="")
         self.assertTrue(self.folder(C.Codex("m"), self.base))
@@ -335,14 +343,14 @@ print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "session
             for d in (user, repo, os.path.join(base, "claude-code"), bin_):
                 os.makedirs(d, mode=0o700)
             os.chmod(base, 0o700)
-            fd = os.open(os.path.join(base, "claude-code", ".credentials.json"), os.O_WRONLY | os.O_CREAT, 0o600)
-            os.write(fd, b"{}")
+            fd = os.open(os.path.join(base, "claude-code", "oauth-token"), os.O_WRONLY | os.O_CREAT, 0o600)
+            os.write(fd, TOKEN.encode())
             os.close(fd)
             with open(os.path.join(bin_, "claude"), "w") as f:
                 f.write(self.FAKE.format(python=sys.executable))
             os.chmod(os.path.join(bin_, "claude"), 0o755)
             client = C.Claude("claude-haiku-5-5")
-            status = '{"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty"}'
+            status = '{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}'
             state = C.state_folder(client, base, repo, user_home=user, run=lambda *a, **k: (0, status, ""))
             env = client.environment(state, base={"PATH": bin_ + os.pathsep + "/usr/bin:/bin", "HOME": user,
                                                   "USER": "someone", "TMPDIR": t})
@@ -356,7 +364,7 @@ print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "session
                              for d, dirs, files in os.walk(throwaway) for n in dirs + files)
             self.assertEqual(written, [".claude", ".claude.json", ".claude/projects", ".claude/projects/session.jsonl"])
             self.assertEqual(os.listdir(user), [], "nothing under the caller's home folder")
-            self.assertEqual(os.listdir(state), [".credentials.json"], "the state folder is what the client ignored")
+            self.assertEqual(os.listdir(state), ["oauth-token"], "the state folder is what the client ignored")
 
 
 class SessionRuns(unittest.TestCase):

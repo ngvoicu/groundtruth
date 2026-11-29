@@ -117,7 +117,8 @@ It supersedes what the list below says of Pi, Provimux, OpenRouter and the super
   this changes where a client looks by default, it is not a boundary around the owner's Keychain. A client that
   stores into the default keychain from there makes macOS show "Keychain Not Found" with "Reset To Defaults" (which
   would replace the owner's login keychain): Claude Code does (2026-11-29), so on macOS it runs only under the
-  Keychain barrier and its login is not run (section 2.1, *A write boundary*). The everyday folders (to their depth: path, size and modification time) and the Keychain's
+  Keychain barrier, on the owner's setup-token token, and its own login is never run (section 2.1, *A write
+  boundary*). The everyday folders (to their depth: path, size and modification time) and the Keychain's
   item names are snapshot before the logins and reported in the morning, for a person to judge (section 2.1).
 - **The TypeScript probe** (0.3.5) sends a check and the control's re-send once.
 
@@ -434,15 +435,17 @@ is not logged in, or is the client's default folder.
 
 | Client | Pointed at the folder by | Login in that folder | Never |
 |---|---|---|---|
-| Claude Code | `CLAUDE_CONFIG_DIR`: settings, session history and plugins live under it *(doc, env-vars, authentication)* | Not on macOS (2026-11-29). Its credential store there is "keychain with plaintext fallback", fixed in the build (2.1.330 to 2.1.332; no variable or setting selects the file alone; `CLAUDE_CONFIG_DIR` changes only the folder and the item's name, `Claude Code-credentials-<8 hex>`): a login or a token refresh is written with `security -i` / `add-generic-password` to the default keychain first, and to `<state folder>/.credentials.json` only when that fails at once. Under the throwaway home there is no default keychain: macOS shows "Keychain Not Found" ("Reset To Defaults"), the 2-second timeout counts as transient, and nothing is written. `night.py login claude` is refused on macOS; how Claude is logged in for cache parity is the owner's decision (docs/cache-parity.md, 5.4). Elsewhere (Linux) the store is the file | `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` in the environment: with `-p` a key is always used when present, and the run would be on the API, not the login *(doc)* |
+| Claude Code | `CLAUDE_CONFIG_DIR`: settings, session history and plugins live under it *(doc, env-vars, authentication)* | None of its own (the owner's decision of 2026-11-29): the owner's `claude setup-token` token, saved by him alone in `<state folder>/oauth-token` (mode 600), reaches every process as `CLAUDE_CODE_OAUTH_TOKEN` (read, never stored, by Claude Code), and its status must say `authMethod: oauth_token`; `night.py login claude` checks the file and that status (docs/cache-parity.md, 5.4). Why not `claude auth login`: its credential store on macOS is "keychain with plaintext fallback", fixed in the build (2.1.330 to 2.1.332; no variable or setting selects the file alone; `CLAUDE_CONFIG_DIR` changes only the folder and the item's name, `Claude Code-credentials-<8 hex>`): a login or a token refresh is written with `security -i` / `add-generic-password` to the default keychain first, and to `<state folder>/.credentials.json` only when that fails at once. Under the throwaway home there is no default keychain: macOS shows "Keychain Not Found" ("Reset To Defaults"), the 2-second timeout counts as transient, and nothing is written | `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` in the environment: with `-p` a key is always used when present, and the run would be on the API, not the login *(doc)* |
 | Codex CLI | `CODEX_HOME`: `config.toml`, `auth.json`, `sessions/`, `history.jsonl`, logs *(doc)* | `codex login -c cli_auth_credentials_store="file"` with the variable set, once, so the login is a file in that folder | Copying the everyday `auth.json`: both copies would refresh one token, and the copy that loses is logged out ("refresh token was already used") *(doc, auth; src)* |
 | Devin CLI | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `DEVIN_SESSIONS_DIR` *(doc)*; `--process-model in-process` | `devin auth login` with them set and the throwaway home, once. The token is a file, `credentials.toml` *(binary)*; wherever the build resolves it, it is under `<client-home>` | `devin auth logout` in any environment, until it is known that the two logins are apart |
 | Muse Code | `XDG_CONFIG_HOME` (the credential file is `$XDG_CONFIG_HOME/muse/auth.json`, *launcher script*); `XDG_DATA_HOME` for the sessions *(open)*; `MUSE_NO_AUTO_UPDATE=1` | None: the subscription key in `META_API_KEY`, read from a Keychain item of groundtruth's into the client's environment, as `key.py` does for OpenRouter | The key on a command line or in a file |
 | Antigravity CLI | Not established (1.5, point 2) | The everyday login: there is one keyring entry | — |
 
-The alternative for Claude Code is a token from `claude setup-token` in `CLAUDE_CODE_OAUTH_TOKEN`. It works with
-any folder, but it is a secret that lives for a year and has to be stored and passed by groundtruth. A login in
-the state folder needs neither.
+For Claude Code the token from `claude setup-token` in `CLAUDE_CODE_OAUTH_TOKEN` is the way (2026-11-29): a login
+in the state folder would be written to the Keychain first. The token is a secret that lives for a year, so it is
+kept in one file, `<client-home>/claude-code/oauth-token` (mode 600, checked before every use, never printed), and the
+secret scan looks for it in every file a commit could take (`harness/scan_secrets.py`, with
+`GROUNDTRUTH_CLIENT_HOME` set; any `sk-` shape is refused anyway). The owner revokes it in claude.ai's settings.
 
 **A working folder with nothing in it.** A new folder under the system's temporary folder per run, outside every
 repository, kept until the last check (a session is resumed from the folder it was started in). Not under
@@ -456,7 +459,7 @@ Pi 1.6.0; binary strings and `--version`/`--help` under a throwaway home with wr
 
 | Client | Through `HOME` | Needs the real `HOME` |
 |---|---|---|
-| Claude Code (Bun) | its default folder `~/.claude` when `CLAUDE_CONFIG_DIR` is unset; the Keychain (through `security`, which finds the default keychain from `HOME`: none under the throwaway one, and a store then makes macOS offer to reset the login keychain) | No, but on macOS it runs only under the Keychain barrier, and its login is not run |
+| Claude Code (Bun) | its default folder `~/.claude` when `CLAUDE_CONFIG_DIR` is unset; the Keychain (through `security`, which finds the default keychain from `HOME`: none under the throwaway one, and a store then makes macOS offer to reset the login keychain) | No, but on macOS it runs only under the Keychain barrier, on the owner's setup-token token |
 | Codex CLI (Rust) | `~/.codex` when `CODEX_HOME` is unset (shown: `codex --help` without it writes `~/.codex/tmp/` under the throwaway home); the keyring only with another credential store than `file` | No |
 | Devin CLI (Rust) | `~/.devin` (plans, hooks, worker cache, cloud setup: named so in its strings) whatever the XDG variables say; the other agents' folders (`.claude`, `.codex`, `.agents`) it reads rules and skills from | No |
 | Muse Code (launcher + binary) | `~/.config/muse/auth.json` only without `XDG_CONFIG_HOME` (launcher); `.muse` folders (strings, not traced to `HOME`); the other agents' personal rules and skills; the Keychain for a stored login (the run's key comes in `META_API_KEY`, the lane that wins) | No |
@@ -492,8 +495,8 @@ runs under a profile that also forbids executing any program named `security`, b
 shell (`clients.KEYCHAIN_BARRIER`), so it can neither read nor write a keychain nor make macOS show a keychain
 dialog. Before the first start with a profile, a probe shows that the barrier holds: a stand-in script named
 `security` in a temporary folder must be refused while `/usr/bin/true` runs (the real tool is never run); otherwise
-Claude Code is not started. No Claude Code process is started unconfined on macOS, and `night.py login claude` is
-refused there before anything is made or run. Codex is told to keep its login in a file
+Claude Code is not started. No Claude Code process is started unconfined on macOS, and none runs Claude Code's own
+login: `night.py login claude` checks the owner's setup-token token file and Claude Code's status with it. Codex is told to keep its login in a file
 (`cli_auth_credentials_store="file"`); Devin and Muse Code are not under the barrier.
 
 **What cannot be kept apart.** The quota is the account's: a run and the owner's own work draw on the same

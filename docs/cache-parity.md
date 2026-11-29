@@ -198,7 +198,9 @@ Every arm of a pair uses the same account, through the same login or key.
 - **A login**: the own client's login in its state folder (`$G/codex-cli`, `$G/claude-code`, `$G/devin-cli`). Just
   before a window the client's own status command runs there (it refreshes the token), then the **access token only**
   is handed to Pi (`pi`: as the provider's key, in the child's environment) and to the scratch gateway (a credential
-  file with an empty refresh token, mode 600). Only the own client can ever refresh the login. The token is never
+  file with an empty refresh token, mode 600). Only the own client can ever refresh the login. Claude's is the
+  owner's `claude setup-token` token in `$G/claude-code/oauth-token` (5.4): Claude Code gets it as
+  `CLAUDE_CODE_OAUTH_TOKEN`, Pi and the gateway get the same token, and there is no refresh token anywhere. The token is never
   printed or logged, and its copies are removed when the gateway goes down. Proven for Codex (AB1 to AB3); for Claude and
   Devin it is *(open)* until the first smoke run, and the fallback is a one-time login of the scratch gateway by the
   owner (section 5.4).
@@ -497,13 +499,33 @@ its lifetime) drops them for its other pairs; the table is the most it can be.
 
 ### 5.4 What the owner does, once
 
-1. **The Claude Code login: waits for the owner's decision** (2026-11-29). On macOS Claude Code writes a login to the
-   Keychain first, whatever its folder (docs/own-clients.md, section 1), and under the harness's throwaway home macOS
-   then offers to reset the login keychain. `night.py login claude` is refused on macOS, and every Claude Code
-   process runs under the Keychain barrier (docs/own-clients.md, 2.1). Claude Code's own advice for a sandbox is
-   `claude setup-token`, a token that lives a year, which the owner has not allowed. The other ways: the fallback of
-   item 3 (Provimux's own Claude login, a file in its folder), or Claude Code's login made on Linux (a container),
-   where its store is the file.
+1. **The Claude token, made by the owner with `claude setup-token`** (about 2 minutes, a browser window; the owner's
+   decision of 2026-11-29). Claude Code's own login cannot be used: on macOS it writes a login to the Keychain first,
+   whatever its folder (docs/own-clients.md, section 1), and under the harness's throwaway home macOS then offers to
+   reset the login keychain. The token lives a year and is kept in one file of groundtruth's, mode 600:
+
+   ```bash
+   export G="$HOME/groundtruth-clients"        # your GROUNDTRUTH_CLIENT_HOME
+   mkdir -m 700 -p "$G/claude-code"
+   claude setup-token                          # your everyday Claude Code, in your own terminal; a browser opens
+   ```
+
+   It prints a token starting `sk-ant-oat01-`. Save it alone in the file, without echoing it into your history:
+
+   ```bash
+   (umask 077; pbpaste > "$G/claude-code/oauth-token")   # after copying the token it printed
+   chmod 600 "$G/claude-code/oauth-token"
+   python3 harness/night.py --date <today> login claude
+   ```
+
+   `login claude` runs no login: it takes the date's snapshot when there is none, then checks the file (a regular
+   file, mode 600, one `sk-ant-oat` token, nothing else) and runs Claude Code's status with the token as
+   `CLAUDE_CODE_OAUTH_TOKEN`, in the harness's folders, sandbox and Keychain barrier. It worked when it says
+   `login claude: done; the token file <client-home>/claude-code/oauth-token is there, mode 600, and Claude Code's
+   status shows it as the subscription login (oauth_token)`. It never prints the token. Anything else names what is
+   wrong (no file, mode, not one token, or the status: another login or an API key) and nothing is done. No
+   Keychain dialog appears at any step; if one ever does, press **Cancel**, never "Reset To Defaults". To end it,
+   revoke the token in claude.ai's settings and delete the file.
 2. **Nothing for Codex**: the login is in `$G/codex-cli`. **Nothing for the keys**: `$G/keys.env` holds the three.
 3. **Devin, only if the token hand-off fails** in its smoke run: one login of the scratch gateway's own, kept in
    `$G/parity-gateway/` (mode 700) between windows. The same fallback exists for Claude.

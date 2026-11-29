@@ -2,9 +2,12 @@
 """The credential hand-off of a cache-parity window (docs/cache-parity.md, 3.1): one login for every arm.
 
 The own client's login stays where its login put it, in the client's state folder under <client-home> (Codex CLI:
-codex-cli/auth.json; Claude Code: claude-code/.credentials.json; the Devin CLI: devin-cli/data/devin/credentials.toml).
-Just before a window the client's own status command runs there (`refresh`), then the **access token only** goes to
-the arms that are not the own client:
+codex-cli/auth.json; the Devin CLI: devin-cli/data/devin/credentials.toml). Claude Code's is the owner's
+`claude setup-token` token, saved by him alone in claude-code/oauth-token (mode 600; the owner's decision of
+2026-11-29: Claude Code's own login would be written to the Keychain first): the own client gets it as
+CLAUDE_CODE_OAUTH_TOKEN (harness/clients.py), the other arms as their Claude subscription credential, with no refresh
+token. Just before a window the client's own status command runs there (`refresh`), then the **access token only**
+goes to the arms that are not the own client:
 
 - Pi straight to the provider (`pi_env`): the token as the provider's key, in the child's environment only
   (models.json names the variable, never the value). Codex: Pi's openai-codex provider; Claude: Pi's anthropic
@@ -31,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Where each own client keeps its login, under <client-home> (harness/clients.py's state folders).
 LOGIN_FILES = {
     "codex-subscription": ("codex", os.path.join("codex-cli", "auth.json")),
-    "claude-subscription": ("claude", os.path.join("claude-code", ".credentials.json")),
+    "claude-subscription": ("claude", os.path.join("claude-code", "oauth-token")),
     "devin": ("devin", os.path.join("devin-cli", "data", "devin", "credentials.toml")),
 }
 MARGIN_S = 900          # a token must outlive the window's planned end by this much
@@ -96,7 +99,9 @@ def read_login(route, g):
     client, rel = LOGIN_FILES[route]
     path = os.path.join(g, rel)
     if not os.path.isfile(path):
-        raise SystemExit(f"hand-off: no login file <client-home>/{rel}: log the own client in first "
+        first = ("save your `claude setup-token` token there (mode 600), then check it with "
+                 if client == "claude" else "log the own client in first ")
+        raise SystemExit(f"hand-off: no login file <client-home>/{rel}: {first}"
                          f"(python3 harness/night.py --date <today> login {client})")
     _private(path, f"<client-home>/{rel}")
     with open(path) as f:
@@ -109,13 +114,13 @@ def read_login(route, g):
         return Login(route, client, tok, expires=claims.get("exp"),
                      account=t.get("account_id") or auth.get("chatgpt_account_id"), plan=auth.get("chatgpt_plan_type"))
     if client == "claude":
-        o = json.loads(text).get("claudeAiOauth") or {}
-        tok = o.get("accessToken")
+        # the setup-token token, alone (clients.read_token checks the file and the token's shape; its expiry is not
+        # in it: Anthropic gives a year). The hand-off has no refresh token to give: there is none.
+        import clients as C
+        tok = C.read_token(os.path.dirname(path))
         if not tok:
-            raise SystemExit("hand-off: Claude Code's login file holds no access token")
-        exp = o.get("expiresAt")
-        return Login(route, client, tok, expires=(exp / 1000.0 if isinstance(exp, (int, float)) and exp > 1e11 else exp),
-                     account=None, plan=o.get("subscriptionType"))
+            raise SystemExit("hand-off: Claude Code's token file holds no token")
+        return Login(route, client, tok, expires=None, account=None, plan=None)
     v = _toml_values(text)
     tok = v.get("windsurf_api_key") or v.get("api_key") or v.get("session_token")
     if not tok:

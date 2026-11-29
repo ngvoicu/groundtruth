@@ -69,9 +69,8 @@ def make_client_home(tmp, exp=None):
         "codex-cli/auth.json": json.dumps({"OPENAI_API_KEY": None, "tokens": {
             "access_token": access, "refresh_token": PLANTED["codex_refresh"], "id_token": PLANTED["codex_id"],
             "account_id": "acct-planted-0123456789abcdef"}, "last_refresh": "2026-11-29T00:00:00Z"}),
-        "claude-code/.credentials.json": json.dumps({"claudeAiOauth": {
-            "accessToken": PLANTED["claude_access"], "refreshToken": PLANTED["claude_refresh"],
-            "expiresAt": int(exp * 1000), "scopes": ["user:inference"], "subscriptionType": "max"}}),
+        # the owner's `claude setup-token` token, alone (the owner's decision of 2026-11-29)
+        "claude-code/oauth-token": PLANTED["claude_access"],
         "devin-cli/data/devin/credentials.toml": f'windsurf_api_key = "{PLANTED["devin_token"]}"\n'
                                                   'api_server_url = "https://server.example.invalid"\n',
     }
@@ -125,7 +124,8 @@ class TestNoRefreshToken(Base):
                 self.assertIn(access, text)                         # the access token only
                 if kind != "devin":
                     self.assertEqual(H.pi_env(login), {"GT_KEY": access})
-                    self.assertTrue(rec["expired"])
+                    # Codex's token says when it ends; the setup-token token does not (Anthropic gives a year)
+                    self.assertEqual(bool(rec["expired"]), kind == "codex")
 
     def test_through_the_gateway_s_own_start(self):
         """Gateway.up writes the hand-off's file in its auth folder; the stand-in gateway reads it and says whether a
@@ -342,46 +342,115 @@ class TestFullStandInWindow(Base):
         r = subprocess.run([sys.executable, "-B", SCAN, "--own-clients", scratch], capture_output=True, text=True,
                            env=scan_env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("against 4 credentials: CLEAN", r.stdout)
+        # the four planted values, and Claude Code's token file under <client-home> (the owner's setup-token token)
+        self.assertIn("against 5 credentials: CLEAN", r.stdout)
 
 
 class TestLoginClaude(unittest.TestCase):
-    """`night.py login claude` is back (5.4): Claude Code's login in its own folders; the date's snapshot first when
-    there is none, its state folder made when there is none."""
+    """`night.py login claude` (5.4, the owner's decision of 2026-11-29): no browser login. It checks the owner's
+    `claude setup-token` token in <client-home>/claude-code/oauth-token (mode 600) and Claude Code's status with it as
+    CLAUDE_CODE_OAUTH_TOKEN; the date's snapshot first when there is none, the state folder made when there is none."""
 
-    def test_the_owner_s_one_command(self):
-        import test_second_review as R2
+    def setUp(self):
         tmp = tempfile.mkdtemp(prefix="gt-parity-login-")
         self.addCleanup(shutil.rmtree, tmp, True)
-        user = os.path.join(tmp, "person")
-        g = os.path.join(user, "groundtruth-clients")
-        for d in (g, os.path.join(g, "codex-cli"), os.path.join(g, "devin-cli")):
+        self.user = os.path.join(tmp, "person")
+        self.g = os.path.join(self.user, "groundtruth-clients")
+        for d in (self.g, os.path.join(self.g, "codex-cli"), os.path.join(self.g, "devin-cli")):
             os.makedirs(d, mode=0o700)
             os.chmod(d, 0o700)
-        argvs = []
+        self.token = os.path.join(self.g, "claude-code", "oauth-token")
+        for p in (mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": self.g, "HOME": self.user}),
+                  mock.patch.object(night, "hook_problem", return_value=None),
+                  mock.patch.object(night.C, "CONFINED", False)):
+            p.start()
+            self.addCleanup(p.stop)
 
-        def run(argv, env, cwd):
-            argvs.append(argv)
-            with open(os.path.join(cwd, ".credentials.json"), "w") as f:
-                f.write("{}")
-            return mock.Mock(returncode=0)
-        lines = []
-        with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g, "HOME": user}), \
-                mock.patch.object(night, "hook_problem", return_value=None), \
-                mock.patch.object(night.C, "CONFINED", False):
-            night.login("claude", "2099-02-01", run=run, out=lines.append, user_home=user,
-                        status_run=R2.status_run, lister=lambda: "")
-        self.assertIn("everyday snapshot of 2099-02-01 first", lines[0])
-        self.assertTrue(os.path.exists(night.everyday_path("2099-02-01").replace("<client-home>", g))
-                        or os.path.exists(os.path.join(g, "night-2099-02-01", "everyday-before.json")))
-        self.assertEqual(os.stat(os.path.join(g, "claude-code")).st_mode & 0o777, 0o700)
-        self.assertEqual(argvs[0][-4:], ["claude", "auth", "login", "--claudeai"])
+    def login(self, status=None):
+        lines, envs = [], []
+
+        def status_run(argv, env, cwd, stdin, timeout):
+            envs.append(env)
+            self.assertEqual(argv[-4:], ["claude", "auth", "status", "--json"])
+            return 0, status or '{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}', ""
+        night.login("claude", "2099-02-01", run=lambda *a, **k: self.fail("a login was run"), out=lines.append,
+                    user_home=self.user, status_run=status_run, lister=lambda: "")
+        return lines, envs
+
+    def save(self, text, mode=0o600):
+        fd = os.open(self.token, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+        os.write(fd, text.encode())
+        os.close(fd)
+        os.chmod(self.token, mode)
+
+    def test_the_owner_s_one_command(self):
+        # before the owner saved his token: the snapshot is taken, the folder made, and the step named
+        with self.assertRaisesRegex(SystemExit, "no token file <client-home>/claude-code/oauth-token: .*setup-token"):
+            self.login()
+        self.assertTrue(os.path.exists(os.path.join(self.g, "night-2099-02-01", "everyday-before.json")))
+        self.assertEqual(os.stat(os.path.join(self.g, "claude-code")).st_mode & 0o777, 0o700)
+        self.save(PLANTED["claude_access"])  # no newline needed
+        lines, envs = self.login()
         self.assertIn("done", lines[-1])
-        self.assertEqual(os.stat(os.path.join(g, "claude-code", ".credentials.json")).st_mode & 0o777, 0o600)
+        self.assertEqual(envs[0]["CLAUDE_CODE_OAUTH_TOKEN"], PLANTED["claude_access"])
+        self.assertEqual(envs[0]["CLAUDE_CONFIG_DIR"], os.path.join(self.g, "claude-code"))
+        self.assertTrue(envs[0]["HOME"].startswith(self.g))
+        self.assertNotIn(PLANTED["claude_access"], "".join(lines))
+        self.save(PLANTED["claude_access"] + "\n")  # a newline is fine too
+        self.assertIn("done", self.login()[0][-1])
         # every other night command still refuses Claude Code
         for argv in (["--go", "claude"], ["stop", "claude"], ["--dry-run", "claude"]):
             with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()):
                 night.main(["--date", "2099-02-01", *argv])
+
+    def test_what_is_refused(self):
+        os.makedirs(os.path.dirname(self.token), mode=0o700)
+        cases = [(PLANTED["claude_access"], 0o644, "mode 644, not 600"),
+                 ("", 0o600, "is empty"),
+                 ("sk-" + "ant-api03-PLANTED-API-KEY-0123456789abcdef", 0o600, "does not hold one Claude subscription"),
+                 (PLANTED["claude_access"] + " " + PLANTED["claude_access"], 0o600, "does not hold one")]
+        for text, mode, why in cases:
+            with self.subTest(why=why):
+                self.save(text, mode)
+                with self.assertRaisesRegex(SystemExit, why) as e:
+                    self.login()
+                self.assertNotIn(PLANTED["claude_access"], str(e.exception))
+        self.assertEqual(os.stat(self.token).st_mode & 0o777, 0o600)  # never chmod-ed by the check
+        self.save(PLANTED["claude_access"])
+        for status, why in (('{"loggedIn": true, "authMethod": "claude.ai"}', "not the subscription token"),
+                            ('{"loggedIn": false}', "not logged in"),
+                            ('{"loggedIn": true, "authMethod": "oauth_token", "apiKeySource": "ANTHROPIC_API_KEY"}',
+                             "API key")):
+            with self.subTest(status=status), self.assertRaisesRegex(SystemExit, "status refuses: .*" + why):
+                self.login(status)
+        os.remove(self.token)
+        os.symlink(os.path.join(self.user, "elsewhere"), self.token)
+        with self.assertRaisesRegex(SystemExit, "a link"):
+            self.login()
+
+    def test_the_secret_scan_knows_the_token_file(self):
+        os.makedirs(os.path.dirname(self.token), mode=0o700)
+        self.save(PLANTED["claude_access"])
+        out = os.path.join(self.user, "results")
+        os.makedirs(out)
+        with open(os.path.join(out, "console.log"), "w") as f:
+            f.write("a line that leaked " + PLANTED["claude_access"] + "\n")
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CONSENSFLOW_", "CF_", "SCAN_"))}
+        gone = os.path.join(self.user, "absent")
+        env.update(SCAN_CLIENT_KEYS=gone, SCAN_KEYS_FILE=gone, SCAN_CONFIG=gone, SCAN_LOGINS=gone + "/*.json",
+                   SCAN_FINGERPRINTS=gone + "/f.json", GROUNDTRUTH_CLIENT_HOME=self.g)
+        for mode in (["--own-clients"], []):
+            with self.subTest(mode=mode):
+                r = subprocess.run([sys.executable, "-B", SCAN, *mode, out], capture_output=True, text=True, env=env)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("Claude Code's token file", r.stdout)
+                self.assertNotIn(PLANTED["claude_access"], r.stdout + r.stderr)
+
+    def test_the_dry_run_runs_nothing(self):
+        lines = []
+        night.login("claude", "2099-02-01", dry=True, out=lines.append, run=lambda *a, **k: self.fail("ran"))
+        self.assertIn("no login command", lines[0])
+        self.assertFalse(os.path.exists(os.path.join(self.g, "claude-code")))
 
 
 if __name__ == "__main__":

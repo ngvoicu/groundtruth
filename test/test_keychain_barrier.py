@@ -1,7 +1,8 @@
 """The Keychain barrier (T-919, 2026-11-29): Claude Code on macOS stores a login into the Keychain first, and under the
 harness's throwaway HOME macOS then shows "Keychain Not Found" with "Reset To Defaults". So on macOS no Claude Code
-process starts unless its sandbox profile forbids executing `security` and a probe has shown that it does, none
-starts unconfined, and `night.py login claude` is refused before anything is made or run.
+process starts unless its sandbox profile forbids executing `security` and a probe has shown that it does, and none
+starts unconfined. Its login is the owner's setup-token token (test_parity_handoff.TestLoginClaude): `night.py login
+claude` runs no login, only Claude Code's status, under the barrier.
 
 No network, no client, no login, and the real `security` is never run: the probe executes a stand-in script named
 `security` in a temporary folder.
@@ -30,10 +31,9 @@ class Done:
 
 class Profile(unittest.TestCase):
     def test_only_a_client_that_needs_it_gets_the_barrier(self):
-        self.assertTrue(C.Claude("m").no_keychain and C.Claude("m").keychain_login)
+        self.assertTrue(C.Claude("m").no_keychain)
         for name in ("codex", "devin", "muse"):
-            c = C.CLIENTS[name]("m")
-            self.assertFalse(c.no_keychain or c.keychain_login, name)
+            self.assertFalse(C.CLIENTS[name]("m").no_keychain, name)
         with tempfile.TemporaryDirectory() as t:
             home = os.path.join(t, "person")
             state = os.path.join(home, "g", "claude-code")
@@ -119,7 +119,7 @@ class Refusals(unittest.TestCase):
 
         def run(argv, env, cwd, stdin, timeout):
             seen.append(argv)
-            return 0, '{"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty"}', ""
+            return 0, '{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}', ""
         with self.sandbox_exec_present(), mock.patch.object(C, "keychain_barrier_holds", return_value=None) as probe:
             C.login_status(C.Claude("m"), self.state, env={"HOME": self.t, "TMPDIR": self.t}, run=run)
         self.assertEqual(seen[0][0], C.SANDBOX_EXEC)
@@ -151,16 +151,32 @@ class Refusals(unittest.TestCase):
                 s.start("hello")
         self.assertEqual(os.listdir(io_dir), [])
 
-    def test_login_claude_is_refused_before_anything_is_made_or_run(self):
+    def test_login_claude_runs_no_login_and_its_status_under_the_barrier(self):
+        self.assertIsNone(night.LOGINS["claude"])
         g = os.path.join(self.t, "client-home")
-        for dry in (False, True):
-            with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
-                    self.assertRaisesRegex(SystemExit, "login claude: refused on macOS: .*Reset To Defaults"):
-                night.login("claude", "2099-03-03", run=lambda *a, **k: self.fail("ran"), dry=dry,
-                            out=lambda line: self.fail("said " + line), lister=lambda: self.fail("listed"))
-        self.assertFalse(os.path.exists(g))
-        with self.assertRaisesRegex(SystemExit, "refused on macOS"):
-            night.main(["--date", "2099-03-03", "login", "claude"])
+        for d in ("claude-code", "codex-cli", "devin-cli"):
+            os.makedirs(os.path.join(g, d), mode=0o700)
+        os.chmod(g, 0o700)
+        fd = os.open(os.path.join(g, "claude-code", "oauth-token"), os.O_WRONLY | os.O_CREAT, 0o600)
+        os.write(fd, ("sk-" + "ant-oat01-" + "FIXTURE-TOKEN-0123456789abcdefghij").encode())
+        os.close(fd)
+        seen, lines = [], []
+
+        def status(argv, env, cwd, stdin, timeout):
+            seen.append(argv)
+            return 0, '{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}', ""
+        user = os.path.join(self.t, "person")
+        os.makedirs(user)
+        with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), self.sandbox_exec_present(), \
+                mock.patch.object(night, "ROOT", os.path.join(self.t, "repo")), \
+                mock.patch.object(C, "keychain_barrier_holds", return_value=None):
+            night.login("claude", "2099-03-03", run=lambda *a, **k: self.fail("a login was run"), out=lines.append,
+                        user_home=user, status_run=status, lister=lambda: "")
+        self.assertIn("done", lines[-1])
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][0], C.SANDBOX_EXEC)
+        self.assertIn(C.KEYCHAIN_BARRIER, seen[0][2])
+        self.assertEqual(seen[0][-4:], ["claude", "auth", "status", "--json"])
 
 
 @unittest.skipUnless(ON_MACOS, "sandbox-exec is macOS's")

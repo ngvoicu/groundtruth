@@ -29,7 +29,9 @@ from test_probe import FakeClient, FakeClock, go as loop  # noqa: E402
 FIXTURES = os.path.join(HERE, "fixtures", "clients")
 SCAN = os.path.join(HERE, "..", "harness", "scan_secrets.py")
 DATE = "2099-06-19"
-STATUS = {"claude": '{"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty"}',
+# Claude Code's login: the owner's setup-token token in claude-code/oauth-token (made up; split so no scan takes it)
+TOKEN = "sk-" + "ant-oat01-" + "FIXTURE-TOKEN-0123456789abcdefghij"
+STATUS = {"claude": '{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}',
           "codex": "Logged in using ChatGPT", "devin": "Logged in", "muse": ""}
 
 
@@ -128,10 +130,10 @@ class Finding1Storage(Owner):
         with self.assertRaisesRegex(SystemExit, "mode 755"):
             self.state(C.Claude("m"), base)
         base = self.client_home()
-        logins = {"claude": "claude-code/.credentials.json", "codex": "codex-cli/auth.json",
+        logins = {"claude": "claude-code/oauth-token", "codex": "codex-cli/auth.json",
                   "devin": "devin-cli/config/devin/credentials.toml"}
         for h, rel in logins.items():
-            write(os.path.join(base, rel), "fixture only", 0o644)
+            write(os.path.join(base, rel), TOKEN if h == "claude" else "fixture only", 0o644)
             with self.subTest(client=h), self.assertRaisesRegex(SystemExit, "login file .* mode 644"):
                 self.state(C.CLIENTS[h]("m"), base)
             os.chmod(os.path.join(base, rel), 0o600)

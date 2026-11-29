@@ -6,7 +6,7 @@ are docs/own-clients-RUN.md.
 
     python3 harness/night.py --date 2026-11-23 untouched --save|--report   # the everyday state: snapshot, report
     python3 harness/night.py --date 2026-11-23 login codex|devin           # a login, in the client's own folders
-    python3 harness/night.py --date 2026-11-29 login claude                # cache parity's Claude login (refused on macOS)
+    python3 harness/night.py --date 2026-11-29 login claude                # checks cache parity's Claude token file
     python3 harness/night.py --date 2026-11-23 --dry-run all               # every command, each run's own dry run
     python3 harness/night.py --date 2026-11-23 --go smoke                  # in the foreground, about 10 minutes
     python3 harness/night.py --date 2026-11-23 smoke-reviewed              # checks the smoke results, then marks them
@@ -18,9 +18,9 @@ Parts: smoke (S2, S3, S3b), codex (CX1 - CX6), devin (DV1 - DV18, DV9d). `all`, 
 
 Not in the first night: no Claude Code or Muse Code run or key (and so no overage logic and no key read from the
 Keychain); Claude Code's login is back for cache parity only (docs/cache-parity.md, 5.4: its windows hand the login's
-access token to Pi and a scratch gateway, harness/handoff.py), but not on macOS, where Claude Code would write it
-to the Keychain first (KEYCHAIN_LOGIN; every Claude Code process there runs under the Keychain barrier,
-harness/clients.py), and no night command runs Claude Code;
+access token to Pi and a scratch gateway, harness/handoff.py) as the owner's `claude setup-token` token in a file,
+checked by `login claude` (no browser login: Claude Code would write one to the Keychain first; every Claude Code
+process runs under the Keychain barrier on macOS, harness/clients.py), and no night command runs Claude Code;
 no pi run and no Provimux (the parity pairs come in a later night), no OpenRouter run and no
 window request (and so no money stop), no supervisor, no input-limit walk, no Antigravity run.
 
@@ -123,18 +123,13 @@ LIMITS = {c: dict(v) for c, v in NP.LIMITS.items()}
 STATE_FOLDERS = tuple(C.CLIENTS[h].client_id for h in CLIENT_PARTS)
 LOGINS = {"codex": ["codex", "login", "-c", 'cli_auth_credentials_store="file"', "-c", 'model_provider="openai"'],
           "devin": ["devin", "auth", "--process-model", "in-process", "login"],
-          # cache parity's (docs/cache-parity.md, 5.4). Refused on macOS (KEYCHAIN_LOGIN): Claude Code writes a login
+          # cache parity's (docs/cache-parity.md, 5.4): no login command. The owner's `claude setup-token` token in
+          # <client-home>/claude-code/oauth-token is checked (check_token): Claude Code's own login would be written
           # to the Keychain first, and under its throwaway HOME macOS then offers to reset the login keychain
-          "claude": ["claude", "auth", "login", "--claudeai"]}
+          "claude": None}
 # Logins that exist for cache parity, not for a night: their state folder is made by the login (mode 700), and the
 # everyday snapshot of the date is taken first when there is none (the morning report compares against it).
 PARITY_LOGINS = ("claude",)
-# Why a client's own login is not run on macOS (Client.keychain_login): said before anything is made or run.
-KEYCHAIN_LOGIN = ("refused on macOS: Claude Code keeps a login in the Keychain first (its store is 'keychain with "
-                  "plaintext fallback', and no variable or setting changes that), so under the throwaway HOME macOS "
-                  "shows 'Keychain Not Found' and offers 'Reset To Defaults', which would replace your login keychain. "
-                  "How Claude is logged in for cache parity waits for the owner's decision (docs/cache-parity.md, 5.4). "
-                  "Nothing was made or run")
 
 
 def folders(date):
@@ -530,14 +525,19 @@ def login(name, date, run=None, dry=False, out=print, user_home=None, status_run
     write under the home folder but its own folders). Only after step 1's snapshot. Success is said only when the
     client's login file is in its state folder (a regular, non-empty file, then set to mode 600) and the client's own
     status command, in the same folders and sandbox, shows the subscription login. `login claude` (cache parity's,
-    PARITY_LOGINS) makes its state folder when there is none and takes the date's snapshot first when there is none."""
+    PARITY_LOGINS) makes its state folder when there is none and takes the date's snapshot first when there is none;
+    it runs no login, it checks the owner's token file (check_token)."""
     if name in NOT_THIS_NIGHT and name not in PARITY_LOGINS:
         raise SystemExit(f"login {name}: {NOT_THIS_NIGHT[name]} is not in the first night (Codex and Devin only)")
     if name not in LOGINS:
         raise SystemExit(f"login: one of {', '.join(LOGINS)}")
     client = C.CLIENTS[name]("m")
-    if C.CONFINED and client.keychain_login:
-        raise SystemExit(f"login {name}: {KEYCHAIN_LOGIN}")
+    if dry and LOGINS[name] is None:
+        out(f"login {name}: no login command; a check of <client-home>/{client.client_id}/{client.login_file} (your "
+            "`claude setup-token` token: a regular file, mode 600, the token alone) and of Claude Code's status with it "
+            "as CLAUDE_CODE_OAUTH_TOKEN" + (", under sandbox-exec with the Keychain barrier" if C.CONFINED else "")
+            + ". Dry run: nothing run.")
+        return None
     if dry:
         out(f"login {name}: {' '.join(LOGINS[name])}" + (" under sandbox-exec" if C.CONFINED else "")
             + f", in <client-home>/{client.client_id} with HOME=<client-home>/home/{client.client_id} and "
@@ -557,6 +557,8 @@ def login(name, date, run=None, dry=False, out=print, user_home=None, status_run
             os.chmod(state, 0o700)
     if not os.path.exists(everyday_path(date)):
         raise SystemExit(f"login {name}: no snapshot of {date} (`untouched --save`, step 1): it comes before the logins")
+    if LOGINS[name] is None:
+        return check_token(name, client, base, state, user_home, status_run, out)
     env = client.environment(state)
     user_home = os.path.realpath(user_home or os.path.expanduser("~"))
     C.state_folder(client, base, ROOT, user_home=user_home, env=env, check_login=False)
@@ -580,6 +582,27 @@ def login(name, date, run=None, dry=False, out=print, user_home=None, status_run
     out(f"login {name}: done; its login file <client-home>/{client.client_id}/{os.path.relpath(found, real)} is there, "
         "mode 600, and the client's status shows the subscription login")
     return code
+
+
+def check_token(name, client, base, state, user_home, status_run, out):
+    """`login claude`: no browser login. The owner's token file <client-home>/claude-code/oauth-token must be there (a
+    regular file, mode 600, one subscription token: clients.read_token, which never prints it), the state folder must
+    pass its checks, and Claude Code's status, run with the token as CLAUDE_CODE_OAUTH_TOKEN in the same folders and
+    sandbox (with the Keychain barrier on macOS), must show that token as its login. Nothing is changed but the
+    folders made; the file's mode is never set for the owner."""
+    where = f"<client-home>/{client.client_id}/{client.login_file}"
+    env = client.environment(state)  # SystemExit when the file is a link, not mode 600, empty or not a token
+    if "CLAUDE_CODE_OAUTH_TOKEN" not in env:
+        raise SystemExit(f"login {name}: no token file {where}: make one with `claude setup-token` in your everyday "
+                         "terminal and save the token alone there, mode 600 (docs/cache-parity.md, 5.4); not done")
+    user_home = os.path.realpath(user_home or os.path.expanduser("~"))
+    real = C.state_folder(client, base, ROOT, user_home=user_home, env=env, check_login=False)
+    why = C.login_status(client, real, env, status_run)
+    if why:
+        raise SystemExit(f"login {name}: the token file is there, but Claude Code's status refuses: {why}; not done")
+    out(f"login {name}: done; the token file {where} is there, mode 600, and Claude Code's status shows it as the "
+        "subscription login (oauth_token). The token was not shown")
+    return 0
 
 
 # --- the smoke runs (in the foreground) and their review ----------------------------------------------------------

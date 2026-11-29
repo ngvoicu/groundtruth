@@ -34,6 +34,33 @@ import unicodedata
 import uuid
 from dataclasses import dataclass
 
+# Claude Code's token file in its state folder: the owner's `claude setup-token` token, alone (Claude.home_vars).
+TOKEN_FILE = "oauth-token"
+TOKEN_PREFIX = "sk-ant-oat"   # a Claude subscription's OAuth token; an API key is sk-ant-api
+
+
+def read_token(state):
+    """The token of <state>/oauth-token, or None when there is no such file. SystemExit, without the token, when the
+    file is a link, not a regular file, not mode 600, empty, or not shaped like a subscription token. Never printed."""
+    path = os.path.join(state, TOKEN_FILE)
+    if not os.path.lexists(path):
+        return None
+    where = f"<client-home>/{os.path.basename(os.path.normpath(state))}/{TOKEN_FILE}"
+    if os.path.islink(path) or not os.path.isfile(path):
+        raise SystemExit(f"refused: {where} is a link or not a regular file")
+    mode = os.stat(path).st_mode & 0o777
+    if mode != 0o600:
+        raise SystemExit(f"refused: the login file {where} has mode {mode:o}, not 600 (chmod 600 it; it is a secret)")
+    with open(path) as f:
+        token = f.read().strip()
+    if not token:
+        raise SystemExit(f"refused: {where} is empty")
+    if not token.startswith(TOKEN_PREFIX) or any(c.isspace() for c in token):
+        raise SystemExit(f"refused: {where} does not hold one Claude subscription token (one `{TOKEN_PREFIX}...` "
+                         "line from `claude setup-token`, nothing else)")
+    return token
+
+
 # What a client's process gets of the caller's environment; everything else (API keys, base URLs, proxy settings,
 # cache switches) never reaches it. A client adds the variables of its state folder and what the run sets. HOME is
 # never the caller's: every client process gets a throwaway one (throwaway_home), so a client that ignores its state
@@ -266,9 +293,8 @@ class Client:
     needs_login_file = False
 
     # macOS: a client that would store into the Keychain by itself (Claude Code). no_keychain: every process of it runs
-    # under the Keychain barrier (confine), checked by a probe first, and never unconfined. keychain_login: its own
-    # login command is not run at all (night.py login), since what it writes goes to the Keychain first.
-    no_keychain = keychain_login = False
+    # under the Keychain barrier (confine), checked by a probe first, and never unconfined.
+    no_keychain = False
 
     def allowed_link(self, rel, target, env=None):
         """Whether a link the client itself makes in its state folder may leave it (none but Codex's helpers)."""
@@ -343,22 +369,27 @@ class Client:
 
 
 class Claude(Client):
-    """Claude Code, on a Claude login (claude-subscription). On macOS its credential store is "keychain with plaintext
-    fallback", fixed in the build (2.1.330 to 2.1.332: no variable or setting selects the file alone): every write of
-    a login (a login, a token refresh) runs `security -i add-generic-password` on the default keychain first, and the
-    file <config dir>/.credentials.json only when that fails at once. Under the throwaway HOME there is no default
-    keychain, macOS shows "Keychain Not Found" with "Reset To Defaults" (it would replace the owner's login keychain),
-    and the 2-second timeout counts as transient, so nothing is written at all. Hence no_keychain: on macOS every
-    process of it runs where it cannot execute `security` (confine), and keychain_login: its login is not run there."""
+    """Claude Code, on a Claude subscription (claude-subscription), through a token of `claude setup-token` (the
+    owner's decision of 2026-11-29): the owner makes it with his everyday Claude Code and saves it, the token alone, as
+    <state folder>/oauth-token (mode 600). Every process gets it as CLAUDE_CODE_OAUTH_TOKEN, which Claude Code reads
+    and never stores, with CLAUDE_CONFIG_DIR the state folder and the throwaway HOME. No `claude auth login` is run.
+
+    Why not its own login: on macOS its credential store is "keychain with plaintext fallback", fixed in the build
+    (2.1.330 to 2.1.332: no variable or setting selects the file alone). Every write of a login (a login, a token
+    refresh) runs `security -i add-generic-password` on the default keychain first; under the throwaway HOME there is
+    none, macOS shows "Keychain Not Found" with "Reset To Defaults" (it would replace the owner's login keychain), and
+    the 2-second timeout counts as transient, so nothing is written at all. Hence no_keychain too: on macOS every
+    process of it runs where it cannot execute `security` (confine)."""
     harness, client_id, binary = "claude", "claude-code", "claude"
-    login_file, needs_login_file = ".credentials.json", True
-    no_keychain = keychain_login = True
+    login_file, needs_login_file = TOKEN_FILE, True
+    no_keychain = True
     prompt_mode = "stdin"
     settable = ("CLAUDE_CODE_PROMPT_CACHE_TTL",)
     defaults = ("~/.claude", "~/.claude.json")
 
     def home_vars(self, home):
-        return {"CLAUDE_CONFIG_DIR": home}
+        token = read_token(home)
+        return {"CLAUDE_CONFIG_DIR": home, **({"CLAUDE_CODE_OAUTH_TOKEN": token} if token else {})}
 
     def run_vars(self):
         # Claude Code retries a failed request up to ten times by itself (design, 1.1), unseen by the harness: a check
@@ -911,7 +942,7 @@ def check_private(what, path, mode=0o700):
 
 
 # A client's login file, wherever in its state folder the client keeps it: mode 600, never a link.
-LOGIN_NAMES = {".credentials.json", "auth.json", "credentials.toml"}
+LOGIN_NAMES = {".credentials.json", "auth.json", "credentials.toml", "oauth-token"}
 
 
 def login_files(state):
@@ -959,11 +990,16 @@ def login_ok(client, code, out, err):
             st = json.loads(out)
         except ValueError:
             return "the status output is not JSON"
+        # The token of CLAUDE_CODE_OAUTH_TOKEN (read_token) shows as authMethod `oauth_token` (2.1.332's
+        # `auth status`: `claude.ai` is a stored login, `api_key` a key). Anything else means another credential.
         method = str(st.get("authMethod") or "")
         if not st.get("loggedIn"):
             return "not logged in"
-        if method not in ("claude.ai", "claudeai", "claude_ai", "oauth"):
-            return f"logged in with {method or 'an unknown method'}, not a Claude subscription"
+        if st.get("apiKeySource"):
+            return "an API key is in use, not the Claude subscription's token"
+        if method != "oauth_token":
+            return (f"logged in with {method or 'an unknown method'}, not the subscription token of "
+                    f"<client-home>/claude-code/{TOKEN_FILE}")
         if st.get("apiProvider") not in (None, "firstParty", "anthropic"):
             return f"routed through {st.get('apiProvider')}, not Anthropic"
         return None

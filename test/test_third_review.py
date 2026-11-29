@@ -72,12 +72,14 @@ class Point1Logins(Owner):
         self.client_home()
         self.snapshot()
         files = {"codex": "auth.json", "devin": "config/devin/credentials.toml"}
-        # Claude Code's login is back for cache parity (docs/cache-parity.md, P3): done only with its file and status
-        with self.assertRaisesRegex(SystemExit, "no login file"):
+        # Claude Code: no login is run; the owner's token file is checked, and Claude Code's status with it
+        with self.assertRaisesRegex(SystemExit, "no token file"):
             self.login("claude")
-        lines, statuses = self.login("claude", creates=".credentials.json")
+        token = os.path.join(night.client_home(), "claude-code", "oauth-token")
+        write(token, R2.TOKEN, 0o600)
+        lines, statuses = self.login("claude")
         self.assertIn("done", lines[-1])
-        self.assertEqual(mode(os.path.join(night.client_home(), "claude-code", ".credentials.json")), 0o600)
+        self.assertNotIn(R2.TOKEN, "".join(lines))
         self.assertEqual(statuses[0][-4:], ["claude", "auth", "status", "--json"])
         for name in files:
             with self.subTest(client=name, case="nothing"), self.assertRaisesRegex(SystemExit, "no login file"):
@@ -111,13 +113,13 @@ class Point1Logins(Owner):
         base = self.client_home()
         with self.assertRaisesRegex(SystemExit, "no login file"):
             self.state(C.Claude("m"), base)
-        write(os.path.join(base, "claude-code", ".credentials.json"), "{}", 0o600)
+        write(os.path.join(base, "claude-code", "oauth-token"), R2.TOKEN, 0o600)
         self.assertTrue(self.state(C.Claude("m"), base))
 
     def test_the_shell_s_tmpdir_never_reaches_a_client_nor_its_sandbox(self):
         # The review's case: the shell's TMPDIR is the home folder itself.
         base = self.client_home()
-        write(os.path.join(base, "claude-code", ".credentials.json"), "{}", 0o600)
+        write(os.path.join(base, "claude-code", "oauth-token"), R2.TOKEN, 0o600)
         seen = []
 
         def run(argv, env, cwd, stdin, timeout):
