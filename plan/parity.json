@@ -1,0 +1,99 @@
+{
+ "about": "The pairs of cache parity (docs/cache-parity.md, 2.2), read by harness/parity.py. The chief's to edit. Ages in seconds: harness/parity.py adds each documented lifetime and the next age after it (the owner's rule of 2026-11-29) and records the result. Meter limits here can only tighten the owner's (parity.py OWNER_LIMITS).",
+ "decided": "2026-11-29: the owner's decisions 1 to 6 as recommended in section 9",
+ "gateway_settings": "copy",
+ "routes": {
+  "codex-subscription": {
+   "vendor_client": "codex-cli",
+   "reference": "own",
+   "arms": ["own", "pi", "gw", "session"],
+   "small_arms": ["pi", "gw"],
+   "models": {
+    "gpt-6.2-sol": {"effort": "low"},
+    "gpt-6.1-terra": {"effort": "low", "daily": true},
+    "gpt-6.2-astra": {"effort": "low"}
+   },
+   "lifetimes": {
+    "default": {"ages_s": [300], "documented_s": [1800],
+                "expected": {"lifetime_s": 1800, "source": "documented: OpenAI's 30 minutes for the model on its API"}}
+   },
+   "meter": {"header": "x-codex-primary-used-percent", "points_per_request": 0.018, "week_points": 10, "start_below": 60}
+  },
+  "claude-subscription": {
+   "vendor_client": "claude-code",
+   "reference": "own",
+   "arms": ["own", "pi", "gw", "session", "session-keepwarm"],
+   "small_arms": ["pi", "gw"],
+   "models": {
+    "claude-opus-5-5": {"effort": "low", "daily": true},
+    "claude-fable-5-2": {"effort": "low"}
+   },
+   "lifetimes": {
+    "1h": {"ages_s": [3300, 3900], "documented_s": [3600],
+           "expected": {"lifetime_s": 3600, "source": "documented: Anthropic's 1 hour, asked"}},
+    "5m": {"ages_s": [240, 390], "documented_s": [300], "arms": ["own", "pi"],
+           "expected": {"lifetime_s": 300, "source": "documented: Anthropic's 5 minutes, asked"}}
+   },
+   "meter": {"header": null, "week_points": 5, "night_hours": [0, 7]}
+  },
+  "devin": {
+   "vendor_client": "devin-cli",
+   "reference": "own",
+   "arms": ["own", "gw", "session"],
+   "small_arms": ["gw"],
+   "models": {
+    "swe-2-1": {"effort": "low"}
+   },
+   "lifetimes": {
+    "default": {"ages_s": [300, 1200], "documented_s": [], "expected": null}
+   },
+   "rate": [[36, 60], [270, 900]],
+   "meter": {"windows": 1}
+  },
+  "anthropic-api": {
+   "vendor_client": null,
+   "reference": "pi",
+   "arms": ["pi", "gw", "session", "session-keepwarm"],
+   "small_arms": ["pi", "gw"],
+   "models": {
+    "claude-fable-5-2": {"effort": "low"},
+    "claude-opus-5-5": {"effort": "low"}
+   },
+   "lifetimes": {
+    "5m": {"ages_s": [240, 390], "documented_s": [300],
+           "expected": {"lifetime_s": 300, "source": "documented: Anthropic's 5 minutes"}},
+    "1h": {"ages_s": [3300, 3900], "documented_s": [3600],
+           "expected": {"lifetime_s": 3600, "source": "documented: Anthropic's 1 hour, asked"}}
+   }
+  },
+  "openai-api": {
+   "vendor_client": null,
+   "reference": "pi",
+   "arms": ["pi", "gw", "session"],
+   "small_arms": ["pi", "gw"],
+   "models": {
+    "gpt-6.2-sol": {"effort": "low"},
+    "gpt-6.2-astra": {"effort": "low"},
+    "gpt-6.1-terra": {"effort": "low"}
+   },
+   "lifetimes": {
+    "default": {"ages_s": [300], "documented_s": [1800],
+                "expected": {"lifetime_s": 1800, "source": "documented: OpenAI's 30 minutes"}}
+   }
+  },
+  "openrouter": {
+   "vendor_client": null,
+   "reference": "pi",
+   "arms": ["pi", "gw", "session", "session-keepwarm"],
+   "small_arms": ["pi", "gw"],
+   "models": {
+    "anthropic/claude-opus-5.5": {"effort": "low", "daily": true},
+    "anthropic/claude-fable-5.2": {"effort": "low"}
+   },
+   "lifetimes": {
+    "5m": {"ages_s": [240, 390], "documented_s": [300],
+           "expected": {"lifetime_s": 300, "source": "documented: Anthropic's 5 minutes through OpenRouter"}}
+   }
+  }
+ }
+}
