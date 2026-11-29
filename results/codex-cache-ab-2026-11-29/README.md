@@ -82,6 +82,28 @@ sent upstream; every answer has its own response id (10 distinct; published as h
 answered `default` (the stream's first events say `auto`). Pi received no `x-request-id` from the gateway either.
 Pi's own records (b, c, d) show `service_tier` `default` and a response id on every answer.
 
+**S2's size (AB3, 12:16 to 12:28 UTC).** Arms a, b and d again, with S2's block: 700 words (about 1,690 tokens) in
+every arm, 5 samples per arm at 10 minutes, interleaved as in AB2. Pi's whole prompt was then 2,777 to 2,929 tokens
+(S2: 2,836 to 2,858); Codex CLI's stays about 18,850, because its own prompt is 17,165.
+
+| Arm (AB3, 700-word block) | Whole prompt | Control (30 s) | 10 min, warm / counted | Cached at 10 min |
+|---|---:|---|---:|---|
+| a Codex CLI | ~18,850 | warm (18,816 of 18,867) | **5 / 5** | 18,816 ×5 |
+| b Pi direct, SSE | ~2,910 | warm (2,560 of 2,912) | **2 / 5** | 0, 0, 2,816, 0, 2,816 |
+| d Pi + scratch Provimux, SSE | ~2,820 | warm (2,560 of 2,799) | **2 / 5** | 2,560, 0, 0, 0, 2,560 |
+
+All 18 controls and checks counted (36 requests). A cold Pi check read nothing at all (0), not even Pi's own
+1,234-token prompt. Arm d's upstream rows (`AB3-gateway-requests.jsonl`, 13 requests, all of this run): `Session-Id`
+and `prompt_cache_key` equal to Pi's session id 13 of 13; no `x-request-id`; `X-Oai-Request-Id` in every answer; no
+`x-codex-turn-state`; 13 distinct response ids; `service_tier` answered `default`.
+
+Reading: at S2's size Pi goes cold at 10 minutes in 3 of 5 checks, **straight to Codex as much as through Provimux**,
+while Codex CLI, with the same 700-word block in a prompt about 6.5 times larger, stays 5 of 5. Between the rounds
+only the size changed (same login, model, hour, method): Pi at ~2.9k tokens 4 of 10, at ~8.4k 8 of 10, at ~24k 6
+of 6 (direct and gateway arms together). The gap S2 showed is the size of the whole prompt, not the gateway, Pi's
+request, the transport or `thread-id`. S2's 0 of 3 against today's 4 of 10 leaves room for the day as well, at
+these sample sizes. The vendor's own client cannot be run at ~2.9k: its own prompt is 17k.
+
 **The 12-hour retention (arm f, added on request).** OpenAI's docs name it `prompt_cache_options: {"ttl": "12h"}`
 (Responses API, GPT-5.6 and later; `30m` is the default). One request at 11:58:38 UTC, Pi straight to the Codex
 backend over SSE (as b) with that field added to the body by the recorder (`GT_CACHE_TTL=12h`), on the same login
@@ -93,6 +115,6 @@ message refuses the field itself, not the value, so the plan's backend offers no
 same names as the smoke run's in the same scratch folder, so the smoke request is counted with them (the tool now
 names them by session). Baselines are not judged by that count.
 
-Files: `AB1.jsonl` and `AB2.jsonl` (one invocation or decision per line), `AB2-gateway-requests.jsonl` (arm d's
-upstream requests, from the gateway's log), `ttl-probe.jsonl` (the 12-hour request), `smoke/` (the baselines tried
+Files: `AB1.jsonl`, `AB2.jsonl` and `AB3.jsonl` (one invocation or decision per line), `AB2-gateway-requests.jsonl` and
+`AB3-gateway-requests.jsonl` (arm d's upstream requests, from the gateway's log), `ttl-probe.jsonl` (the 12-hour request), `smoke/` (the baselines tried
 first), `run.sh`. Response ids are published as hashes and the usage's `attribution` part is dropped.
