@@ -2132,7 +2132,10 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         raise SystemExit("--go: a Team vs Solo round holds its lock: refused")
     clock = clock or Clock()
     t0 = clock.time()
-    t1 = t0 + 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
+    if args.smoke:
+        t1 = t0 + 300 + 600     # the smoke run: setup and the baselines only, then it ends (run(smoke=True))
+    else:
+        t1 = t0 + 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
     why = daytime_refusal(t0, t1, pair["limits"])
     if why:
         raise SystemExit(f"--go: {why}: refused")
