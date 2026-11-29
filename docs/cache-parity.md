@@ -19,10 +19,14 @@ task that settles it is named.
 - **A pair** is one route (a login or a key), one model and one lifetime setting. It is measured by **arms**: the
   vendor's own client, Pi straight to the provider, Pi through a scratch Provimux, and Pi as a long session with
   pi-cache-keeper through the same scratch Provimux.
-- **Like for like**: one credential for every arm, the same prompt size (within 3%), the same block shape, the same
-  reasoning level, and **rounds**: one sample per arm primed within seconds of each other and checked at the same
-  age within seconds of each other. Arms are compared round by round, never by totals, because misses on a
-  best-effort backend come in bursts that hit every arm at once (section 1.1).
+- **Like for like**: one credential for every arm, the same **whole-prompt size** (within 3%), the same block
+  shape, the same reasoning level, and **rounds**: one sample per arm primed within seconds of each other and
+  checked at the same age within seconds of each other. Arms are compared round by round, never by totals, because
+  misses on a best-effort backend come in bursts that hit every arm at once (section 1.1).
+- **Prompt size is a stated dimension of every pair.** Every pair is measured at a realistic size (24,000 tokens,
+  or the vendor client's own floor where that is larger), with every arm at that size; the vendor client's floor is
+  named in every pair and measured apart where it is well below; and below that floor, where the vendor's client
+  cannot go, Pi's arms are measured alone at two small sizes (section 3.2). A result is always "at N tokens".
 - **The rule**: 12 rounds per age, then 24, then 48, until the pair is decided. "Different" is an exact sign test on
   the rounds where only one of two arms was warm (6 to 0, 8 to 1, 10 to 2, …), seen on two days. "Same" is at most
   0 such rounds each way of 12, 2 of 24, or 7 of 48: a difference of 30 points or more is then ruled out. Anything
@@ -35,13 +39,14 @@ task that settles it is named.
   and prefix fingerprints, `service_tier`, the response id, cache read and write. Only "equal / not equal", counts
   and hashes are published.
 - **Today's evidence** (T-887, section 1.1): on the Codex plan with GPT-6.2 Sol, at equal prompt size, Pi through
-  Provimux is as warm as Codex CLI at 10 minutes, and the session id and cache key reach the backend unchanged. At
-  the small size of the earlier cold result (about 2,900 tokens) Pi misses **with and without the gateway alike**
-  (2 of 5 each) while Codex CLI, whose prompt cannot be that small, stays warm (5 of 5). The earlier gap was prompt
-  size, not Provimux. The plan refuses `prompt_cache_options`; Provimux is right to remove it.
-- **The cost**: one window is 51 requests per arm (two ages, 12 rounds). On the Codex plan that is about 3.7 points
-  of the weekly meter for four arms, at today's rate. The owner's part is one login (Claude Code, two minutes) and
-  five decisions, the first of them the share of each plan's meter parity may use (sections 5 and 9).
+  Provimux is as warm as Codex CLI at 10 minutes, and the session id and cache key reach the backend unchanged.
+  Pi's warm rate at 10 minutes follows the size of the whole prompt, **the same with and without the gateway**:
+  4 of 10 at about 2.9k tokens, 8 of 10 at 8.4k, 6 of 6 at 24k. Codex CLI, whose prompt is 17k before any block,
+  was warm 5 of 5 with the smallest block. The earlier gap was prompt size, not Provimux. The plan refuses
+  `prompt_cache_options`; Provimux is right to remove it.
+- **The cost**: one window at one size is 51 requests per arm (two ages, 12 rounds). On the Codex plan that is
+  about 3.7 points of the weekly meter for four arms, at today's rate. The owner's part is one login (Claude Code,
+  two minutes) and six decisions (sections 5 and 9).
 
 ## 1. What is known
 
@@ -57,13 +62,21 @@ counts it.
 | AB2 | 24.2k in every arm | 3 of 3 | 3 of 3 | 2 of 3 | 3 of 3 | — |
 | AB3 | Codex CLI 18.9k, Pi 2.9k | 5 of 5 | 2 of 5 | — | 2 of 5 | — |
 
-AB3 ran from 12:16 to 12:28 UTC and was not yet published when this was written; its counts are read from the run's
-own folder. Codex CLI's own prompt is 17.2k tokens, so it cannot be made as small as Pi's.
+AB3 is T-899's round (commit `1cc2ec7`). Codex CLI's own prompt is 17.2k tokens, so it cannot be made as small as
+Pi's. Pi's two arms together, by the size of the whole prompt, same login, model, hour and method *(run)*:
+
+| Pi's whole prompt | Warm at 10 minutes, direct and through Provimux together |
+|---|---|
+| about 2.9k tokens | 4 of 10 |
+| about 8.4k tokens | 8 of 10 |
+| about 24k tokens | 6 of 6 |
 
 What the three rounds teach, and what this design keeps from each:
 
-1. **Size decides on this backend.** At 8k to 24k every arm is warm; at 2.9k Pi misses three times in five, with
-   the gateway and without it. So arms are compared at one size, and the small size is measured apart (section 3.2).
+1. **The size of the whole prompt decides on this backend.** At 2.9k Pi misses three times in five, with the
+   gateway and without it; at 24k it does not miss. So size is a dimension of every pair: arms are compared at
+   equal whole-prompt size, a result names its size, and a run with `agent_gateway.py`'s default block of 700 words
+   (S2, about 2.9k) says what a small prompt gets, not what a working session gets (section 3.2).
 2. **The gateway changes nothing that matters here.** At 24k and at 2.9k, Pi through Provimux did what Pi direct
    did: over the 13 rounds of AB1 to AB3 the two differed in 2, once each way. Upstream, `Session-Id` and
    `prompt_cache_key` equalled Pi's session id in 14 of 14 (AB1) and 10 of 10 (AB2) requests.
@@ -81,8 +94,9 @@ What the three rounds teach, and what this design keeps from each:
    `prompt_cache_options is not supported on this model` (11:58:38 UTC, Pi direct, `ttl-probe.jsonl`).
 
 Not settled by it: whether Codex CLI's small block survives because its prompt is large or because 14k of it is a
-prefix every Codex CLI session shares and keeps hot; the size at which Pi's misses stop (between 2.9k and 8.4k);
-other days; the live gateway's own settings (the scratch one ran defaults).
+prefix every Codex CLI session shares and keeps hot; whether 8 of 10 at 8.4k differs from 6 of 6 at 24k at all
+(these counts cannot tell); other days; other models and other routes; the live gateway's own settings (the scratch
+one ran defaults).
 
 ### 1.2 What each tool sends that bears on a cache
 
@@ -145,12 +159,14 @@ days, by model *(read 2026-11-29: counts only)*: `claude-opus-5-5` about 45,000,
 | Route | Models | Arms | Lifetime settings | Ages |
 |---|---|---|---|---|
 | `claude-subscription` | `claude-fable-5-2` (released 2026-11-09), `claude-opus-5-5` (daily) | `own` Claude Code, `pi`, `gw`, `session` | `1h`: all four. `5m`: `own` and `pi` only (through Provimux Pi cannot ask for 5 minutes on a login, section 6) | `1h`: 55 and 65 min. `5m`: 4 and 6.5 min |
-| `codex-subscription` | `gpt-6.2-sol`, `gpt-6.2-astra` (2026-11-17), `gpt-6.1-terra` (daily) | `own` Codex CLI, `pi`, `gw`, `session` | none can be asked | 5 and 20 min; and the small size, `pi` and `gw` only, at 10 min |
+| `codex-subscription` | `gpt-6.2-sol`, `gpt-6.2-astra` (2026-11-17), `gpt-6.1-terra` (daily) | `own` Codex CLI, `pi`, `gw`, `session` | none can be asked | 5 and 20 min |
 | `devin` | `swe-2-1`, and what the 31-day rule gives on the day | `own` Devin CLI, `gw`, `session`. No `pi`: Pi has no Devin provider | none | 5 and 20 min, or 4 and 6.5 min for a model Devin serves from Anthropic |
 | `anthropic-api` | `claude-fable-5-2`, `claude-opus-5-5` | `pi` (reference), `gw`, `session` | `5m` and `1h` | as the login |
 | `openai-api` | `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra` | `pi`, `gw`, `session` | the default (30 minutes documented) | 5 and 25 min |
 | `openrouter` | `anthropic/claude-opus-5.5` (in the owner's daily use through the gateway), `anthropic/claude-fable-5.2` | `pi`, `gw`, `session` | `5m` | 4 and 6.5 min |
 
+- **Sizes.** Every row above is measured at the sizes of section 3.2: the realistic size with every arm, the
+  vendor client's floor, and the small sizes with Pi's arms only.
 - **Ages.** Two per pair: one inside the shortest lifetime any arm can have, and one where a difference in lifetime
   or eviction shows (just past a documented lifetime, or a pause of 20 minutes where none is documented). The
   control at 30 seconds comes first in every arm. A parity run does not measure a lifetime curve: that stays the
@@ -194,25 +210,42 @@ Every arm of a pair uses the same account, through the same login or key.
 
 ### 3.2 The same prompt
 
-- **Size.** Each arm first sends its baseline (its own prompt with no block). The target `T` is the largest baseline
-  plus 7,000 tokens, rounded up to the next 1,000. Each arm's block is then sized so that its priming prompt is
-  within 3% of `T`: the control's priming gives the arm's tokens per word, and a control that lands outside 3% is
-  primed once more, in a new session, at the corrected length. An arm still outside 3% stops the window before any
-  sample is primed. (AB2 held 24,100 to 24,350 in every arm, with word counts chosen by hand.) The run records, per
-  arm, the baseline, the block's words and the priming size.
-- **Why the totals and not the blocks.** The cache entry's size is what a backend can evict by, and AB3 shows size
-  matters. The blocks therefore differ in length between arms (Codex CLI 3,000 words, Pi 9,700 in AB2). That is the
+- **Size is the whole prompt**, as the provider counts it at priming: the tool's own prompt and tools (its
+  **baseline**, sent first, with no block) plus the block. On the Codex plan the warm rate follows it (1.1), so it
+  is a dimension of every pair, stated with every result, and every arm of a comparison has the same.
+- **The sizes of a pair.** `F`, the **vendor client's floor**, is the largest baseline among the pair's arms plus a
+  700-word block (about 1,700 tokens, the smallest block the harness has used), rounded up to the next 1,000: no
+  like-for-like comparison with that client exists below it.
+
+  | Size | Whole prompt | Arms | What it is for |
+  |---|---|---|---|
+  | `real` | 24,000 tokens (inside the 10k to 25k of a working session, and AB2's size); `F` where `F` is larger | every arm | **The pair's verdict.** Required for every pair |
+  | `floor` | `F` | every arm | The smallest size at which the tools can be compared. Named in every pair; measured only where `F` is at most three quarters of `real` (else `real` stands for it, and the pair says so) |
+  | `small` | 2,900 and 8,400 tokens (Pi's own prompt plus 700 and 3,000 words: S2's size and AB1's) | `pi` and `gw` only; `gw` alone on Devin | Below the vendor client's floor: whether size matters on this route, and whether the gateway adds anything where it does. The rows say "the vendor's client cannot be this small" |
+
+  On the Codex plan `F` is about 19k (Codex CLI's 17.2k), so `real` at 24k stands for it. On a key route there is no
+  vendor client: `F` is Pi's floor, which is the `small` row's 2,900. Claude Code's and the Devin CLI's baselines are
+  not known before their first run; the window computes `F` and decides the `floor` row from it.
+- **Hitting the size.** Each arm's block is sized so that its priming prompt is within 3% of the size's target: the
+  control's priming gives the arm's tokens per word, and a control that lands outside 3% is primed once more, in a
+  new session, at the corrected length. An arm still outside 3% stops the window before any sample is primed. (AB2
+  held 24,100 to 24,350 in every arm, with word counts chosen by hand.) The run records, per arm and size, the
+  baseline, the block's words and the priming size.
+- **Why the totals and not the blocks.** The cache entry's size is what a backend can evict by, and T-899 shows it
+  does. The blocks therefore differ in length between arms (Codex CLI 3,000 words, Pi 9,700 in AB2). That is the
   stated difference; the block's generator, position and wording are the same.
+- **A size is its own row, with its own counts and its own result** by the rule of section 4. Rows of different
+  sizes are never added together. The `small` sizes ride in the pair's first window as two more samples per round
+  for `pi` and `gw`, at one age (the older one).
 - **Shape.** The block is `harness/probe.py`'s priming prompt (the first line that names the measurement, the
   instruction, the block of random words; `--filler list` where a model refuses random words). It is the first user
   message. The check is one resume with `Reply with OK only. Do not use any tools.`. The same model variant and the
   same reasoning level (low) in every arm.
 - **What cannot be equal**: each tool's own system prompt and tool list (the baseline), and through the gateway the
   parts Provimux adds (section 1.2). They are recorded as fingerprints (section 3.6), not hidden.
-- **The small size**, where a route's cache is best-effort (today: the Codex plan): one more row with `pi` and `gw`
-  only, both sized to Pi direct's baseline plus 700 words (about 2,900 tokens, AB3's size), at 10 minutes, in the
-  route's first pair. It says whether the gateway adds anything at the size where the backend misses, and it is the
-  number providers.dev shows for small prompts. The own client is not in it and the row says why.
+- **The lifetime runs carry their size too.** `harness/agent_gateway.py`'s default block is 700 words: a run made
+  with it (S2: about 2.9k tokens) is a small-prompt result. Its default moves to the realistic size, and every Pi
+  run in `observed.json` states its whole-prompt size (task P12).
 
 ### 3.3 Rounds, interleaved in one window
 
@@ -247,7 +280,7 @@ One per window, generalised from `codex_cache_ab.py`'s `gateway-up`:
 - Its own folder under the window's scratch folder: configuration, `oauth.auth-dir`, `server.kv-store.path`,
   logs (`WRITABLE_PATH`), a client key made for the window. `observability.logs.request-log: true`.
 - One credential. So the gateway's choice between accounts plays no part (section 9).
-- **Settings.** Provimux's defaults, plus the owner's request-shaping settings where he allows it (decision 4):
+- **Settings.** Provimux's defaults, plus the owner's request-shaping settings where he allows it (decision 5):
   the run itself copies these keys, and no other, from the live configuration into the scratch one:
   `requests.payload`, `upstream.codex`, `upstream.claude`, `client.codex`, `client.claude`,
   `multimedia.disable-image-generation` and `routing.session-affinity*`. It prints nothing of them and records the
@@ -384,6 +417,12 @@ arm of ours with one field of `changed_by_gateway` (or one difference of 1.2) un
 
 When no single field closes the gap, the pair stays `open`; nothing is fixed on a guess.
 
+**The pair's verdict is the `real` row's.** The `floor` and `small` rows carry their own result by the same rule,
+shown beside it. A `small` row has no vendor client in it, so it can say `same` (the gateway adds nothing at that
+size), `ours` or `open`, and whether Pi direct falls short there; it never says `backend` on the vendor client's
+word. Where the reference falls short at a small size and not at `real`, the pair says the cache depends on the
+prompt's size, with both rows' counts.
+
 A difference in what is **asked** needs no samples to be reported: if two arms ask for different lifetimes by
 default (2.2), the pair says so from the baseline records, whatever its counts.
 
@@ -391,23 +430,28 @@ default (2.2), the pair says so from the baseline records, whatever its counts.
 
 ### 5.1 Requests
 
-Per window, with `A` arms and two ages: `3A` (baseline, control priming, control check) + `A × 2 ages × 12 rounds ×
-2` = **51 requests per arm**. The long session adds its keep-warm requests. A pair decided at 12 rounds costs one
-window; one that goes to 48 costs four.
+Per window at one size, with `A` arms and two ages: `3A` (baseline, control priming, control check) + `A × 2 ages ×
+12 rounds × 2` = **51 requests per arm**. The two `small` sizes add 52 requests each for `pi` and `gw` together (one
+age), in the first window only unless they go on by the rule. A measured `floor` row is a window of its own. The long
+session adds its keep-warm requests. A pair decided at 12 rounds costs one window; one that goes to 48 costs four.
 
-| Route | Per pair, one window | Pairs | First windows, all pairs | Prompt size `T`, about |
+| Route | Per pair, first window: `real` + `small` | Pairs | First windows, all pairs | Sizes |
 |---|---|---|---|---|
-| `codex-subscription` | 204 (4 arms); 52 more for the small-size row, once | 3 models | 664 | 24k (Codex CLI's own 17k) |
-| `claude-subscription` | `1h`: 204; `5m`: 102 | 2 models × 2 | 612 | not known before Claude Code's first baseline |
-| `devin` | 153 (3 arms) | `swe-2-1` and the day's new ones | 153 each | not known before the Devin CLI's baseline |
-| `anthropic-api` | 153 | 2 models × 2 | 612 | 8.5k (Pi's own 1.2k) |
-| `openai-api` | 153 | 3 models | 459 | 8.5k |
-| `openrouter` | 153 | 2 models | 306 | 8.5k |
+| `codex-subscription` | 204 (4 arms) + 104 | 3 models | 924 | `real` 24k; `F` about 19k, not measured apart; `small` 2.9k and 8.4k |
+| `claude-subscription` | `1h`: 204 + 104; `5m`: 102 + 52 (`pi` alone) | 2 models × 2 | 924 | `real` 24k or `F`; `F` not known before Claude Code's first baseline |
+| `devin` | 153 (3 arms) + 52 (`gw` alone) | `swe-2-1` and the day's new ones | 205 each | `real` 24k or `F`; `F` not known before the Devin CLI's baseline |
+| `anthropic-api` | 153 + 104 | 2 models × 2 | 1,028 | `real` 24k; `small` 2.9k and 8.4k |
+| `openai-api` | 153 + 104 | 3 models | 771 | the same |
+| `openrouter` | 153 + 104 | 2 models | 514 | the same |
+
+A route where the first pair's `small` rows show no effect of size (expected on Anthropic, whose cache holds for
+its lifetime) drops them for its other pairs; the table is the most it can be.
 
 ### 5.2 Quota and money
 
 - **Codex plan.** T-887's 111 requests moved the weekly meter from 32% to 34% at 8k to 24k tokens a request: about
-  0.018 points a request. One window of 204 requests is about **3.7 points**; all three models once, about 12
+  0.018 points a request; T-899's 39 requests, most of them at 2.9k, did not move it. One `real` window of 204
+  requests is about **3.7 points**, and its `small` rows well under one more; all three models once, about 13
   points; the Codex plan is noisy, so most pairs will need the second day, and some the third and fourth windows:
   up to about 45 points over the weeks it is spread across. This is an estimate from one afternoon.
 - **Claude plan.** Not known: Claude Code's request size and the plan's meter are read in the first smoke run (12
@@ -416,7 +460,8 @@ window; one that goes to 48 costs four.
 - **Devin.** Not known in credits; the smoke run's first requests give it. The window's schedule stays under the
   36 requests in 60 seconds and 270 in 15 minutes of `docs/own-clients.md` (a round is at most 6 primings in 2
   minutes).
-- **Keys.** About 0.65 million tokens written and as many read per pair and window at `T` = 8.5k. The run prints its
+- **Keys.** About 1.8 million tokens written and as many read per pair and window at 24k, and 0.3 million more for
+  the `small` rows. The run prints its
   estimate at providers.dev's prices before it sends anything, as the weekly night does, and writes the ledger. The
   owner's rule of 2026-11-26 holds: no cap on money, and he is told first.
 - **Every window prices itself.** After the baselines and controls it reads the plan's meter where the backend
@@ -447,7 +492,7 @@ window; one that goes to 48 costs four.
 2. **Nothing for Codex**: the login is in `$G/codex-cli`. **Nothing for the keys**: `$G/keys.env` holds the three.
 3. **Devin, only if the token hand-off fails** in its smoke run: one login of the scratch gateway's own, kept in
    `$G/parity-gateway/` (mode 700) between windows. The same fallback exists for Claude.
-4. **Four decisions** (section 9). No step recurs.
+4. **Six decisions** (section 9). No step recurs.
 
 ## 6. Where a difference of ours is fixed
 
@@ -460,6 +505,9 @@ window; one that goes to 48 costs four.
 
 Every fix follows the rule of Provimux's `client-parity.md` section 4.1: it makes our request **ask for the cache the
 vendor's client asks for**, never look more like that client.
+
+**The size effect on the Codex plan is not ours to fix**: it is the same with and without the gateway (1.1). What
+is ours is to state it (section 7) and to stop measuring working sessions with a small prompt (P12).
 
 **Candidates known from reading, none measured.** Each is an explaining arm waiting for a `different`; none is
 changed before one.
@@ -498,12 +546,13 @@ through today and ignores it, so publishing it breaks nothing before the site re
 `cache` run**: its samples feed no safe value, and Pi direct gets no client kind (as `direct` it would outrank
 Provimux on a login by the counting rule).
 
-One entry per route, model and lifetime setting:
+One entry per route, model, lifetime setting **and size**:
 
 ```json
 {"id": "parity-2026-12-03/codex-sol",
  "route": "codex-subscription", "model": "gpt-6.2-sol", "options": {"reasoning": "low"}, "lifetime": null,
- "days": ["2026-12-03", "2026-12-05"], "prompt_tokens": 24000,
+ "days": ["2026-12-03", "2026-12-05"],
+ "size": "real", "prompt_tokens": 24000, "vendor_floor_tokens": 19000,
  "reference": "codex-cli",
  "expected": {"lifetime_s": 1800, "source": "documented"},
  "arms": [
@@ -517,7 +566,6 @@ One entry per route, model and lifetime setting:
     "control": {"warm": 2, "total": 2}, "checks": ["…"], "not_counted": 1,
     "against_reference": [{"age_s": 300, "rounds": 24, "only_reference_warm": 2, "only_arm_warm": 1, "result": "same"}],
     "result": "same"}],
- "small_prompt": {"prompt_tokens": 2900, "age_s": 600, "arms": ["…"]},
  "keep_warm": {"arm": "session", "requests": 0, "hit": 0},
  "verdict": "backend",
  "cause": null,
@@ -530,7 +578,10 @@ What the frontend needs from it, per route and model:
 
 1. `verdict`: one of `same`, `ours`, `backend`, `open`. The site has a fixed sentence per value; groundtruth writes
    no sentence (the site's rule: a page prints fields, it generates no verdict text).
-2. `days`, `prompt_tokens` and `reference`: when, at what size, and against which client.
+2. `days`, `reference`, and the size: `size` (`real`, `floor` or `small`), `prompt_tokens` (the whole prompt every
+   arm of the entry had) and `vendor_floor_tokens` (null where there is no vendor client). The entries of one
+   route, model and lifetime at different sizes belong together on the page, the `real` one first; a `small` entry
+   has no own-client arm and its `reference` is `pi`.
 3. Per arm: `client`, `checks` (the shape `cache` runs already have), `result` against the reference with its
    rounds and the two one-way counts, what the arm `asks`, and `tools`: the keys every `cache` run carries since
    `8fd7bd8` (`pi`, `pi_provimux`, `provimux`, `transport`, `cache_warming`, `probe`), with two more inside `parity`,
@@ -539,16 +590,19 @@ What the frontend needs from it, per route and model:
    and `fix` = `{"in": "…", "version": "…", "measured_again": "<parity id>"}` once it exists.
 5. For `backend`: `expected` and the reference arm's counts; and whether it was shown by the vendor's own client
    (`reference` is an own client) or without one.
-6. `small_prompt` where measured; `keep_warm` for the long session.
-7. `source` and `note`, for the folded part.
+6. `keep_warm` for the long session.
+7. For the lifetime evaluations the page already shows: the whole-prompt size of every Pi run (`prompt_tokens` on a
+   `cache` run of `agent_gateway.py`, from P12), so that a small-prompt evaluation such as S2 reads as one.
+8. `source` and `note`, for the folded part.
 
 Client ids: `own` arms keep their ids (`codex-cli`, `claude-code`, `devin-cli`); `gw` is `pi+cliproxyapi`; two new
 ids exist only inside `parity`: `pi` and `pi+cliproxyapi+session`.
 
 `scripts/build_observed.py` builds `parity` from `observed/manifest.json` (a `parity` list: id, files, route, model,
-options, reference, expected, and for `ours` the cause) and the raw files, with the rule of section 4 from one
+options, size, reference, expected, and for `ours` the cause) and the raw files, with the rule of section 4 from one
 module shared with the run. It refuses: a `verdict` the counts do not give; `ours` without an explaining arm that is
-`same`; `backend` without an expected lifetime; an arm whose priming size is outside 3% of the pair's; a `different`
+`same`; `backend` without an expected lifetime; an arm whose priming size is outside 3% of the entry's
+`prompt_tokens`; two sizes added into one entry; a `real` entry below the vendor client's floor; a `different`
 resting on one day; a gateway arm with fewer upstream rows than requests.
 
 ## 8. The order of the work
@@ -557,21 +611,22 @@ Each task with its test. P1 to P5 are CPY-03, the review CPY-04, P6 to P9 CPY-05
 
 | # | Task | Where | Its test |
 |---|---|---|---|
-| P0 | Land `codex-cache-ab` on `main` with AB3's files and its README corrected for AB3 | groundtruth | The commit hook passes; the README's table matches the three `.jsonl` files (a script counts them) |
+| P0 | Land `codex-cache-ab` (`1cc2ec7`, with AB3) on `main` | groundtruth | The commit hook passes; the README's tables match the three `.jsonl` files (a script counts them) |
 | P1 | `harness/parity_rule.py`: the rule of section 4 as pure functions (`compare(rounds)`, `falls_short(checks, expected)`, `verdict(pair)`) | groundtruth | Table tests: every threshold of 4.1 and 4.2; the nine rows of 4.1's table recomputed to one decimal; T-887's 13 rounds of `gw` against `pi` as an arithmetic fixture (1 and 1: not decided, never `different`); a `different` on one day stays a candidate |
-| P2 | `harness/parity.py`: the plan file, arms as drivers (`own` from `clients.py`, `pi` and `gw` from `codex_cache_ab.py`), sizing to `T`, rounds, the scratch gateway, the guards (ports, the Team vs Solo lock, the night's lock, the meter), `--dry-run` | groundtruth | No network: a stand-in provider on loopback and stand-in clients. A window of 3 arms × 12 rounds ends with every sample accounted for; ports 8317 and 8787 are refused; a lock folder that appears mid-window stops the sending; an arm 4% off `T` stops before priming; the settings copier takes the named keys only (a secret planted in any other section of a fixture configuration never reaches the scratch one); `--dry-run` sends nothing |
+| P2 | `harness/parity.py`: the plan file, arms as drivers (`own` from `clients.py`, `pi` and `gw` from `codex_cache_ab.py`), the sizes of 3.2 (`F` computed from the baselines, the `floor` row decided from it, sizing to 3%), rounds, the scratch gateway, the guards (ports, the Team vs Solo lock, the night's lock, the meter), `--dry-run` | groundtruth | No network: a stand-in provider on loopback and stand-in clients. A window of 3 arms × 12 rounds ends with every sample accounted for; ports 8317 and 8787 are refused; a lock folder that appears mid-window stops the sending; an arm 4% off its size stops before priming; a stand-in client with a 17k baseline gets `F` = 19k and no separate `floor` row, one with 9k gets it; the settings copier takes the named keys only (a secret planted in any other section of a fixture configuration never reaches the scratch one); `--dry-run` sends nothing |
 | P3 | The credential hand-off for Codex, Claude and Devin; `night.py login claude` back | groundtruth | The scratch credential never holds a refresh token (a test reads the file the code writes); it is gone after `gateway-down`, also after a crash; no token in any log line (the secret scan over a full stand-in window) |
 | P4 | The upstream record (3.6) from the gateway's log, and its public projection | groundtruth | Fixture logs of the three formats (made by a scratch Provimux against the stand-in provider): equal and not-equal cases, an added tool, a removed field, a changed prefix; no session id, key, response id or header value in any published row |
 | P5 | The long-session arm (`pi --mode rpc`, the owner's three settings, keep-warm rows) | groundtruth | Against the stand-in: a session whose stand-in warmer fires twice records two `keep-warm` rows and one counted check; a check with two model requests is not counted |
 | R1 | Review by the other model family (CPY-04) | groundtruth | Its findings closed |
-| P6 | The Codex windows: `gpt-6.2-sol` first (with the small-size row and the one `prompt_cache_options` request), then `gpt-6.1-terra`, then `gpt-6.2-astra` | a run | Every gateway request has its upstream row; at least 10 of 12 rounds count per comparison; the pair has a result by the rule or goes to its second day |
+| P6 | The Codex windows: `gpt-6.2-sol` first (with the `small` rows and the one `prompt_cache_options` request), then `gpt-6.1-terra`, then `gpt-6.2-astra` | a run | Every gateway request has its upstream row; at least 10 of 12 rounds count per comparison; the pair has a result by the rule or goes to its second day |
 | P7 | The Claude windows, after the owner's login: `claude-opus-5-5` at `1h`, then `5m`, then `claude-fable-5-2` | a run | As P6; the lifetime each arm writes is the one the pair asked (Claude Code and the gateway report it) |
 | P8 | The Devin window: `swe-2-1` | a run | As P6; the Devin CLI reported cached tokens in its control, or the pair says the own client measured nothing |
 | P9 | The key windows: Anthropic, OpenAI, OpenRouter, after the keys the gateway holds are listed | a run | As P6; the ledger matches the estimate within what the replies report |
 | P10 | Each `ours`: the explaining arm, the fix in its repository, review, release, the pair measured again | Provimux, pi-provimux or pi-cache-keeper | The pair's new entry is `same`, and names the fix's version |
 | P11 | `build_observed.py`'s `parity` section and the manifest entries; then the site reads it | groundtruth, then the site | The builder's refusals of section 7, one test each; `observed.json` rebuilt equals the committed one |
+| P12 | `agent_gateway.py`: the block sized to a whole-prompt target (default the realistic size) instead of 700 words; the whole-prompt size recorded in the start line and carried by `build_observed.py` into each of its `cache` runs (`prompt_tokens`, null on older files that give none; S1, S2 and the other runs of 2026-11-27 get theirs from their own priming usage) | groundtruth | A stand-in run with a 1.2k baseline primes within 3% of the target; `observed.json` carries the size on every `agent_gateway` run; S2's reads about 2,850 |
 
-P1 and P4 do not depend on each other and can be built side by side. P6 needs P1 to P4 and the review; P7 also P3's
+P1, P4 and P12 do not depend on each other and can be built side by side. P6 needs P1 to P4 and the review; P7 also P3's
 Claude part and the owner's login; the `session` arm (P5) can join from the second Codex window.
 
 ## 9. The owner's decisions, and what is not proven
@@ -583,13 +638,17 @@ Claude part and the owner's login; the `session` arm (P5) can join from the seco
 2. **How much of each plan's meter parity may use.** Recommended: Codex up to 10 points of the weekly meter a week,
    and no window started above 60% used; Claude up to 5% of the weekly meter a week, at night; Devin one window,
    then decide from what it cost.
-3. **The models.** Recommended: the table of 2.2. The Codex plan's three models cost the most; if one must wait, it
+3. **The realistic size.** Recommended: 24,000 tokens for every pair (the vendor client's floor where that is
+   larger): it is inside the 10k to 25k of a working session, above Codex CLI's floor, and the size AB2 already
+   ran at. A second realistic size (about 10k) would double the `real` windows; the `small` row at 8.4k covers that
+   ground for Pi's arms.
+4. **The models.** Recommended: the table of 2.2. The Codex plan's three models cost the most; if one must wait, it
    is `gpt-6.2-astra` (it holds its cache best in every earlier run).
-4. **May the run copy the request-shaping settings of the live `provimux.conf`** (the seven keys of 3.5, no
+5. **May the run copy the request-shaping settings of the live `provimux.conf`** (the seven keys of 3.5, no
    credential, nothing printed) into the scratch gateway? Recommended: yes. Without it the pairs say what
    Provimux's defaults do, not what the owner's gateway does; M-4 of the earlier design asked the same for the
    payload rules.
-5. **The long session with the owner's settings or with pi-cache-keeper's keep-warm on.** Recommended: his settings
+6. **The long session with the owner's settings or with pi-cache-keeper's keep-warm on.** Recommended: his settings
    first (keep-warm is off in them), and keep-warm on as one more row for the Claude pairs only, where the
    extension can act.
 
@@ -597,7 +656,9 @@ Claude part and the owner's login; the `session` arm (P5) can join from the seco
 
 | Question | Settled by |
 |---|---|
-| Whether Codex CLI's cache survives at 10 minutes because its prompt is large or because 14k of it is a prefix shared by every session; at which size Pi's misses stop | A size ladder on `pi` alone (2.9k, 4k, 6k, 8k), one window; not planned above, the chief's call |
+| Whether Codex CLI's cache survives at 10 minutes because its prompt is large or because 14k of it is a prefix shared by every session | Not by these arms: Codex CLI cannot be run without its prefix. Pi at 24k against Codex CLI at 24k (the `real` row) says whether size alone is enough |
+| Whether size matters on any route but the Codex plan, and on its other models | Each route's `small` rows, in its first window |
+| Whether Pi at 8.4k (8 of 10) is short of Pi at 24k (6 of 6) | The Codex pairs' `small` and `real` rows, 12 rounds and more each |
 | Whether today's Codex result holds on another day | P6's second day |
 | Whether the access-token hand-off works for a Claude login and for Devin, in Pi and in Provimux | P3's smoke runs; else the one-time gateway login |
 | Whether the gateway's log holds every upstream request of a WebSocket session as it does over SSE | P4's fixtures and P5 |
