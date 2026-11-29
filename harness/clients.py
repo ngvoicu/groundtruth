@@ -44,9 +44,10 @@ ALLOW = ("PATH", "USER", "LANG", "TERM")
 
 def throwaway_home(state):
     """The HOME of every process of a client: <client-home>/home/<the state folder's name>, beside the state folder,
-    the same for the owner's login and for every run of the night. On macOS the Keychain is found through HOME too
-    (`security list-keychains` is empty under it): a client cannot reach the owner's Keychain from there, and Claude
-    Code keeps its login in <state folder>/.credentials.json instead."""
+    the same for the owner's login and for every run of the night. On macOS the default keychain is found through
+    HOME too, so under it there is none: a client that stores into the default keychain from there makes macOS ask
+    to reset the owner's login keychain ("Keychain Not Found", 2026-11-29). Claude Code does exactly that (it always
+    tries the Keychain first), so it is never started on macOS without the Keychain barrier (confine, no_keychain)."""
     return os.path.join(os.path.dirname(state.rstrip(os.sep)), "home", os.path.basename(state.rstrip(os.sep)))
 
 
@@ -264,6 +265,11 @@ class Client:
     # kept elsewhere, the everyday one in the Keychain).
     needs_login_file = False
 
+    # macOS: a client that would store into the Keychain by itself (Claude Code). no_keychain: every process of it runs
+    # under the Keychain barrier (confine), checked by a probe first, and never unconfined. keychain_login: its own
+    # login command is not run at all (night.py login), since what it writes goes to the Keychain first.
+    no_keychain = keychain_login = False
+
     def allowed_link(self, rel, target, env=None):
         """Whether a link the client itself makes in its state folder may leave it (none but Codex's helpers)."""
         return False
@@ -291,7 +297,10 @@ class Client:
 
     def version(self, env, run=None, writable=None):
         run = run or _run
-        argv = self.version_command() if writable is None else confine(self.version_command(), env, writable)
+        if writable is None:
+            refuse_unconfined(self)
+        argv = self.version_command() if writable is None else confine(self.version_command(), env, writable,
+                                                                        no_keychain=self.no_keychain)
         redact = Redactor(env, [env.get("HOME"), env.get("TMPDIR"), *(writable or ()), os.path.expanduser("~")])
         try:
             code, out, err = run(argv, env=env, cwd=None, stdin=None, timeout=60)
@@ -334,10 +343,16 @@ class Client:
 
 
 class Claude(Client):
-    """Claude Code, on a Claude login (claude-subscription). Its secure storage is the Keychain with a plaintext
-    fallback; under its throwaway HOME `security` finds no Keychain, so the login is <state folder>/.credentials.json."""
+    """Claude Code, on a Claude login (claude-subscription). On macOS its credential store is "keychain with plaintext
+    fallback", fixed in the build (2.1.330 to 2.1.332: no variable or setting selects the file alone): every write of
+    a login (a login, a token refresh) runs `security -i add-generic-password` on the default keychain first, and the
+    file <config dir>/.credentials.json only when that fails at once. Under the throwaway HOME there is no default
+    keychain, macOS shows "Keychain Not Found" with "Reset To Defaults" (it would replace the owner's login keychain),
+    and the 2-second timeout counts as transient, so nothing is written at all. Hence no_keychain: on macOS every
+    process of it runs where it cannot execute `security` (confine), and keychain_login: its login is not run there."""
     harness, client_id, binary = "claude", "claude-code", "claude"
     login_file, needs_login_file = ".credentials.json", True
+    no_keychain = keychain_login = True
     prompt_mode = "stdin"
     settable = ("CLAUDE_CODE_PROMPT_CACHE_TTL",)
     defaults = ("~/.claude", "~/.claude.json")
@@ -1059,8 +1074,8 @@ def login_status(client, state, env=None, run=None):
         return None
     e = env if env is not None else client.environment(state)
     try:
-        code, o, er = (run or _run)(confine(cmd, e, [state, e.get("HOME"), e.get("TMPDIR")]), env=e, cwd=None,
-                                    stdin=None, timeout=120)
+        code, o, er = (run or _run)(confine(cmd, e, [state, e.get("HOME"), e.get("TMPDIR")],
+                                            no_keychain=client.no_keychain), env=e, cwd=None, stdin=None, timeout=120)
     except subprocess.TimeoutExpired:
         return f"the status command did not answer within 120 s ({' '.join(cmd[:4])})"
     except ValueError:  # bytes that are not text (UnicodeDecodeError): no status can be read from them
@@ -1074,9 +1089,18 @@ def login_status(client, state, env=None, run=None):
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 
 
-def sandbox_profile(writable, user_home=None):
+# The Keychain barrier: no program named `security` may be executed (by path, through PATH, or by a shell). Claude Code
+# reaches the Keychain only through that command-line tool (`security find-generic-password`, `security -i` with
+# `add-generic-password`, `delete-generic-password`, `show-keychain-info`: the 2.1.332 binary's strings), so under
+# the barrier it can neither read nor write a keychain, nor make macOS show a keychain dialog: every attempt fails at
+# once with "Operation not permitted".
+KEYCHAIN_BARRIER = '(deny process-exec* (regex #"/security$"))'
+
+
+def sandbox_profile(writable, user_home=None, no_keychain=False):
     """A Seatbelt profile: everything as usual, but no file write under the owner's real home folder except under
-    `writable` (the client's state folder, its throwaway HOME, its temporary folder)."""
+    `writable` (the client's state folder, its throwaway HOME, its temporary folder); with `no_keychain`, also the
+    Keychain barrier (KEYCHAIN_BARRIER)."""
     user_home = os.path.realpath(user_home or os.path.expanduser("~"))
     paths = sorted({os.path.realpath(w) for w in writable if w})
     for p in [user_home, *paths]:
@@ -1088,19 +1112,70 @@ def sandbox_profile(writable, user_home=None):
                              "write the profile exists to deny)")
     allow = " ".join(f'(subpath "{p}")' for p in paths)
     return (f'(version 1)(allow default)(deny file-write* (subpath "{user_home}"))'
-            + (f"(allow file-write* {allow})" if allow else ""))
+            + (f"(allow file-write* {allow})" if allow else "") + (KEYCHAIN_BARRIER if no_keychain else ""))
 
 
 CONFINED = sys.platform == "darwin"  # Linux and others: the environment's isolation only (recorded by the probe)
 
 
-def confine(argv, env, writable, user_home=None):
-    """`argv` under sandbox-exec on macOS (see sandbox_profile); as it is elsewhere."""
+def confine(argv, env, writable, user_home=None, no_keychain=False, probe=None):
+    """`argv` under sandbox-exec on macOS (see sandbox_profile); as it is elsewhere (no Keychain there). With
+    `no_keychain` (Claude Code), the profile holds the Keychain barrier, and the barrier is first shown to hold
+    (keychain_barrier_holds, once per profile): otherwise the client is not started."""
     if not CONFINED:
         return list(argv)
     if not os.path.exists(SANDBOX_EXEC):
         raise SystemExit(f"{SANDBOX_EXEC} is missing: a client is never run without its write boundary on macOS")
-    return [SANDBOX_EXEC, "-p", sandbox_profile(writable, user_home), *argv]
+    profile = sandbox_profile(writable, user_home, no_keychain)
+    if no_keychain:
+        why = (probe or keychain_barrier_holds)(profile)
+        if why:
+            raise SystemExit(f"refused to start {os.path.basename(str(argv[0]))}: {why}. Under its throwaway HOME it "
+                             "could reach the Keychain and make macOS offer to reset the login keychain; nothing was run")
+    return [SANDBOX_EXEC, "-p", profile, *argv]
+
+
+_BARRIER_SHOWN = set()
+
+
+def keychain_barrier_holds(profile, run=None):
+    """None when, under `profile`, a stand-in program named `security` (a two-line shell script in a private temporary
+    folder, never the real tool) cannot be executed while /usr/bin/true can; else why not. Nothing touches the
+    Keychain: the real `security` is never run, with the barrier or without. Remembered per profile."""
+    if profile in _BARRIER_SHOWN:
+        return None
+    if KEYCHAIN_BARRIER not in profile:
+        return "its sandbox profile has no Keychain barrier"
+    run = run or (lambda argv: subprocess.run(argv, capture_output=True, text=True, timeout=30,
+                                              stdin=subprocess.DEVNULL))
+    import shutil
+    import tempfile
+    folder = tempfile.mkdtemp(prefix="groundtruth-barrier-")
+    try:
+        stand_in = os.path.join(folder, "security")
+        with open(stand_in, "w") as f:
+            f.write("#!/bin/sh\necho stand-in-ran\n")
+        os.chmod(stand_in, 0o700)
+        try:
+            control = run([SANDBOX_EXEC, "-p", profile, "/usr/bin/true"])
+            barred = run([SANDBOX_EXEC, "-p", profile, stand_in])
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return f"the Keychain barrier could not be checked ({type(e).__name__})"
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if control.returncode != 0:
+        return f"the Keychain barrier could not be checked (sandbox-exec exited {control.returncode} for /usr/bin/true)"
+    if barred.returncode == 0 or "stand-in-ran" in (barred.stdout or ""):
+        return "the sandbox lets it execute a program named `security` (the Keychain barrier does not hold)"
+    _BARRIER_SHOWN.add(profile)
+    return None
+
+
+def refuse_unconfined(client):
+    """SystemExit when `client` would be started on macOS outside its sandbox while it needs the Keychain barrier."""
+    if CONFINED and client.no_keychain:
+        raise SystemExit(f"refused to start {client.binary} outside its sandbox on macOS: without the Keychain barrier it "
+                         "could reach the Keychain; nothing was run")
 
 
 # What never reaches a public file from a client's output: a value of a secret variable of the client's environment,
@@ -1196,6 +1271,8 @@ class Session:
         return shown + (["<", "<prompt>"] if self.client.prompt_mode == "stdin" else [])
 
     def _go(self, prompt, resume=None):
+        if self.writable is None:
+            refuse_unconfined(self.client)
         tag = uuid.uuid4().hex[:10]
         session = None if resume else self.client.new_session()
         files = self.client.files(self.io, tag, session or resume)
@@ -1209,9 +1286,9 @@ class Session:
         mark = self.client.turn_mark(self.home, resume)
         if self.client.prompt_mode == "arg":
             argv = [prompt if a == pf else a for a in argv]
-        if self.writable is not None:
-            argv = confine(argv, self.env, self.writable)
         try:
+            if self.writable is not None:
+                argv = confine(argv, self.env, self.writable, no_keychain=self.client.no_keychain)
             with open(pf) as stdin:
                 try:
                     code, out, err = self.run(argv, env=self.env, cwd=self.work,

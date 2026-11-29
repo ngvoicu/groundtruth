@@ -6,7 +6,7 @@ are docs/own-clients-RUN.md.
 
     python3 harness/night.py --date 2026-11-23 untouched --save|--report   # the everyday state: snapshot, report
     python3 harness/night.py --date 2026-11-23 login codex|devin           # a login, in the client's own folders
-    python3 harness/night.py --date 2026-11-29 login claude                # cache parity's Claude login (no night run)
+    python3 harness/night.py --date 2026-11-29 login claude                # cache parity's Claude login (refused on macOS)
     python3 harness/night.py --date 2026-11-23 --dry-run all               # every command, each run's own dry run
     python3 harness/night.py --date 2026-11-23 --go smoke                  # in the foreground, about 10 minutes
     python3 harness/night.py --date 2026-11-23 smoke-reviewed              # checks the smoke results, then marks them
@@ -18,7 +18,9 @@ Parts: smoke (S2, S3, S3b), codex (CX1 - CX6), devin (DV1 - DV18, DV9d). `all`, 
 
 Not in the first night: no Claude Code or Muse Code run or key (and so no overage logic and no key read from the
 Keychain); Claude Code's login is back for cache parity only (docs/cache-parity.md, 5.4: its windows hand the login's
-access token to Pi and a scratch gateway, harness/handoff.py), and no night command runs Claude Code;
+access token to Pi and a scratch gateway, harness/handoff.py), but not on macOS, where Claude Code would write it
+to the Keychain first (KEYCHAIN_LOGIN; every Claude Code process there runs under the Keychain barrier,
+harness/clients.py), and no night command runs Claude Code;
 no pi run and no Provimux (the parity pairs come in a later night), no OpenRouter run and no
 window request (and so no money stop), no supervisor, no input-limit walk, no Antigravity run.
 
@@ -121,12 +123,18 @@ LIMITS = {c: dict(v) for c, v in NP.LIMITS.items()}
 STATE_FOLDERS = tuple(C.CLIENTS[h].client_id for h in CLIENT_PARTS)
 LOGINS = {"codex": ["codex", "login", "-c", 'cli_auth_credentials_store="file"', "-c", 'model_provider="openai"'],
           "devin": ["devin", "auth", "--process-model", "in-process", "login"],
-          # cache parity's (docs/cache-parity.md, 5.4); under its throwaway HOME Claude Code finds no Keychain and keeps
-          # the login in <client-home>/claude-code/.credentials.json (harness/clients.py)
+          # cache parity's (docs/cache-parity.md, 5.4). Refused on macOS (KEYCHAIN_LOGIN): Claude Code writes a login
+          # to the Keychain first, and under its throwaway HOME macOS then offers to reset the login keychain
           "claude": ["claude", "auth", "login", "--claudeai"]}
 # Logins that exist for cache parity, not for a night: their state folder is made by the login (mode 700), and the
 # everyday snapshot of the date is taken first when there is none (the morning report compares against it).
 PARITY_LOGINS = ("claude",)
+# Why a client's own login is not run on macOS (Client.keychain_login): said before anything is made or run.
+KEYCHAIN_LOGIN = ("refused on macOS: Claude Code keeps a login in the Keychain first (its store is 'keychain with "
+                  "plaintext fallback', and no variable or setting changes that), so under the throwaway HOME macOS "
+                  "shows 'Keychain Not Found' and offers 'Reset To Defaults', which would replace your login keychain. "
+                  "How Claude is logged in for cache parity waits for the owner's decision (docs/cache-parity.md, 5.4). "
+                  "Nothing was made or run")
 
 
 def folders(date):
@@ -528,6 +536,8 @@ def login(name, date, run=None, dry=False, out=print, user_home=None, status_run
     if name not in LOGINS:
         raise SystemExit(f"login: one of {', '.join(LOGINS)}")
     client = C.CLIENTS[name]("m")
+    if C.CONFINED and client.keychain_login:
+        raise SystemExit(f"login {name}: {KEYCHAIN_LOGIN}")
     if dry:
         out(f"login {name}: {' '.join(LOGINS[name])}" + (" under sandbox-exec" if C.CONFINED else "")
             + f", in <client-home>/{client.client_id} with HOME=<client-home>/home/{client.client_id} and "
@@ -550,7 +560,7 @@ def login(name, date, run=None, dry=False, out=print, user_home=None, status_run
     env = client.environment(state)
     user_home = os.path.realpath(user_home or os.path.expanduser("~"))
     C.state_folder(client, base, ROOT, user_home=user_home, env=env, check_login=False)
-    argv = C.confine(LOGINS[name], env, [state, env["HOME"], env["TMPDIR"]])
+    argv = C.confine(LOGINS[name], env, [state, env["HOME"], env["TMPDIR"]], no_keychain=client.no_keychain)
     code = (run or subprocess.run)(argv, env=env, cwd=state).returncode
     if code:
         raise SystemExit(f"login {name}: the client exited {code}: not logged in")

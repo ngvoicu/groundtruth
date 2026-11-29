@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "harness"))
@@ -346,7 +347,9 @@ print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "session
             env = client.environment(state, base={"PATH": bin_ + os.pathsep + "/usr/bin:/bin", "HOME": user,
                                                   "USER": "someone", "TMPDIR": t})
             s = C.Session(client, env=env, io=os.path.join(t, "io"), work=os.path.join(t, "work"), home=state)
-            handle, usage = s.start("the prompt")
+            # unconfined, as on Linux (on macOS a Claude Code run is never unconfined: test_keychain_barrier.py)
+            with mock.patch.object(C, "CONFINED", False):
+                handle, usage = s.start("the prompt")
             self.assertEqual((handle, usage.total), ("s-1", 10))
             throwaway = os.path.join(os.path.realpath(base), "home", "claude-code")
             written = sorted(os.path.relpath(os.path.join(d, n), throwaway)
@@ -369,7 +372,8 @@ class SessionRuns(unittest.TestCase):
             return f["code"], f["stdout"], f["stderr"]
         with tempfile.TemporaryDirectory() as tmp:
             s = C.Session(C.Claude("claude-haiku-5-5"), env={"PATH": "/usr/bin"}, io=tmp + "/io", work=tmp + "/work", run=run)
-            handle, u = s.start("the prompt")
+            with mock.patch.object(C, "CONFINED", False):  # unconfined, as on Linux (test_keychain_barrier.py)
+                handle, u = s.start("the prompt")
             self.assertEqual(seen["stdin"], "the prompt")
             self.assertEqual(seen["cwd"], tmp + "/work")
             self.assertEqual(u.cached, 18000)

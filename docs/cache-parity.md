@@ -497,9 +497,13 @@ its lifetime) drops them for its other pairs; the table is the most it can be.
 
 ### 5.4 What the owner does, once
 
-1. **The Claude Code login in the harness's folder** (about 2 minutes, a browser window):
-   `python3 harness/night.py --date <today> login claude`. The driver exists and is tested; the command was taken
-   out of the nights on 2026-11-22 and comes back with task P3. Nothing else needs him for Claude.
+1. **The Claude Code login: waits for the owner's decision** (2026-11-29). On macOS Claude Code writes a login to the
+   Keychain first, whatever its folder (docs/own-clients.md, section 1), and under the harness's throwaway home macOS
+   then offers to reset the login keychain. `night.py login claude` is refused on macOS, and every Claude Code
+   process runs under the Keychain barrier (docs/own-clients.md, 2.1). Claude Code's own advice for a sandbox is
+   `claude setup-token`, a token that lives a year, which the owner has not allowed. The other ways: the fallback of
+   item 3 (Provimux's own Claude login, a file in its folder), or Claude Code's login made on Linux (a container),
+   where its store is the file.
 2. **Nothing for Codex**: the login is in `$G/codex-cli`. **Nothing for the keys**: `$G/keys.env` holds the three.
 3. **Devin, only if the token hand-off fails** in its smoke run: one login of the scratch gateway's own, kept in
    `$G/parity-gateway/` (mode 700) between windows. The same fallback exists for Claude.
