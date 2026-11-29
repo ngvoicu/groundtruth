@@ -283,6 +283,7 @@ class TestFullStandInWindow(Base):
         plan = json.load(open(os.path.join(ROOT, "plan", "parity.json")))
         r = plan["routes"]["codex-subscription"]
         r.update(arms=["pi", "gw"], reference="pi", small_arms=[])
+        r["meter"]["usage_url"] = up.url + "/backend-api/wham/usage"      # the fresh reading: the stand-in
         plan_path = os.path.join(self.tmp, "plan.json")
         with open(plan_path, "w") as f:
             json.dump(plan, f)

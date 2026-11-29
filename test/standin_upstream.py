@@ -49,6 +49,8 @@ class StandInUpstream:
         self.cache = {}
         self.seen = []
         self.n = 0
+        self.used_percent = 31.5
+        self.usage_reads = []
         owner = self
 
         class H(BaseHTTPRequestHandler):
@@ -58,7 +60,15 @@ class StandInUpstream:
                 pass
 
             def do_GET(self):
-                data = json.dumps({"object": "list", "data": []}).encode()
+                if self.path.split("?")[0].endswith("/wham/usage"):
+                    # the Codex plan's usage, as the endpoint Codex CLI's status reads (a fresh meter reading)
+                    owner.usage_reads.append({k.lower(): v for k, v in self.headers.items()})
+                    w = {"used_percent": owner.used_percent, "limit_window_seconds": 604800,
+                         "reset_after_seconds": 3 * 86400, "reset_at": int(owner.clock.time()) + 3 * 86400}
+                    data = json.dumps({"plan_type": "pro", "rate_limit": {"allowed": True, "limit_reached": False,
+                                                                          "primary_window": w}}).encode()
+                else:
+                    data = json.dumps({"object": "list", "data": []}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))

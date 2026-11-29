@@ -1,0 +1,136 @@
+=== REQUEST INFO ===
+Version: 8.1.8
+URL: /v1/responses
+Method: GET
+Downstream Transport: websocket
+Upstream Transport: websocket
+Timestamp: 2026-11-29T16:00:50.000000000+02:00
+
+=== HEADERS ===
+Upgrade: websocket
+Connection: Upgrade
+Authorization: Bearer gt-f...0000
+Session-Id: gt-fx05-session-real-1800s-r0
+
+=== WEBSOCKET TIMELINE ===
+Timestamp: 2026-11-29T16:00:01.123456789+02:00
+Event: websocket.request
+{"type": "response.create", "model": "gpt-6.2-sol", "instructions": "You are Pi, a coding agent.", "tools": [{"type": "function", "name": "read", "parameters": {"type": "object"}}], "input": [{"role": "user", "content": [{"type": "input_text", "text": "groundtruth cache probe gt-fx05-session-real-1800s-r0\nReference document gt-fx05-session-real-1800s-r0, keep it for later. Do not use any tools. alpha beta gamma delta"}]}], "stream": true, "store": false, "prompt_cache_key": "gt-fx05-session-real-1800s-r0"}
+
+Timestamp: 2026-11-29T16:00:03.123456789+02:00
+Event: websocket.response
+{"type": "response.created", "response": {"id": "resp_fixture_prime_000000000001", "status": "in_progress", "model": "gpt-6.2-sol", "provimux_account": "a.aaaaaaaaaaaaaaaaaaaa"}}
+
+Timestamp: 2026-11-29T16:00:04.123456789+02:00
+Event: websocket.response
+{"type": "response.completed", "response": {"id": "resp_fixture_prime_000000000001", "status": "completed", "model": "gpt-6.2-sol", "service_tier": "default", "usage": {"input_tokens": 24100, "input_tokens_details": {"cached_tokens": 0}, "output_tokens": 1, "total_tokens": 24101}}}
+
+Timestamp: 2026-11-29T16:00:20.123456789+02:00
+Event: websocket.request
+{"type": "response.create", "model": "gpt-6.2-sol", "instructions": "You are Pi, a coding agent.", "tools": [{"type": "function", "name": "read", "parameters": {"type": "object"}}], "input": [{"role": "user", "content": [{"type": "input_text", "text": "groundtruth cache probe gt-fx05-session-real-1800s-r0\nReference document gt-fx05-session-real-1800s-r0, keep it for later. Do not use any tools. alpha beta gamma delta"}]}], "stream": true, "store": false, "prompt_cache_key": "gt-fx05-session-real-1800s-r0"}
+
+Timestamp: 2026-11-29T16:00:21.123456789+02:00
+Event: websocket.response
+{"type": "response.created", "response": {"id": "resp_fixture_warm_0000000000002", "status": "in_progress", "model": "gpt-6.2-sol", "provimux_account": "a.aaaaaaaaaaaaaaaaaaaa"}}
+
+Timestamp: 2026-11-29T16:00:22.123456789+02:00
+Event: websocket.response
+{"type": "response.completed", "response": {"id": "resp_fixture_warm_0000000000002", "status": "completed", "model": "gpt-6.2-sol", "service_tier": "default", "usage": {"input_tokens": 24100, "input_tokens_details": {"cached_tokens": 24064}, "output_tokens": 1, "total_tokens": 24101}}}
+
+Timestamp: 2026-11-29T16:00:40.123456789+02:00
+Event: websocket.request
+{"type": "response.create", "model": "gpt-6.2-sol", "instructions": "You are Pi, a coding agent.", "tools": [{"type": "function", "name": "read", "parameters": {"type": "object"}}], "previous_response_id": "resp_fixture_prime_000000000001", "input": [{"role": "user", "content": [{"type": "input_text", "text": "Reply with OK only. Do not use any tools."}]}], "stream": true, "store": false, "prompt_cache_key": "gt-fx05-session-real-1800s-r0"}
+
+Timestamp: 2026-11-29T16:00:44.123456789+02:00
+Event: websocket.response
+{"type": "response.created", "response": {"id": "resp_fixture_check_000000000003", "status": "in_progress", "model": "gpt-6.2-sol", "provimux_account": "a.bbbbbbbbbbbbbbbbbbbb"}}
+
+Timestamp: 2026-11-29T16:00:45.123456789+02:00
+Event: websocket.response
+{"type": "response.completed", "response": {"id": "resp_fixture_check_000000000003", "status": "completed", "model": "gpt-6.2-sol", "service_tier": "default", "usage": {"input_tokens": 24110, "input_tokens_details": {"cached_tokens": 24064}, "output_tokens": 1, "total_tokens": 24111}}}
+
+
+=== API WEBSOCKET TIMELINE ===
+Timestamp: 2026-11-29T16:00:02.123456789+02:00
+Event: api.websocket.request
+Upstream URL: wss://chatgpt.com/backend-api/codex/responses
+Auth: provider=codex, auth_id=codex:oauth:0000, label=codex-login, type=oauth value=eyJh...0000
+Headers:
+Openai-Beta: responses_websockets=2026-02-06
+Originator: codex-tui
+Session-Id: gt-fx05-session-real-1800s-r0
+
+Body:
+{"type": "response.create", "model": "gpt-6.2-sol", "instructions": "You are Pi, a coding agent.", "tools": [{"type": "function", "name": "read", "parameters": {"type": "object"}}, {"type": "image_generation"}], "input": [{"role": "user", "content": [{"type": "input_text", "text": "groundtruth cache probe gt-fx05-session-real-1800s-r0\nReference document gt-fx05-session-real-1800s-r0, keep it for later. Do not use any tools. alpha beta gamma delta"}]}], "stream": true, "store": false, "prompt_cache_key": "gt-fx05-session-real-1800s-r0"}
+
+Timestamp: 2026-11-29T16:00:02.123456789+02:00
+Event: api.websocket.handshake
+Status: 101
+Headers:
+X-Codex-Primary-Used-Percent: 31
+
+
+Timestamp: 2026-11-29T16:00:03.123456789+02:00
+Event: api.websocket.response
+{"type": "response.created", "response": {"id": "resp_fixture_prime_000000000001", "status": "in_progress", "model": "gpt-6.2-sol", "provimux_account": null}}
+
+Timestamp: 2026-11-29T16:00:04.123456789+02:00
+Event: api.websocket.response
+{"type": "response.completed", "response": {"id": "resp_fixture_prime_000000000001", "status": "completed", "model": "gpt-6.2-sol", "service_tier": "default", "usage": {"input_tokens": 24100, "input_tokens_details": {"cached_tokens": 0}, "output_tokens": 1, "total_tokens": 24101}}}
+
+Timestamp: 2026-11-29T16:00:20.123456789+02:00
+Event: api.websocket.request
+Upstream URL: wss://chatgpt.com/backend-api/codex/responses
+Auth: provider=codex, auth_id=codex:oauth:0000, label=codex-login, type=oauth value=eyJh...0000
+Headers:
+Openai-Beta: responses_websockets=2026-02-06
+Originator: codex-tui
+Session-Id: gt-fx05-session-real-1800s-r0
+
+Body:
+{"type": "response.create", "model": "gpt-6.2-sol", "instructions": "You are Pi, a coding agent.", "tools": [{"type": "function", "name": "read", "parameters": {"type": "object"}}, {"type": "image_generation"}], "input": [{"role": "user", "content": [{"type": "input_text", "text": "groundtruth cache probe gt-fx05-session-real-1800s-r0\nReference document gt-fx05-session-real-1800s-r0, keep it for later. Do not use any tools. alpha beta gamma delta"}]}], "stream": true, "store": false, "prompt_cache_key": "gt-fx05-session-real-1800s-r0"}
+
+Timestamp: 2026-11-29T16:00:22.123456789+02:00
+Event: api.websocket.response
+{"type": "response.completed", "response": {"id": "resp_fixture_warm_0000000000002", "status": "completed", "model": "gpt-6.2-sol", "service_tier": "default", "usage": {"input_tokens": 24100, "input_tokens_details": {"cached_tokens": 24064}, "output_tokens": 1, "total_tokens": 24101}}}
+
+Timestamp: 2026-11-29T16:00:41.123456789+02:00
+Event: api.websocket.request
+Upstream URL: wss://chatgpt.com/backend-api/codex/responses
+Auth: provider=codex, auth_id=codex:oauth:0000, label=codex-login, type=oauth value=eyJh...0000
+Headers:
+Openai-Beta: responses_websockets=2026-02-06
+Originator: codex-tui
+Session-Id: gt-fx05-session-real-1800s-r0
+
+Body:
+{"type": "response.create", "model": "gpt-6.2-sol", "instructions": "You are Pi, a coding agent.", "tools": [{"type": "function", "name": "read", "parameters": {"type": "object"}}, {"type": "image_generation"}], "previous_response_id": "resp_fixture_prime_000000000001", "input": [{"role": "user", "content": [{"type": "input_text", "text": "Reply with OK only. Do not use any tools."}]}], "stream": true, "store": false, "prompt_cache_key": "gt-fx05-session-real-1800s-r0"}
+
+Timestamp: 2026-11-29T16:00:42.123456789+02:00
+Event: api.websocket.error
+Stage: send
+Error: websocket: close sent
+
+Timestamp: 2026-11-29T16:00:43.123456789+02:00
+Event: api.websocket.request
+Upstream URL: wss://chatgpt.com/backend-api/codex/responses
+Auth: provider=codex, auth_id=codex:oauth:0000, label=codex-login, type=oauth value=eyJh...0000
+Headers:
+Openai-Beta: responses_websockets=2026-02-06
+Originator: codex-tui
+Session-Id: gt-fx05-session-real-1800s-r0
+
+Body:
+{"type": "response.create", "model": "gpt-6.2-sol", "instructions": "You are Pi, a coding agent.", "tools": [{"type": "function", "name": "read", "parameters": {"type": "object"}}, {"type": "image_generation"}], "previous_response_id": "resp_fixture_prime_000000000001", "input": [{"role": "user", "content": [{"type": "input_text", "text": "Reply with OK only. Do not use any tools."}]}], "stream": true, "store": false, "prompt_cache_key": "gt-fx05-session-real-1800s-r0"}
+
+Timestamp: 2026-11-29T16:00:43.123456789+02:00
+Event: api.websocket.handshake
+Status: 101
+Headers:
+X-Codex-Primary-Used-Percent: 31
+
+
+Timestamp: 2026-11-29T16:00:45.123456789+02:00
+Event: api.websocket.response
+{"type": "response.completed", "response": {"id": "resp_fixture_check_000000000003", "status": "completed", "model": "gpt-6.2-sol", "service_tier": "default", "usage": {"input_tokens": 24110, "input_tokens_details": {"cached_tokens": 24064}, "output_tokens": 1, "total_tokens": 24111}}}
+

@@ -93,7 +93,8 @@ method is named in the plan, never left out without a word.
   refusing twice in a row stops its route; a run's probe stops itself on a refusal (`--stop-on-refusal`); every run
   has a fixed schedule (`std` 87 requests, `long` 105, and 6 more for each age the documented lifetimes add: every
   documented lifetime of the route is checked exactly, with the age after it, `harness/documented_ages.py`; 65
-  minutes on a Claude route, 30 and 32.5 on a GPT one; a window check one request) and each value is run once a night;
+  minutes on a Claude route, 30 and 32.5 on the OpenAI API and OpenRouter's `openai/*`, none on the Codex plan or
+  Devin's GPT models, which document no lifetime; a window check one request) and each value is run once a night;
   at Tuesday 11:30 every run still alive gets its stop mark.
 - A night that runs out of candidates ends early; it never fills a login's six with repeats.
 

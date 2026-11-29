@@ -24,8 +24,14 @@ and checks every string it keeps against the shapes it allows.
 The three formats: OpenAI Responses (`/responses`: the Codex plan and an OpenAI key), Anthropic Messages
 (`/v1/messages`: a Claude login and an Anthropic key), Devin (`GetChatMessage`: Provimux logs a rebuilt JSON of the
 call, not the bytes; its row has the session mapping, the usage and the account, as 3.6 says). A log whose upstream is a
-WebSocket timeline is one connection with many requests: it is recorded as such (`websocket_unsplit`), never guessed
-into rows.
+WebSocket timeline is one connection with many requests (the long session's `websocket-cached`): Provimux logs each
+upstream request of it as an `api.websocket.request` event with its URL, final headers and body, and each frame of the
+answer after it, so the connection is split into its requests (`split_websocket`), each paired with the client's
+request it answers. A connection that cannot be split that way is recorded as one `websocket_unsplit` row, never
+guessed into rows.
+
+An HTTP request the gateway retried keeps every attempt as a row (`upstream.attempt` of `upstream.attempts`; `answered`
+on the last): a request is the attempt that answered.
 """
 import hashlib
 import json
@@ -110,8 +116,12 @@ def parse_log(text):
             out["client"]["headers"] = _headers(body)
         elif name == "REQUEST BODY":
             out["client"]["body"] = _json(body)
-        elif name in ("WEBSOCKET TIMELINE", "API WEBSOCKET TIMELINE"):
+        elif name == "WEBSOCKET TIMELINE":
             out["websocket"] = True
+            out["ws_down"] = body
+        elif name == "API WEBSOCKET TIMELINE":
+            out["websocket"] = True
+            out["ws_up"] = body
         elif name.startswith("API REQUEST"):
             head, _, rest = body.partition("\nHeaders:\n")
             hdrs, _, b = rest.partition("\nBody:\n")
@@ -413,83 +423,204 @@ def window_rows(folder, samples, account_label=None):
     """The rows of every request log under `folder`. `samples`: {sample id: {"arm": ..., "role_hint": ...}}, the
     window's samples (and its baselines and controls), whose ids the prompts carry. `account_label(value)` gives the
     public label of an account (default: a hash). Returns (rows, unmatched): rows in time order, and how many logs
-    named no sample of the window."""
+    named no sample of the window.
+
+    One row per **upstream attempt**: an HTTP request the gateway retried has a row for each attempt (`attempt`,
+    `attempts`, and `answered` true on the one that answered, the last). A request's role is decided once, by the
+    attempt that answered. A WebSocket connection's log is split into its requests (split_websocket); one that cannot
+    be split is one `websocket_unsplit` row, never guessed into rows."""
     label = account_label or (lambda v: h12(v) if v else None)
     logs = read_logs(folder)
     rows, unmatched = [], 0
     by_sample = {}
     for p in logs:
         client = p.get("client") or {}
-        sid = sample_of(json.dumps(client.get("body"), ensure_ascii=False), samples)
+        named = json.dumps(client.get("body"), ensure_ascii=False) + (p.get("ws_down") or "")
+        sid = sample_of(named, samples)
         if not sid:
             unmatched += 1
             continue
-        by_sample.setdefault(sid, []).append(p)
-    for sid, plist in by_sample.items():
+        many = sum(1 for e in ws_events(p.get("ws_down")) if e["event"] == "websocket.request") > 1
+        if p.get("websocket") and (not p["upstream"] or many):
+            # a connection: split into its requests from its timelines (an HTTP upstream under a WebSocket client
+            # with several requests has no way to tell its attempts apart: not split)
+            reqs = split_websocket(p) if not p["upstream"] else None
+            if reqs is None:
+                by_sample.setdefault(sid, []).append(("unsplit", p.get("timestamp") or "", p))
+                continue
+        else:
+            reqs = [{"t": p.get("timestamp"), "client": client, "attempts": p["upstream"], "websocket": False,
+                     "response_headers": (p.get("response") or {}).get("headers") or {}, "account": None}]
+        for q in reqs:
+            by_sample.setdefault(sid, []).append(("request", q.get("t") or "", q))
+    for sid, items in by_sample.items():
         info = samples[sid]
         priming = None      # (affinity value, cache key value, prefix, prompt length in turns)
-        for p in plist:
-            client = p.get("client") or {}
-            if p.get("websocket") and not p["upstream"]:
+        for kind, _, q in sorted(items, key=lambda x: x[1]):
+            if kind == "unsplit":
                 rows.append({"sample": sid, "arm": info.get("arm"), "role": None, "websocket_unsplit": True,
-                             "upstream": {"path": None, "transport": "websocket"}})
+                             "t": q.get("timestamp"), "upstream": {"path": None, "transport": "websocket"}})
                 continue
-            for up in p["upstream"][-1:]:     # the attempt that answered (earlier ones failed and were retried)
-                fmt = fmt_of(up.get("url"))
-                turns = turns_of(fmt, up.get("body"))
-                li = last_user_index(fmt, turns)
-                last = _text(turns[li]) if li is not None else ""
-                check_turn = CHECK_TEXT in last and li is not None and li > 0
-                aff_name, aff = affinity_of(fmt, up, client.get("headers") or {})
-                key_name, key = cache_key_of(fmt, up)
-                if check_turn:
-                    role = "control" if info.get("role_hint") == "control" else "check"
-                elif priming is None:
-                    role = "baseline" if info.get("role_hint") == "baseline" else \
-                        "control-prime" if info.get("role_hint") == "control" else "prime"
-                else:
-                    role = "keep-warm"
-                if priming is None or role in ("prime", "control-prime", "baseline"):
-                    upto = len(turns)
-                    priming = (aff, key, prefix_of(fmt, up.get("body"), upto), upto)
-                if role in ("check", "control", "keep-warm") and fmt != "devin":
-                    same_prefix = prefix_of(fmt, up.get("body"), priming[3]) == priming[2]
-                else:
-                    same_prefix = None   # a priming; or Devin's, whose log is a rebuilt call, not the bytes sent
-                rid, tier = answer_of(fmt, up)
-                ub = up.get("body") or {}
-                resp_h = (p.get("response") or {}).get("headers") or {}
-                acct = resp_h.get("x-provimux-account")
-                lt = lifetime_of(fmt, ub)
-                rows.append({
-                    "sample": sid, "arm": info.get("arm"), "role": role, "t": p.get("timestamp"),
-                    "upstream": {"path": re.sub(r"^https?://[^/]+", "", (up.get("url") or "").split("?")[0]),
-                                 "transport": "websocket" if p.get("websocket") else
-                                 ((client.get("upstream_transport") or "http").replace("http", "sse")),
-                                 "format": fmt, "status": up.get("status"), "attempts": len(p["upstream"])},
-                    "affinity": {"header": aff_name, "present": aff is not None,
-                                 "equals_client_session": (aff == sid) if aff is not None else None,
-                                 "same_as_priming": (aff == priming[0]) if aff is not None else None},
-                    "cache_key": {"field": key_name, "present": key is not None,
-                                  "equals_client_session": (key == sid) if key is not None else None,
-                                  "same_as_priming": (key == priming[1]) if key is not None else None},
-                    "lifetime": lt,
-                    "previous_response_id": bool(isinstance(ub, dict) and ub.get("previous_response_id")),
-                    "fingerprints": {"tools": h12(_canon(_strip_marks(tools_of(ub)))) if fmt != "devin" else None,
-                                     "system": h12(_canon(system_of(fmt, ub))) if system_of(fmt, ub) is not None and fmt != "devin"
-                                     else None,
-                                     "prefix_same_as_priming": same_prefix},
-                    "tools": tool_names(tools_of(ub)),
-                    "changed_by_gateway": changed_by_gateway(fmt, client, up),
-                    "service_tier": {"asked": ub.get("service_tier") if isinstance(ub, dict) else None,
-                                     "answered": tier},
-                    "response_id": h12(rid) if rid else None,
-                    "usage": usage_of(fmt, up),
-                    "account": label(acct) if acct else None,
-                    "auth_kind": resp_h.get("x-cpa-auth-kind"),
-                })
-    rows.sort(key=lambda r: (r.get("t") or "", r["sample"]))
+            attempts = q["attempts"]
+            if not attempts:
+                continue
+            client = q["client"]
+            final = attempts[-1]                  # the attempt that answered (earlier ones failed and were retried)
+            fmt = fmt_of(final.get("url"))
+            fb = final.get("body") or {}
+            turns = turns_of(fmt, fb)
+            li = last_user_index(fmt, turns)
+            last = _text(turns[li]) if li is not None else ""
+            chained = bool(isinstance(fb, dict) and fb.get("previous_response_id"))
+            check_turn = CHECK_TEXT in last and li is not None and (li > 0 or chained)
+            if check_turn:
+                role = "control" if info.get("role_hint") == "control" else "check"
+            elif priming is None:
+                role = "baseline" if info.get("role_hint") == "baseline" else \
+                    "control-prime" if info.get("role_hint") == "control" else "prime"
+            else:
+                role = "keep-warm"
+            aff_name, aff = affinity_of(fmt, final, client.get("headers") or {})
+            _, key = cache_key_of(fmt, final)
+            if priming is None or role in ("prime", "control-prime", "baseline"):
+                priming = (aff, key, prefix_of(fmt, fb, len(turns)), len(turns))
+            resp_h = q.get("response_headers") or {}
+            acct = q.get("account") or resp_h.get("x-provimux-account")
+            for i, up in enumerate(attempts):
+                rows.append(_row(sid, info, role, q, client, up, fmt, priming, i + 1, len(attempts), acct, resp_h,
+                                 label))
+    rows.sort(key=lambda r: (r.get("t") or "", r["sample"], r.get("upstream", {}).get("attempt") or 0))
     return rows, unmatched
+
+
+def _row(sid, info, role, q, client, up, fmt, priming, attempt, attempts, acct, resp_h, label):
+    ub = up.get("body") or {}
+    aff_name, aff = affinity_of(fmt, up, client.get("headers") or {})
+    key_name, key = cache_key_of(fmt, up)
+    chained = bool(isinstance(ub, dict) and ub.get("previous_response_id"))
+    if role in ("check", "control", "keep-warm") and fmt != "devin" and not chained:
+        same_prefix = prefix_of(fmt, ub, priming[3]) == priming[2]
+    else:
+        # a priming; Devin's, whose log is a rebuilt call, not the bytes sent; or a request that continues a response
+        # by its id (WebSocket), whose prefix is the server's, not in the request
+        same_prefix = None
+    rid, tier = answer_of(fmt, up)
+    answered = attempt == attempts
+    return {
+        "sample": sid, "arm": info.get("arm"), "role": role, "t": q.get("t"),
+        "upstream": {"path": re.sub(r"^(https?|wss?)://[^/]+", "", (up.get("url") or "").split("?")[0]),
+                     "transport": "websocket" if q.get("websocket") else
+                     ((client.get("upstream_transport") or "http").replace("http", "sse")),
+                     "format": fmt, "status": up.get("status"), "attempt": attempt, "attempts": attempts},
+        "answered": answered,
+        "affinity": {"header": aff_name, "present": aff is not None,
+                     "equals_client_session": (aff == sid) if aff is not None else None,
+                     "same_as_priming": (aff == priming[0]) if aff is not None else None},
+        "cache_key": {"field": key_name, "present": key is not None,
+                      "equals_client_session": (key == sid) if key is not None else None,
+                      "same_as_priming": (key == priming[1]) if key is not None else None},
+        "lifetime": lifetime_of(fmt, ub),
+        "previous_response_id": chained,
+        "fingerprints": {"tools": h12(_canon(_strip_marks(tools_of(ub)))) if fmt != "devin" else None,
+                         "system": h12(_canon(system_of(fmt, ub))) if system_of(fmt, ub) is not None and fmt != "devin"
+                         else None,
+                         "prefix_same_as_priming": same_prefix},
+        "tools": tool_names(tools_of(ub)),
+        "changed_by_gateway": changed_by_gateway(fmt, client, up),
+        "service_tier": {"asked": ub.get("service_tier") if isinstance(ub, dict) else None, "answered": tier},
+        "response_id": h12(rid) if rid else None,
+        "usage": usage_of(fmt, up) if answered else None,
+        "account": label(acct) if acct and answered else None,
+        "auth_kind": resp_h.get("x-cpa-auth-kind") if answered else None,
+    }
+
+
+# --- a WebSocket connection's log, split into its requests ----------------------------------------------------------
+
+WS_EVENT = re.compile(r"^Timestamp: (\S+)\nEvent: ([a-z_.]+)\n?", re.M)
+
+
+def ws_events(text):
+    """The events of a WebSocket timeline (Provimux's format: `Timestamp: ...`, `Event: <kind>`, then the event's
+    payload), in order: [{"t", "event", "body"}]."""
+    marks = list(WS_EVENT.finditer(text or ""))
+    out = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        out.append({"t": m.group(1), "event": m.group(2), "body": text[m.end():end].strip("\n")})
+    return out
+
+
+def _ts(s):
+    """An RFC 3339 timestamp (nanoseconds allowed) as a comparable number; None when it is not one."""
+    import datetime as dt
+    m = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:\d\d)?$", s or "")
+    if not m:
+        return None
+    base = dt.datetime.fromisoformat(m.group(1) + ((m.group(3) or "+00:00").replace("Z", "+00:00")))
+    return base.timestamp() + (float("0" + m.group(2)) if m.group(2) else 0.0)
+
+
+def split_websocket(p):
+    """A WebSocket connection's log as its requests, each as an HTTP log's request: {"t", "client": {headers, body,
+    upstream_transport}, "attempts": [{url, auth, headers, body, status, response_headers, response_body}],
+    "websocket": True, "account"}. Provimux logs the connection's downstream timeline (`websocket.request` events: the
+    client's `response.create` bodies; `websocket.response` events: what the client got, `response.created` carrying
+    the answering account's marker) and its upstream timeline (`api.websocket.request`: the URL, final headers and
+    body of each upstream request, a retry included; `api.websocket.response`: each frame of the answer). An upstream
+    request belongs to the latest downstream request sent before it. Returns None when the log cannot be split this
+    way (no upstream request events, or one that comes before any downstream request)."""
+    down = ws_events(p.get("ws_down"))
+    up = ws_events(p.get("ws_up"))
+    dreqs = []
+    for e in down:
+        if e["event"] == "websocket.request":
+            dreqs.append({"t": e["t"], "ts": _ts(e["t"]), "body": _json(e["body"]), "responses": [], "attempts": []})
+        elif e["event"] == "websocket.response" and dreqs:
+            dreqs[-1]["responses"].append(_json(e["body"]))
+    ureqs = [e for e in up if e["event"] == "api.websocket.request"]
+    if not dreqs or not ureqs:
+        return None
+    cur = None
+    for e in up:
+        if e["event"] == "api.websocket.request":
+            head, _, rest = e["body"].partition("Headers:\n")
+            hdrs, _, b = ("\n" + rest).partition("\nBody:\n")
+            h = _headers(head)
+            ts = _ts(e["t"])
+            owner = [d for d in dreqs if d["ts"] is not None and ts is not None and d["ts"] <= ts]
+            if not owner:
+                return None
+            cur = {"url": h.get("upstream url"), "auth": h.get("auth"), "headers": _headers(hdrs),
+                   "body": _json(b), "status": None, "response_headers": {}, "frames": []}
+            owner[-1]["attempts"].append(cur)
+        elif cur is not None and e["event"] == "api.websocket.handshake":
+            st = re.search(r"^Status: (\d+)", e["body"], re.M)
+            cur["status"] = int(st.group(1)) if st else cur["status"]
+            hdr = e["body"].split("Headers:\n", 1)[1] if "Headers:\n" in e["body"] else ""
+            cur["response_headers"] = _headers(hdr)
+        elif cur is not None and e["event"] == "api.websocket.response":
+            cur["frames"].append(e["body"].strip())
+        elif cur is not None and e["event"] == "api.websocket.error":
+            cur["error"] = True
+    out = []
+    client_h = (p.get("client") or {}).get("headers") or {}
+    for d in dreqs:
+        if not d["attempts"]:
+            continue
+        acct = None
+        for r in d["responses"]:
+            if isinstance(r, dict):
+                resp = r.get("response") if isinstance(r.get("response"), dict) else {}
+                acct = resp.get("provimux_account") or r.get("provimux_account") or acct
+        for a in d["attempts"]:
+            a["response_body"] = "\n".join("data: " + f for f in a.pop("frames"))
+            if a["status"] in (None, 101) and '"response.completed"' in a["response_body"]:
+                a["status"] = 200
+        body = dict(d["body"]) if isinstance(d["body"], dict) else d["body"]
+        out.append({"t": d["t"], "client": {"headers": client_h, "body": body, "upstream_transport": "websocket"},
+                    "attempts": d["attempts"], "websocket": True, "response_headers": {}, "account": acct})
+    return out
 
 
 # --- what may be published ------------------------------------------------------------------------------------------
@@ -569,7 +700,9 @@ def project(row, label=sample_label):
         "upstream": {"path": path, "transport": enum("transport", up.get("transport")),
                      "format": enum("format", up.get("format")),
                      "status": up.get("status") if isinstance(up.get("status"), int) else None,
+                     "attempt": up.get("attempt") if isinstance(up.get("attempt"), int) else None,
                      "attempts": up.get("attempts") if isinstance(up.get("attempts"), int) else None},
+        "answered": bool(row.get("answered", True)),
         "affinity": {"header": enum("header", aff.get("header")), "present": bool(aff.get("present")),
                      "equals_client_session": aff.get("equals_client_session"),
                      "same_as_priming": aff.get("same_as_priming")},
@@ -595,13 +728,20 @@ def summary(rows):
     checks kept the priming's prefix, the gateway's changes seen (names), the lifetime asked by role."""
     out = {}
     for r in rows:
-        a = out.setdefault(r.get("arm"), {"requests": 0, "affinity_equal": 0, "cache_key_equal": 0,
-                                          "prefix_same_as_priming": 0, "prefix_checked": 0, "keep_warm": 0,
-                                          "websocket_unsplit": 0, "changed_by_gateway": set(), "asked": set()})
+        a = out.setdefault(r.get("arm"), {"requests": 0, "attempts": 0, "retried": 0, "affinity_equal": 0,
+                                          "cache_key_equal": 0, "prefix_same_as_priming": 0, "prefix_checked": 0,
+                                          "keep_warm": 0, "websocket_unsplit": 0, "websocket": 0,
+                                          "changed_by_gateway": set(), "asked": set()})
         if r.get("websocket_unsplit"):
             a["websocket_unsplit"] += 1
             continue
+        a["attempts"] += 1
+        if not r.get("answered", True):
+            a["retried"] += 1       # an attempt the gateway retried: kept, not a request of its own
+            continue
         a["requests"] += 1
+        if (r.get("upstream") or {}).get("transport") == "websocket":
+            a["websocket"] += 1
         if (r.get("affinity") or {}).get("same_as_priming"):
             a["affinity_equal"] += 1
         if (r.get("cache_key") or {}).get("same_as_priming"):

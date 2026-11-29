@@ -15,7 +15,11 @@ What one window does, in order:
    that folder is looked for again before every request; on the Codex and Devin logins, not across the weekly night
    (Mondays 23:00 to Tuesdays 11:30, Bucharest) and not while a night holds its lock, and the window takes the login's
    night.py lock (`<G>/night-<date>/launch/<client>.json`) for as long as it runs; the meter limits of the owner's
-   decision 2 (`OWNER_LIMITS`, which the plan file can only tighten).
+   decision 2 (`OWNER_LIMITS`, which the plan file can only tighten), from a fresh reading of the meter before the
+   setup (`Meter.take_fresh`, never a saved one). While the window runs, a **watcher** thread looks for the Team vs
+   Solo lock every 5 s whatever the window is doing (a long session sends keep-warm requests while the window
+   sleeps); when it appears it kills every child and the window ends as stopped (`Watcher`). The scratch gateway's
+   upstream requests pass a **gate** that refuses them once the lock exists (`Gate`, its `requests.proxy-url`).
 2. **The scratch gateway** (`Gateway`, for the `gw` arm): Provimux on 127.0.0.1 in its own folder under the window's
    scratch folder, request log on, one credential, the client key made for the window; the seven request-shaping
    settings copied from the live configuration (`copy_request_settings`: those keys only, never printed, recorded by
@@ -27,11 +31,14 @@ What one window does, in order:
    outside 3% of the target is primed once more in a new session at the corrected length, and an arm still outside
    3% stops the window before any sample is primed; a cold control gets one more in a fresh session; an arm with
    both cold has no observable cache (the reference: the window ends).
-5. **The meter** (`Meter`): from the answers' meter header, the window projects its cost and does not prime past the
-   week's share or above the start ceiling; any limit, quota or wait sign stops it.
+5. **The meter** (`Meter`): from the fresh reading and the answers' meter header, the window projects the rest of
+   its cost before the controls and before every block of rounds (window_requests and price: the dry run's own
+   count) and does not prime past the week's share or up to the ceiling; any limit, quota or wait sign stops it, and
+   a 5-minute write in a 1-hour pair (overage). A route whose header is not known has the smoke run only.
 6. **The rounds**: each primes one sample per arm and per age back to back (arm order rotated), at least 120 s
    apart; each sample is checked once at its age. With --small (the pair's first window), Pi's arms add the two small
-   sizes at the oldest age.
+   sizes at the oldest age. The long-session arms only in the rounds that keep at most 24 of their processes open at
+   once (`fit_sessions`).
 7. **The end**: every planned sample has one outcome (`counted`, `not counted` with its reasons, `not checked` or
    `not primed` with the reason sending stopped); the window's comparisons by harness/parity_rule.py.
 
@@ -61,6 +68,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 
@@ -86,10 +94,13 @@ FLOOR_SHARE = 0.75                      # a floor row is measured apart only whe
 SIZE_TOLERANCE = 0.03                   # every arm's priming within 3% of its size's target
 TOKENS_PER_WORD = 2.3                   # the first guess for the random block (AB2: 2.2 to 2.3); the control corrects it
 ROUND_GAP_S = 120                       # rounds start at least this far apart
+WATCH_S = 5.0                           # the watcher looks for the Team vs Solo lock this often
+MAX_OPEN_SESSIONS = 24                  # long-session processes open at once in a window (the chief, 2026-11-29)
 CONTROL_AGE_S = 30
 ROUNDS = 12
 CHECK = "Reply with OK only. Do not use any tools."
 ARMS = ("own", "pi", "gw", "session", "session-keepwarm")   # the last: decision 6, Claude models only
+GATEWAY_ARMS = ("gw", "session", "session-keepwarm")       # the arms through the scratch gateway
 NIGHT_START = (0, 23, 0)                # Monday 23:00 ...
 NIGHT_END = (1, 11, 30)                 # ... to Tuesday 11:30, Bucharest: the weekly night
 LOGIN_CLIENT = {"codex-subscription": "codex", "claude-subscription": "claude", "devin": "devin"}
@@ -221,25 +232,76 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
             "rate": r.get("rate"), "settings": plan.get("gateway_settings", "default")}
 
 
-def requests_estimate(pair, rounds=ROUNDS, small=False):
-    """Requests of one window: 3 per arm (baseline, control priming and check), then 2 per sample."""
-    a = len(pair["arms"])
-    n = 3 * a + a * len(pair["ages_s"]) * rounds * 2
+def session_arms(arms):
+    return [a for a in arms if a.startswith("session")]
+
+
+def fit_sessions(rounds, ages_s, n_session_arms, gap=ROUND_GAP_S, cap=MAX_OPEN_SESSIONS, margin=120):
+    """Which of `rounds` rounds (indexes from 0) carry the long-session arms' samples, so that no more than `cap`
+    session processes are ever open at once (the chief's cap of 24): as many rounds as fit, spread evenly over the
+    window. A sample's process is open from its round's start to its check (its age, plus `margin` for the checks
+    before it and their wait). The other arms keep every round."""
+    if not n_session_arms:
+        return list(range(rounds))
+
+    def peak(chosen):
+        ev = []
+        for i in chosen:
+            for age in ages_s:
+                ev += [(i * gap, n_session_arms), (i * gap + age + margin, -n_session_arms)]
+        n = top = 0
+        for _, d in sorted(ev):              # at the same moment a closing (negative) comes first
+            n += d
+            top = max(top, n)
+        return top
+    for k in range(rounds, 0, -1):
+        chosen = sorted({int(round(j * (rounds - 1) / float(k - 1))) for j in range(k)}) if k > 1 else [0]
+        if peak(chosen) <= cap:
+            return chosen
+    return []
+
+
+def window_requests(pair, rounds=ROUNDS, small=False, target=REAL_TOKENS, controls=True, gap=ROUND_GAP_S):
+    """The requests of one window by size, {tokens: n}: 3 per arm before the rounds (baseline, control priming and
+    check, all priced at the target as a bound), then 2 per sample (a long-session arm only in the rounds that fit
+    the cap of open sessions, fit_sessions), and the small sizes for Pi's arms at the oldest age. The one count the
+    dry run, the live projection and the meter use."""
+    out = {}
+
+    def add(t, n):
+        if n:
+            out[t] = out.get(t, 0) + n
+    arms = pair["arms"]
+    if controls:
+        add(target, 3 * len(arms))
+    sess = session_arms(arms)
+    fit = len(fit_sessions(rounds, pair["ages_s"], len(sess), gap))
+    for a in arms:
+        add(target, (fit if a in sess else rounds) * len(pair["ages_s"]) * 2)
     if small:
-        n += len(pair["small_arms"]) * len(SMALL_TOKENS) * rounds * 2
-    return n
+        for t in SMALL_TOKENS:
+            add(t, len(pair["small_arms"]) * rounds * 2)
+    return out
+
+
+def price(requests_by_tokens, per_request):
+    """Points of the plan's meter for requests by size, at `per_request` points for a request of REAL_TOKENS (Codex:
+    about 0.018, 5.2), each priced by its size against that. The one pricing of the dry run and the live window."""
+    return sum(n * per_request * t / float(REAL_TOKENS) for t, n in requests_by_tokens.items())
+
+
+def requests_estimate(pair, rounds=ROUNDS, small=False):
+    """Requests of one window (window_requests, added up)."""
+    return sum(window_requests(pair, rounds, small).values())
 
 
 def points_estimate(pair, rounds=ROUNDS, small=False, target=REAL_TOKENS):
-    """The window's projected points of the plan's weekly meter, where the plan file gives a rate (Codex: about 0.018
-    points a request at 24,000 tokens, 5.2): each request priced by its size against 24,000. None without a rate."""
+    """The window's projected points of the plan's weekly meter, where the plan file gives a rate: price() of
+    window_requests(). None without a rate."""
     ppr = pair["limits"].get("points_per_request")
     if not ppr:
         return None
-    a = len(pair["arms"])
-    real = (3 * a + a * len(pair["ages_s"]) * rounds * 2) * ppr * target / REAL_TOKENS
-    sm = sum(len(pair["small_arms"]) * rounds * 2 * ppr * t / REAL_TOKENS for t in SMALL_TOKENS) if small else 0.0
-    return round(real + sm, 2)
+    return round(price(window_requests(pair, rounds, small, target), ppr), 2)
 
 
 def small_allowed(pair, meter=None):
@@ -362,6 +424,265 @@ def copy_request_settings(text, wanted=COPIED):
     return text_out, names, h12(text_out)
 
 
+def read_request_settings(path, wanted=COPIED):
+    """The live configuration's request-shaping settings, read line by line so that every other line is dropped as it
+    is read, before anything parses or keeps it: the whole of every other section (`api-keys`, `access`, `oauth`,
+    `management`, `server`, ...), and inside a copied section every other key with its block (`upstream.xai` and its
+    key). A line is looked at for its first character (whether it starts a top-level key); a top-level line for
+    whether it starts with the name of a copied section and a colon; a first-level line of a copied section for its
+    key's name. Nothing else of a line is looked at, stored or handed on. The lines kept go to copy_request_settings,
+    which checks them again (a credential key or a YAML anchor in a copied block is refused)."""
+    children = {}
+    for s_, c in wanted:
+        children.setdefault(s_, []).append(c)
+    kept, sect, child_indent, keep_child = [], None, None, False
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if line[:1] not in (" ", "\t", "\r", "\n", "#", ""):
+                sect = next((s_ for s_ in children if line.startswith(s_ + ":")), None)
+                child_indent, keep_child = None, False
+                if sect:
+                    kept.append(line.rstrip("\r\n"))
+                continue
+            if sect is None:
+                continue                       # a line of a section that is not copied: dropped unread
+            body = line.lstrip(" ")
+            if not body.strip() or body.startswith("#"):
+                continue
+            indent = len(line) - len(body)
+            if child_indent is None:
+                child_indent = indent
+            if indent <= child_indent:         # a key of the copied section: kept, with its block, when it is named
+                name = body.split(":", 1)[0].strip().strip("'\"")
+                keep_child = any(name == c or (c.endswith("*") and name.startswith(c[:-1])) for c in children[sect])
+            if keep_child:
+                kept.append(line.rstrip("\r\n"))
+    return copy_request_settings("\n".join(kept) + "\n", wanted)
+
+
+# --- what runs beside the window: the Team vs Solo watcher, the gateway's gate, the children ------------------------
+
+
+def descendants(pid=None):
+    """Every process under `pid` (default: this one), children first, from one `ps` listing."""
+    me = pid or os.getpid()
+    try:
+        out = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    kids = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            kids.setdefault(int(parts[1]), []).append(int(parts[0]))
+    found, todo = [], [me]
+    while todo:
+        for c in kids.get(todo.pop(0), []):
+            if c not in found:
+                found.append(c)
+                todo.append(c)
+    return found
+
+
+def kill_children(pid=None, rounds=3):
+    """SIGKILL to every process under this one (Pi's sessions and `pi -p` runs, the own clients, the scratch
+    gateway: all are its children or theirs), and to the process group each leads (they start in groups of their
+    own). Returns how many were signalled."""
+    me = pid or os.getpid()
+    hit = set()
+    for _ in range(rounds):
+        found = [d for d in descendants(me) if d != me]
+        if not found:
+            break
+        for d in found:
+            for kill in (lambda: os.killpg(d, signal.SIGKILL), lambda: os.kill(d, signal.SIGKILL)):
+                try:
+                    kill()
+                    hit.add(d)
+                except (ProcessLookupError, PermissionError, OSError):
+                    pass
+        time.sleep(0.1)
+    return len(hit)
+
+
+class Watcher:
+    """The Team vs Solo lock, looked for every `every` seconds by a thread of its own, whatever the window is doing (a
+    long session's process can send keep-warm requests while the window sleeps). When the lock appears: each
+    `on_trip(reason)` (the gate shuts, the clock wakes the window), then every child of this process is killed, and
+    the window ends as stopped with `reason`."""
+
+    def __init__(self, lock, every=WATCH_S, on_trip=(), kill=None):
+        self.lock, self.every = lock, every
+        self.on_trip = list(on_trip)
+        self.kill = kill or kill_children
+        self.reason = None
+        self.killed = None
+        self._stop = threading.Event()
+        self._thread = None
+
+    def check(self):
+        if self.reason is None and self.lock and os.path.lexists(self.lock):
+            self.trip()
+        return self.reason
+
+    def trip(self):
+        self.reason = "a Team vs Solo round took its lock: every child killed by the window's watcher"
+        for f in self.on_trip:
+            try:
+                f(self.reason)
+            except Exception:  # noqa: BLE001 - the children go down whatever a hook did
+                pass
+        self.killed = self.kill()
+
+    def _run(self):
+        while not self._stop.is_set():
+            if self.check():
+                return
+            self._stop.wait(self.every)
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, name="tvs-watcher", daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=self.every + 30)
+
+
+class Gate:
+    """The scratch gateway's way out: an HTTP CONNECT proxy on 127.0.0.1 (a port of PORT_RANGE) that the gateway's
+    `requests.proxy-url` names, so that every upstream request (HTTP or WebSocket, the provider's TLS inside the
+    tunnel) passes it. It opens a tunnel only while the Team vs Solo lock does not exist and the gate is not shut;
+    every open tunnel looks for the lock every `poll` seconds and closes when it appears. Only CONNECT is served
+    (the providers are HTTPS), never to port 8317 or 8787. Nothing of what passes is read or kept."""
+
+    def __init__(self, lock, port=None, poll=0.5):
+        self.lock, self.poll = lock, poll
+        self.port = check_port(port or free_port())
+        self.shut = None
+        self.opened = self.refused = 0
+        self._socks = set()
+        self._mu = threading.Lock()
+        self._srv = None
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.port}"
+
+    def closed(self):
+        if self.shut is None and self.lock and os.path.lexists(self.lock):
+            self.shut = "a Team vs Solo round took its lock"
+        return self.shut
+
+    def start(self):
+        srv = socket.socket()
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", self.port))
+        srv.listen(64)
+        self._srv = srv
+        threading.Thread(target=self._accept, name="gate", daemon=True).start()
+        return self
+
+    def _accept(self):
+        while True:
+            try:
+                c, _ = self._srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._serve, args=(c,), daemon=True).start()
+
+    def _track(self, *socks):
+        with self._mu:
+            self._socks.update(socks)
+
+    def _untrack(self, *socks):
+        with self._mu:
+            for s in socks:
+                self._socks.discard(s)
+                try:
+                    s.close()
+                except OSError:
+                    pass
+
+    def _serve(self, c):
+        up = None
+        self._track(c)
+        try:
+            c.settimeout(30)
+            head = b""
+            while b"\r\n\r\n" not in head and len(head) < 65536:
+                chunk = c.recv(4096)
+                if not chunk:
+                    return
+                head += chunk
+            first = head.split(b"\r\n", 1)[0].decode("latin-1").split()
+            if len(first) < 2 or first[0].upper() != "CONNECT":
+                self.refused += 1
+                c.sendall(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n")
+                return
+            host, _, port = first[1].rpartition(":")
+            port = int(port) if port.isdigit() else 0
+            if self.closed() or port in FORBIDDEN_PORTS or not host:
+                self.refused += 1
+                c.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+                return
+            up = socket.create_connection((host.strip("[]"), port), timeout=30)
+            self._track(up)
+            self.opened += 1
+            c.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+            rest = head.split(b"\r\n\r\n", 1)[1]
+            if rest:
+                up.sendall(rest)
+            c.settimeout(None)
+            up.settimeout(None)
+            import select
+            while not self.closed():
+                r, _, _ = select.select([c, up], [], [], self.poll)
+                for s in r:
+                    data = s.recv(65536)
+                    if not data:
+                        return
+                    (up if s is c else c).sendall(data)
+        except (OSError, ValueError):
+            return
+        finally:
+            self._untrack(*[s for s in (c, up) if s is not None])
+
+    def shut_now(self, reason="shut"):
+        """No tunnel from now on, and every open one closed."""
+        self.shut = self.shut or reason
+        with self._mu:
+            socks = list(self._socks)
+        for s in socks:
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def stop(self):
+        self.shut_now(self.shut or "the window ended")
+        if self._srv:
+            try:
+                self._srv.close()
+            except OSError:
+                pass
+
+
+def with_proxy(settings, proxy_url):
+    """The scratch configuration's `requests.proxy-url`, merged into the copied settings' own `requests:` section where
+    they have one (a YAML file has one key of a name)."""
+    line = f'  proxy-url: "{proxy_url}"'
+    text = settings or ""
+    lines = text.splitlines()
+    if "requests:" in lines:
+        i = lines.index("requests:")
+        lines.insert(i + 1, line)
+        return "\n".join(lines) + "\n"
+    return text + ("" if not text or text.endswith("\n") else "\n") + "requests:\n" + line + "\n"
+
+
 # --- the scratch gateway (3.5) --------------------------------------------------------------------------------------
 
 def sandbox_profile(scratch):
@@ -373,14 +694,16 @@ def sandbox_profile(scratch):
 class Gateway:
     """A Provimux of the window's own: 127.0.0.1, a port of PORT_RANGE, its folder under the scratch folder, request
     log on, one credential, a client key made for it. `settings`: the copied request settings (yaml text) or None for
-    Provimux's defaults. `credential(folder)` writes the one credential file and returns its path."""
+    Provimux's defaults. `credential(folder)` writes the one credential file and returns its path. `proxy_url`: the
+    window's Gate, through which every upstream request of the gateway passes (`requests.proxy-url`)."""
 
     def __init__(self, scratch, port, settings=None, credential=None, popen=None, binary="provimux", wait_s=60,
-                 ready=None):
+                 ready=None, proxy_url=None):
         self.scratch = os.path.abspath(scratch)
         self.port = check_port(port)
         self.dir = os.path.join(self.scratch, "pmx")
         self.settings, self.credential = settings, credential
+        self.proxy_url = proxy_url
         self.popen, self.binary, self.wait_s = popen or subprocess.Popen, binary, wait_s
         self.key = None
         self.proc = None
@@ -400,13 +723,15 @@ class Gateway:
         return f"http://127.0.0.1:{self.port}"
 
     def config_text(self):
-        parts = ["config-version: 8", "models:", "  live-lists: false", "  published-lists: false", "server:",
+        parts = ["config-version: 8", "models:", "  live-lists: false", "  published-lists: false",
+                 "  answered-by: true", "server:",
                  '  host: "127.0.0.1"', f"  port: {self.port}", "  kv-store:",
                  f'    path: "{os.path.join(self.dir, "kv")}"', "access:", "  api-keys:", f'    - "{self.key}"',
                  "oauth:", f'  auth-dir: "{os.path.join(self.dir, "auths")}"', "observability:", "  logs:",
                  "    request-log: true", "    logging-to-file: true",
                  "management:", "  disable-control-panel: true", ""]
-        return "\n".join(parts) + (self.settings or "")
+        settings = with_proxy(self.settings, self.proxy_url) if self.proxy_url else (self.settings or "")
+        return "\n".join(parts) + settings
 
     def up(self):
         check_port(self.port)
@@ -657,12 +982,28 @@ def _night_alive(lock):
 # --- the meter (decision 2, 5.2) ------------------------------------------------------------------------------------
 
 class Meter:
-    """The plan's meter, read from the answers (`header`: the Codex plan's weekly meter, x-codex-primary-used-percent).
-    Limits (OWNER_LIMITS, tightened by the plan): `week_points`, the points of the weekly meter parity may use in a
-    week (the ledger <G>/parity/meter.jsonl adds up the windows of the week); `start_below`, no priming at or above
-    this reading; `windows`, how many windows the route may have at all (Devin: one, then decide); `night_hours`, the
-    local hours a window must lie in (Claude). A route with a week's share and no meter header it can read primes
-    nothing (the Claude plan's header is open until its smoke run)."""
+    """The plan's meter (decision 2), read from the answers (`header`: the Codex plan's weekly meter,
+    x-codex-primary-used-percent; its reset time from the matching -reset-at or -reset-after-seconds header) and once
+    before the window's setup (`take_fresh`: a fresh reading, never a saved one).
+
+    Limits (OWNER_LIMITS, tightened by the plan): `week_points`, the points of the weekly meter parity may use in the
+    provider's period (the ledger <G>/parity/meter.jsonl adds up the windows of the period); `start_below`, the
+    ceiling: no window starts at or above it, and none primes when its projection would reach it; `windows`, how many
+    windows the route may have at all (Devin: one, then decide); `night_hours`, the local hours a window must lie in
+    (Claude).
+
+    **Saved readings expire** at the provider's reset time (`reset_at`, recorded with each window's row): a row whose
+    reset has passed is the previous period's and counts for nothing. A row without one (no reset header) counts for
+    its local ISO week.
+
+    **The whole window is covered**: the fresh reading is the window's first, so the baselines and the controls are
+    in what it spent; the projection (`project`) runs before the controls and before every block of rounds, against
+    both the period's share and the ceiling.
+
+    **A route whose meter header is not known** (the Claude plan, until its smoke run): its first window is the smoke
+    run (baselines only, `--smoke`); any other window is refused before anything is sent. Every request a window sent
+    is recorded in the ledger (`requests_sent`, counted before each is sent, metered or not), so a retry cannot spend
+    them again unrecorded."""
 
     def __init__(self, route, limits, ledger, window_id, header=None, prior_points=None, at_tokens=REAL_TOKENS,
                  model=None):
@@ -671,8 +1012,13 @@ class Meter:
         self.header = header
         self.prior, self.at_tokens = prior_points, at_tokens
         self.first = self.last = None
-        self.requests = 0
+        self.reset_at = None
+        self.fresh = None           # {"reading", "reset_at", "t"}: the reading taken before setup
+        self.requests = 0           # answers seen
+        self.sent = 0               # requests sent, counted before each is sent
+        self.projection = None
 
+    # the ledger ------------------------------------------------------------------------------------------------------
     def rows(self):
         out = []
         if self.ledger and os.path.exists(self.ledger):
@@ -688,13 +1034,59 @@ class Meter:
         y, w, _ = local(t).isocalendar()
         return f"{y}-W{w:02d}"
 
-    def spent_this_week(self, t):
-        wk = self.week(t)
-        return sum(max(0.0, (r.get("last") or 0) - (r.get("first") or 0)) for r in self.rows()
-                   if r.get("week") == wk and r.get("window") != self.window)
+    def live(self, row, t):
+        """Whether a saved row is of the provider's current period: until its reset time (a row without one: its
+        local ISO week)."""
+        if row.get("reset_at"):
+            return float(row["reset_at"]) > t
+        return row.get("week") == self.week(t)
 
-    def before_start(self, t0, t1):
-        """Refusals before a window starts (nothing sent): the route's window count, its night hours."""
+    def spent_this_week(self, t):
+        """Points spent by the other windows of the provider's current period."""
+        return sum(max(0.0, (r.get("last") or 0) - (r.get("first") or 0)) for r in self.rows()
+                   if self.live(r, t) and r.get("window") != self.window and r.get("first") is not None)
+
+    def unmetered(self, t):
+        """Requests the other windows of the period sent without a reading (the smoke runs of a route whose header is
+        not known)."""
+        return sum(r.get("requests_sent", r.get("requests")) or 0 for r in self.rows()
+                   if self.live(r, t) and r.get("window") != self.window and r.get("first") is None)
+
+    # readings --------------------------------------------------------------------------------------------------------
+    def _reset_names(self):
+        h = (self.header or "").lower()
+        if not h.endswith("used-percent"):
+            return ()
+        stem = h[: -len("used-percent")]
+        return stem + "reset-at", stem + "reset-after-seconds"
+
+    def read(self, headers, t):
+        """(reading, reset time) of one answer's headers; (None, None) when it has none."""
+        v = reset = None
+        names = self._reset_names()
+        for k, x in (headers or {}).items():
+            k = k.lower()
+            try:
+                if self.header and k == self.header.lower():
+                    v = float(x)
+                elif names and k == names[0]:
+                    reset = float(x)
+                elif names and k == names[1] and reset is None:
+                    reset = t + float(x)
+            except (TypeError, ValueError):
+                pass
+        return v, reset
+
+    def take_fresh(self, reading, reset_at, t):
+        """The reading taken before the window's setup: the window's first."""
+        self.fresh = {"reading": reading, "reset_at": reset_at, "t": t}
+        if reading is not None:
+            self.first = self.last = float(reading)
+            self.reset_at = reset_at
+
+    def before_start(self, t0, t1, smoke=False):
+        """Refusals before anything is read or sent: the route's window count, its night hours, a meter header not
+        known (then only the smoke run)."""
         lim = self.limits
         if "windows" in lim:
             primed = {r["window"] for r in self.rows() if r.get("primed")}
@@ -706,24 +1098,35 @@ class Meter:
             if not (lo <= a.hour < hi and (b - a) < dt.timedelta(hours=hi - lo) and lo <= b.hour < hi
                     and b.date() == a.date()):
                 return f"{self.route}: a window lies between {lo:02d}:00 and {hi:02d}:00 (this one would not)"
+        if ("week_points" in lim or "start_below" in lim) and not self.header:
+            if not smoke:
+                return (f"{self.route}: the plan's meter header is not known: the first window is the smoke run "
+                        "(--smoke, the baselines only); read its answers' headers, then name the header in the plan")
+        return None
+
+    def after_reading(self, t):
+        """Refusals once the fresh reading is taken, before the window's setup: the ceiling and the period's share."""
+        lim = self.limits
+        if not self.header:
+            return None
         if "start_below" in lim:
-            last = [r for r in self.rows() if r.get("last") is not None]
-            if last and last[-1]["last"] >= lim["start_below"]:
-                return f"{self.route}: the meter read {last[-1]['last']}% at the last window: none above {lim['start_below']}%"
+            v = (self.fresh or {}).get("reading")
+            if v is None:
+                return f"{self.route}: no fresh reading of the meter before setup: refused (a saved one is not enough)"
+            if v >= lim["start_below"]:
+                return f"{self.route}: the meter reads {v:g}% now: no window at or above {lim['start_below']:g}%"
+        if "week_points" in lim and self.spent_this_week(t) >= lim["week_points"]:
+            return f"{self.route}: the period's share of {lim['week_points']:g} points is used"
         return None
 
     def see(self, headers, t):
         """One answer's headers: the reading, and a stop when it passes a limit."""
         self.requests += 1
-        v = None
-        for k, x in (headers or {}).items():
-            if self.header and k.lower() == self.header.lower():
-                try:
-                    v = float(x)
-                except (TypeError, ValueError):
-                    v = None
+        v, reset = self.read(headers, t)
         if v is None:
             return None
+        if reset is not None:
+            self.reset_at = reset
         if self.first is None:
             self.first = v
         self.last = v
@@ -734,46 +1137,93 @@ class Meter:
             return f"meter: the week's share of {lim['week_points']:g} points is used"
         return None
 
-    def project(self, remaining, tokens, t):
-        """Before priming: the window's projected cost against the week's share. Returns a reason to stop or None."""
+    def project(self, remaining, t, target=REAL_TOKENS):
+        """Before the controls and before every block of rounds: what the rest of the window would cost (`remaining`:
+        {tokens: requests}, window_requests' shape, priced by price()), against the period's share and the ceiling.
+        The rate is the plan's (points a request of REAL_TOKENS) or what the window has seen so far, the larger.
+        Returns a reason to stop, or None."""
         lim = self.limits
-        if "week_points" not in lim:
+        if "week_points" not in lim and "start_below" not in lim:
             return None
         if self.first is None:
-            return f"{self.route}: no meter could be read, so the owner's weekly share cannot be kept: nothing primed"
-        rate = (self.prior or 0.0) * tokens / float(self.at_tokens)
+            return f"{self.route}: no meter could be read, so the owner's limits cannot be kept: nothing primed"
+        rate = self.prior or 0.0
         if self.requests and self.last > self.first:
-            rate = max(rate, (self.last - self.first) / self.requests)
-        projected = self.spent_this_week(t) + (self.last - self.first) + remaining * rate
-        self.projection = round(projected, 2)
-        if projected > lim["week_points"]:
-            return (f"meter: the window would bring the week to about {projected:.1f} points, past the owner's "
+            rate = max(rate, (self.last - self.first) / self.requests * REAL_TOKENS / float(target))
+        ahead = price(remaining, rate)
+        spent = self.last - self.first
+        self.projection = round(self.spent_this_week(t) + spent + ahead, 2)
+        self.projected_reading = round(self.last + ahead, 2)
+        if "week_points" in lim and self.projection > lim["week_points"]:
+            return (f"meter: the window would bring the week to about {self.projection:.1f} points, past the owner's "
                     f"{lim['week_points']:g}: nothing primed")
+        if "start_below" in lim and self.projected_reading >= lim["start_below"]:
+            return (f"meter: the window would bring the meter to about {self.projected_reading:.1f}%, at or past the "
+                    f"owner's ceiling of {lim['start_below']:g}%: nothing primed")
         return None
 
     def small_done(self, model):
         """Whether a window of this route and model already primed its small rows (the Codex plan: once, Sol)."""
         return any(r.get("small") and r.get("primed") and r.get("model") == model for r in self.rows())
 
-    def close(self, t, primed, small=False):
+    def close(self, t, primed, small=False, smoke=False):
         if not self.ledger:
             return
         os.makedirs(os.path.dirname(self.ledger), mode=0o700, exist_ok=True)
         with open(self.ledger, "a") as f:
             f.write(json.dumps({"route": self.route, "model": self.model, "window": self.window, "week": self.week(t),
-                                "first": self.first, "last": self.last, "requests": self.requests, "primed": primed,
-                                "small": bool(small), "at": now_iso(t)}) + "\n")
+                                "first": self.first, "last": self.last, "reset_at": self.reset_at,
+                                "fresh": (self.fresh or {}).get("reading"), "requests": self.requests,
+                                "requests_sent": self.sent, "primed": primed, "small": bool(small),
+                                "smoke": bool(smoke), "at": now_iso(t)}) + "\n")
+
+
+def codex_usage(url, login, timeout=20, now=None):
+    """A fresh reading of the Codex plan's meter before a window's setup: the usage endpoint Codex CLI's own status
+    reads (`/backend-api/wham/usage`, its `rate_limit.primary_window`, the window x-codex-primary-* names), with the
+    login's access token. Not a model request. Returns (used percent, reset time) or (None, None); prints nothing."""
+    import urllib.request
+    now = time.time() if now is None else now
+    headers = {"Authorization": "Bearer " + login.access, "Accept": "application/json", "User-Agent": "groundtruth"}
+    if getattr(login, "account", None):
+        headers["ChatGPT-Account-Id"] = login.account
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+            body = json.load(r)
+    except Exception:  # noqa: BLE001 - no reading: the window is refused, never started on a saved one
+        return None, None
+    w = ((body or {}).get("rate_limit") or {}).get("primary_window") or {}
+    used = w.get("used_percent")
+    if not isinstance(used, (int, float)) or isinstance(used, bool):
+        return None, None
+    reset = w.get("reset_at")
+    if not isinstance(reset, (int, float)) and isinstance(w.get("reset_after_seconds"), (int, float)):
+        reset = now + w["reset_after_seconds"]
+    return float(used), (float(reset) if isinstance(reset, (int, float)) else None)
 
 
 # --- the clock and the rate ------------------------------------------------------------------------------------------
 
 class Clock:
+    """The window's clock. A sleep ends early when the window is stopped from outside (`interrupt`: the watcher), and
+    then raises Stop, so the window stops sending at once instead of waking for its next request."""
+
+    def __init__(self):
+        self.wake = threading.Event()
+        self.reason = None
+
     def time(self):
         return time.time()
 
     def sleep(self, s):
-        if s > 0:
-            time.sleep(s)
+        if self.reason:
+            raise Stop(self.reason)
+        if s > 0 and self.wake.wait(s):
+            raise Stop(self.reason or "stopped")
+
+    def interrupt(self, reason):
+        self.reason = reason
+        self.wake.set()
 
 
 class Rate:
@@ -827,14 +1277,15 @@ class OwnDriver(Driver):
     the check's own usage is the difference."""
     arm = "own"
 
-    def __init__(self, harness, model, effort, g, env_extra=None):
+    def __init__(self, harness, model, effort, g, env_extra=None, login_checked=False):
         import clients as C
         import probe as P
         self.C, self.P = C, P
         self.client = {"codex": "codex-cli", "claude": "claude-code", "devin": "devin-cli"}[harness]
         self.harness, self.model = harness, model
         self.c = C.CLIENTS[harness](model, effort)
-        self.home = C.state_folder(self.c, g, ROOT)
+        # the window ran the client's status once already (handoff.refresh, with the login's lock held): not again
+        self.home = C.state_folder(self.c, g, ROOT, check_login=not login_checked)
         self.env = self.c.environment(self.home)
         self.env.update(env_extra or {})
         self.tmp = tempfile.mkdtemp(prefix="groundtruth-parity-")
@@ -856,8 +1307,12 @@ class OwnDriver(Driver):
             return {"ok": False, "error_kind": getattr(e, "kind", None) or "error"}
         r = u.record()
         ok_model = bool(u.model) and not u.model_issue and self.C.same_model(u.model, self.model, exact=True)
+        # the writes too, and the 5-minute and 1-hour parts where the client reports them (Claude Code): what tells a
+        # 1-hour window that the plan went to 5 minutes (overage)
         return {"ok": True, "handle": handle, "calls": r.get("calls"),
-                "usage": {"input": r.get("total") or 0, "cache_read": r.get("cached") or 0},
+                "usage": {"input": r.get("total") or 0, "cache_read": r.get("cached") or 0,
+                          "cache_write": r.get("write"), "cache_write_5m": r.get("write_5m"),
+                          "cache_write_1h": r.get("write_1h")},
                 "model_ok": ok_model, "account": "own-login", "transport_ok": True, "limit_headers": {}}
 
     def baseline(self, sid):
@@ -870,7 +1325,8 @@ class OwnDriver(Driver):
         r = self._call(CHECK, resume=primed.get("handle"))
         if r.get("ok") and self.cumulative and primed.get("usage"):
             pu = primed["usage"]
-            r["usage"] = {"input": r["usage"]["input"] - pu["input"], "cache_read": r["usage"]["cache_read"] - pu["cache_read"]}
+            r["usage"] = dict(r["usage"], input=r["usage"]["input"] - pu["input"],
+                              cache_read=r["usage"]["cache_read"] - pu["cache_read"])
         return r
 
     def close(self):
@@ -886,11 +1342,27 @@ def norm_usage(u):
         return {"input": u.get("input_tokens") or 0, "cache_read": det.get("cached_tokens") or 0, "cache_write": 0}
     if "cache_read_input_tokens" in u or "cache_creation_input_tokens" in u:
         read, write = u.get("cache_read_input_tokens") or 0, u.get("cache_creation_input_tokens") or 0
-        return {"input": (u.get("input_tokens") or 0) + read + write, "cache_read": read, "cache_write": write}
+        cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
+        return {"input": (u.get("input_tokens") or 0) + read + write, "cache_read": read, "cache_write": write,
+                "cache_write_5m": cc.get("ephemeral_5m_input_tokens"), "cache_write_1h": cc.get("ephemeral_1h_input_tokens")}
     if "input" in u:  # pi-ai's own usage shape
         return {"input": (u.get("input") or 0) + (u.get("cacheRead") or 0) + (u.get("cacheWrite") or 0),
                 "cache_read": u.get("cacheRead") or 0, "cache_write": u.get("cacheWrite") or 0}
     return None
+
+
+def gateway_model(route, model):
+    """The model id the scratch gateway registers for a route's model: Provimux puts Devin's models in the `devin/`
+    namespace (`devin/swe-2-1`: sdk/cliproxy/service_models.go, applyModelNamespace); the others keep their id. Pi
+    asks for it as `provimux/<that id>`."""
+    return f"devin/{model}" if route == "devin" and not model.startswith("devin/") else model
+
+
+def model_answered(reported, route, model):
+    """Whether an answer names the requested model (its own id, or the gateway's id of it)."""
+    from agent_gateway import answered_by_model
+    return bool(reported) and (answered_by_model(reported, model)
+                               or answered_by_model(reported, gateway_model(route, model)))
 
 
 class PiDriver(Driver):
@@ -924,7 +1396,7 @@ class PiDriver(Driver):
 
     def _run(self, sid, role, text):
         import clients as C
-        from agent_gateway import LIMIT_WORDS, answered_by_model
+        from agent_gateway import LIMIT_WORDS
         self.n += 1
         recf = os.path.join(self.s, "records", f"{sid}-{self.n:03d}-{role}.jsonl")
         env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
@@ -934,7 +1406,7 @@ class PiDriver(Driver):
         if self.arm == "gw":
             env.update(PROVIMUX_BASE_URL=self.gateway.base_url, PROVIMUX_API_KEY=self.gateway.key, PROVIMUX_FAST="false")
             exts += ["-e", self.extension]
-            model = f"provimux/{self.model}"
+            model = f"provimux/{gateway_model(self.route, self.model)}"
         else:
             env.update(self.cred)
             model = f"{self.PROVIDER[self.route]}/{self.model}"
@@ -969,9 +1441,11 @@ class PiDriver(Driver):
         acc = {r.get("account") for r in resps} | {r.get("provimux_account") for r in answers}
         acc.discard(None)
         out = {"ok": code == 0 and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
-               "model_ok": bool(last.get("model")) and answered_by_model(last.get("model"), self.model),
+               "model_ok": model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(resps), "limit_headers": lim,
-               "account": ("gw:" + ",".join(h12(a) for a in sorted(acc))) if self.arm == "gw" and acc
+               # through the gateway: the account markers of the answers, or none (which never counts); straight to the
+               # provider: the login or key the arm was given
+               "account": (("gw:" + ",".join(h12(a) for a in sorted(acc))) if acc else None) if self.arm == "gw"
                else ("login" if answers else None),
                "auth_kinds": sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")})}
         stderr = C.Redactor(env, [self.s, os.path.expanduser("~")])(err or "")
@@ -1015,10 +1489,12 @@ class Window:
         self.baseline, self.tpw, self.observable = {}, {}, {}
         self.samples = {}           # sample id -> its record (the outcome filled in at the end at the latest)
         self.requests_by_arm = {}   # model requests each arm's driver reported, keep-warm included
-        self.sent = {}              # every session id a request was sent for -> {"arm", "role_hint"} (the upstream record)
+        # every session id a request was sent for -> {"arm", "role_hint", "requests"} (the upstream record)
+        self.sent = {}
         self.sizes = None
         self.primed_any = False
         self.stopped = None
+        self.session_plan = {}      # the rounds that carry the long-session arms (fit_sessions), by block of rounds
 
     # every request passes here
     def guard(self):
@@ -1031,11 +1507,18 @@ class Window:
         self.guard()
         self.rate.wait()
         t0 = self.clock.time()
-        self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
-                                   "control" if re.search(r"-c\d+$", sid) else None})
+        # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
+        s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
+                                       "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0})
+        if self.meter:
+            self.meter.sent += 1          # counted before it is sent: a crash never leaves it out of the ledger
         r = fn()
         r["t0"] = t0
-        self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + (r.get("calls") or 0) + len(r.get("keep_warm") or [])
+        made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
+        self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + made
+        s["requests"] += made
+        if self.meter and len(r.get("keep_warm") or []):
+            self.meter.sent += len(r["keep_warm"])
         # a long session's requests between its priming and its check (Pi's warmer, pi-cache-keeper's keep-warm):
         # each its own row, before the check's; they count against the meter, never as the check
         for k in r.get("keep_warm") or []:
@@ -1055,7 +1538,22 @@ class Window:
             raise Stop(r["stop"])
         if r.get("limit_sign"):
             raise Stop(f"{arm}: a limit, quota or wait sign in an answer")
+        why = self.tier_changed(r)
+        if why:
+            raise Stop(f"{arm}: {why}")
+        self.guard()      # stopped from outside while this request ran (the watcher): nothing more is sent
         return r
+
+    def tier_changed(self, r):
+        """A 1-hour pair whose answer wrote for 5 minutes and not for 1 hour: the plan's overage (5.3), where the run
+        ends, as `tier-changed` does in the lifetime runs."""
+        if self.p.get("lifetime") != "1h":
+            return None
+        for u in [r.get("usage")] + [k.get("usage") for k in r.get("keep_warm") or []]:
+            u = u or {}
+            if (u.get("cache_write_5m") or 0) > 0 and not (u.get("cache_write_1h") or 0):
+                return "a 5-minute cache write where 1 hour was asked (the plan's overage?): stopped"
+        return None
 
     def sid(self, *parts):
         return "gt-" + "-".join([self.tag, *[str(p) for p in parts]])
@@ -1131,13 +1629,23 @@ class Window:
         return cr["usage"]["cache_read"] >= b + blk / 2.0
 
     # 3. the rounds
-    def plan_rounds(self, start=0, count=None):
+    def plan_rounds(self, start=0, count=None, arms=None):
+        """The rounds start .. start + count, as lists of (arm, size, target, age). The long-session arms are only in
+        the rounds fit_sessions gives (no more than MAX_OPEN_SESSIONS of their processes open at once); the others in
+        every round."""
         ages = sorted(self.p["ages_s"], reverse=True)   # the longer age first: its wait covers the others' priming
-        arms = [a for a in self.arms if self.observable.get(a)]
+        arms = arms if arms is not None else [a for a in self.arms if self.observable.get(a)]
+        count = self.rounds if count is None else count
+        sess = session_arms(arms)
+        fit = set(fit_sessions(count, ages, len(sess), self.gap))
+        self.session_plan[start] = {"rounds": count, "session_rounds": sorted(start + i for i in fit),
+                                    "session_arms": sess} if sess else {}
         out = []
-        for r in range(start, start + (self.rounds if count is None else count)):
+        for r in range(start, start + count):
             k = r % len(arms)
             order = arms[k:] + arms[:k]
+            if r - start not in fit:
+                order = [a for a in order if a not in sess]
             items = [(a, self.p["size"], self.sizes["target"], age) for age in ages for a in order]
             if self.small and self.p["size"] == "real":
                 items += [(a, f"small-{t}", t, ages[0]) for t in self.sizes["small"] for a in order
@@ -1163,6 +1671,8 @@ class Window:
                 why.append(f"{name}: the answer is not shown to be {self.p['model']}")
             if not x.get("transport_ok", True):
                 why.append(f"{name}: not over the arm's transport")
+            if rec["arm"] in GATEWAY_ARMS and not str(x.get("account") or "").startswith("gw:"):
+                why.append(f"{name}: no account named on the answer")
         if pr.get("account") != cr.get("account"):
             why.append("prime and check answered by different accounts")
         age = round(t_check - pr["t0"], 1)
@@ -1193,7 +1703,7 @@ class Window:
             return
         plan = self.plan_rounds(start=self.planned, count=nxt - self.planned)
         if self.meter:
-            why = self.meter.project(sum(len(x) for x in plan) * 2, self.sizes["target"], self.clock.time())
+            why = self.meter.project(self.plan_requests(plan), self.clock.time(), self.sizes["target"])
             if why:
                 self.write({"kind": "extend", "refused": why, "short": short})
                 self.say(f"rounds: {', '.join(short)} short of counted rounds; not extended: {why}")
@@ -1205,19 +1715,36 @@ class Window:
         self.run_plan(plan, first)
 
     def short_comparisons(self):
-        """The comparisons undecided for want of counted rounds (fewer than parity_rule.min_counted of the planned)."""
+        """The comparisons undecided for want of counted rounds (fewer than parity_rule.min_counted of the planned).
+        A long-session arm held to fewer rounds by the cap of open sessions never asks for more rounds: its rounds
+        are added up over windows."""
         return sorted(k for k, c in self.comparisons().items()
-                      if c.get("short_of_counted") and c["result"] == R.UNDECIDED)
+                      if c.get("short_of_counted") and c["result"] == R.UNDECIDED and c["planned"] == self.planned)
+
+    @staticmethod
+    def plan_requests(plan):
+        """The requests of planned rounds by size, {tokens: n} (2 a sample): what Meter.project prices."""
+        out = {}
+        for items in plan:
+            for _, _, target, _ in items:
+                out[target] = out.get(target, 0) + 2
+        return out
+
+    def project(self, remaining, rounds_from):
+        """The meter's projection of what is still to be sent; a Stop when it passes a limit."""
+        if not self.meter:
+            return
+        why = self.meter.project(remaining, self.clock.time(), self.sizes["target"])
+        self.write({"kind": "meter", "reading_fresh": (self.meter.fresh or {}).get("reading"),
+                    "reading_first": self.meter.first, "reading_last": self.meter.last,
+                    "projected_week_points": self.meter.projection,
+                    "projected_reading": getattr(self.meter, "projected_reading", None),
+                    "limits": self.meter.limits, "rounds_from": rounds_from})
+        if why:
+            raise Stop(why)
 
     def run_plan(self, plan, first):
-        remaining = sum(len(x) for x in plan) * 2
-        if self.meter:
-            why = self.meter.project(remaining, self.sizes["target"], self.clock.time())
-            self.write({"kind": "meter", "reading_first": self.meter.first, "reading_last": self.meter.last,
-                        "projected_week_points": getattr(self.meter, "projection", None),
-                        "limits": self.meter.limits, "rounds_from": first})
-            if why:
-                raise Stop(why)
+        self.project(self.plan_requests(plan), first)
         for i, items in enumerate(plan):
             for arm, size, target, age in items:
                 self.new_sample(first + i, arm, size, target, age)
@@ -1271,6 +1798,11 @@ class Window:
             if smoke:
                 reason = "smoke: baselines and sizes only"
                 return self.end(reason)
+            # the whole rest of the window, before any control is primed: the controls (2 requests an arm, at the
+            # target) and every round as planned with every arm
+            ahead = self.plan_requests(self.plan_rounds(arms=list(self.arms)))
+            ahead[self.sizes["target"]] = ahead.get(self.sizes["target"], 0) + 2 * len(self.arms)
+            self.project(ahead, "controls")
             for arm in self.arms:
                 self.size_arm(arm)
             ref = self.p["reference"]
@@ -1296,7 +1828,8 @@ class Window:
         comparisons = self.comparisons()
         summary = {"kind": "end", "t": now_iso(self.clock.time()), "reason": reason, "samples": len(self.samples),
                    "rounds_planned": self.planned, "outcomes": counts, "observable": dict(self.observable), "sizes": self.sizes,
-                   "comparisons": comparisons}
+                   "comparisons": comparisons, "stopped": self.stopped is not None,
+                   "session_rounds": self.session_rounds_planned() or None}
         self.write(summary)
         self.say(f"end: {reason}; {len(self.samples)} samples: {counts}")
         return summary
@@ -1319,8 +1852,21 @@ class Window:
                     continue
                 key = f"{arm}|{size}|{age}"
                 out.setdefault(key, []).append({"ref": warm.get(ref), "arm": warm.get(arm), "day": day})
-        return {k: {x: v for x, v in R.compare(rs, planned=self.planned).items() if x != "by_day"}
+        planned = self.session_rounds_planned()
+        return {k: {x: v for x, v in R.compare(rs, planned=planned.get(k.split("|")[0], {}).get("rounds", self.planned)
+                                               ).items() if x != "by_day"}
                 for k, rs in out.items()}
+
+    def session_rounds_planned(self):
+        """Per long-session arm held to fewer rounds than the others: {arm: {"rounds", "of", "why"}}."""
+        out = {}
+        for blk in self.session_plan.values():
+            for a in blk.get("session_arms") or []:
+                o = out.setdefault(a, {"rounds": 0, "of": 0})
+                o["rounds"] += len(blk["session_rounds"])
+                o["of"] += blk["rounds"]
+        return {a: dict(o, why=f"no more than {MAX_OPEN_SESSIONS} long-session processes open at once")
+                for a, o in out.items() if o["rounds"] < o["of"]}
 
 
 # --- the command ----------------------------------------------------------------------------------------------------
@@ -1345,6 +1891,18 @@ def dry_run(pair, args, say=print):
     say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window; a comparison "
         f"with fewer than {R.min_counted(args.rounds)} of {args.rounds} counted rounds adds rounds up to the next stage, "
         "within the meter's limits")
+    sess = session_arms(pair["arms"])
+    if sess:
+        fit = fit_sessions(args.rounds, pair["ages_s"], len(sess))
+        per = len(sess) * len(pair["ages_s"])
+        if len(fit) < args.rounds:
+            windows = math.ceil(ROUNDS / float(len(fit))) if fit else None
+            say(f"  long sessions: {', '.join(sess)} in {len(fit)} of {args.rounds} rounds ({per} session processes a "
+                f"round, never more than {MAX_OPEN_SESSIONS} open at once); "
+                + (f"their {ROUNDS} rounds take {windows} windows" if windows else "none fits: drop an age or an arm"))
+        else:
+            say(f"  long sessions: {', '.join(sess)} in every round (never more than {MAX_OPEN_SESSIONS} session "
+                "processes open at once)")
     if args.small:
         why = small_allowed(pair)
         if why:
@@ -1358,7 +1916,16 @@ def dry_run(pair, args, say=print):
     say(f"  scratch gateway: {'yes, on a port from 18500 to 18599 (never 8317 or 8787)' if 'gw' in pair['arms'] else 'none'};"
         f" settings: {'the seven request-shaping keys of the live configuration' if pair['settings'] == 'copy' else 'defaults'}")
     lock = tvs_lock_path()
-    say(f"  Team vs Solo lock: {'held now: --go would be refused' if lock and os.path.lexists(lock) else ('free' if lock else 'not found: --go would be refused')}")
+    say(f"  Team vs Solo lock: {'held now: --go would be refused' if lock and os.path.lexists(lock) else ('free' if lock else 'not found: --go would be refused')}"
+        f"; looked for every {WATCH_S:g} s during the window, which then kills every child and ends; the scratch "
+        "gateway's upstream requests pass a gate that refuses them once it exists")
+    lim = pair["limits"]
+    if ("week_points" in lim or "start_below" in lim) and not lim.get("header"):
+        say("  meter: its header is not known on this route: the first window is the smoke run (--smoke), its "
+            "requests recorded as spent")
+    elif "start_below" in lim:
+        say("  meter: a fresh reading before the setup (never a saved one); no window at or above "
+            f"{lim['start_below']:g}%, and none primes when its projection would reach it")
     if pair["route"] in NIGHT_ROUTES:
         say("  the weekly night: not across Monday 23:00 to Tuesday 11:30 (Bucharest); the login's night lock is taken")
     blocked = [a for a in pair["arms"] if not_built(pair["route"], a)]
@@ -1394,8 +1961,10 @@ def credential_env(route, g, login=None):
     raise SystemExit(f"--go: no {var} in <client-home>/keys.env")
 
 
-def go(pair, args, say=print, clock=None, status_run=None):
-    """One window. `clock` and `status_run` (the own client's status command) are the tests' stand-ins."""
+def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read_meter=None):
+    """One window. `clock`, `status_run` (the own client's status command), `watch_s` (how often the watcher looks
+    for the Team vs Solo lock) and `read_meter` (the fresh reading before setup: (reading, reset time)) are the
+    tests' stand-ins."""
     import handoff as H
     g = client_home()
     if not g:
@@ -1419,51 +1988,73 @@ def go(pair, args, say=print, clock=None, status_run=None):
     meter = Meter(pair["route"], pair["limits"], os.path.join(g, "parity", "meter.jsonl"), wid,
                   header=(pair["limits"].get("header")), prior_points=pair["limits"].get("points_per_request"),
                   model=pair["model"])
-    why = meter.before_start(t0, t1) or (small_allowed(pair, meter) if args.small else None)
+    smoke = bool(args.smoke)
+    why = meter.before_start(t0, t1, smoke) or (small_allowed(pair, meter) if args.small else None)
     if why:
         raise SystemExit(f"--go: {why}: refused")
     night = None
     if pair["route"] in LOGIN_CLIENT:
         night = NightLock(g, LOGIN_CLIENT[pair["route"]], t0).take(launcher_identity())
-    gateway = None
+    gateway = gate = watcher = upstream = None
     drivers = {}
     w = None
     login = None
     try:
-        if pair["route"] in LOGIN_CLIENT and any(a != "own" for a in pair["arms"]):
-            # with the login's lock held: the own client's status in its folder (it shows the subscription login, and
-            # refreshes where it does), then the access token, which must outlive the window
+        if pair["route"] in LOGIN_CLIENT:
+            # with the login's lock held: the own client's status in its folder, once for the whole window (it shows
+            # the subscription login, and refreshes where it does; the own arm's driver does not run it again), then
+            # the access token, which must outlive the window
             H.refresh(pair["route"], g, ROOT, status_run=status_run)
-            login = H.read_login(pair["route"], g)
-            H.check_fresh(login, time.time() + (t1 - t0))
+            if any(a != "own" for a in pair["arms"]) or pair["limits"].get("usage_url"):
+                login = H.read_login(pair["route"], g)
+                H.check_fresh(login, time.time() + (t1 - t0))
+        # a fresh reading of the meter before the setup, never a saved one: the ceiling and the period's share
+        if meter.header and ("start_below" in pair["limits"] or "week_points" in pair["limits"]):
+            reader = read_meter or (lambda: codex_usage(pair["limits"]["usage_url"], login)
+                                    if pair["limits"].get("usage_url") and login else (None, None))
+            reading, reset = reader()
+            meter.take_fresh(reading, reset, clock.time())
+            why = meter.after_reading(clock.time())
+            if why:
+                raise SystemExit(f"--go: {why}: refused")
         os.makedirs(scratch, mode=0o700, exist_ok=False)
         if night:
             record_window_lock(scratch, night)
+        # the watcher, before any child exists: it looks for the Team vs Solo lock every watch_s seconds, whatever
+        # the window is doing, and when it appears shuts the gate, wakes the window and kills every child
+        watcher = Watcher(lock, every=watch_s,
+                          on_trip=[lambda why: gate and gate.shut_now(why),
+                                   lambda why: getattr(clock, "interrupt", lambda r: None)(why)]).start()
         settings, settings_rec = None, "default settings"
-        if "gw" in pair["arms"]:
+        if any(a in GATEWAY_ARMS for a in pair["arms"]):
             if pair["settings"] == "copy":
-                with open(args.live_config) as f:
-                    settings, names, digest = copy_request_settings(f.read())
+                settings, names, digest = read_request_settings(args.live_config)
                 settings_rec = {"copied": names, "sha12": digest}
+            # the gateway's way out: no upstream request once the lock exists, even from a process the watcher has
+            # not reached yet
+            gate = Gate(lock).start()
             # assigned before it starts: whatever happens in up(), the finally below takes it down
             gateway = Gateway(scratch, args.port or free_port(), settings,
-                              credential=lambda folder: H.gateway_credential(login, folder))
+                              credential=lambda folder: H.gateway_credential(login, folder), proxy_url=gate.url)
             gateway.up()
         token = credential_env(pair["route"], g, login) if "pi" in pair["arms"] else {}
         lt = pair["lifetime"]
         owner = None
+        slots = None
         for arm in pair["arms"]:
             if arm.startswith("session"):
                 import parity_session as S
                 if owner is None:
                     owner = S.owner_settings(args.owner_settings)   # three keys, by name; the file is only read
+                    slots = S.Slots(MAX_OPEN_SESSIONS)                # shared by the window's session arms
                 settings, changes = S.session_settings(owner, pair["effort"], lt, keep_warm=arm == "session-keepwarm",
                                                        longest_age_s=max(pair["ages_s"]))
                 drivers[arm] = S.SessionDriver(arm, pair["route"], pair["model"], pair["effort"], scratch, gateway,
-                                               settings, changes, [args.extension, args.cache_keeper])
+                                               settings, changes, [args.extension, args.cache_keeper], slots=slots)
             elif arm == "own":
                 extra = {"CLAUDE_CODE_PROMPT_CACHE_TTL": lt} if pair["route"] == "claude-subscription" and lt else None
-                drivers[arm] = OwnDriver(LOGIN_CLIENT[pair["route"]], pair["model"], pair["effort"], g, extra)
+                drivers[arm] = OwnDriver(LOGIN_CLIENT[pair["route"]], pair["model"], pair["effort"], g, extra,
+                                         login_checked=True)
             else:
                 # Pi asks for 1 hour on Anthropic's formats with PI_CACHE_RETENTION=long; 5 minutes is its default
                 extra = {"PI_CACHE_RETENTION": "long"} if lt == "1h" else {}
@@ -1471,54 +2062,97 @@ def go(pair, args, say=print, clock=None, status_run=None):
                                         args.extension, extra)
         raw = open(os.path.join(scratch, "raw.jsonl"), "a", buffering=1)
         os.chmod(raw.name, 0o600)
-        guards = [lambda: "a Team vs Solo round took its lock" if os.path.lexists(lock) else None,
+        guards = [lambda: watcher.reason,
+                  lambda: "a Team vs Solo round took its lock" if os.path.lexists(lock) else None,
                   lambda: None if night is None or night.still_ours() else "the login's night lock is no longer ours",
                   lambda: "the window's stop mark" if os.path.lexists(os.path.join(scratch, "stop")) else None]
         w = Window(pair, drivers, lambda rec: raw.write(json.dumps(rec) + "\n"), clock=clock, guards=guards,
                    meter=meter, rounds=args.rounds, small=args.small, say=say)
-        raw.write(json.dumps({"kind": "gateway", "settings": settings_rec}) + "\n")
-        summary = w.run(smoke=args.smoke)
-        return 0 if summary["reason"] in ("done",) or summary["reason"].startswith("smoke") else 1
+        raw.write(json.dumps({"kind": "gateway", "settings": settings_rec, "gate": bool(gate)}) + "\n")
+        summary = w.run(smoke=smoke)
+        result = "stopped" if watcher.reason else ("done" if summary["reason"] in ("done",)
+                                                   or summary["reason"].startswith("smoke") else "stopped")
+        upstream = None
+        if gateway:
+            # the upstream record (3.6) from the gateway's log, before the gateway goes down
+            try:
+                upstream = write_upstream(scratch, gateway, w, say)
+            except Exception as e:  # noqa: BLE001 - the gateway still goes down; the log stays, private
+                say(f"upstream record: not written ({type(e).__name__}); the gateway's log stays in the scratch folder")
+                upstream = {"complete": False, "why": f"not written ({type(e).__name__})"}
+            if not upstream["complete"]:
+                result += ", upstream incomplete"
+        raw.write(json.dumps({"kind": "result", "result": result, "reason": summary["reason"],
+                              "upstream": None if upstream is None else
+                              {k: v for k, v in upstream.items() if k in ("complete", "why", "not_split")},
+                              "watcher": {"tripped": bool(watcher.reason), "killed": watcher.killed},
+                              "gate": None if gate is None else {"opened": gate.opened, "refused": gate.refused,
+                                                                 "shut": gate.shut}}) + "\n")
+        say(f"window: {result}")
+        return 0 if result == "done" else 1
     finally:
-        if w is not None:   # the week's ledger, also after a crash: what was spent is never left out
-            meter.close(clock.time(), w.primed_any, small=bool(args.small))
+        if watcher:
+            watcher.stop()
+        if w is not None:   # the period's ledger, also after a crash: what was spent is never left out
+            meter.close(clock.time(), w.primed_any, small=bool(args.small), smoke=smoke)
         for d in drivers.values():
             d.close()
         if gateway:
-            # the upstream record (3.6) from the gateway's log, before the gateway goes down; the log folder goes only
-            # once its rows are written
-            written = False
-            if w is not None:
+            if w is not None and upstream is None:   # a crash before the record: it is still taken from the log
                 try:
-                    written = write_upstream(scratch, gateway, w, say)
-                except Exception as e:  # noqa: BLE001 - the gateway still goes down; the log stays, private
-                    say(f"upstream record: not written ({type(e).__name__}); the gateway's log stays in the scratch "
-                        "folder")
-            say(gateway.down(keep_logs=not written))
+                    write_upstream(scratch, gateway, w, say)
+                except Exception as e:  # noqa: BLE001
+                    say(f"upstream record: not written ({type(e).__name__}); the gateway's log stays private")
+            # the log folder goes only once every request has its upstream row; otherwise it stays, private, in the
+            # scratch folder
+            done = bool(w is not None and getattr(w, "upstream_complete", False))
+            say(gateway.down(keep_logs=not done))
+        if gate:
+            gate.stop()
         if night:
             night.release()
 
 
 def write_upstream(scratch, gateway, w, say=print):
     """The window's upstream rows (harness/parity_upstream.py): private rows (<scratch>/upstream.jsonl, hashes and
-    flags only), their public projection (<scratch>/upstream-public.jsonl) and a summary line in raw.jsonl, with the
-    count of gateway requests the window made against the rows found. True when written."""
+    flags only), their public projection (<scratch>/upstream-public.jsonl) and a summary line in raw.jsonl.
+
+    **Complete** only when every request the window made through the gateway has its row, sample by sample (an HTTP
+    retry keeps every attempt as a row of its own; a request is the attempt that answered). A long session's WebSocket
+    connection is split into its requests where the log allows it; a connection that cannot be split marks the
+    session arm's upstream \"not split\" (its log stays private) without making the window incomplete. Returns
+    {"complete", "why", "not_split"}; the gateway's log folder may go only when complete."""
     import parity_upstream as U
     logs = os.path.join(gateway.dir, "writable")
     rows, unmatched = U.window_rows(logs, w.sent)
     public = [U.project(r) for r in rows]
     for name, items in (("upstream.jsonl", rows), ("upstream-public.jsonl", public)):
         _private_write(os.path.join(scratch, name), "".join(json.dumps(x) + "\n" for x in items))
-    through = [a for a in w.arms if a == "gw" or a.startswith("session")]
+    through = [a for a in w.arms if a in GATEWAY_ARMS]
     made = {a: w.requests_by_arm.get(a, 0) for a in through}
     summ = U.summary(rows)
+    unsplit = sorted({r["sample"] for r in rows if r.get("websocket_unsplit")})
+    not_split = sorted({w.sent[s]["arm"] for s in unsplit if s in w.sent})
+    missing = []
+    for sid, info in sorted(w.sent.items()):
+        if info["arm"] not in through or not info.get("requests") or sid in unsplit:
+            continue
+        have = sum(1 for r in rows if r["sample"] == sid and not r.get("websocket_unsplit") and r.get("answered", True))
+        if have < info["requests"]:
+            missing.append({"sample": U.sample_label(sid), "requests": info["requests"], "rows": have})
+    complete = not missing
+    why = None if complete else f"{len(missing)} sample(s) with fewer upstream rows than requests"
     line = {"kind": "upstream", "rows": len(rows), "logs_without_a_sample": unmatched,
-            "requests_made": made, "by_arm": summ,
-            "every_request_has_its_row": all(summ.get(a, {}).get("requests", 0) >= n for a, n in made.items())}
+            "requests_made": made, "by_arm": summ, "every_request_has_its_row": complete,
+            "missing": missing[:50], "not_split": not_split or None}
     w.write(line)
+    w.upstream_complete = complete
     say(f"upstream record: {len(rows)} rows for {sum(made.values())} gateway requests"
-        + ("" if line["every_request_has_its_row"] else " (FEWER ROWS THAN REQUESTS)"))
-    return True
+        + ("" if complete else " (UPSTREAM INCOMPLETE: the gateway's log stays, private)")
+        + (f"; not split: {', '.join(not_split)} (its log stays, private)" if not_split else ""))
+    if not_split:
+        w.upstream_complete = False   # its log stays private; the window is not failed for it
+    return {"complete": complete, "why": why, "not_split": not_split or None}
 
 
 def main(argv=None):

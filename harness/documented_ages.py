@@ -38,9 +38,13 @@ OPENAI_DOC = "https://platform.openai.com/docs/guides/prompt-caching"
 OPENROUTER_DOC = "https://openrouter.ai/docs/features/prompt-caching"
 
 # groundtruth's own table of documented lifetimes, for a request that asks no lifetime: route (or "*"), a model
-# pattern (fnmatch, lower case), the lifetimes in seconds, why, and the source. Every row that matches counts. A route
-# that documents nothing of its own is checked at the documented lifetimes of the lab's model it serves: checking one
-# age too many costs a few requests, one too few publishes a safe value short of a documented lifetime.
+# pattern (fnmatch, lower case), the lifetimes in seconds, why, and the source. Every row that matches counts.
+# A lifetime is documented for a route only where the route documents it, or passes on the cache of a lab that does:
+# Anthropic's lifetimes reach a Claude login and an Anthropic model served by Devin or OpenRouter (the request's
+# cache_control asks them); OpenAI's 30 minutes is the OpenAI API's, and OpenRouter's `openai/*` passes OpenAI's
+# cache. The ChatGPT plan (Codex) and Devin's GPT models document no lifetime of their own and pass nothing that asks
+# for one: they have no row (the chief, 2026-11-29). Their runs still check 30 minutes where they choose to, as a
+# plain age.
 DOCUMENTED = (
     {"route": "anthropic-api", "model": "claude-*", "lifetimes_s": (300,),
      "basis": "Anthropic's default cache lifetime, 5 minutes; 1 hour only when the request asks for it (ttl).",
@@ -57,12 +61,6 @@ DOCUMENTED = (
      "source": (OPENROUTER_DOC, ANTHROPIC_DOC)},
     {"route": "openai-api", "model": "gpt-*", "lifetimes_s": (1800,),
      "basis": "OpenAI's documented 30 minutes for a request that asks no retention (results/direct-2026-11-17).",
-     "source": OPENAI_DOC},
-    {"route": "codex-subscription", "model": "gpt-*", "lifetimes_s": (1800,),
-     "basis": "The ChatGPT plan documents no lifetime; OpenAI's documented 30 minutes of the model on its API.",
-     "source": OPENAI_DOC},
-    {"route": "devin", "model": "gpt-*", "lifetimes_s": (1800,),
-     "basis": "Devin documents no lifetime; OpenAI's documented 30 minutes of the model on its API.",
      "source": OPENAI_DOC},
     {"route": "openrouter", "model": "openai/gpt-*", "lifetimes_s": (1800,),
      "basis": "OpenAI's documented 30 minutes of the model, through OpenRouter.",

@@ -159,7 +159,7 @@ days, by model *(read 2026-11-29: counts only)*: `claude-opus-5-5` about 45,000,
 | Route | Models | Arms | Lifetime settings | Ages |
 |---|---|---|---|---|
 | `claude-subscription` | `claude-fable-5-2` (released 2026-11-09), `claude-opus-5-5` (daily) | `own` Claude Code, `pi`, `gw`, `session` | `1h`: all four. `5m`: `own` and `pi` only (through Provimux Pi cannot ask for 5 minutes on a login, section 6) | `1h`: 55 and 65 min. `5m`: 4 and 6.5 min |
-| `codex-subscription` | `gpt-6.2-sol`, `gpt-6.2-astra` (2026-11-17), `gpt-6.1-terra` (daily) | `own` Codex CLI, `pi`, `gw`, `session` | none can be asked | 5 and 20 min |
+| `codex-subscription` | `gpt-6.2-sol`, `gpt-6.2-astra` (2026-11-17), `gpt-6.1-terra` (daily) | `own` Codex CLI, `pi`, `gw`, `session` | none can be asked | 5 and 30 min (30 a plain age: the plan documents no lifetime, 10) |
 | `devin` | `swe-2-1`, and what the 31-day rule gives on the day | `own` Devin CLI, `gw`, `session`. No `pi`: Pi has no Devin provider | none | 5 and 20 min, or 4 and 6.5 min for a model Devin serves from Anthropic |
 | `anthropic-api` | `claude-fable-5-2`, `claude-opus-5-5` | `pi` (reference), `gw`, `session` | `5m` and `1h` | as the login |
 | `openai-api` | `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra` | `pi`, `gw`, `session` | the default (30 minutes documented) | 5 and 25 min |
@@ -284,7 +284,9 @@ One per window, generalised from `codex_cache_ab.py`'s `gateway-up`:
   the run itself copies these keys, and no other, from the live configuration into the scratch one:
   `requests.payload`, `upstream.codex`, `upstream.claude`, `client.codex`, `client.claude`,
   `multimedia.disable-image-generation` and `routing.session-affinity*`. It prints nothing of them and records the
-  keys' names and one hash. It never reads `api-keys`, `access`, `oauth`, `management`, `server` or a proxy address.
+  keys' names and one hash. It never reads `api-keys`, `access`, `oauth`, `management`, `server` or a proxy address:
+  the file is read line by line and every line of another section (or of another key of a copied section) is
+  dropped as it is read, before anything parses or keeps it (`read_request_settings`).
   Without that yes, the scratch gateway runs defaults and the pair's record says "default settings".
 - Down at the end, always: the process, then the credential and the client key; then, after the upstream rows are
   written (3.6), the whole log folder. The request log holds prompts, account ids and unmasked response headers; it
@@ -357,7 +359,8 @@ For two arms X and R (the reference) and one age, over the `n` rounds that count
   8 to 1, 10 to 2, 12 to 3, 13 to 4. And the rounds come from at least **two days**, with the same direction on each.
 - **Same**: `b` and `c` are each at most **0 of 12**, **2 of 24** or **7 of 48**. The 97.5% upper bound of either
   one-way rate is then 26.5%, 27.0% and 27.8%: a difference of 30 points in the share of warm checks is ruled out.
-- **Not told apart**: anything else at 48 rounds. It is published with `b`, `c` and `n`; it is not "same".
+- **Not told apart**: anything else at 48 rounds, a `different` not confirmed on two days in one direction
+  included. It is published with `b`, `c` and `n`; it is not "same".
 - **The stages.** 12 rounds (one window). Decided: stop. Otherwise 12 more on another day (24). Otherwise 24 more in
   two windows (48). A "different" at 12 rounds is a candidate until the second day.
 - A pair of arms is `same` when every age is same, `different` when any age is.
@@ -464,7 +467,8 @@ its lifetime) drops them for its other pairs; the table is the most it can be.
   the `small` rows. The run prints its
   estimate at providers.dev's prices before it sends anything, as the weekly night does, and writes the ledger. The
   owner's rule of 2026-11-26 holds: no cap on money, and he is told first.
-- **Every window prices itself.** After the baselines and controls it reads the plan's meter where the backend
+- **Every window prices itself** (as amended after the review, section 10: a fresh reading before the setup, the
+  projection before the controls and against the 60% ceiling too). It reads the plan's meter where the backend
   gives one (Codex: `x-codex-primary-used-percent`; Claude: the unified rate-limit headers in the gateway's log,
   their exact reading *(open)*), projects the window, and does not prime when the projection passes the share the
   owner gave (decision 2). It stops at any quota, limit, wait or overage sign, as `agent_gateway.py` does.
@@ -474,6 +478,7 @@ its lifetime) drops them for its other pairs; the table is the most it can be.
 - **Never during a Team vs Solo round.** `--go` refuses while the round's lock folder exists
   (`team-vs-solo/runs/real-run.lock`, taken by `runner/round.mjs` for every real run), and looks again before every
   round. If a round starts mid-window, nothing more is sent: the samples still owed are recorded as not checked.
+  A long session can send while the window sleeps, so the window also has a watcher and a gate (section 10).
   A window is also not started on a login within 6 hours before a round planned on that login (the chief's
   calendar; the round needs the quota).
 - **Never across the weekly night** (Mondays 23:00 to Tuesday 11:30, Bucharest) on the Codex and Devin logins: the
@@ -669,3 +674,37 @@ Claude part and the owner's login; the `session` arm (P5) can join from the seco
 | Whether Anthropic leaves the per-request billing line out of the cached prefix | The Claude pair's upstream fingerprints against its cache reads (earlier runs were warm through 55 minutes, so it does not break the cache) |
 | Whether Pi's message threads change the cache | The Claude pairs' `pi` against `gw` |
 | Why the Codex plan misses at random at all | Only OpenAI |
+
+## 10. After the review (2026-11-29)
+
+The review by the other model family (R1) found the window not ready. What changed, with the chief's decisions:
+
+- **The Team vs Solo lock reaches idle sessions.** A watcher thread looks for the lock every 5 seconds whatever the
+  window is doing; when it appears it shuts the gate, wakes the window and kills every child of the window's process
+  (Pi's sessions and runs, the own clients, the scratch gateway); the window ends as stopped. The **gate** is an HTTP
+  CONNECT proxy on 127.0.0.1 that the scratch gateway's `requests.proxy-url` names: it opens no tunnel once the lock
+  exists and closes the open ones within half a second, so no upstream request leaves even from a process the
+  watcher has not reached. (Whether the installed Provimux sends every executor's requests through
+  `requests.proxy-url` is read from its source, `proxy_helpers.go` and the WebSocket dialer, not yet run.)
+- **At most 24 long-session processes open at once.** The session arms take only the rounds that fit, spread over the
+  window (`fit_sessions`); the other arms keep every round. The cost: a Claude or Anthropic 1-hour window with both
+  session arms (6 processes a round, all open at 55 minutes) gives them 4 rounds of 12, so their 12 rounds take 3
+  windows (24 take 6); with one session arm, 8 of 12 (2 windows). The Codex plan (5 and 30 minutes) and Devin keep all
+  12. A capped arm's comparison is over its own rounds and never extends the window.
+- **The meter covers the whole window.** A fresh reading before the setup (the Codex plan: the usage endpoint Codex
+  CLI's status reads); the projection before the controls and before every block of rounds, against the week's share
+  and the 60% ceiling; saved readings expire at the provider's reset time; on a route whose meter header is not known
+  (Claude) the first window is the smoke run, and every request sent is recorded in the ledger; a 1-hour window ends
+  at a 5-minute write (the own client's 5-minute and 1-hour writes are kept).
+- **The upstream record is complete or says so.** Every HTTP attempt is a row; a window is complete only when every
+  request has its row, sample by sample; otherwise its result says "upstream incomplete" and the gateway's log stays,
+  private. A WebSocket connection is split into its requests from Provimux's timelines (`api.websocket.request` and
+  the frames after it, paired with the client's `websocket.request`); a connection that cannot be split marks the
+  session arm "not split", keeps its log private and does not fail the window.
+- **Accounts and routes.** Over the WebSocket the account marker is read from each turn's `response.created`; an
+  answer without one, or a check named by another account than its priming, does not count. Devin's gateway arms ask
+  for `devin/swe-2-1`, the id the gateway registers.
+- **Ages.** The ChatGPT plan and Devin's GPT models document no lifetime of their own: OpenAI's 30 minutes is kept for
+  the OpenAI API and OpenRouter's `openai/*` only. The Codex pairs are checked at 5 and 30 minutes, 30 a plain age;
+  they have no expected lifetime, so their verdict is `same`, `ours` or `open`, never `backend`.
+- **The rule ends at 48 rounds**: a split the sign test calls different but not confirmed is "not told apart" there.

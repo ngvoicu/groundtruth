@@ -83,7 +83,9 @@ def _version(folder):
 
 def phases(records):
     """The records of one process, split by the run boundaries: (prime, keep-warm, check), each a list of requests;
-    a request is {"request": ..., "responses": [...], "answers": [...]}. Requests before the first `agent_start` or
+    a request is {"request": ..., "responses": [...], "created": [...], "answers": [...]}: over SSE the account
+    marker is on the response's headers, over the WebSocket on the turn's `response.created` (Provimux's
+    `provimux_account`), which the recorder writes as a `created` record. Requests before the first `agent_start` or
     after the check's `settled` go nowhere (none is expected); `warming` decisions are counted apart."""
     out = {"prime": [], "keep-warm": [], "check": [], "outside": []}
     runs = 0
@@ -104,21 +106,46 @@ def phases(records):
         elif ev == "request":
             where = ("keep-warm" if runs == 1 else "outside") if idle else \
                 ("prime" if runs == 1 else "check" if runs == 2 else "outside")
-            cur = {"request": r, "responses": [], "answers": [], "t": r.get("t")}
+            cur = {"request": r, "responses": [], "created": [], "answers": [], "t": r.get("t")}
             out[where].append(cur)
         elif ev == "response" and cur is not None:
             cur["responses"].append(r)
+        elif ev == "created" and cur is not None:
+            cur["created"].append(r)
         elif ev == "answer" and cur is not None:
             cur["answers"].append(r)
     out["decisions"] = decisions
     return out
 
 
+class Slots:
+    """The long-session processes open at once in a window, over all its session arms: never more than `cap` (the
+    chief's 24). Windows plan their rounds to fit (parity.fit_sessions); this is the guard when timing drifts."""
+
+    def __init__(self, cap):
+        self.cap, self.open = cap, 0
+        self.most = 0
+        self._mu = threading.Lock()
+
+    def take(self):
+        with self._mu:
+            if self.open >= self.cap:
+                return False
+            self.open += 1
+            self.most = max(self.most, self.open)
+            return True
+
+    def give(self):
+        with self._mu:
+            self.open = max(0, self.open - 1)
+
+
 class SessionDriver:
-    """The `session` arm (or `session-keepwarm`): see the module's text. `pi` is the command (a stand-in in tests)."""
+    """The `session` arm (or `session-keepwarm`): see the module's text. `pi` is the command (a stand-in in tests).
+    `slots`: the window's Slots, shared by its session arms (default: one of MAX_OPEN_SESSIONS for this arm)."""
 
     def __init__(self, arm, route, model, effort, scratch, gateway, settings, changes, extensions, pi="pi",
-                 sandbox=None):
+                 sandbox=None, slots=None):
         import parity as W
         self.W = W
         self.arm, self.route, self.model, self.effort = arm, route, model, effort
@@ -135,6 +162,7 @@ class SessionDriver:
         self.settings, self.changes = settings, changes
         self.open = {}      # sample id -> its process
         self.n = 0
+        self.slots = slots or Slots(W.MAX_OPEN_SESSIONS)
 
     def shown(self):
         return {"arm": self.arm, "client": self.client,
@@ -144,7 +172,10 @@ class SessionDriver:
 
     # one process -----------------------------------------------------------------------------------------------------
     def _start(self, sid):
+        """The sample's process, or None when the window already has MAX_OPEN_SESSIONS of them open."""
         W = self.W
+        if not self.slots.take():
+            return None
         self.n += 1
         recf = os.path.join(self.s, "records", f"{sid}-session-{self.n:03d}.jsonl")
         env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
@@ -156,11 +187,15 @@ class SessionDriver:
             exts += ["-e", e]
         argv = [self.pi, "--mode", "rpc", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates",
                 "--no-context-files", "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sid,
-                "--model", f"provimux/{self.model}", "--thinking", self.effort]
+                "--model", f"provimux/{W.gateway_model(self.route, self.model)}", "--thinking", self.effort]
         if self.sandbox:
             argv = ["sandbox-exec", "-p", W.sandbox_profile(self.s)] + argv
-        p = subprocess.Popen(argv, env=env, cwd=os.path.join(self.s, "work"), stdin=subprocess.PIPE,
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            p = subprocess.Popen(argv, env=env, cwd=os.path.join(self.s, "work"), stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+        except BaseException:
+            self.slots.give()
+            raise
         q = queue.Queue()
 
         def read():
@@ -201,6 +236,7 @@ class SessionDriver:
         proc = self.open.pop(sid, None)
         if not proc:
             return
+        self.slots.give()
         try:
             proc["p"].stdin.close()
         except OSError:
@@ -222,7 +258,6 @@ class SessionDriver:
         return out
 
     def _result(self, reqs, sid, ok=True):
-        from agent_gateway import answered_by_model
         W = self.W
         answers = [a for r in reqs for a in r["answers"]]
         resps = [x for r in reqs for x in r["responses"]]
@@ -232,14 +267,25 @@ class SessionDriver:
         for r in resps:
             lim.update({k: v for k, v in (r.get("limit_headers") or {}).items()
                         if "turn-state" not in k and len(str(v)) <= 40})
-        acc = {r.get("account") for r in resps}
-        acc.discard(None)
+        # the account marker of every answer: the SSE response's header, or on the WebSocket the turn's
+        # response.created (and its response.completed, where Provimux puts it there too). Each request is named by
+        # its own; a request that answered with none, or two requests named differently, show in the account.
+        acc = set()
+        unnamed = 0
+        for r in reqs:
+            mine = {x.get("account") for x in r["responses"]} | {x.get("provimux_account") for x in r["created"]} | \
+                {x.get("provimux_account") for x in r["answers"]}
+            mine = {m for m in mine if m}
+            if r["answers"] and not mine:
+                unnamed += 1
+            acc |= mine
         kinds = sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")})
         out = {"ok": ok and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
-               "model_ok": bool(last.get("model")) and answered_by_model(last.get("model"), self.model),
+               "model_ok": W.model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(answers), "transport": "sse" if resps else ("websocket" if answers else None),
                "limit_headers": lim, "auth_kinds": kinds,
-               "account": ("gw:" + ",".join(W.h12(a) for a in sorted(acc))) if acc else ("login" if answers else None),
+               "account": ("gw:" + ",".join(W.h12(a) for a in sorted(acc)) + (",unnamed" if unnamed else ""))
+               if acc else None,
                "limit_sign": any(r.get("status") == 429 for r in resps)}
         if "apikey" in kinds and self.route in W.LOGIN_CLIENT:
             out["stop"] = "an API key answered through the scratch gateway on a login's arm"
@@ -259,9 +305,14 @@ class SessionDriver:
         return out
 
     # the driver's three calls ----------------------------------------------------------------------------------------
+    def full(self):
+        return {"ok": False, "calls": 0, "error_kind": f"{self.W.MAX_OPEN_SESSIONS} session processes open already"}
+
     def baseline(self, sid):
         import probe as P
         proc = self._start(sid)
+        if proc is None:
+            return self.full()
         ok = self._prompt(proc, P.baseline_prompt(sid))
         self._end(sid)
         ph = phases(self._records(proc))
@@ -270,6 +321,8 @@ class SessionDriver:
     def prime(self, sid, words):
         import probe as P
         proc = self._start(sid)
+        if proc is None:
+            return self.full()
         ok = self._prompt(proc, P.prime_prompt(sid, words))
         ph = phases(self._records(proc))
         r = self._result(ph["prime"], sid, ok)
@@ -290,7 +343,8 @@ class SessionDriver:
         for k in ph["keep-warm"]:
             kr = self._result([k], sid)
             warm.append({"t": k.get("t"), "usage": kr["usage"], "account": kr["account"],
-                         "limit_headers": kr["limit_headers"], "model_ok": kr["model_ok"]})
+                         "limit_headers": kr["limit_headers"], "model_ok": kr["model_ok"],
+                         "same_account": kr["account"] == r.get("account")})
         r["keep_warm"] = warm
         r["warmer"] = {"pi_decisions": ph["decisions"], "cache_keeper": self._keeper(sid),
                        "outside_runs": len(ph["outside"])}
@@ -304,6 +358,7 @@ class SessionDriver:
     def close(self):
         for sid in list(self.open):
             proc = self.open.pop(sid)
+            self.slots.give()
             try:
                 proc["p"].kill()
                 proc["p"].wait(timeout=10)

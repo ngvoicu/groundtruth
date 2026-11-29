@@ -28,7 +28,9 @@ over n rounds is under 30%; at 12, 24 and 48 it gives the design's 0, 2 and 7.
 12 the bound alone already refuses "same" over 10 rounds; the explicit floor holds the later stages to the same share.
 
 **The stages**: 12 rounds, then 24 (another day), then 48 (two more windows). Anything not decided once 48 rounds
-were planned is `not told apart`, published with b, c and n; never "same".
+were planned is `not told apart`, published with b, c and n; never "same". That includes a `candidate` (section
+4.1: "anything else at 48 rounds"): a split the sign test calls different, seen on one day only or not in the same
+direction on every day, is not confirmed, and at the last stage nothing is left to confirm it.
 
 **Falls short**: at an age inside the expected lifetime (strictly below it), the reference missed at least 2 of 12,
 3 of 24 or 5 of 48 of its counted checks; a cache that holds 97 times in 100 does that by chance in 4.9%, 3.4% and
@@ -148,7 +150,14 @@ def compare(rounds, planned=None):
         sign = 1 if b > c else -1
         steady = all((d["b"] - d["c"]) * sign > 0 for d in by_day.values())
         out["direction"] = "reference warmer" if sign > 0 else "arm warmer"
-        out["result"] = DIFFERENT if len(out["days"]) >= 2 and steady else CANDIDATE
+        if len(out["days"]) >= 2 and steady:
+            out["result"] = DIFFERENT
+        elif planned >= STAGES[-1]:
+            # the last stage: a difference not confirmed (one day, or not the same direction every day) never will be
+            out["result"] = NOT_TOLD_APART
+            out["unconfirmed"] = "one day only" if len(out["days"]) < 2 else "not the same direction every day"
+        else:
+            out["result"] = CANDIDATE
     elif n and k >= 0 and b <= k and c <= k and n >= min_counted(planned):
         out["result"] = SAME
     elif n < min_counted(planned) and planned < STAGES[-1]:

@@ -109,7 +109,9 @@ class StandInClient(W.Driver):
             headers = {k.lower(): v for k, v in r.headers.items()}
         self.clock.sleep(1.0)
         return {"ok": True, "calls": 1, "usage": ans["usage"], "model_ok": ans["model"] == self.model,
-                "account": "standin-login", "transport_ok": True, "handle": sid,
+                # through the gateway an answer names its account by a marker (a hash of it): "gw:..."
+                "account": "gw:standin" if self.arm in W.GATEWAY_ARMS else "standin-login", "transport_ok": True,
+                "handle": sid,
                 "limit_headers": {k: v for k, v in headers.items() if k.startswith("x-codex-")}}
 
     def baseline(self, sid):
@@ -156,7 +158,10 @@ class TestWindow(Base):
         end = w.run()
         self.assertEqual(end["reason"], "done")
         ages = w.p["ages_s"]
-        self.assertEqual(ages, [300, 1800, 1950])            # the documented 30 minutes, exactly, and the next age
+        # 5 and 30 minutes: the Codex plan documents no lifetime, so 30 minutes is a plain age and nothing follows it
+        self.assertEqual(ages, [300, 1800])
+        self.assertEqual(w.p["documented_s"], [])
+        self.assertIsNone(w.p["expected"])
         planned = 3 * len(ages) * 12 + 2 * 2 * 12             # every arm at every age, and Pi's arms at two small sizes
         s = self.samples()
         self.assertEqual(len(s), planned)
@@ -172,7 +177,7 @@ class TestWindow(Base):
         for key, c in end["comparisons"].items():
             self.assertEqual((c["n"], c["b"], c["c"], c["result"]), (12, 0, 0, "same"), key)
         self.assertIn("gw|real|1800", end["comparisons"])
-        self.assertIn("gw|small-2900|1950", end["comparisons"])
+        self.assertIn("gw|small-2900|1800", end["comparisons"])
         meter = [r for r in self.rows if r["kind"] == "meter"][0]
         self.assertLess(meter["projected_week_points"], 10)
 
@@ -192,7 +197,7 @@ class TestWindow(Base):
         self.assertEqual(len(self.provider.requests), 60)    # nothing after the request during which it appeared
         self.assertIn("Team vs Solo", end["reason"])
         s = self.samples()
-        self.assertEqual(len(s), 3 * 3 * 12)                  # every sample still accounted for
+        self.assertEqual(len(s), 3 * 2 * 12)                  # every sample still accounted for
         self.assertEqual(sum(end["outcomes"].values()), len(s))
         self.assertGreater(end["outcomes"].get("not checked", 0), 0)
         self.assertGreater(end["outcomes"].get("not primed", 0), 0)
@@ -265,10 +270,11 @@ class TestChiefDecisions(Base):
         class Tight(W.Meter):
             calls = 0
 
-            def project(self, remaining, tokens, t):
+            def project(self, remaining, t, target=W.REAL_TOKENS):
+                # before the controls, then before the first 12 rounds: yes; before the extension: no
                 Tight.calls += 1
                 self.projection = 9.9
-                return None if Tight.calls == 1 else "meter: the window would bring the week past the owner's 10"
+                return None if Tight.calls <= 2 else "meter: the window would bring the week past the owner's 10"
         w = self.window({"own": 17200, "pi": 1200, "gw": 1300}, arms=("own", "gw"))
         w.d["gw"] = LosingClient("gw", self.provider, self.clock, 1300)
         w.meter = Tight("codex-subscription", w.p["limits"], os.path.join(self.tmp, "m.jsonl"), "w2",
@@ -302,8 +308,10 @@ class TestChiefDecisions(Base):
         self.assertIn("measured once already", W.small_allowed(sol, m))
         # the claude plan names no small_models: its first window may carry them
         self.assertIsNone(W.small_allowed(W.pair_plan(PLAN, "claude-subscription", "claude-opus-5-5", "1h")))
-        # the window's projected points: 4 arms, 3 ages, 12 rounds at 24k, and the small rows priced by their size
-        self.assertEqual(W.points_estimate(sol), round((3 * 4 + 4 * 3 * 12 * 2) * 0.018, 2))
+        # the window's projected points: 4 arms, 2 ages (5 and 30 minutes), 12 rounds at 24k, and the small rows priced
+        # by their size; the Codex plan's one session arm fits every round under the cap of open sessions
+        self.assertEqual(W.points_estimate(sol), round((3 * 4 + 4 * 2 * 12 * 2) * 0.018, 2))
+        self.assertEqual(W.points_estimate(sol), 3.67)
         self.assertGreater(W.points_estimate(sol, small=True), W.points_estimate(sol))
         self.assertIsNone(W.points_estimate(W.pair_plan(PLAN, "devin", "swe-2-1")))
         for model, want in (("gpt-6.2-sol", "points of the weekly meter projected"),

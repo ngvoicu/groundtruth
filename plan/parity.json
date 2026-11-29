@@ -16,10 +16,11 @@
     "gpt-6.2-astra": {"effort": "low"}
    },
    "lifetimes": {
-    "default": {"ages_s": [300], "documented_s": [1800],
-                "expected": {"lifetime_s": 1800, "source": "documented: OpenAI's 30 minutes for the model on its API"}}
+    "default": {"ages_s": [300, 1800], "documented_s": [], "expected": null,
+                "note": "The ChatGPT plan documents no lifetime of its own (the chief, 2026-11-29): 30 minutes is a plain age, not a documented one, and the pair has no expected lifetime (so no `backend` verdict)."}
    },
-   "meter": {"header": "x-codex-primary-used-percent", "points_per_request": 0.018, "week_points": 10, "start_below": 60}
+   "meter": {"header": "x-codex-primary-used-percent", "points_per_request": 0.018, "week_points": 10, "start_below": 60,
+             "usage_url": "https://chatgpt.com/backend-api/wham/usage"}
   },
   "claude-subscription": {
    "vendor_client": "claude-code",

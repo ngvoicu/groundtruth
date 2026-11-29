@@ -14,11 +14,22 @@ above 0, which also writes pi-cache-keeper's `warm` records to <agent>/cache-kee
 `double_check` sends its check twice. With `leak`, it prints the token it was given on stderr, as a careless client
 could: nothing of the harness may keep it.
 
+Its warmer can also run **on its own timer**, as Pi's and pi-cache-keeper's do: with `warm_every` (seconds, real
+time), a thread re-sends the last request every `warm_every` seconds once the first prompt has settled (up to `warms`
+times, or without end when `warms` is 0), whatever the parent does: a session that idles while the window sleeps
+sends all the same. With `transport: "websocket"`, it records what Pi's recorder records over the WebSocket: no
+`response` record, the account marker on a `created` record (`provimux_account`). With `pids`, each process writes
+its pid there (a test then checks that none is left alive).
+
 `provimux` reads the configuration it is given (port, client key, auth folder), refuses to start without its one
 credential, notes (never the value) whether that credential holds a refresh token, and forwards every request to the
 stand-in provider with the credential's token, appending an `image_generation` tool and taking `prompt_cache_options`
 out, as the real one may; it writes a request log in Provimux's own format (masked credentials) under
-$WRITABLE_PATH/logs.
+$WRITABLE_PATH/logs. Where the configuration names `requests.proxy-url`, every upstream request goes through that
+proxy by CONNECT, as Go's transport does; a refused tunnel is an upstream error (502). Each answer names its account by
+`X-Provimux-Account`: `marker` (default `a.standin1`), or `check_marker` for a check. A request whose body names a
+session of `retry` is logged with a first attempt that failed (502) and was retried, as Provimux logs a retry; one
+that names a session of `unlogged` is answered and not logged (a log that lost a request).
 """
 import json
 import os
@@ -49,6 +60,26 @@ def _post(url, body, headers):
                                                                                **headers})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read().decode()
+
+
+CHECK_TEXT = "Reply with OK only. Do not use any tools."   # the check's whole prompt (harness/parity.py CHECK)
+
+
+def _post_via(url, body, headers, proxy=None):
+    """A POST, through an HTTP proxy by CONNECT when one is named (as Go's transport does for an https upstream)."""
+    if not proxy:
+        return _post(url, body, headers)
+    import http.client
+    from urllib.parse import urlparse
+    u, p = urlparse(url), urlparse(proxy)
+    c = http.client.HTTPConnection(p.hostname, p.port, timeout=30)
+    c.set_tunnel(u.hostname, u.port)
+    try:
+        c.request("POST", u.path, body=json.dumps(body), headers={"Content-Type": "application/json", **headers})
+        r = c.getresponse()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}, r.read().decode()
+    finally:
+        c.close()
 
 
 def _completed(sse):
@@ -88,6 +119,10 @@ def pi(conf, argv):
     agent = os.environ.get("PI_CODING_AGENT_DIR")
     settings = json.load(open(os.path.join(agent, "settings.json"))) if agent else {}
     record = os.environ.get("GT_RECORD")
+    if conf.get("pids"):
+        os.makedirs(conf["pids"], exist_ok=True)
+        with open(os.path.join(conf["pids"], f"pi-{os.getpid()}"), "w") as f:
+            f.write(str(os.getpid()))
     store = os.path.join(a["session-dir"], sid + ".json")
     turns = json.load(open(store)) if os.path.exists(store) else []
     if conf.get("leak"):
@@ -111,9 +146,13 @@ def pi(conf, argv):
         h["session-id"] = sid
         rec({"ev": "request", "model": mid, "prompt_cache_key_eq": True, "input_items": len(body_turns)})
         status, headers, text = _post(url, body, h)
-        rec({"ev": "response", "status": status, "account": headers.get("x-provimux-account"),
-             "auth_kind": headers.get("x-cpa-auth-kind"),
-             "limit_headers": {k: v for k, v in headers.items() if k.startswith("x-codex-")}})
+        if conf.get("transport") == "websocket":
+            # Pi's recorder over the WebSocket: no response record; the account on the turn's response.created
+            rec({"ev": "created", "model": mid, "provimux_account": headers.get("x-provimux-account")})
+        else:
+            rec({"ev": "response", "status": status, "account": headers.get("x-provimux-account"),
+                 "auth_kind": headers.get("x-cpa-auth-kind"),
+                 "limit_headers": {k: v for k, v in headers.items() if k.startswith("x-codex-")}})
         r = _completed(text) or {}
         rec({"ev": "answer", "model": r.get("model"), "usage": r.get("usage"), "response_id": r.get("id"),
              "provimux_account": None})
@@ -152,9 +191,28 @@ def pi(conf, argv):
                     f.write(json.dumps({"event": "warm", "action": "warm", "refresh": n + 1,
                                         "verdict": "hit" if hit else "miss", "session": sid,
                                         "at": "2026-11-29T00:00:00Z"}) + "\n")
+    import threading
+    every = float(conf.get("warm_every") or 0)
+    lock = threading.Lock()
+
+    def timer():
+        # the warmer's own timer: refreshes while the session idles, whatever its parent is doing
+        import time as _t
+        n = 0
+        while not conf.get("warms") or n < int(conf["warms"]):
+            _t.sleep(every)
+            with lock:
+                last = list(turns[:-1]) if turns else []
+                rec({"ev": "warming", "action": "warm"})
+                try:
+                    send(last)
+                except Exception:  # noqa: BLE001 - refused upstream: the warmer tries again at its next tick
+                    pass
+            n += 1
+    started = False
     for line in sys.stdin:
         cmd = json.loads(line)
-        if prompts == 1 and warming:
+        if prompts == 1 and warming and not every:
             warm_now()
         if cmd.get("type") != "prompt":
             print(json.dumps({"id": cmd.get("id"), "type": "response", "command": cmd.get("type"), "success": False}),
@@ -162,12 +220,16 @@ def pi(conf, argv):
             continue
         print(json.dumps({"id": cmd.get("id"), "type": "response", "command": "prompt", "success": True,
                           "data": {"disposition": "started"}}), flush=True)
-        rec({"ev": "agent_start"})
-        turn(cmd["message"], check=prompts > 0)
-        prompts += 1
-        print(json.dumps({"type": "agent_end"}), flush=True)
-        rec({"ev": "settled"})
-        print(json.dumps({"type": "agent_settled"}), flush=True)
+        with lock:
+            rec({"ev": "agent_start"})
+            turn(cmd["message"], check=prompts > 0)
+            prompts += 1
+            print(json.dumps({"type": "agent_end"}), flush=True)
+            rec({"ev": "settled"})
+            print(json.dumps({"type": "agent_settled"}), flush=True)
+        if every and warming and not started:
+            started = True
+            threading.Thread(target=timer, daemon=True).start()
     return 0
 
 
@@ -192,6 +254,11 @@ def provimux(conf, argv):
     has_refresh = any(cred.get(k) for k in ("refresh_token", "refreshToken"))
     print(f"stand-in provimux: credential type {cred.get('type')}; refresh token present: {has_refresh}", flush=True)
     token = cred.get("access_token") or cred.get("api_key")
+    proxy = next((x.split(":", 1)[1].strip().strip('"') for x in lines if x.strip().startswith("proxy-url:")), None)
+    if conf.get("pids"):
+        os.makedirs(conf["pids"], exist_ok=True)
+        with open(os.path.join(conf["pids"], f"provimux-{os.getpid()}"), "w") as f:
+            f.write(str(os.getpid()))
     logs = os.path.join(os.environ["WRITABLE_PATH"], "logs")
     os.makedirs(logs, exist_ok=True)
 
@@ -226,26 +293,45 @@ def provimux(conf, argv):
             up_headers = {"Authorization": "Bearer " + token, "session-id": self.headers.get("session-id") or "",
                           "Originator": "codex-tui"}
             t0 = dt.datetime.now().astimezone().isoformat()
-            status, headers, answer = _post(conf["provider"] + "/responses", up, up_headers)
+            try:
+                status, headers, answer = _post_via(conf["provider"] + "/responses", up, up_headers, proxy)
+            except OSError:
+                status, headers, answer = 502, {}, '{"error": "upstream unreachable"}'
+            text = json.dumps(body)
+            last = ((body.get("input") or [{}])[-1].get("content") or [{}])[0].get("text")
+            marker = conf.get("check_marker") if conf.get("check_marker") and last == CHECK_TEXT \
+                else conf.get("marker", "a.standin1")
+            retried = ""
+            for sid_ in conf.get("retry") or ():
+                if sid_ in text and sid_ not in retried_once:
+                    retried_once.add(sid_)
+                    retried = (f"=== API REQUEST 1 ===\nTimestamp: {t0}\nUpstream URL: http://127.0.0.1:UPSTREAM/responses\n"
+                               f"HTTP Method: POST\nAuth: provider=codex, type=oauth value={_mask(token)}\n\nHeaders:\n"
+                               "{up_h}\n\nBody:\n" + json.dumps(up) + "\n\n\n=== API ERROR RESPONSE 1 ===\n"
+                               f"Timestamp: {t0}\nHTTP Status: 502\nError: upstream reset\n\n\n")
             client_h = "\n".join(f"{k}: {_mask(v) if k.lower() == 'authorization' else v}"
                                  for k, v in self.headers.items())
             up_h = "\n".join(f"{k}: {_mask(v) if k.lower() == 'authorization' else v}" for k, v in up_headers.items())
             ans_h = "\n".join(f"{k}: {v}" for k, v in headers.items())
+            n = 2 if retried else 1
             log = (f"=== REQUEST INFO ===\nVersion: stand-in\nURL: /v1/responses\nMethod: POST\nDownstream Transport: "
                    f"http\nUpstream Transport: http\nTimestamp: {t0}\n\n\n=== HEADERS ===\n{client_h}\n\n\n"
-                   f"=== REQUEST BODY ===\n{json.dumps(body)}\n\n\n=== API REQUEST 1 ===\nTimestamp: {t0}\n"
+                   f"=== REQUEST BODY ===\n{json.dumps(body)}\n\n\n" + retried.replace("{up_h}", up_h)
+                   + f"=== API REQUEST {n} ===\nTimestamp: {t0}\n"
                    f"Upstream URL: http://127.0.0.1:UPSTREAM/responses\nHTTP Method: POST\nAuth: provider=codex, "
                    f"type=oauth value={_mask(token)}\n\nHeaders:\n{up_h}\n\nBody:\n{json.dumps(up)}\n\n\n"
-                   f"=== API RESPONSE 1 ===\nTimestamp: {t0}\n\nStatus: {status}\nHeaders:\n{ans_h}\n\nBody:\n"
-                   f"{answer}\n\n\n=== RESPONSE ===\nStatus: {status}\n\nHeaders:\nX-Provimux-Account: a.standin1\n"
+                   f"=== API RESPONSE {n} ===\nTimestamp: {t0}\n\nStatus: {status}\nHeaders:\n{ans_h}\n\nBody:\n"
+                   f"{answer}\n\n\n=== RESPONSE ===\nStatus: {status}\n\nHeaders:\nX-Provimux-Account: {marker}\n"
                    f"X-Cpa-Auth-Kind: oauth\n\nBody:\n{answer}\n")
             name = f"v1-responses-{dt.datetime.now().strftime('%Y-%m-%dT%H%M%S')}-{secrets.token_hex(4)}.log"
-            with open(os.path.join(logs, name), "w") as f:
-                f.write(log)
+            if not any(x in text for x in conf.get("unlogged") or ()):   # a request the log lost
+                with open(os.path.join(logs, name), "w") as f:
+                    f.write(log)
             data = answer.encode()
             self.send_response(status)
             self.send_header("Content-Type", "text/event-stream")
-            self.send_header("X-Provimux-Account", "a.standin1")
+            if marker:
+                self.send_header("X-Provimux-Account", marker)
             self.send_header("X-Cpa-Auth-Kind", "oauth")
             for k, v in headers.items():
                 if k.startswith("x-codex-"):
@@ -254,6 +340,7 @@ def provimux(conf, argv):
             self.end_headers()
             self.wfile.write(data)
 
+    retried_once = set()
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     srv.serve_forever()
     return 0

@@ -253,9 +253,10 @@ class Schedule(unittest.TestCase):
         starts = list(p["starts"].values())
         self.assertEqual(starts, sorted(starts))
         self.assertTrue(all(b - a >= 20 for a, b in zip(starts, starts[1:])))
-        # every first control cold: 2 more a run; DV1-DV3 (Claude: 65 minutes after the documented hour) and DV4-DV7
-        # (GPT: 32.5 minutes after the documented 30) check one age more each (harness/documented_ages.py)
-        self.assertEqual(p["requests"], 16 * 89 + 3 * 107 + 7 * 6)
+        # every first control cold: 2 more a run; DV1-DV3 (Claude: 65 minutes after the documented hour) check one age
+        # more each (harness/documented_ages.py); DV4-DV7 (GPT) no longer: Devin documents no lifetime for its GPT
+        # models, and OpenAI's 30 minutes is the API's (the chief, 2026-11-29)
+        self.assertEqual(p["requests"], 16 * 89 + 3 * 107 + 3 * 6)
 
     def test_the_limits_are_configurable_and_the_go_refuses_a_schedule_over_them(self):
         with mock.patch.dict(night.LIMITS, {"devin": {60: 30, 900: 200}}):

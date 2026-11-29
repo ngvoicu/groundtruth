@@ -98,14 +98,23 @@ class EveryKindOfRun(unittest.TestCase):
         a = probe.parser().parse_args(["--harness", "codex", "--model", "gpt-6.2-sol", "--label", "X", "--out", "-",
                                        "--schedule", "long"])
         ages, labels, _ = probe.planned_ages(a)
-        self.assertEqual([x for x in labels if x in ("30m", "32.5m")], ["30m", "32.5m"])
+        # the ChatGPT plan documents no lifetime of its own (the chief, 2026-11-29): its long schedule keeps its own
+        # 30 minutes as a plain age, and no 32.5 minutes is added after it
+        self.assertEqual([x for x in labels if x in ("30m", "32.5m")], ["30m"])
+        self.assertEqual(DA.documented_lifetimes("codex-subscription", "gpt-6.2-sol"), [])
 
     def test_agent_gateway(self):
         ages, lifetimes = ag.gateway_ages([4, 6, 30, 55, 65], "claude", "claude-fable-5-2")
         self.assertEqual(ages, [4, 5, 6, 30, 55, 60, 65])
         self.assertEqual(lifetimes, [300, 3600])
-        ages, _ = ag.gateway_ages([25, 35, 55, 65, 120], "codex", "gpt-6.2-astra")
-        self.assertEqual(ages, [25, 30, 32.5, 35, 55, 65, 120])
+        ages, lifetimes = ag.gateway_ages([25, 35, 55, 65, 120], "codex", "gpt-6.2-astra")
+        self.assertEqual((ages, lifetimes), ([25, 35, 55, 65, 120], []))      # no documented age on the Codex plan
+        # Devin's GPT models neither; OpenAI's 30 minutes stays for the API and for OpenRouter's openai/*, which
+        # pass OpenAI's cache
+        self.assertEqual(DA.documented_lifetimes("devin", "gpt-6.2-sol"), [])
+        self.assertEqual(DA.documented_lifetimes("openai-api", "gpt-6.2-sol"), [1800])
+        self.assertEqual(DA.documented_lifetimes("openrouter", "openai/gpt-6.2-sol"), [1800])
+        self.assertEqual(DA.documented_lifetimes("devin", "claude-fable-5-2"), [300, 3600])
 
     def test_agent_gateway_says_a_run_is_not_finished(self):
         rows = [{"target_age_s": 3300, "counted": True, "warm": True}] * 3 + \
@@ -178,6 +187,10 @@ class TheGap(unittest.TestCase):
             gaps.main(["--check"])
         with open(os.path.join(ROOT, "observed.json")) as f:
             observed = json.load(f)
+        marked = sorted(c["id"] for c in observed["cache"] if c.get("unchecked_documented_age_s"))
+        # four runs, A2 no longer among them: its 30 minutes were OpenAI's for the API, not the Codex plan's
+        self.assertEqual(marked, ["agent-gateway-2026-11-27/F1", "cpa-8.0.53-or/P2", "cpa-8.0.53/K1-nobeta",
+                                  "openrouter-direct/R1h"])
         f1 = next(c for c in observed["cache"] if c["id"] == "agent-gateway-2026-11-27/F1")
         self.assertEqual(f1["unchecked_documented_age_s"], 3600)
         self.assertEqual((f1["all_warm_through_s"], f1["first_all_cold_s"]), (3300, 3900))  # its numbers unchanged
