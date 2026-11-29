@@ -1,5 +1,5 @@
 {
- "comment": "Hand-kept list of the published runs that go into observed.json. scripts/build_observed.py reads the raw files; nothing under runs is a result. known holds lifetimes that follow from how a client or proxy builds its requests and were not measured.",
+ "comment": "Hand-kept list of the published runs that go into observed.json. scripts/build_observed.py reads the raw files; nothing under runs is a result. known holds lifetimes that follow from how a client or proxy builds its requests and were not measured. served holds the one cache lifetime a provider serves a model with, from the published runs it names. An excluded own-client run marked no_cached_tokens names its route, client, model and raw file: no reply of it reported a cached token (client-parity decision 1).",
  "limits_file": "results/limits-2026-11-08/limits.jsonl",
  "runs": [
   {
@@ -2747,6 +2747,11 @@
   },
   {
    "id": "harness-2026-11-07/H9",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-1-terra",
+   "file": "results/harness-2026-11-07/H9.jsonl",
+   "no_cached_tokens": true,
    "reason": "own client that reported no cached token in any reply (baseline, primings and checks all 0): it measured nothing (docs/own-clients.md, section 6, decision 1); the proxy's run of the same account and model (H10) stands (raw file: results/harness-2026-11-07/H9.jsonl)"
   },
   {
@@ -2791,6 +2796,11 @@
   },
   {
    "id": "own-clients-2026-11-23/DV7",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-luna",
+   "file": "results/own-clients-2026-11-23/DV7.jsonl",
+   "no_cached_tokens": true,
    "reason": "own-client night 2026-11-23, audited (own-clients-2026-11-23/AUDIT.md): stopped early: its control was cold and every read was zero (no-observable-cache); rerun once on 2026-11-24 with the two-control policy (own-clients-2026-11-24/DV7), excluded there too (raw file: results/own-clients-2026-11-23/DV7.jsonl)"
   },
   {
@@ -2803,14 +2813,29 @@
   },
   {
    "id": "own-clients-2026-11-23/DV4",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-1-sol",
+   "file": "results/own-clients-2026-11-23/DV4.jsonl",
+   "no_cached_tokens": true,
    "reason": "own-client night 2026-11-23, audited (own-clients-2026-11-23/AUDIT.md): the baseline, the priming and the control all reported zero cached tokens (no-observable-cache), as earlier observations of the same model did: no publishable lifetime; not rerun (raw file: results/own-clients-2026-11-23/DV4.jsonl)"
   },
   {
    "id": "own-clients-2026-11-23/DV6",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-astra",
+   "file": "results/own-clients-2026-11-23/DV6.jsonl",
+   "no_cached_tokens": true,
    "reason": "own-client night 2026-11-23, audited (own-clients-2026-11-23/AUDIT.md): the baseline, the priming and the control all reported zero cached tokens (no-observable-cache), as earlier observations of the same model did: no publishable lifetime; not rerun (raw file: results/own-clients-2026-11-23/DV6.jsonl)"
   },
   {
    "id": "own-clients-2026-11-23/DV5",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-1-terra",
+   "file": "results/own-clients-2026-11-23/DV5.jsonl",
+   "no_cached_tokens": true,
    "reason": "own-client night 2026-11-23, audited (own-clients-2026-11-23/AUDIT.md): every read was zero (no-observable-cache), as in smoke S3b and an earlier run: no publishable lifetime; not rerun, since S3b of 2026-11-24 was cold again (raw file: results/own-clients-2026-11-23/DV5.jsonl)"
   },
   {
@@ -2819,6 +2844,11 @@
   },
   {
    "id": "own-clients-2026-11-24/DV7",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-luna",
+   "file": "results/own-clients-2026-11-24/DV7.jsonl",
+   "no_cached_tokens": true,
    "reason": "own-client night 2026-11-24, audited (own-clients-2026-11-24/AUDIT.md): stopped after two fresh 30-second controls, both reading zero cached tokens against minimums of 11,616 and 11,623; all five responses, the baseline and both primings included, reported zero (no-observable-cache); no timed check: no publishable lifetime (raw file: results/own-clients-2026-11-24/DV7.jsonl)"
   },
   {
@@ -2835,6 +2865,11 @@
   },
   {
    "id": "own-clients-2026-11-23/smoke/S3b",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-1-terra",
+   "file": "results/own-clients-2026-11-23/smoke/S3b.jsonl",
+   "no_cached_tokens": true,
    "reason": "own-client night 2026-11-23, audited (own-clients-2026-11-23/AUDIT.md): smoke run of the Devin CLI (gpt-6-1-terra-low), asking whether Devin still reports no cached token for that model: every read was zero and its 30-second control was cold (no-observable-cache), the expected answer; no lifetime (raw file: results/own-clients-2026-11-23/smoke/S3b.jsonl)"
   },
   {
@@ -2847,11 +2882,48 @@
   },
   {
    "id": "own-clients-2026-11-24/smoke/S3b",
+   "route": "devin",
+   "client": "devin-cli",
+   "model": "gpt-6-1-terra",
+   "file": "results/own-clients-2026-11-24/smoke/S3b.jsonl",
+   "no_cached_tokens": true,
    "reason": "own-client night 2026-11-24, audited (own-clients-2026-11-24/AUDIT.md): smoke run of the Devin CLI (gpt-6-1-terra-low), asking whether Devin still reports no cached token for that model: every read was zero and both 30-second controls were cold (no-observable-cache), the expected answer; no lifetime (raw file: results/own-clients-2026-11-24/smoke/S3b.jsonl)"
   },
   {
    "id": "agent-gateway-2026-11-27/H1",
    "reason": "gemini-4-hydrogen-low on the Antigravity login through Provimux: the first request (Pi's baseline) was refused with HTTP 429 RESOURCE_EXHAUSTED (a quota), and the run stopped at once, by its rule; nothing was measured (raw file: results/agent-gateway-2026-11-27/H1.jsonl)"
+  }
+ ],
+ "served": [
+  {
+   "route": "devin",
+   "model": "claude-haiku-5-5",
+   "ttl_s": 300,
+   "runs": [
+    "devin-harness-2026-11-08/D1c",
+    "devin-harness-2026-11-08/D1p",
+    "own-clients-2026-11-24/DV3"
+   ]
+  },
+  {
+   "route": "devin",
+   "model": "claude-opus-5-5",
+   "ttl_s": 300,
+   "runs": [
+    "harness-2026-11-07/H7",
+    "harness-2026-11-07/H8",
+    "own-clients-2026-11-24/DV1"
+   ]
+  },
+  {
+   "route": "devin",
+   "model": "claude-sonnet-5-5",
+   "ttl_s": 300,
+   "runs": [
+    "devin-harness-2026-11-08/D2c",
+    "devin-harness-2026-11-08/D2p",
+    "own-clients-2026-11-24/DV2"
+   ]
   }
  ],
  "limits": [

@@ -186,7 +186,7 @@ def read_harness(path):
     control_late = sum(1 for r in rows if r["event"] == "check" and r.get("age") == "control" and r.get("late"))
     control_invalid = sum(1 for r in rows if r["event"] == "check-invalid" and r.get("age") == "control")
     # Every reply's usage: whether any reported a cached token, and which lifetime its cache writes had.
-    usages = [r["usage"] for r in rows if isinstance(r.get("usage"), dict)]
+    usages = reply_usages(rows)
     ttls = set()
     for u in usages:
         for key, ttl in (("write_1h", "1h"), ("write_5m", "5m")):
@@ -247,7 +247,7 @@ def read_harness(path):
         "effort": start.get("effort"),
         "client_env": start.get("client_env") or {},
         "isolation": start.get("isolation"),
-        "any_cached": any((u.get("cached") or 0) > 0 or (u.get("raw") or {}).get("cached") for u in usages),
+        "any_cached": any_cached(usages),
         "written_ttls": sorted(ttls),
         "stop": next((r.get("reason") for r in rows if r["event"] == "stop"), None),
         "answered_models": sorted(answered),
@@ -257,6 +257,17 @@ def read_harness(path):
         "harness": start.get("harness"),
         "own_since": bool(start["at"][:10] >= OWN_CLIENTS_SINCE and start.get("isolation")),
     }
+
+
+def reply_usages(rows):
+    """The usage of every reply of a harness/probe.py file (baseline, primings, checks), in order."""
+    return [r["usage"] for r in rows if isinstance(r.get("usage"), dict)]
+
+
+def any_cached(usages):
+    """Whether any reply reported a cached token (decision 1 of client-parity, 2026-11-22: an own-client run in which
+    none did measured nothing)."""
+    return any((u.get("cached") or 0) > 0 or (u.get("raw") or {}).get("cached") for u in usages)
 
 
 # harness/agent_gateway.py: a label of the gateway's account, as its publish step writes it (never a marker).
@@ -958,22 +969,106 @@ def build():
         "clients": CLIENTS,
         "client_kinds": CLIENT_KINDS,
         "route_kinds": ROUTE_KINDS,
-        "cache": build_cache(manifest),
+        **cache_and_served(manifest),
         "limits": build_limits(manifest),
         "known": build_known(manifest),
         "excluded": build_excluded(manifest),
     }
 
 
+def cache_and_served(manifest):
+    """`cache`, then `served`, which rests on the published runs of `cache`."""
+    cache = build_cache(manifest)
+    return {"cache": cache, "served": build_served(manifest, cache)}
+
+
+# An own client by name, in the words a page uses in a sentence ("the Devin CLI reported no cached tokens").
+OWN_CLIENT_NAME = {"claude-code": "Claude Code", "codex-cli": "the Codex CLI", "devin-cli": "the Devin CLI",
+                   "muse-code": "Muse Code", "antigravity-cli": "the Antigravity CLI"}
+
+
+def no_cached_tokens(e):
+    """An excluded own-client run marked `no_cached_tokens` (decision 1 of client-parity, 2026-11-22): checked against its
+    raw file (harness/probe.py) and published with its route, client, model, date, source and mark, so that the entry's
+    page can say why the own client sets no value there. Refused: a client that is not an own client, a route not its
+    vendor's, a raw file of another client or model, with no reply, or with any reply that reported a cached token."""
+    name = f"excluded {e.get('id')}"
+    client, route, model, path = e.get("client"), e.get("route"), e.get("model"), e.get("file")
+    if CLIENT_KINDS.get(client) != "own_client":
+        raise SystemExit(f"{name}: no_cached_tokens is for an own client's run, not {client!r}")
+    check_own_route(name, client, route)
+    if not (isinstance(model, str) and model and isinstance(path, str) and path.endswith(".jsonl")):
+        raise SystemExit(f"{name}: no_cached_tokens needs the run's model and its raw file (file, harness/probe.py)")
+    night_of(name, path)
+    with open(os.path.join(ROOT, path)) as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    start = rows[0] if rows else {}
+    if start.get("event") != "start" or HARNESS_CLIENT.get(start.get("harness")) != client:
+        raise SystemExit(f"{name}: {path} is not a run of {client} (harness/probe.py)")
+    if not same_model(start.get("model") or "", model):
+        raise SystemExit(f"{name}: {path} asked for {start.get('model')}, not {model}")
+    usages = reply_usages(rows)
+    if not usages:
+        raise SystemExit(f"{name}: {path} records no reply: it is no run whose client reported no cached token")
+    if any_cached(usages):
+        raise SystemExit(f"{name}: a reply of {path} reported a cached token: it is not marked no_cached_tokens")
+    out = {k: v for k, v in e.items() if k != "file"}
+    return {**out, "date": start["at"][:10], "source": path, "no_cached_tokens": True,
+            "mark": f"{OWN_CLIENT_NAME[client]} reported no cached tokens"}
+
+
 def build_excluded(manifest):
     """The manifest's excluded runs; an entry of a night (its id or file names own-clients-<date> or night-<date>) only
-    once that night is audited: nothing of an unaudited night is published, not even why a run was left out."""
+    once that night is audited: nothing of an unaudited night is published, not even why a run was left out. An entry
+    marked no_cached_tokens is checked against its raw file and published with what a page needs (no_cached_tokens)."""
+    out = []
     for e in manifest["excluded"]:
         for value in (e.get("id"), e.get("file")):
             m = NIGHT_NAME.search(value) if isinstance(value, str) else None
             if m:
                 check_audit(f"excluded {e.get('id')}", m.group(1))
-    return manifest["excluded"]
+        if "no_cached_tokens" in e and e["no_cached_tokens"] is not True:
+            raise SystemExit(f"excluded {e.get('id')}: no_cached_tokens is true or absent")
+        out.append(no_cached_tokens(e) if e.get("no_cached_tokens") else e)
+    return out
+
+
+# Who serves a route's models, by name, for a `served` statement ("Devin serves the 5-minute cache").
+SERVED_BY = {"devin": "Devin"}
+SERVED_LIFETIME = {300: "5-minute", 3600: "1-hour"}
+
+
+def build_served(manifest, cache):
+    """`served`: the one cache lifetime a provider serves a model with, read from its published runs (`runs`, ids of
+    `cache` of the same route and model). Refused unless every one of those runs hit at some age, none hit after ttl_s,
+    each has an age at which every check missed, and none wrote a longer cache. Published with its words (`text`)."""
+    by_id = {r["id"]: r for r in cache}
+    out = []
+    for item in manifest.get("served", []):
+        name = f"served {item.get('route')} / {item.get('model')}"
+        if set(item) != {"route", "model", "ttl_s", "runs"}:
+            raise SystemExit(f"{name}: route, model, ttl_s and runs, and nothing else")
+        route, model, ttl, runs = item["route"], item["model"], item["ttl_s"], item["runs"]
+        if route not in SERVED_BY or ttl not in SERVED_LIFETIME:
+            raise SystemExit(f"{name}: no words for route {route!r} or lifetime {ttl!r} (SERVED_BY, SERVED_LIFETIME)")
+        if not runs or len(set(runs)) != len(runs):
+            raise SystemExit(f"{name}: runs is a list of published runs, each once")
+        for rid in runs:
+            run = by_id.get(rid)
+            if run is None or run["route"] != route or run["model"] != model:
+                raise SystemExit(f"{name}: {rid} is no published run of {route} / {model}")
+            if run["last_warm_s"] is None and not run["control"]["warm"]:
+                raise SystemExit(f"{name}: {rid} never hit: it shows no cache at all")
+            late = [c["age"] for c in run["checks"] if c["warm"] and c["age_s"] > ttl]
+            if late:
+                raise SystemExit(f"{name}: {rid} hit at {', '.join(late)}, after {ttl} s")
+            if run["first_all_cold_s"] is None:
+                raise SystemExit(f"{name}: {rid} has no age at which every check missed")
+            if run.get("written_ttl") and age_seconds(run["written_ttl"]) > ttl:
+                raise SystemExit(f"{name}: {rid} wrote the {run['written_ttl']} cache")
+        out.append({"route": route, "model": model, "ttl_s": ttl,
+                    "text": f"{SERVED_BY[route]} serves the {SERVED_LIFETIME[ttl]} cache", "runs": sorted(runs)})
+    return out
 
 
 def main():
