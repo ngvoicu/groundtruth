@@ -37,7 +37,7 @@
     "5m": {"ages_s": [240, 390], "documented_s": [300], "arms": ["own", "pi"],
            "expected": {"lifetime_s": 300, "source": "documented: Anthropic's 5 minutes, asked"}}
    },
-   "meter": {"header": null, "week_points": 5, "night_hours": [0, 7]}
+   "meter": {"header": null, "week_points": 5}
   },
   "devin": {
    "vendor_client": "devin-cli",

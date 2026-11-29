@@ -486,8 +486,10 @@ its lifetime) drops them for its other pairs; the table is the most it can be.
 - **Never across the weekly night** (Mondays 23:00 to Tuesday 11:30, Bucharest) on the Codex and Devin logins: the
   window takes `night.py`'s per-client lock and is refused while the night holds it.
 - **The Claude plan is the owner's working tool** (about 54,000 of his Pi's answers in 14 days were Claude's). Its
-  windows were to run in his night hours (00:00 to 07:00, `night_hours` in the plan), when the 5-hour meter is low;
-  the daytime rule above refuses those hours, so no Claude window can start until the chief decides between the two
+  windows were to run in his night hours, when the 5-hour meter is low. His hours for the Claude plan are one value,
+  `night_hours` in `OWNER_LIMITS` (`harness/parity.py`; no longer in the plan file), checked together with the
+  daytime rule (`allowed_hours`): a window starts and ends inside both. Today's 00:00 to 07:00 meets no part of the
+  day, so no Claude window starts; the owner has been asked to move Claude to daytime, which is that one line
   *(open)*. Never in overage (the run ends at a first 5-minute write where 1 hour was asked, as `tier-changed` does
   today).
 - **Order of the windows**: section 8. Each is started by hand with `--go`; none is scheduled by a timer.
@@ -730,5 +732,5 @@ in machinery that tried to be exact in hard corners. The chief's decision: delet
 parity is kept apart from Team vs Solo by the clock, with the watcher as a backstop. It never deletes the gateway's
 logs: they stay, private, in the window's scratch folder under `$G` on the owner's machine, and only the public
 projection is published. It counts retries and does not itemise them: one row per request, its final status and its
-number of attempts. It runs windows only from 08:00 to 20:30 local, which today leaves the Claude plan's night-hours
-windows (5.3) without a slot until the chief decides.
+number of attempts. It runs windows only from 08:00 to 20:30 local, narrowed by the owner's hours for a route where
+he gives them; today the Claude plan's 00:00 to 07:00 (5.3) leaves it no slot until those hours move.

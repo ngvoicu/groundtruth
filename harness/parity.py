@@ -11,9 +11,10 @@ its arms interleaved:
 
 What one window does, in order:
 1. **The guards, before anything is sent** (`Guards`): no port but 18500 to 18599, never 8317 or 8787 (refused in
-   code: `check_port`); **only in the day**: a window starts from 08:00 to 20:00 local and is planned to end by 20:30
-   (`daytime_refusal`), so that it never meets a Team vs Solo round (they start at 22:00), and it sends nothing after
-   20:30; not while the Team vs Solo round's lock folder exists (`team-vs-solo/runs/real-run.lock`), and
+   code: `check_port`); **only in the day**: a window starts from 08:00 to 20:00 local and is planned to end by 20:30,
+   inside the owner's hours for the route where he gives them (`night_hours` in `OWNER_LIMITS`, checked with the day
+   in one place: `allowed_hours`, `daytime_refusal`), so that it never meets a Team vs Solo round (they start at
+   22:00), and it sends nothing after its end; not while the Team vs Solo round's lock folder exists (`team-vs-solo/runs/real-run.lock`), and
    that folder is looked for again before every request; on the Codex and Devin logins, not across the weekly night
    (Mondays 23:00 to Tuesdays 11:30, Bucharest) and not while a night holds its lock, and the window takes the login's
    night.py lock (`<G>/night-<date>/launch/<client>.json`) for as long as it runs; the meter limits of the owner's
@@ -118,6 +119,8 @@ NIGHT_ROUTES = ("codex-subscription", "devin")   # the weekly night's logins
 # The owner's decision 2 (2026-11-29). The plan file may tighten these, never loosen them.
 OWNER_LIMITS = {
     "codex-subscription": {"week_points": 10.0, "start_below": 60.0},
+    # night_hours: the owner's hours for the Claude plan's windows, [from, to) local; checked with the day's rule
+    # (allowed_hours), and moved here only, in one place
     "claude-subscription": {"week_points": 5.0, "night_hours": [0, 7]},
     "devin": {"windows": 1},
 }
@@ -765,21 +768,48 @@ def in_weekly_night(t):
     return lo <= minutes < hi
 
 
-def day_end(t0):
-    """20:30 local on the day of moment t0 (epoch seconds): the latest a window may send."""
-    d = local(t0)
-    return d.replace(hour=DAY_END[0], minute=DAY_END[1], second=0, microsecond=0).timestamp()
+def _hm(minutes):
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
-def daytime_refusal(t0, t1):
-    """Parity and Team vs Solo apart in time: a window starts from 08:00 to 20:00 local and is planned (t1) to end by
-    20:30 the same day; Team vs Solo's rounds start at 22:00. Returns the reason to refuse, or None."""
+def allowed_hours(limits=None):
+    """The local times a window may use, as minutes of the day (earliest start, latest start, latest end): the day's
+    rule (08:00 to 20:00 to start, 20:30 to end), narrowed by the owner's hours for the route where he gives them
+    (`night_hours` [from, to) in the route's limits: a window starts from `from` and ends by `to`). None when the two
+    do not meet: then no window of the route can start."""
+    first = DAY_FIRST_START[0] * 60 + DAY_FIRST_START[1]
+    last = DAY_LAST_START[0] * 60 + DAY_LAST_START[1]
+    end = DAY_END[0] * 60 + DAY_END[1]
+    hours = (limits or {}).get("night_hours")
+    if hours:
+        lo, hi = hours
+        first, last, end = max(first, lo * 60), min(last, hi * 60), min(end, hi * 60)
+    return None if first >= last or first >= end else (first, last, end)
+
+
+def day_end(t0, limits=None):
+    """The latest moment a window started at t0 may send: 20:30 local that day, or the owner's earlier end for the
+    route (allowed_hours)."""
+    end = (allowed_hours(limits) or (0, 0, DAY_END[0] * 60 + DAY_END[1]))[2]
+    return local(t0).replace(hour=end // 60, minute=end % 60, second=0, microsecond=0).timestamp()
+
+
+def daytime_refusal(t0, t1, limits=None):
+    """Parity and Team vs Solo apart in time, and the owner's hours for the route, checked together (allowed_hours):
+    a window starts from 08:00 to 20:00 local and is planned (t1) to end by 20:30 the same day, inside the owner's
+    hours where the route has them; Team vs Solo's rounds start at 22:00. Returns the reason to refuse, or None."""
+    win = allowed_hours(limits)
+    if win is None:
+        lo, hi = limits["night_hours"]
+        return (f"the owner's hours for this route ({lo:02d}:00 to {hi:02d}:00) and the day "
+                f"({_hm(DAY_FIRST_START[0] * 60 + DAY_FIRST_START[1])} to {_hm(DAY_END[0] * 60 + DAY_END[1])}) "
+                "do not meet: no window until the owner's hours move")
+    first, last, end = win
     a = local(t0)
-    if not DAY_FIRST_START <= (a.hour, a.minute) < DAY_LAST_START:
-        return (f"a window starts only from {DAY_FIRST_START[0]:02d}:{DAY_FIRST_START[1]:02d} to "
-                f"{DAY_LAST_START[0]:02d}:{DAY_LAST_START[1]:02d} local (it is {a:%H:%M})")
-    if t1 > day_end(t0):
-        return (f"the window is planned to end at {local(t1):%H:%M}, after {DAY_END[0]:02d}:{DAY_END[1]:02d} local "
+    if not first <= a.hour * 60 + a.minute < last:
+        return f"a window starts only from {_hm(first)} to {_hm(last)} local (it is {a:%H:%M})"
+    if t1 > day_end(t0, limits):
+        return (f"the window is planned to end at {local(t1):%H:%M}, after {_hm(end)} local "
                 "(fewer rounds, or start earlier)")
     return None
 
@@ -881,8 +911,8 @@ class Meter:
     Limits (OWNER_LIMITS, tightened by the plan): `week_points`, the points of the weekly meter parity may use in the
     provider's period (the ledger <G>/parity/meter.jsonl adds up the windows of the period); `start_below`, the
     ceiling: no window starts at or above it, and none primes when its projection would reach it; `windows`, how many
-    windows the route may have at all (Devin: one, then decide); `night_hours`, the local hours a window must lie in
-    (Claude).
+    windows the route may have at all (Devin: one, then decide); `night_hours`, the owner's local hours a window must
+    lie in (Claude), checked together with the day's rule (allowed_hours, daytime_refusal).
 
     **The ledger** has two kinds of rows. A **request** row is written to disk (and synced) before each request is
     sent, so that a kill mid-request never leaves it out; when the client answers, what it reports beyond that one
@@ -1048,20 +1078,14 @@ class Meter:
             self.reset_at = self.first_reset_at = reset_at
 
     def before_start(self, t0, t1, smoke=False):
-        """Refusals before anything is read or sent: the route's window count, its night hours, a meter header not
-        known (then only the smoke run)."""
+        """Refusals before anything is read or sent: the route's window count, a meter header not known (then only the
+        smoke run). The route's hours are checked with the day's rule, in daytime_refusal."""
         lim = self.limits
         if "windows" in lim:
             primed = ({r.get("window") for r in self.window_rows() if r.get("primed")}
                       | {r.get("window") for r in self.request_rows() if r.get("role") == "prime"})
             if len(primed) >= lim["windows"]:
                 return f"{self.route}: {len(primed)} window(s) already, the owner's limit is {lim['windows']}: he decides"
-        if "night_hours" in lim:
-            lo, hi = lim["night_hours"]
-            a, b = local(t0), local(t1)
-            if not (lo <= a.hour < hi and (b - a) < dt.timedelta(hours=hi - lo) and lo <= b.hour < hi
-                    and b.date() == a.date()):
-                return f"{self.route}: a window lies between {lo:02d}:00 and {hi:02d}:00 (this one would not)"
         if ("week_points" in lim or "start_below" in lim) and not self.header:
             if not smoke:
                 return (f"{self.route}: the plan's meter header is not known: the first window is the smoke run "
@@ -1702,7 +1726,7 @@ class Window:
         plan = self.plan_rounds(start=self.planned, count=nxt - self.planned)
         ends = self.clock.time() + (nxt - self.planned) * self.gap + max(self.p["ages_s"]) * 1.1 + 90
         if self.end_by is not None and ends > self.end_by:
-            why = f"the rounds would end at {local(ends):%H:%M}, after {DAY_END[0]:02d}:{DAY_END[1]:02d} local"
+            why = f"the rounds would end at {local(ends):%H:%M}, after {local(self.end_by):%H:%M} local"
             self.write({"kind": "extend", "refused": why, "short": short})
             self.say(f"rounds: {', '.join(short)} short of counted rounds; not extended: {why}")
             return
@@ -1923,12 +1947,14 @@ def dry_run(pair, args, say=print):
     say(f"  Team vs Solo lock: {'held now: --go would be refused' if lock and os.path.lexists(lock) else ('free' if lock else 'not found: --go would be refused')}"
         f"; looked for every {WATCH_S:g} s during the window, which then kills every child and ends")
     plan_s = 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
-    say(f"  the day: a window starts from 08:00 to 20:00 local and is planned to end by 20:30 (this one takes about "
-        f"{plan_s / 60:.0f} minutes); Team vs Solo's rounds start at 22:00")
-    if "night_hours" in pair["limits"]:
+    win = allowed_hours(pair["limits"])
+    if win is None:
         lo, hi = pair["limits"]["night_hours"]
-        say(f"  night hours: this route's windows must lie from {lo:02d}:00 to {hi:02d}:00, outside the day: --go "
-            "is refused until the chief decides between the two")
+        say(f"  the day: the owner's hours for this route ({lo:02d}:00 to {hi:02d}:00) and the day (08:00 to 20:30) "
+            "do not meet: --go is refused until the owner's hours move")
+    else:
+        say(f"  the day: a window starts from {_hm(win[0])} to {_hm(win[1])} local and is planned to end by "
+            f"{_hm(win[2])} (this one takes about {plan_s / 60:.0f} minutes); Team vs Solo's rounds start at 22:00")
     lim = pair["limits"]
     if ("week_points" in lim or "start_below" in lim) and not lim.get("header"):
         say("  meter: its header is not known on this route: the first window is the smoke run (--smoke), its "
@@ -1991,10 +2017,10 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     clock = clock or Clock()
     t0 = clock.time()
     t1 = t0 + 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
-    why = daytime_refusal(t0, t1)
+    why = daytime_refusal(t0, t1, pair["limits"])
     if why:
         raise SystemExit(f"--go: {why}: refused")
-    end_by = day_end(t0)
+    end_by = day_end(t0, pair["limits"])
     if pair["route"] in NIGHT_ROUTES and crosses_weekly_night(t0, t1):
         raise SystemExit("--go: the window would meet the weekly night (Monday 23:00 to Tuesday 11:30): refused")
     wid = f"{local(t0).strftime('%Y-%m-%dT%H%M')}-{pair['route']}-{pair['model']}"
@@ -2077,7 +2103,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                   lambda: "a Team vs Solo round took its lock" if os.path.lexists(lock) else None,
                   lambda: None if night is None or night.still_ours() else "the login's night lock is no longer ours",
                   lambda: "the window's stop mark" if os.path.lexists(os.path.join(scratch, "stop")) else None,
-                  lambda: "20:30 local: the window's day is over" if clock.time() >= end_by else None]
+                  lambda: f"{local(end_by):%H:%M} local: the window's day is over" if clock.time() >= end_by
+                  else None]
         w = Window(pair, drivers, lambda rec: raw.write(json.dumps(rec) + "\n"), clock=clock, guards=guards,
                    meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by)
         raw.write(json.dumps({"kind": "gateway", "settings": settings_rec}) + "\n")

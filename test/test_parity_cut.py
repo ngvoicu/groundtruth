@@ -99,12 +99,63 @@ class TestTheDay(Tmp):
             W.main(["--route", "codex-subscription", "--model", "gpt-6.2-sol", "--dry-run"])
         self.assertIn("starts from 08:00 to 20:00 local and is planned to end by 20:30", out.getvalue())
         self.assertNotIn(" gate ", out.getvalue())
-        self.assertNotIn("night hours", out.getvalue())
+        self.assertNotIn("owner's hours", out.getvalue())
         # the Claude plan's night hours and the day do not meet: said, not hidden (the chief decides)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h", "--dry-run"])
-        self.assertIn("from 00:00 to 07:00, outside the day: --go is refused until the chief decides", out.getvalue())
+        self.assertIn("the owner's hours for this route (00:00 to 07:00) and the day (08:00 to 20:30) do not meet: "
+                      "--go is refused until the owner's hours move", out.getvalue())
+
+
+class TestTheOwnersHours(Tmp):
+    """The owner's hours for the Claude plan are one value in OWNER_LIMITS (night_hours), checked together with the
+    day's rule; today's [0, 7] meets no part of the day, so no Claude window starts. Moving them is one line."""
+
+    def claude(self):
+        return W.pair_plan(W.load_plan(), "claude-subscription", "claude-opus-5-5", "1h")
+
+    def test_one_value_in_the_owner_s_limits_and_not_in_the_plan(self):
+        self.assertEqual(W.OWNER_LIMITS["claude-subscription"]["night_hours"], [0, 7])
+        plan = json.load(open(os.path.join(ROOT, "plan", "parity.json")))
+        self.assertNotIn("night_hours", json.dumps(plan))
+        self.assertEqual(self.claude()["limits"]["night_hours"], [0, 7])
+        self.assertEqual(W.allowed_hours(None), (8 * 60, 20 * 60, 20 * 60 + 30))
+        self.assertIsNone(W.allowed_hours(self.claude()["limits"]))
+        import inspect
+        self.assertNotIn("night_hours", inspect.getsource(W.Meter.before_start))   # one check, not two
+
+    def test_today_no_claude_window_starts_by_day_or_by_night(self):
+        lim = self.claude()["limits"]
+        for t in (at(1, 0), at(10, 0), at(21, 0)):
+            self.assertIn("(00:00 to 07:00) and the day (08:00 to 20:30) do not meet",
+                          W.daytime_refusal(t, t + 3600, lim))
+        g = os.path.join(self.tmp, "g")
+        os.makedirs(g)
+        args = argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False, smoke=True,
+                                  port=0, live_config=None, extension=None, cache_keeper=None, owner_settings=None)
+        with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
+                self.assertRaisesRegex(SystemExit, "do not meet"):
+            W.go(self.claude(), args, say=lambda *a: None, clock=VirtualClock(at(10, 0)))
+        self.assertEqual(os.listdir(g), [])
+
+    def test_moving_the_owner_s_hours_is_one_line(self):
+        hours = dict(W.OWNER_LIMITS["claude-subscription"], night_hours=[9, 18])
+        with mock.patch.dict(W.OWNER_LIMITS, {"claude-subscription": hours}):
+            lim = self.claude()["limits"]
+            self.assertEqual(W.allowed_hours(lim), (9 * 60, 18 * 60, 18 * 60))
+            self.assertIsNone(W.daytime_refusal(at(9, 30), at(11, 20), lim))
+            self.assertIn("from 09:00 to 18:00", W.daytime_refusal(at(8, 30), at(10, 0), lim))
+            self.assertIn("after 18:00", W.daytime_refusal(at(16, 30), at(18, 10), lim))
+            self.assertEqual(W.day_end(at(10, 0), lim), at(18, 0))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h",
+                        "--dry-run"])
+            self.assertIn("starts from 09:00 to 18:00 local and is planned to end by 18:00", out.getvalue())
+        # hours wider than the day: the day decides
+        with mock.patch.dict(W.OWNER_LIMITS, {"claude-subscription": dict(hours, night_hours=[6, 23])}):
+            self.assertEqual(W.allowed_hours(self.claude()["limits"]), W.allowed_hours(None))
 
 
 class TestNotPastTheDay(Base):
@@ -136,7 +187,9 @@ class TestNotPastTheDay(Base):
         self.assertTrue(passed and max(passed) < end_by)
         self.assertEqual(sum(end["outcomes"].values()), end["samples"])   # every sample accounted for
         import inspect
-        self.assertIn('"20:30 local: the window\'s day is over" if clock.time() >= end_by', inspect.getsource(W.go))
+        src = inspect.getsource(W.go)
+        self.assertIn("local: the window's day is over\" if clock.time() >= end_by", src)
+        self.assertIn('end_by = day_end(t0, pair["limits"])', src)
 
 
 # --- 2. the meter -------------------------------------------------------------------------------------------------
