@@ -980,6 +980,8 @@ class Window:
         self.rate = Rate(pair.get("rate"), self.clock)
         self.baseline, self.tpw, self.observable = {}, {}, {}
         self.samples = {}           # sample id -> its record (the outcome filled in at the end at the latest)
+        self.requests_by_arm = {}   # model requests each arm's driver reported, keep-warm included
+        self.sent = {}              # every session id a request was sent for -> {"arm", "role_hint"} (the upstream record)
         self.sizes = None
         self.primed_any = False
         self.stopped = None
@@ -995,8 +997,11 @@ class Window:
         self.guard()
         self.rate.wait()
         t0 = self.clock.time()
+        self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
+                                   "control" if re.search(r"-c\d+$", sid) else None})
         r = fn()
         r["t0"] = t0
+        self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + (r.get("calls") or 0) + len(r.get("keep_warm") or [])
         self.write({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": role, "sample": sid,
                     "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0")}})
         if self.meter:
@@ -1382,9 +1387,40 @@ def go(pair, args, say=print, clock=None, status_run=None):
         for d in drivers.values():
             d.close()
         if gateway:
-            say(gateway.down(keep_logs=True))
+            # the upstream record (3.6) from the gateway's log, before the gateway goes down; the log folder goes only
+            # once its rows are written
+            written = False
+            if w is not None:
+                try:
+                    written = write_upstream(scratch, gateway, w, say)
+                except Exception as e:  # noqa: BLE001 - the gateway still goes down; the log stays, private
+                    say(f"upstream record: not written ({type(e).__name__}); the gateway's log stays in the scratch "
+                        "folder")
+            say(gateway.down(keep_logs=not written))
         if night:
             night.release()
+
+
+def write_upstream(scratch, gateway, w, say=print):
+    """The window's upstream rows (harness/parity_upstream.py): private rows (<scratch>/upstream.jsonl, hashes and
+    flags only), their public projection (<scratch>/upstream-public.jsonl) and a summary line in raw.jsonl, with the
+    count of gateway requests the window made against the rows found. True when written."""
+    import parity_upstream as U
+    logs = os.path.join(gateway.dir, "writable")
+    rows, unmatched = U.window_rows(logs, w.sent)
+    public = [U.project(r) for r in rows]
+    for name, items in (("upstream.jsonl", rows), ("upstream-public.jsonl", public)):
+        _private_write(os.path.join(scratch, name), "".join(json.dumps(x) + "\n" for x in items))
+    through = [a for a in w.arms if a == "gw" or a.startswith("session")]
+    made = {a: w.requests_by_arm.get(a, 0) for a in through}
+    summ = U.summary(rows)
+    line = {"kind": "upstream", "rows": len(rows), "logs_without_a_sample": unmatched,
+            "requests_made": made, "by_arm": summ,
+            "every_request_has_its_row": all(summ.get(a, {}).get("requests", 0) >= n for a, n in made.items())}
+    w.write(line)
+    say(f"upstream record: {len(rows)} rows for {sum(made.values())} gateway requests"
+        + ("" if line["every_request_has_its_row"] else " (FEWER ROWS THAN REQUESTS)"))
+    return True
 
 
 def main(argv=None):

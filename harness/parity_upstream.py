@@ -1,0 +1,622 @@
+#!/usr/bin/env python3
+"""The upstream record of a cache-parity window (docs/cache-parity.md, 3.6): one row per model request that passed the
+scratch gateway, read from the gateway's own request log before the gateway goes down, and its public projection.
+
+Provimux writes one log file per client request (`request_logger_format.go`): the client's request (`=== REQUEST INFO
+===`, `=== HEADERS ===`, `=== REQUEST BODY ===`), then each upstream attempt (`=== API REQUEST n ===`: URL, the final
+headers, the body as sent) and its answer (`=== API RESPONSE n ===`: status, headers, body), then the answer to the
+client (`=== RESPONSE ===`). Header values of credentials are masked by Provimux itself (`gt-f...0000`).
+
+    rows = window_rows(log_folder, samples)     # private: hashes and flags only, but per request
+    public = [project(r) for r in rows]          # what may be published
+    summary(rows)                                # per arm: requests, affinity and cache key equal, prefix kept, ...
+
+A row says, for its request (the fields of 3.6): the affinity header and the cache key (present, equal to the client's
+session, the same as at the priming), the lifetime asked and the cache marks (count and places), whether
+`previous_response_id` was sent, fingerprints of the tools and the system part and whether the part before the new
+turn is byte for byte the priming's, the field names the gateway added, removed or replaced, `service_tier` asked and
+answered, a hash of the response id, the usage, and the account's label.
+
+**Never in a row**: a session id, a cache key, a response id, an account id, a header's value, a prompt, a line of any
+configuration. Values are compared and hashed here, in the run, and dropped. `project` keeps an allow-list of fields
+and checks every string it keeps against the shapes it allows.
+
+The three formats: OpenAI Responses (`/responses`: the Codex plan and an OpenAI key), Anthropic Messages
+(`/v1/messages`: a Claude login and an Anthropic key), Devin (`GetChatMessage`: Provimux logs a rebuilt JSON of the
+call, not the bytes; its row has the session mapping, the usage and the account, as 3.6 says). A log whose upstream is a
+WebSocket timeline is one connection with many requests: it is recorded as such (`websocket_unsplit`), never guessed
+into rows.
+"""
+import hashlib
+import json
+import os
+import re
+
+SECTION = re.compile(r"^=== (REQUEST INFO|HEADERS|REQUEST BODY|API REQUEST(?: \d+)?|API RESPONSE(?: \d+)?|"
+                     r"API ERROR RESPONSE(?: \d+)?|RESPONSE|WEBSOCKET TIMELINE|API WEBSOCKET TIMELINE) ===$", re.M)
+CHECK_TEXT = "Reply with OK only. Do not use any tools."
+AFFINITY = {"responses": "session-id", "messages": "x-claude-code-session-id", "openrouter": "x-session-id",
+            "devin": "cascade_id"}
+# Headers whose change between the client's request and the upstream one says nothing about the cache (transport,
+# credentials, lengths): left out of `changed_by_gateway`.
+QUIET_HEADERS = {"authorization", "x-api-key", "content-length", "host", "connection", "accept-encoding", "accept",
+                 "content-type", "x-stainless-retry-count", "x-stainless-timeout", "sentry-trace"}
+ROLES = ("prime", "check", "control", "control-prime", "baseline", "keep-warm")
+
+
+def h12(s):
+    return "sha12:" + hashlib.sha256(str(s).encode()).hexdigest()[:12]
+
+
+# --- reading one log ------------------------------------------------------------------------------------------------
+
+def _headers(text):
+    out = {}
+    for line in text.splitlines():
+        if ":" in line and not line.startswith(" "):
+            k, _, v = line.partition(":")
+            out.setdefault(k.strip().lower(), v.strip())
+    return out
+
+
+def _json(text):
+    text = (text or "").strip()
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    # a body followed by Provimux's own appended sections (Devin's summary): the first JSON value
+    try:
+        return json.JSONDecoder().raw_decode(text)[0]
+    except ValueError:
+        return None
+
+
+def _events(text):
+    """The JSON events of an SSE body (`data: {...}` lines), or of Devin's interaction stream (one JSON per line)."""
+    out = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if line.startswith("data:"):
+            line = line[5:].strip()
+        if line.startswith("{"):
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass
+    return out
+
+
+def parse_log(text):
+    """One Provimux request log as {timestamp, client: {url, headers, body}, upstream: [{url, auth, headers, body,
+    status, response_headers, response_body}], response: {status, headers}, websocket: bool}. Values stay in memory."""
+    parts = []
+    marks = list(SECTION.finditer(text))
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        parts.append((m.group(1), text[m.end():end].strip("\n")))
+    info = {}
+    out = {"client": {}, "upstream": [], "response": {}, "websocket": False, "timestamp": None}
+    pending = None
+    for name, body in parts:
+        if name == "REQUEST INFO":
+            info = _headers(body)
+            out["timestamp"] = info.get("timestamp")
+            out["client"]["url"] = info.get("url")
+            out["client"]["upstream_transport"] = info.get("upstream transport")
+        elif name == "HEADERS":
+            out["client"]["headers"] = _headers(body)
+        elif name == "REQUEST BODY":
+            out["client"]["body"] = _json(body)
+        elif name in ("WEBSOCKET TIMELINE", "API WEBSOCKET TIMELINE"):
+            out["websocket"] = True
+        elif name.startswith("API REQUEST"):
+            head, _, rest = body.partition("\nHeaders:\n")
+            hdrs, _, b = rest.partition("\nBody:\n")
+            h = _headers(head)
+            pending = {"url": h.get("upstream url"), "auth": h.get("auth"), "headers": _headers(hdrs), "body": _json(b),
+                       "status": None, "response_headers": {}, "response_body": ""}
+            out["upstream"].append(pending)
+        elif name.startswith("API ERROR RESPONSE"):
+            if pending is not None:
+                m = re.search(r"HTTP Status: (\d+)", body)
+                pending["status"] = int(m.group(1)) if m else pending["status"]
+                pending["error"] = True
+        elif name.startswith("API RESPONSE"):
+            head, _, b = body.partition("\nBody:\n")
+            st = re.search(r"^Status: (\d+)", head, re.M)
+            hdr_text = head.split("Headers:\n", 1)[1] if "Headers:\n" in head else ""
+            target = pending if pending is not None else {}
+            if pending is not None and pending.get("status") is None:
+                pending["status"] = int(st.group(1)) if st else None
+            elif pending is not None and st:
+                pending["status"] = int(st.group(1))
+            target["response_headers"] = _headers(hdr_text)
+            target["response_body"] = b
+        elif name == "RESPONSE":
+            st = re.search(r"^Status: (\d+)", body, re.M)
+            head = body.split("\nBody:\n", 1)[0]
+            out["response"] = {"status": int(st.group(1)) if st else None,
+                               "headers": _headers(head.split("Headers:\n", 1)[1] if "Headers:\n" in head else "")}
+    return out
+
+
+def read_logs(folder):
+    """Every request log under `folder` (Provimux's `logs`, under WRITABLE_PATH) that holds an upstream request, parsed,
+    oldest first. The gateway's own main log and error-only logs without an upstream request are left out."""
+    out = []
+    for d, _, files in os.walk(folder):
+        for f in files:
+            if not f.endswith(".log") or f.startswith("main"):
+                continue
+            try:
+                text = open(os.path.join(d, f), errors="replace").read()
+            except OSError:
+                continue
+            if "=== API REQUEST" not in text and "=== API WEBSOCKET TIMELINE" not in text:
+                continue
+            p = parse_log(text)
+            p["file"] = f
+            out.append(p)
+    out.sort(key=lambda p: (p.get("timestamp") or "", p["file"]))
+    return out
+
+
+# --- what a request asked ------------------------------------------------------------------------------------------
+
+def fmt_of(upstream_url):
+    u = (upstream_url or "").split("?")[0]
+    if u.endswith("GetChatMessage") or "ApiServerService" in u:
+        return "devin"
+    if u.endswith("/messages"):
+        return "messages"
+    if "openrouter" in u:
+        return "openrouter"
+    return "responses"
+
+
+def _strip_marks(o):
+    if isinstance(o, dict):
+        return {k: _strip_marks(v) for k, v in o.items() if k != "cache_control"}
+    if isinstance(o, list):
+        return [_strip_marks(x) for x in o]
+    return o
+
+
+def _canon(o):
+    return json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def turns_of(fmt, body):
+    """The conversation of a request body as a list (Responses `input`, Messages `messages`, Devin `prompts`)."""
+    b = body or {}
+    if fmt == "messages":
+        return list(b.get("messages") or [])
+    if fmt == "devin":
+        return list(b.get("prompts") or [])
+    return list(b.get("input") or []) if isinstance(b.get("input"), list) else [b.get("input")]
+
+
+def _text(x):
+    """All the text of one turn."""
+    if isinstance(x, str):
+        return x
+    if isinstance(x, dict):
+        c = x.get("content")
+        if isinstance(c, str):
+            return c
+        if isinstance(c, list):
+            return " ".join(_text(p) if isinstance(p, dict) and "content" in p else str(p.get("text") or "")
+                            for p in c if isinstance(p, dict))
+        return str(x.get("text") or "")
+    return ""
+
+
+def _is_user(fmt, x):
+    if not isinstance(x, dict):
+        return False
+    if fmt == "devin":
+        return x.get("source") in (1, "user", "USER") or x.get("role") == "user"
+    return x.get("role") == "user"
+
+
+def last_user_index(fmt, turns):
+    return max((i for i, x in enumerate(turns) if _is_user(fmt, x)), default=None)
+
+
+def system_of(fmt, body):
+    b = body or {}
+    if fmt == "messages":
+        return b.get("system")
+    if fmt == "devin":
+        return b.get("system_prompt") or b.get("system")
+    return b.get("instructions")
+
+
+def tools_of(body):
+    t = (body or {}).get("tools")
+    return t if isinstance(t, list) else []
+
+
+def tool_names(tools):
+    out = []
+    for t in tools:
+        if isinstance(t, dict):
+            out.append(t.get("name") or (t.get("function") or {}).get("name") or t.get("type") or "?")
+    return out
+
+
+def lifetime_of(fmt, body):
+    """{asked, field, marks, mark_places} of a request as sent upstream."""
+    b = body or {}
+    places, ttls = [], set()
+
+    def marks_in(node, where):
+        if isinstance(node, list):
+            for i, x in enumerate(node):
+                if isinstance(x, dict):
+                    cc = x.get("cache_control")
+                    if isinstance(cc, dict):
+                        places.append(f"{where}[{i - len(node)}]")
+                        if cc.get("ttl"):
+                            ttls.add(cc["ttl"])
+                    if isinstance(x.get("content"), list):
+                        before = len(places)
+                        marks_in(x["content"], f"{where}[{i - len(node)}].content")
+                        for j in range(before, len(places)):
+                            places[j] = f"{where}[{i - len(node)}]"
+
+    if fmt in ("messages", "openrouter"):
+        marks_in(b.get("system") if isinstance(b.get("system"), list) else [], "system")
+        marks_in(b.get("tools") or [], "tools")
+        marks_in(b.get("messages") or [], "messages")
+    out = {"asked": None, "field": None, "marks": len(places), "mark_places": sorted(set(places))}
+    if ttls:
+        out.update(asked=sorted(ttls)[0] if len(ttls) == 1 else "mixed:" + ",".join(sorted(ttls)),
+                   field="cache_control.ttl")
+    elif isinstance(b.get("prompt_cache_options"), dict) and b["prompt_cache_options"].get("ttl"):
+        out.update(asked=str(b["prompt_cache_options"]["ttl"]), field="prompt_cache_options.ttl")
+    elif b.get("prompt_cache_retention"):
+        out.update(asked=str(b["prompt_cache_retention"]), field="prompt_cache_retention")
+    return out
+
+
+def usage_of(fmt, up):
+    """{input, cache_read, cache_write, cache_write_5m, cache_write_1h} from the upstream answer, or None."""
+    ev = _events(up.get("response_body"))
+    whole = _json(up.get("response_body"))
+    if isinstance(whole, dict):
+        ev.append(whole)
+    if fmt == "devin":
+        summary = (up.get("response_body") or "").split("=== DEVIN UPSTREAM RESPONSE SUMMARY ===", 1)
+        s = _json(summary[1]) if len(summary) == 2 else None
+        u = (s or {}).get("usage") or {}
+        if u:
+            read = u.get("cached_tokens") or 0
+            return {"input": (u.get("prompt_tokens") or 0) + read, "cache_read": read,
+                    "cache_write": u.get("cache_write_tokens") or 0, "cache_write_5m": None, "cache_write_1h": None}
+        return None
+    if fmt in ("messages",):
+        u = {}
+        for e in ev:
+            if e.get("type") == "message_start":
+                u.update((e.get("message") or {}).get("usage") or {})
+            elif e.get("type") == "message_delta":
+                u.update({k: v for k, v in (e.get("usage") or {}).items() if v is not None})
+            elif e.get("type") == "message" and isinstance(e.get("usage"), dict):
+                u.update(e["usage"])
+        if not u:
+            return None
+        read, write = u.get("cache_read_input_tokens") or 0, u.get("cache_creation_input_tokens") or 0
+        cc = u.get("cache_creation") or {}
+        return {"input": (u.get("input_tokens") or 0) + read + write, "cache_read": read, "cache_write": write,
+                "cache_write_5m": cc.get("ephemeral_5m_input_tokens"), "cache_write_1h": cc.get("ephemeral_1h_input_tokens")}
+    for e in reversed(ev):
+        r = e.get("response") if isinstance(e.get("response"), dict) else e
+        u = r.get("usage") if isinstance(r, dict) else None
+        if isinstance(u, dict) and ("input_tokens" in u or "prompt_tokens" in u):
+            det = u.get("input_tokens_details") or u.get("prompt_tokens_details") or {}
+            return {"input": u.get("input_tokens") or u.get("prompt_tokens") or 0,
+                    "cache_read": det.get("cached_tokens") or 0, "cache_write": 0,
+                    "cache_write_5m": None, "cache_write_1h": None}
+    return None
+
+
+def answer_of(fmt, up):
+    """(response id, service tier answered) of the upstream answer: kept only to be hashed or enumerated."""
+    rid = tier = None
+    body = up.get("response_body")
+    whole = _json(body)
+    for e in _events(body) + ([whole] if isinstance(whole, dict) else []):
+        r = e.get("response") if isinstance(e.get("response"), dict) else \
+            e.get("message") if isinstance(e.get("message"), dict) else e
+        if not isinstance(r, dict):
+            continue
+        rid = r.get("id") or rid
+        usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
+        tier = r.get("service_tier") or usage.get("service_tier") or tier
+    return rid, tier
+
+
+def affinity_of(fmt, up, client_headers):
+    """(the header or field that carries the session, its value) as sent upstream."""
+    name = AFFINITY.get(fmt)
+    if fmt == "devin":
+        return name, (up.get("body") or {}).get("cascade_id")
+    return name, (up.get("headers") or {}).get(name)
+
+
+def cache_key_of(fmt, up):
+    if fmt == "devin":
+        return "cascade_id", (up.get("body") or {}).get("cascade_id")
+    if fmt == "messages":
+        return None, None
+    return "prompt_cache_key", (up.get("body") or {}).get("prompt_cache_key")
+
+
+def changed_by_gateway(fmt, client, up):
+    """Field names only: what the gateway added, removed or replaced between the client's request and the upstream one.
+    Body fields at the top level, tools by name (`tools[image_generation]`), headers whose value changed or that one
+    side has (credentials, lengths and transport left out). Devin's upstream is a rebuilt call: not compared."""
+    out = {"added": [], "removed": [], "replaced": []}
+    if fmt == "devin":
+        return out
+    cb, ub = client.get("body") or {}, up.get("body") or {}
+    if isinstance(cb, dict) and isinstance(ub, dict):
+        for k in sorted(set(ub) - set(cb)):
+            out["added"].append(k)
+        for k in sorted(set(cb) - set(ub)):
+            out["removed"].append(k)
+        for k in sorted(set(cb) & set(ub)):
+            if k in ("tools",):
+                continue
+            if _canon(cb[k]) != _canon(ub[k]) and k not in ("input", "messages"):
+                out["replaced"].append(k)
+        cn, un = tool_names(tools_of(cb)), tool_names(tools_of(ub))
+        out["added"] += [f"tools[{n}]" for n in un if n not in cn]
+        out["removed"] += [f"tools[{n}]" for n in cn if n not in un]
+        if fmt == "messages" and _canon(cb.get("messages")) != _canon(ub.get("messages")):
+            out["replaced"].append("messages")
+        if fmt != "messages" and _canon(cb.get("input")) != _canon(ub.get("input")):
+            out["replaced"].append("input")
+    ch, uh = client.get("headers") or {}, up.get("headers") or {}
+    for k in sorted(set(ch) | set(uh)):
+        if k in QUIET_HEADERS:
+            continue
+        if k in ch and k in uh:
+            if ch[k] != uh[k]:
+                out["replaced"].append(f"header:{k}")
+        elif k in uh:
+            out["added"].append(f"header:{k}")
+        else:
+            out["removed"].append(f"header:{k}")
+    return out
+
+
+def prefix_of(fmt, body, upto):
+    """The request before its new turn, with the cache marks taken out: tools, system and the first `upto` turns."""
+    return _canon({"tools": _strip_marks(tools_of(body)), "system": _strip_marks(system_of(fmt, body)),
+                   "turns": _strip_marks(turns_of(fmt, body)[:upto])})
+
+
+# --- the rows of a window -------------------------------------------------------------------------------------------
+
+def sample_of(text, samples):
+    """The sample a request belongs to: the longest sample id its client request names (ids share prefixes)."""
+    found = [s for s in samples if s in text]
+    return max(found, key=len) if found else None
+
+
+def window_rows(folder, samples, account_label=None):
+    """The rows of every request log under `folder`. `samples`: {sample id: {"arm": ..., "role_hint": ...}}, the
+    window's samples (and its baselines and controls), whose ids the prompts carry. `account_label(value)` gives the
+    public label of an account (default: a hash). Returns (rows, unmatched): rows in time order, and how many logs
+    named no sample of the window."""
+    label = account_label or (lambda v: h12(v) if v else None)
+    logs = read_logs(folder)
+    rows, unmatched = [], 0
+    by_sample = {}
+    for p in logs:
+        client = p.get("client") or {}
+        sid = sample_of(json.dumps(client.get("body"), ensure_ascii=False), samples)
+        if not sid:
+            unmatched += 1
+            continue
+        by_sample.setdefault(sid, []).append(p)
+    for sid, plist in by_sample.items():
+        info = samples[sid]
+        priming = None      # (affinity value, cache key value, prefix, prompt length in turns)
+        for p in plist:
+            client = p.get("client") or {}
+            if p.get("websocket") and not p["upstream"]:
+                rows.append({"sample": sid, "arm": info.get("arm"), "role": None, "websocket_unsplit": True,
+                             "upstream": {"path": None, "transport": "websocket"}})
+                continue
+            for up in p["upstream"][-1:]:     # the attempt that answered (earlier ones failed and were retried)
+                fmt = fmt_of(up.get("url"))
+                turns = turns_of(fmt, up.get("body"))
+                li = last_user_index(fmt, turns)
+                last = _text(turns[li]) if li is not None else ""
+                check_turn = CHECK_TEXT in last and li is not None and li > 0
+                aff_name, aff = affinity_of(fmt, up, client.get("headers") or {})
+                key_name, key = cache_key_of(fmt, up)
+                if check_turn:
+                    role = "control" if info.get("role_hint") == "control" else "check"
+                elif priming is None:
+                    role = "baseline" if info.get("role_hint") == "baseline" else \
+                        "control-prime" if info.get("role_hint") == "control" else "prime"
+                else:
+                    role = "keep-warm"
+                if priming is None or role in ("prime", "control-prime", "baseline"):
+                    upto = len(turns)
+                    priming = (aff, key, prefix_of(fmt, up.get("body"), upto), upto)
+                if role in ("check", "control", "keep-warm") and fmt != "devin":
+                    same_prefix = prefix_of(fmt, up.get("body"), priming[3]) == priming[2]
+                else:
+                    same_prefix = None   # a priming; or Devin's, whose log is a rebuilt call, not the bytes sent
+                rid, tier = answer_of(fmt, up)
+                ub = up.get("body") or {}
+                resp_h = (p.get("response") or {}).get("headers") or {}
+                acct = resp_h.get("x-provimux-account")
+                lt = lifetime_of(fmt, ub)
+                rows.append({
+                    "sample": sid, "arm": info.get("arm"), "role": role, "t": p.get("timestamp"),
+                    "upstream": {"path": re.sub(r"^https?://[^/]+", "", (up.get("url") or "").split("?")[0]),
+                                 "transport": "websocket" if p.get("websocket") else
+                                 ((client.get("upstream_transport") or "http").replace("http", "sse")),
+                                 "format": fmt, "status": up.get("status"), "attempts": len(p["upstream"])},
+                    "affinity": {"header": aff_name, "present": aff is not None,
+                                 "equals_client_session": (aff == sid) if aff is not None else None,
+                                 "same_as_priming": (aff == priming[0]) if aff is not None else None},
+                    "cache_key": {"field": key_name, "present": key is not None,
+                                  "equals_client_session": (key == sid) if key is not None else None,
+                                  "same_as_priming": (key == priming[1]) if key is not None else None},
+                    "lifetime": lt,
+                    "previous_response_id": bool(isinstance(ub, dict) and ub.get("previous_response_id")),
+                    "fingerprints": {"tools": h12(_canon(_strip_marks(tools_of(ub)))) if fmt != "devin" else None,
+                                     "system": h12(_canon(system_of(fmt, ub))) if system_of(fmt, ub) is not None and fmt != "devin"
+                                     else None,
+                                     "prefix_same_as_priming": same_prefix},
+                    "tools": tool_names(tools_of(ub)),
+                    "changed_by_gateway": changed_by_gateway(fmt, client, up),
+                    "service_tier": {"asked": ub.get("service_tier") if isinstance(ub, dict) else None,
+                                     "answered": tier},
+                    "response_id": h12(rid) if rid else None,
+                    "usage": usage_of(fmt, up),
+                    "account": label(acct) if acct else None,
+                    "auth_kind": resp_h.get("x-cpa-auth-kind"),
+                })
+    rows.sort(key=lambda r: (r.get("t") or "", r["sample"]))
+    return rows, unmatched
+
+
+# --- what may be published ------------------------------------------------------------------------------------------
+
+ENUMS = {"role": set(ROLES) | {None}, "transport": {"sse", "websocket", None},
+         "format": {"responses", "messages", "devin", "openrouter", None},
+         "header": {"session-id", "x-claude-code-session-id", "x-session-id", "cascade_id", None},
+         "field": {"prompt_cache_key", "cascade_id", "cache_control.ttl", "prompt_cache_options.ttl",
+                   "prompt_cache_retention", None},
+         "auth_kind": {"oauth", "apikey", "api_key", None}}
+NAME = re.compile(r"^(header:)?[a-z0-9_.\-]+(\[[A-Za-z0-9_.\-]+\])?$")
+PLACE = re.compile(r"^(system|tools|messages)\[-\d+\]$")
+HASH = re.compile(r"^sha12:[0-9a-f]{12}$")
+PATH = re.compile(r"^(/[A-Za-z0-9_.\-]+)+$")
+LIFETIME = re.compile(r"^(\d+[smhd]|in_memory|24h|mixed:[0-9smhd,]+)$")
+TIER = re.compile(r"^[a-z_]{1,20}$")
+
+
+def sample_label(sid):
+    """A sample's public name: its id without the window's `gt-<tag>-` (`gw-real-300s-r0`). The id itself is the Pi
+    session id, sent upstream as the session header and the cache key: it is never published."""
+    m = re.match(r"^gt-[A-Za-z0-9]+-(.+)$", sid or "")
+    return m.group(1) if m else None
+
+
+def project(row, label=sample_label):
+    """The public form of one row: an allow-list of fields, each string checked against what it may be (an enumerated
+    value, a field name, a hash, a path). Raises ValueError on anything else, so that nothing unforeseen is published.
+    `label(sample id)`: the sample's public name (sample_label)."""
+    def enum(kind, v):
+        if v not in ENUMS[kind]:
+            raise ValueError(f"upstream row: {kind} is not one of the enumerated values")
+        return v
+
+    def names(vs):
+        for v in vs:
+            if not NAME.match(v):
+                raise ValueError("upstream row: a changed field is not a field name")
+        return list(vs)
+
+    def hashed(v):
+        if v is not None and not HASH.match(v):
+            raise ValueError("upstream row: a value that should be a hash is not one")
+        return v
+
+    up = row.get("upstream") or {}
+    path = up.get("path")
+    if path is not None and not PATH.match(path):
+        raise ValueError("upstream row: the upstream path is not a plain path")
+    sample = label(row["sample"])
+    if not sample or not re.match(r"^[a-z][a-z0-9\-]*$", sample) or sample == row["sample"]:
+        raise ValueError("upstream row: the sample has no public name")
+    if row.get("websocket_unsplit"):
+        return {"sample": sample, "arm": row.get("arm"), "websocket_unsplit": True,
+                "upstream": {"path": None, "transport": "websocket"}}
+    lt = row.get("lifetime") or {}
+    asked = lt.get("asked")
+    if asked is not None and not LIFETIME.match(str(asked)):
+        raise ValueError("upstream row: the lifetime asked is not a lifetime")
+    for p in lt.get("mark_places") or []:
+        if not PLACE.match(p):
+            raise ValueError("upstream row: a mark place is not a place")
+    tier = row.get("service_tier") or {}
+    for v in (tier.get("asked"), tier.get("answered")):
+        if v is not None and not TIER.match(str(v)):
+            raise ValueError("upstream row: a service tier is not a tier name")
+    acct = row.get("account")
+    if acct is not None and not re.match(r"^[a-z]+(-[a-z0-9]+)*-\d+$|^sha12:[0-9a-f]{12}$", acct):
+        raise ValueError("upstream row: the account is not a label")
+    usage = {k: v for k, v in (row.get("usage") or {}).items() if isinstance(v, int) or v is None} \
+        if row.get("usage") else None
+    fp = row.get("fingerprints") or {}
+    aff, key = row.get("affinity") or {}, row.get("cache_key") or {}
+    chg = row.get("changed_by_gateway") or {}
+    return {
+        "sample": sample, "arm": row.get("arm"), "role": enum("role", row.get("role")),
+        "upstream": {"path": path, "transport": enum("transport", up.get("transport")),
+                     "format": enum("format", up.get("format")),
+                     "status": up.get("status") if isinstance(up.get("status"), int) else None,
+                     "attempts": up.get("attempts") if isinstance(up.get("attempts"), int) else None},
+        "affinity": {"header": enum("header", aff.get("header")), "present": bool(aff.get("present")),
+                     "equals_client_session": aff.get("equals_client_session"),
+                     "same_as_priming": aff.get("same_as_priming")},
+        "cache_key": {"field": enum("field", key.get("field")), "present": bool(key.get("present")),
+                      "equals_client_session": key.get("equals_client_session"),
+                      "same_as_priming": key.get("same_as_priming")},
+        "lifetime": {"asked": asked, "field": enum("field", lt.get("field")), "marks": int(lt.get("marks") or 0),
+                     "mark_places": list(lt.get("mark_places") or [])},
+        "previous_response_id": bool(row.get("previous_response_id")),
+        "fingerprints": {"tools": hashed(fp.get("tools")), "system": hashed(fp.get("system")),
+                         "prefix_same_as_priming": fp.get("prefix_same_as_priming")},
+        "changed_by_gateway": {k: names(chg.get(k) or []) for k in ("added", "removed", "replaced")},
+        "service_tier": {"asked": tier.get("asked"), "answered": tier.get("answered")},
+        "response_id": hashed(row.get("response_id")),
+        "usage": usage,
+        "account": acct,
+        "auth_kind": enum("auth_kind", row.get("auth_kind")),
+    }
+
+
+def summary(rows):
+    """Per arm, what 7's `upstream` field needs: requests, how many kept the affinity and the cache key, how many
+    checks kept the priming's prefix, the gateway's changes seen (names), the lifetime asked by role."""
+    out = {}
+    for r in rows:
+        a = out.setdefault(r.get("arm"), {"requests": 0, "affinity_equal": 0, "cache_key_equal": 0,
+                                          "prefix_same_as_priming": 0, "prefix_checked": 0, "keep_warm": 0,
+                                          "websocket_unsplit": 0, "changed_by_gateway": set(), "asked": set()})
+        if r.get("websocket_unsplit"):
+            a["websocket_unsplit"] += 1
+            continue
+        a["requests"] += 1
+        if (r.get("affinity") or {}).get("same_as_priming"):
+            a["affinity_equal"] += 1
+        if (r.get("cache_key") or {}).get("same_as_priming"):
+            a["cache_key_equal"] += 1
+        pref = (r.get("fingerprints") or {}).get("prefix_same_as_priming")
+        if pref is not None:
+            a["prefix_checked"] += 1
+            a["prefix_same_as_priming"] += 1 if pref else 0
+        if r.get("role") == "keep-warm":
+            a["keep_warm"] += 1
+        for k in ("added", "removed", "replaced"):
+            for n in (r.get("changed_by_gateway") or {}).get(k) or []:
+                a["changed_by_gateway"].add(f"{k}:{n}")
+        a["asked"].add(str((r.get("lifetime") or {}).get("asked")))
+    for a in out.values():
+        a["changed_by_gateway"] = sorted(a["changed_by_gateway"])
+        a["asked"] = sorted(a["asked"])
+    return out

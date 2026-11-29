@@ -272,8 +272,8 @@ os.kill(os.getpid(), signal.SIGKILL)       # a crash: no finally, no cleanup
 
 class TestFullStandInWindow(Base):
     """A whole window through `go`: Pi straight and through the scratch gateway, the hand-off of a Codex login, the
-    copied settings and the gateway down; then the secret scan over everything the window left (the gateway's request
-    log too), with the login's every value known to it."""
+    copied settings, the upstream record (P4) and the gateway down; then the secret scan over everything the window
+    left, with the login's every value known to it."""
 
     def test_no_token_in_any_log_line(self):
         clock = VirtualClock()
@@ -314,12 +314,16 @@ class TestFullStandInWindow(Base):
         end = [x for x in raw if x["kind"] == "end"][0]
         self.assertEqual(end["reason"], "done")
         self.assertEqual(set(end["outcomes"]), {"counted"})
-        # the gateway is down: no credential, client key or configuration
+        # the gateway is down: no credential, client key or configuration; its log went once the rows were written
         pmx = os.path.join(scratch, "pmx")
         self.assertEqual(os.listdir(os.path.join(pmx, "auths")), [])
-        for gone in ("client.key", "config.yaml", "pid"):
+        for gone in ("client.key", "config.yaml", "pid", "writable"):
             self.assertFalse(os.path.exists(os.path.join(pmx, gone)), gone)
         self.assertIn("refresh token present: False", open(os.path.join(pmx, "console.log")).read())
+        upstream = [x for x in raw if x["kind"] == "upstream"][0]
+        self.assertTrue(upstream["every_request_has_its_row"])
+        self.assertEqual(upstream["by_arm"]["gw"]["requests"], upstream["requests_made"]["gw"])
+        self.assertGreaterEqual(upstream["requests_made"]["gw"], 3 + 4 * len(pair["ages_s"]) * 2)
         # the night lock the window took is released, the ledger written
         self.assertEqual([f for d, _, fs in os.walk(self.g) for f in fs if d.endswith("launch")], [])
         # no token, no planted value, in any file the window left (the stand-in Pi printed its token on stderr)

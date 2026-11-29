@@ -1,0 +1,127 @@
+=== REQUEST INFO ===
+Version: 8.1.8
+URL: /v1/messages
+Method: POST
+Downstream Transport: http
+Upstream Transport: http
+Timestamp: 2026-11-29T15:47:29.634157+02:00
+
+
+=== HEADERS ===
+Connection: close
+Content-Length: 2974
+User-Agent: Python-urllib/3.15
+X-Session-Id: gt-fx02-gw-real-3600s-r0
+Accept-Encoding: identity
+Authorization: Bearer gt-f...0000
+Content-Type: application/json
+Anthropic-Version: 2023-06-01
+
+
+=== REQUEST BODY ===
+{"model": "claude-fable-5-2", "max_tokens": 64, "stream": true, "system": [{"type": "text", "text": "You are Pi, a coding agent.", "cache_control": {"type": "ephemeral"}}], "tools": [{"name": "read", "description": "Read a file", "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}, "cache_control": {"type": "ephemeral"}}], "messages": [{"role": "user", "content": [{"type": "text", "text": "groundtruth cache probe gt-fx02-gw-real-3600s-r0\nReference document gt-fx02-gw-real-3600s-r0, keep it for later. Do not use any tools. Reply with OK only.\n\n<doc>\nw0 w2916 w829 w3745 w1658 w4574 w2487 w400 w3316 w1229 w4145 w2058 w4974 w2887 w800 w3716 w1629 w4545 w2458 w371 w3287 w1200 w4116 w2029 w4945 w2858 w771 w3687 w1600 w4516 w2429 w342 w3258 w1171 w4087 w2000 w4916 w2829 w742 w3658 w1571 w4487 w2400 w313 w3229 w1142 w4058 w1971 w4887 w2800 w713 w3629 w1542 w4458 w2371 w284 w3200 w1113 w4029 w1942 w4858 w2771 w684 w3600 w1513 w4429 w2342 w255 w3171 w1084 w4000 w1913 w4829 w2742 w655 w3571 w1484 w4400 w2313 w226 w3142 w1055 w3971 w1884 w4800 w2713 w626 w3542 w1455 w4371 w2284 w197 w3113 w1026 w3942 w1855 w4771 w2684 w597 w3513 w1426 w4342 w2255 w168 w3084 w997 w3913 w1826 w4742 w2655 w568 w3484 w1397 w4313 w2226 w139 w3055 w968 w3884 w1797 w4713 w2626 w539 w3455 w1368 w4284 w2197 w110 w3026 w939 w3855 w1768 w4684 w2597 w510 w3426 w1339 w4255 w2168 w81 w2997 w910 w3826 w1739 w4655 w2568 w481 w3397 w1310 w4226 w2139 w52 w2968 w881 w3797 w1710 w4626 w2539 w452 w3368 w1281 w4197 w2110 w23 w2939 w852 w3768 w1681 w4597 w2510 w423 w3339 w1252 w4168 w2081 w4997 w2910 w823 w3739 w1652 w4568 w2481 w394 w3310 w1223 w4139 w2052 w4968 w2881 w794 w3710 w1623 w4539 w2452 w365 w3281 w1194 w4110 w2023 w4939 w2852 w765 w3681 w1594 w4510 w2423 w336 w3252 w1165 w4081 w1994 w4910 w2823 w736 w3652 w1565 w4481 w2394 w307 w3223 w1136 w4052 w1965 w4881 w2794 w707 w3623 w1536 w4452 w2365 w278 w3194 w1107 w4023 w1936 w4852 w2765 w678 w3594 w1507 w4423 w2336 w249 w3165 w1078 w3994 w1907 w4823 w2736 w649 w3565 w1478 w4394 w2307 w220 w3136 w1049 w3965 w1878 w4794 w2707 w620 w3536 w1449 w4365 w2278 w191 w3107 w1020 w3936 w1849 w4765 w2678 w591 w3507 w1420 w4336 w2249 w162 w3078 w991 w3907 w1820 w4736 w2649 w562 w3478 w1391 w4307 w2220 w133 w3049 w962 w3878 w1791 w4707 w2620 w533 w3449 w1362 w4278 w2191 w104 w3020 w933 w3849 w1762 w4678 w2591 w504 w3420 w1333 w4249 w2162 w75 w2991 w904 w3820 w1733 w4649 w2562 w475 w3391 w1304 w4220 w2133 w46 w2962 w875 w3791 w1704 w4620 w2533 w446 w3362 w1275 w4191 w2104 w17 w2933 w846 w3762 w1675 w4591 w2504 w417 w3333 w1246 w4162 w2075 w4991 w2904 w817 w3733 w1646 w4562 w2475 w388 w3304 w1217 w4133 w2046 w4962 w2875 w788 w3704 w1617 w4533 w2446 w359 w3275 w1188 w4104 w2017 w4933 w2846 w759 w3675 w1588 w4504 w2417 w330 w3246 w1159 w4075 w1988 w4904 w2817 w730 w3646 w1559 w4475 w2388 w301 w3217 w1130 w4046 w1959 w4875 w2788\n</doc>", "cache_control": {"type": "ephemeral"}}]}]}
+
+
+=== API REQUEST 1 ===
+Timestamp: 2026-11-29T15:47:29.663332+02:00
+Upstream URL: http://127.0.0.1:UPSTREAM/v1/messages?beta=true
+HTTP Method: POST
+Auth: provider=claude, auth_id=claude:apikey:d57e6ccbf4f9, label=claude-apikey, type=api_key value=fixt...-key
+
+Headers:
+Accept: text/event-stream
+Accept-Encoding: identity
+Anthropic-Beta: claude-code-20250219,interleaved-thinking-2025-05-14,redact-thinking-2026-02-12,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,thinking-token-count-2026-05-13,mid-conversation-system-clear-at-2026-08-21,effort-2025-11-24
+Anthropic-Dangerous-Direct-Browser-Access: true
+Anthropic-Version: 2023-06-01
+Authorization: Bearer fixt...-key
+Connection: keep-alive
+Content-Type: application/json
+User-Agent: claude-cli/2.1.321 (external, cli)
+X-App: cli
+X-Claude-Code-Session-Id: 7f604dc8-8801-415e-9799-766698730d98
+X-Stainless-Arch: arm64
+X-Stainless-Lang: js
+X-Stainless-Os: MacOS
+X-Stainless-Package-Version: 0.128.0
+X-Stainless-Retry-Count: 0
+X-Stainless-Runtime: node
+X-Stainless-Runtime-Version: v26.12.1
+X-Stainless-Timeout: 600
+
+Body:
+{"model": "claude-fable-5-2", "max_tokens": 64, "stream": true, "system": [{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.321.ebe; cc_entrypoint=cli;"},{"type":"text","text":"You are Claude Code, Anthropic's official CLI for Claude.","cache_control":{"type":"ephemeral"}},{"type":"text","text":"You are Pi, a coding agent.","cache_control":{"type":"ephemeral"}}], "tools": [{"name": "read", "description": "Read a file", "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}, "cache_control": {"type": "ephemeral"}}], "messages": [{"role": "user", "content": [{"type":"text","text":"<system-reminder>\nAs you answer the user's questions, you can use the following context:\n# currentDate\nToday's date is 2026-11-29.\n\n      IMPORTANT: this context may or may not be relevant to your tasks. You should not respond to this context unless it is highly relevant to your task.\n</system-reminder>\n\n"},{"type": "text", "text": "groundtruth cache probe gt-fx02-gw-real-3600s-r0\nReference document gt-fx02-gw-real-3600s-r0, keep it for later. Do not use any tools. Reply with OK only.\n\n<doc>\nw0 w2916 w829 w3745 w1658 w4574 w2487 w400 w3316 w1229 w4145 w2058 w4974 w2887 w800 w3716 w1629 w4545 w2458 w371 w3287 w1200 w4116 w2029 w4945 w2858 w771 w3687 w1600 w4516 w2429 w342 w3258 w1171 w4087 w2000 w4916 w2829 w742 w3658 w1571 w4487 w2400 w313 w3229 w1142 w4058 w1971 w4887 w2800 w713 w3629 w1542 w4458 w2371 w284 w3200 w1113 w4029 w1942 w4858 w2771 w684 w3600 w1513 w4429 w2342 w255 w3171 w1084 w4000 w1913 w4829 w2742 w655 w3571 w1484 w4400 w2313 w226 w3142 w1055 w3971 w1884 w4800 w2713 w626 w3542 w1455 w4371 w2284 w197 w3113 w1026 w3942 w1855 w4771 w2684 w597 w3513 w1426 w4342 w2255 w168 w3084 w997 w3913 w1826 w4742 w2655 w568 w3484 w1397 w4313 w2226 w139 w3055 w968 w3884 w1797 w4713 w2626 w539 w3455 w1368 w4284 w2197 w110 w3026 w939 w3855 w1768 w4684 w2597 w510 w3426 w1339 w4255 w2168 w81 w2997 w910 w3826 w1739 w4655 w2568 w481 w3397 w1310 w4226 w2139 w52 w2968 w881 w3797 w1710 w4626 w2539 w452 w3368 w1281 w4197 w2110 w23 w2939 w852 w3768 w1681 w4597 w2510 w423 w3339 w1252 w4168 w2081 w4997 w2910 w823 w3739 w1652 w4568 w2481 w394 w3310 w1223 w4139 w2052 w4968 w2881 w794 w3710 w1623 w4539 w2452 w365 w3281 w1194 w4110 w2023 w4939 w2852 w765 w3681 w1594 w4510 w2423 w336 w3252 w1165 w4081 w1994 w4910 w2823 w736 w3652 w1565 w4481 w2394 w307 w3223 w1136 w4052 w1965 w4881 w2794 w707 w3623 w1536 w4452 w2365 w278 w3194 w1107 w4023 w1936 w4852 w2765 w678 w3594 w1507 w4423 w2336 w249 w3165 w1078 w3994 w1907 w4823 w2736 w649 w3565 w1478 w4394 w2307 w220 w3136 w1049 w3965 w1878 w4794 w2707 w620 w3536 w1449 w4365 w2278 w191 w3107 w1020 w3936 w1849 w4765 w2678 w591 w3507 w1420 w4336 w2249 w162 w3078 w991 w3907 w1820 w4736 w2649 w562 w3478 w1391 w4307 w2220 w133 w3049 w962 w3878 w1791 w4707 w2620 w533 w3449 w1362 w4278 w2191 w104 w3020 w933 w3849 w1762 w4678 w2591 w504 w3420 w1333 w4249 w2162 w75 w2991 w904 w3820 w1733 w4649 w2562 w475 w3391 w1304 w4220 w2133 w46 w2962 w875 w3791 w1704 w4620 w2533 w446 w3362 w1275 w4191 w2104 w17 w2933 w846 w3762 w1675 w4591 w2504 w417 w3333 w1246 w4162 w2075 w4991 w2904 w817 w3733 w1646 w4562 w2475 w388 w3304 w1217 w4133 w2046 w4962 w2875 w788 w3704 w1617 w4533 w2446 w359 w3275 w1188 w4104 w2017 w4933 w2846 w759 w3675 w1588 w4504 w2417 w330 w3246 w1159 w4075 w1988 w4904 w2817 w730 w3646 w1559 w4475 w2388 w301 w3217 w1130 w4046 w1959 w4875 w2788\n</doc>", "cache_control": {"type":"ephemeral"}}]}],"metadata":{"user_id":"{\"device_id\":\"1913665022d965d1948e3deccc3eacb099269cb24de06a9f099c4a4e1f08b5fb\",\"account_uuid\":\"\",\"session_id\":\"7f604dc8-8801-415e-9799-766698730d98\"}"}}
+
+
+=== API RESPONSE 1 ===
+Timestamp: 2026-11-29T15:47:29.665604+02:00
+
+Status: 200
+Headers:
+Content-Type: text/event-stream
+Date: Sun, 29 Nov 2026 13:47:29 GMT
+Server: BaseHTTP Python/3.15.2
+X-Codex-Primary-Used-Percent: 31.5
+X-Request-Id: req-standin-6
+
+Body:
+event: message_start
+data: {"type": "message_start", "message": {"id": "msg_b7deed0e0169b9bcd21e5828", "type": "message", "role": "assistant", "model": "claude-fable-5-2", "content": [], "stop_reason": null, "usage": {"input_tokens": 3, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 849, "cache_creation": {"ephemeral_5m_input_tokens": 849, "ephemeral_1h_input_tokens": 0}, "output_tokens": 1, "service_tier": "standard"}}}
+
+event: content_block_start
+data: {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}
+
+event: content_block_delta
+data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "OK"}}
+
+event: content_block_stop
+data: {"type": "content_block_stop", "index": 0}
+
+event: message_delta
+data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 1}}
+
+event: message_stop
+data: {"type": "message_stop"}
+
+
+=== RESPONSE ===
+Status: 200
+
+Headers:
+X-Provimux-Account: a.znagzbxiedpaa5sjnnm5
+Connection: keep-alive
+Access-Control-Allow-Headers: Authorization, Content-Type, X-Api-Key, X-Goog-Api-Key, Anthropic-Version, Anthropic-Beta
+Vary: Accept-Encoding
+Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+X-Provimux-Model: claude-fable-5-2
+X-Cpa-Auth-Kind: apikey
+X-Cpa-Auth-Provider: claude
+Access-Control-Expose-Headers: X-CPA-TRACE-ID, X-CPA-AUTH-KIND, X-CPA-AUTH-PROVIDER, X-CPA-AUTH-HOST, X-CPA-VERSION, X-CPA-COMMIT, X-CPA-BUILD-DATE, X-CPA-SUPPORT-PLUGIN, X-CPA-SERVER-ID, X-CPA-HOME-VERSION, X-CPA-HOME-BUILD-DATE, X-SERVER-VERSION, X-SERVER-BUILD-DATE, Location, Retry-After, ETag, X-Request-Id, OpenAI-Request-Id, X-Provimux-Account, X-Provimux-Model, X-Provimux-Model-Basis, X-Provimux-Model-Sent
+Content-Type: text/event-stream
+Access-Control-Allow-Origin: *
+X-Cpa-Auth-Host: 127.0.0.1
+X-Provimux-Model-Sent: claude-fable-5-2
+X-Cpa-Trace-Id: 20261129154729-222b6e42769b6e0b-01a2278f-8fe2-71ff-a1ca-0b9eaa89da05
+X-Provimux-Model-Basis: not-confirmed
+Cache-Control: no-cache
+
+Body:
+event: message_start
+data: {"type": "message_start", "message": {"id": "msg_b7deed0e0169b9bcd21e5828", "type": "message", "role": "assistant", "model": "claude-fable-5-2", "content": [], "stop_reason": null, "usage": {"input_tokens": 3, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 849, "cache_creation": {"ephemeral_5m_input_tokens": 849, "ephemeral_1h_input_tokens": 0}, "output_tokens": 1, "service_tier": "standard"}}}
+
+event: content_block_start
+data: {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}
+
+event: content_block_delta
+data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "OK"}}
+
+event: content_block_stop
+data: {"type": "content_block_stop", "index": 0}
+
+event: message_delta
+data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 1}}
+
+event: message_stop
+data: {"type": "message_stop"}
+
+
