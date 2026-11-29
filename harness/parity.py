@@ -1048,11 +1048,21 @@ class Meter:
 
     # readings --------------------------------------------------------------------------------------------------------
     def _reset_names(self):
+        """The reset headers of the meter's header: the Codex plan's `<stem>used-percent` has `<stem>reset-at` and
+        `<stem>reset-after-seconds`; the Claude plan's `anthropic-ratelimit-unified-7d-utilization` (a fraction, read
+        as percent) has `anthropic-ratelimit-unified-7d-reset` (epoch seconds), found in the smoke run of
+        2026-11-29."""
         h = (self.header or "").lower()
+        if h.endswith("-utilization"):
+            return h[: -len("utilization")] + "reset", None
         if not h.endswith("used-percent"):
             return ()
         stem = h[: -len("used-percent")]
         return stem + "reset-at", stem + "reset-after-seconds"
+
+    def _scale(self):
+        """Points per unit of the header: a utilization is a fraction of 1, the meter counts percent."""
+        return 100.0 if (self.header or "").lower().endswith("-utilization") else 1.0
 
     def read(self, headers, t):
         """(reading, reset time) of one answer's headers; (None, None) when it has none."""
@@ -1062,10 +1072,10 @@ class Meter:
             k = k.lower()
             try:
                 if self.header and k == self.header.lower():
-                    v = float(x)
+                    v = float(x) * self._scale()
                 elif names and k == names[0]:
                     reset = float(x)
-                elif names and k == names[1] and reset is None:
+                elif names and names[1] and k == names[1] and reset is None:
                     reset = t + float(x)
             except (TypeError, ValueError):
                 pass

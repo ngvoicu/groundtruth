@@ -146,7 +146,9 @@ class TestTheOwnersHours(Tmp):
                                   port=0, live_config=None, extension=None, cache_keeper=None, owner_settings=None)
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
                 self.assertRaisesRegex(SystemExit, "smoke run") as e:
-            W.go(self.claude(), args, say=lambda *a: None, clock=VirtualClock(at(10, 0)))
+            unknown = self.claude()          # before the smoke run named the header (2026-11-29)
+            unknown["limits"]["header"] = None
+            W.go(unknown, args, say=lambda *a: None, clock=VirtualClock(at(10, 0)))
         self.assertNotIn("08:00", str(e.exception))
         self.assertNotIn("do not meet", str(e.exception))
 
