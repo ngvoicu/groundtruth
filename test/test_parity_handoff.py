@@ -315,14 +315,15 @@ class TestFullStandInWindow(Base):
         end = [x for x in raw if x["kind"] == "end"][0]
         self.assertEqual(end["reason"], "done")
         self.assertEqual(set(end["outcomes"]), {"counted"})
-        # the gateway is down: no credential, client key or configuration; its log went once the rows were written
+        # the gateway is down: no credential, client key or configuration; its log stays, private (never deleted)
         pmx = os.path.join(scratch, "pmx")
         self.assertEqual(os.listdir(os.path.join(pmx, "auths")), [])
-        for gone in ("client.key", "config.yaml", "pid", "writable"):
+        for gone in ("client.key", "config.yaml", "pid"):
             self.assertFalse(os.path.exists(os.path.join(pmx, gone)), gone)
+        self.assertTrue(os.listdir(os.path.join(pmx, "writable", "logs")))
         self.assertIn("refresh token present: False", open(os.path.join(pmx, "console.log")).read())
         upstream = [x for x in raw if x["kind"] == "upstream"][0]
-        self.assertTrue(upstream["every_request_has_its_row"])
+        self.assertTrue(upstream["every_prime_and_check_has_its_row"])
         self.assertEqual(upstream["by_arm"]["gw"]["requests"], upstream["requests_made"]["gw"])
         self.assertGreaterEqual(upstream["requests_made"]["gw"], 3 + 4 * len(pair["ages_s"]) * 2)
         # the night lock the window took is released, the ledger written

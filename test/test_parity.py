@@ -23,7 +23,7 @@ PLAN = W.load_plan(os.path.join(ROOT, "plan", "parity.json"))
 
 
 class VirtualClock:
-    def __init__(self, t=1796000000.0):  # a Wednesday afternoon: far from the weekly night
+    def __init__(self, t=1796028800.0):  # Monday 30 November 2026, 10:53 Bucharest: in the day, far from the weekly night
         self.t = t
         self.lock = threading.Lock()
 

@@ -25,11 +25,11 @@ its pid there (a test then checks that none is left alive).
 credential, notes (never the value) whether that credential holds a refresh token, and forwards every request to the
 stand-in provider with the credential's token, appending an `image_generation` tool and taking `prompt_cache_options`
 out, as the real one may; it writes a request log in Provimux's own format (masked credentials) under
-$WRITABLE_PATH/logs. Where the configuration names `requests.proxy-url`, every upstream request goes through that
-proxy by CONNECT, as Go's transport does; a refused tunnel is an upstream error (502). Each answer names its account by
-`X-Provimux-Account`: `marker` (default `a.standin1`), or `check_marker` for a check. A request whose body names a
-session of `retry` is logged with a first attempt that failed (502) and was retried, as Provimux logs a retry; one
-that names a session of `unlogged` is answered and not logged (a log that lost a request).
+$WRITABLE_PATH/logs. Each answer names its account by `X-Provimux-Account`: `marker` (default `a.standin1`), or
+`check_marker` for a check. A request whose body names a session of `retry` is logged with a first attempt that failed
+(502) and was retried, in Provimux's own order (every attempt's request, then the error, then every attempt's answer:
+request_logger_format.go); one that names a session of `unlogged` is answered and not logged (a log that lost a
+request).
 """
 import json
 import os
@@ -63,23 +63,6 @@ def _post(url, body, headers):
 
 
 CHECK_TEXT = "Reply with OK only. Do not use any tools."   # the check's whole prompt (harness/parity.py CHECK)
-
-
-def _post_via(url, body, headers, proxy=None):
-    """A POST, through an HTTP proxy by CONNECT when one is named (as Go's transport does for an https upstream)."""
-    if not proxy:
-        return _post(url, body, headers)
-    import http.client
-    from urllib.parse import urlparse
-    u, p = urlparse(url), urlparse(proxy)
-    c = http.client.HTTPConnection(p.hostname, p.port, timeout=30)
-    c.set_tunnel(u.hostname, u.port)
-    try:
-        c.request("POST", u.path, body=json.dumps(body), headers={"Content-Type": "application/json", **headers})
-        r = c.getresponse()
-        return r.status, {k.lower(): v for k, v in r.getheaders()}, r.read().decode()
-    finally:
-        c.close()
 
 
 def _completed(sse):
@@ -254,7 +237,6 @@ def provimux(conf, argv):
     has_refresh = any(cred.get(k) for k in ("refresh_token", "refreshToken"))
     print(f"stand-in provimux: credential type {cred.get('type')}; refresh token present: {has_refresh}", flush=True)
     token = cred.get("access_token") or cred.get("api_key")
-    proxy = next((x.split(":", 1)[1].strip().strip('"') for x in lines if x.strip().startswith("proxy-url:")), None)
     if conf.get("pids"):
         os.makedirs(conf["pids"], exist_ok=True)
         with open(os.path.join(conf["pids"], f"provimux-{os.getpid()}"), "w") as f:
@@ -294,34 +276,37 @@ def provimux(conf, argv):
                           "Originator": "codex-tui"}
             t0 = dt.datetime.now().astimezone().isoformat()
             try:
-                status, headers, answer = _post_via(conf["provider"] + "/responses", up, up_headers, proxy)
+                status, headers, answer = _post(conf["provider"] + "/responses", up, up_headers)
             except OSError:
                 status, headers, answer = 502, {}, '{"error": "upstream unreachable"}'
             text = json.dumps(body)
             last = ((body.get("input") or [{}])[-1].get("content") or [{}])[0].get("text")
             marker = conf.get("check_marker") if conf.get("check_marker") and last == CHECK_TEXT \
                 else conf.get("marker", "a.standin1")
-            retried = ""
+            retried = False
             for sid_ in conf.get("retry") or ():
                 if sid_ in text and sid_ not in retried_once:
                     retried_once.add(sid_)
-                    retried = (f"=== API REQUEST 1 ===\nTimestamp: {t0}\nUpstream URL: http://127.0.0.1:UPSTREAM/responses\n"
-                               f"HTTP Method: POST\nAuth: provider=codex, type=oauth value={_mask(token)}\n\nHeaders:\n"
-                               "{up_h}\n\nBody:\n" + json.dumps(up) + "\n\n\n=== API ERROR RESPONSE 1 ===\n"
-                               f"Timestamp: {t0}\nHTTP Status: 502\nError: upstream reset\n\n\n")
+                    retried = True
             client_h = "\n".join(f"{k}: {_mask(v) if k.lower() == 'authorization' else v}"
                                  for k, v in self.headers.items())
             up_h = "\n".join(f"{k}: {_mask(v) if k.lower() == 'authorization' else v}" for k, v in up_headers.items())
             ans_h = "\n".join(f"{k}: {v}" for k, v in headers.items())
             n = 2 if retried else 1
+            # Provimux's order: every attempt's request, then the errors, then every attempt's answer
+            reqs = "".join(f"=== API REQUEST {i} ===\nTimestamp: {t0}\n"
+                           f"Upstream URL: http://127.0.0.1:UPSTREAM/responses\nHTTP Method: POST\nAuth: provider=codex, "
+                           f"type=oauth value={_mask(token)}\n\nHeaders:\n{up_h}\n\nBody:\n{json.dumps(up)}\n\n\n"
+                           for i in range(1, n + 1))
+            errs = f"=== API ERROR RESPONSE ===\nHTTP Status: 502\nupstream reset\n\n" if retried else ""
+            answers = (f"=== API RESPONSE 1 ===\nTimestamp: {t0}\n\nStatus: 502\nHeaders:\n\nBody:\n"
+                       '{"error": "upstream reset"}\n\n' if retried else "")
+            answers += (f"=== API RESPONSE {n} ===\nTimestamp: {t0}\n\nStatus: {status}\nHeaders:\n{ans_h}\n\nBody:\n"
+                        f"{answer}\n\n\n")
             log = (f"=== REQUEST INFO ===\nVersion: stand-in\nURL: /v1/responses\nMethod: POST\nDownstream Transport: "
                    f"http\nUpstream Transport: http\nTimestamp: {t0}\n\n\n=== HEADERS ===\n{client_h}\n\n\n"
-                   f"=== REQUEST BODY ===\n{json.dumps(body)}\n\n\n" + retried.replace("{up_h}", up_h)
-                   + f"=== API REQUEST {n} ===\nTimestamp: {t0}\n"
-                   f"Upstream URL: http://127.0.0.1:UPSTREAM/responses\nHTTP Method: POST\nAuth: provider=codex, "
-                   f"type=oauth value={_mask(token)}\n\nHeaders:\n{up_h}\n\nBody:\n{json.dumps(up)}\n\n\n"
-                   f"=== API RESPONSE {n} ===\nTimestamp: {t0}\n\nStatus: {status}\nHeaders:\n{ans_h}\n\nBody:\n"
-                   f"{answer}\n\n\n=== RESPONSE ===\nStatus: {status}\n\nHeaders:\nX-Provimux-Account: {marker}\n"
+                   f"=== REQUEST BODY ===\n{json.dumps(body)}\n\n\n" + reqs + errs + answers
+                   + f"=== RESPONSE ===\nStatus: {status}\n\nHeaders:\nX-Provimux-Account: {marker}\n"
                    f"X-Cpa-Auth-Kind: oauth\n\nBody:\n{answer}\n")
             name = f"v1-responses-{dt.datetime.now().strftime('%Y-%m-%dT%H%M%S')}-{secrets.token_hex(4)}.log"
             if not any(x in text for x in conf.get("unlogged") or ()):   # a request the log lost

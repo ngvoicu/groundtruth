@@ -3,9 +3,10 @@
 scratch gateway, read from the gateway's own request log before the gateway goes down, and its public projection.
 
 Provimux writes one log file per client request (`request_logger_format.go`): the client's request (`=== REQUEST INFO
-===`, `=== HEADERS ===`, `=== REQUEST BODY ===`), then each upstream attempt (`=== API REQUEST n ===`: URL, the final
-headers, the body as sent) and its answer (`=== API RESPONSE n ===`: status, headers, body), then the answer to the
-client (`=== RESPONSE ===`). Header values of credentials are masked by Provimux itself (`gt-f...0000`).
+===`, `=== HEADERS ===`, `=== REQUEST BODY ===`), then every upstream attempt's request (`=== API REQUEST n ===`: URL,
+the final headers, the body as sent), then the errors (`=== API ERROR RESPONSE ===`), then every attempt's answer
+(`=== API RESPONSE n ===`: status, headers, body), then the answer to the client (`=== RESPONSE ===`). All the
+requests come before all the answers. Header values of credentials are masked by Provimux itself (`gt-f...0000`).
 
     rows = window_rows(log_folder, samples)     # private: hashes and flags only, but per request
     public = [project(r) for r in rows]          # what may be published
@@ -30,8 +31,8 @@ answer after it, so the connection is split into its requests (`split_websocket`
 request it answers. A connection that cannot be split that way is recorded as one `websocket_unsplit` row, never
 guessed into rows.
 
-An HTTP request the gateway retried keeps every attempt as a row (`upstream.attempt` of `upstream.attempts`; `answered`
-on the last): a request is the attempt that answered.
+A request the gateway retried is one row: the final attempt's request and status, and the number of attempts
+(`upstream.status`, `upstream.attempts`). Earlier attempts' statuses are not itemised.
 """
 import hashlib
 import json
@@ -97,7 +98,10 @@ def _events(text):
 
 def parse_log(text):
     """One Provimux request log as {timestamp, client: {url, headers, body}, upstream: [{url, auth, headers, body,
-    status, response_headers, response_body}], response: {status, headers}, websocket: bool}. Values stay in memory."""
+    status, response_headers, response_body}], response: {status, headers}, websocket: bool}. `upstream` has one entry
+    per attempt (an `API REQUEST` section); only the last, the final attempt, carries a status and an answer: the
+    `API RESPONSE` section of its number (else the last one, else the last error's status, else the status of the
+    answer to the client). Values stay in memory."""
     parts = []
     marks = list(SECTION.finditer(text))
     for i, m in enumerate(marks):
@@ -105,7 +109,7 @@ def parse_log(text):
         parts.append((m.group(1), text[m.end():end].strip("\n")))
     info = {}
     out = {"client": {}, "upstream": [], "response": {}, "websocket": False, "timestamp": None}
-    pending = None
+    answers, errors = [], []
     for name, body in parts:
         if name == "REQUEST INFO":
             info = _headers(body)
@@ -126,30 +130,33 @@ def parse_log(text):
             head, _, rest = body.partition("\nHeaders:\n")
             hdrs, _, b = rest.partition("\nBody:\n")
             h = _headers(head)
-            pending = {"url": h.get("upstream url"), "auth": h.get("auth"), "headers": _headers(hdrs), "body": _json(b),
-                       "status": None, "response_headers": {}, "response_body": ""}
-            out["upstream"].append(pending)
+            out["upstream"].append({"url": h.get("upstream url"), "auth": h.get("auth"), "headers": _headers(hdrs),
+                                    "body": _json(b), "status": None, "response_headers": {}, "response_body": ""})
         elif name.startswith("API ERROR RESPONSE"):
-            if pending is not None:
-                m = re.search(r"HTTP Status: (\d+)", body)
-                pending["status"] = int(m.group(1)) if m else pending["status"]
-                pending["error"] = True
+            m = re.search(r"HTTP Status: (\d+)", body)
+            if m:
+                errors.append(int(m.group(1)))
         elif name.startswith("API RESPONSE"):
             head, _, b = body.partition("\nBody:\n")
             st = re.search(r"^Status: (\d+)", head, re.M)
-            hdr_text = head.split("Headers:\n", 1)[1] if "Headers:\n" in head else ""
-            target = pending if pending is not None else {}
-            if pending is not None and pending.get("status") is None:
-                pending["status"] = int(st.group(1)) if st else None
-            elif pending is not None and st:
-                pending["status"] = int(st.group(1))
-            target["response_headers"] = _headers(hdr_text)
-            target["response_body"] = b
+            num = name[len("API RESPONSE"):].strip()
+            answers.append({"n": int(num) if num.isdigit() else None, "status": int(st.group(1)) if st else None,
+                            "headers": _headers(head.split("Headers:\n", 1)[1] if "Headers:\n" in head else ""),
+                            "body": b})
         elif name == "RESPONSE":
             st = re.search(r"^Status: (\d+)", body, re.M)
             head = body.split("\nBody:\n", 1)[0]
             out["response"] = {"status": int(st.group(1)) if st else None,
                                "headers": _headers(head.split("Headers:\n", 1)[1] if "Headers:\n" in head else "")}
+    if out["upstream"]:
+        final = out["upstream"][-1]
+        n = len(out["upstream"])
+        numbered = [a for a in answers if a["n"] is not None]
+        ans = next((a for a in numbered if a["n"] == n), None) if numbered else (answers[-1] if answers else None)
+        if ans is not None:
+            final.update(status=ans["status"], response_headers=ans["headers"], response_body=ans["body"])
+        if final["status"] is None:
+            final["status"] = errors[-1] if errors else out["response"].get("status")
     return out
 
 
@@ -425,10 +432,10 @@ def window_rows(folder, samples, account_label=None):
     public label of an account (default: a hash). Returns (rows, unmatched): rows in time order, and how many logs
     named no sample of the window.
 
-    One row per **upstream attempt**: an HTTP request the gateway retried has a row for each attempt (`attempt`,
-    `attempts`, and `answered` true on the one that answered, the last). A request's role is decided once, by the
-    attempt that answered. A WebSocket connection's log is split into its requests (split_websocket); one that cannot
-    be split is one `websocket_unsplit` row, never guessed into rows."""
+    One row per **request**: a request the gateway retried is one row, read from its final attempt, with the number
+    of attempts (`upstream.attempts`) and the final status (`upstream.status`). A WebSocket connection's log is split
+    into its requests (split_websocket); one that cannot be split is one `websocket_unsplit` row, never guessed into
+    rows."""
     label = account_label or (lambda v: h12(v) if v else None)
     logs = read_logs(folder)
     rows, unmatched = [], 0
@@ -465,7 +472,7 @@ def window_rows(folder, samples, account_label=None):
             if not attempts:
                 continue
             client = q["client"]
-            final = attempts[-1]                  # the attempt that answered (earlier ones failed and were retried)
+            final = attempts[-1]                  # the final attempt (earlier ones failed and were retried)
             fmt = fmt_of(final.get("url"))
             fb = final.get("body") or {}
             turns = turns_of(fmt, fb)
@@ -486,14 +493,12 @@ def window_rows(folder, samples, account_label=None):
                 priming = (aff, key, prefix_of(fmt, fb, len(turns)), len(turns))
             resp_h = q.get("response_headers") or {}
             acct = q.get("account") or resp_h.get("x-provimux-account")
-            for i, up in enumerate(attempts):
-                rows.append(_row(sid, info, role, q, client, up, fmt, priming, i + 1, len(attempts), acct, resp_h,
-                                 label))
-    rows.sort(key=lambda r: (r.get("t") or "", r["sample"], r.get("upstream", {}).get("attempt") or 0))
+            rows.append(_row(sid, info, role, q, client, final, fmt, priming, len(attempts), acct, resp_h, label))
+    rows.sort(key=lambda r: (r.get("t") or "", r["sample"]))
     return rows, unmatched
 
 
-def _row(sid, info, role, q, client, up, fmt, priming, attempt, attempts, acct, resp_h, label):
+def _row(sid, info, role, q, client, up, fmt, priming, attempts, acct, resp_h, label):
     ub = up.get("body") or {}
     aff_name, aff = affinity_of(fmt, up, client.get("headers") or {})
     key_name, key = cache_key_of(fmt, up)
@@ -505,14 +510,12 @@ def _row(sid, info, role, q, client, up, fmt, priming, attempt, attempts, acct, 
         # by its id (WebSocket), whose prefix is the server's, not in the request
         same_prefix = None
     rid, tier = answer_of(fmt, up)
-    answered = attempt == attempts
     return {
         "sample": sid, "arm": info.get("arm"), "role": role, "t": q.get("t"),
         "upstream": {"path": re.sub(r"^(https?|wss?)://[^/]+", "", (up.get("url") or "").split("?")[0]),
                      "transport": "websocket" if q.get("websocket") else
                      ((client.get("upstream_transport") or "http").replace("http", "sse")),
-                     "format": fmt, "status": up.get("status"), "attempt": attempt, "attempts": attempts},
-        "answered": answered,
+                     "format": fmt, "status": up.get("status"), "attempts": attempts},
         "affinity": {"header": aff_name, "present": aff is not None,
                      "equals_client_session": (aff == sid) if aff is not None else None,
                      "same_as_priming": (aff == priming[0]) if aff is not None else None},
@@ -529,9 +532,9 @@ def _row(sid, info, role, q, client, up, fmt, priming, attempt, attempts, acct, 
         "changed_by_gateway": changed_by_gateway(fmt, client, up),
         "service_tier": {"asked": ub.get("service_tier") if isinstance(ub, dict) else None, "answered": tier},
         "response_id": h12(rid) if rid else None,
-        "usage": usage_of(fmt, up) if answered else None,
-        "account": label(acct) if acct and answered else None,
-        "auth_kind": resp_h.get("x-cpa-auth-kind") if answered else None,
+        "usage": usage_of(fmt, up),
+        "account": label(acct) if acct else None,
+        "auth_kind": resp_h.get("x-cpa-auth-kind"),
     }
 
 
@@ -564,7 +567,8 @@ def _ts(s):
 def split_websocket(p):
     """A WebSocket connection's log as its requests, each as an HTTP log's request: {"t", "client": {headers, body,
     upstream_transport}, "attempts": [{url, auth, headers, body, status, response_headers, response_body}],
-    "websocket": True, "account"}. Provimux logs the connection's downstream timeline (`websocket.request` events: the
+    "websocket": True, "account"} (only the final attempt's frames are read into an answer). Provimux logs the
+    connection's downstream timeline (`websocket.request` events: the
     client's `response.create` bodies; `websocket.response` events: what the client got, `response.created` carrying
     the answering account's marker) and its upstream timeline (`api.websocket.request`: the URL, final headers and
     body of each upstream request, a retry included; `api.websocket.response`: each frame of the answer). An upstream
@@ -615,8 +619,9 @@ def split_websocket(p):
                 acct = resp.get("provimux_account") or r.get("provimux_account") or acct
         for a in d["attempts"]:
             a["response_body"] = "\n".join("data: " + f for f in a.pop("frames"))
-            if a["status"] in (None, 101) and '"response.completed"' in a["response_body"]:
-                a["status"] = 200
+        a = d["attempts"][-1]
+        if a["status"] in (None, 101) and '"response.completed"' in a["response_body"]:
+            a["status"] = 200
         body = dict(d["body"]) if isinstance(d["body"], dict) else d["body"]
         out.append({"t": d["t"], "client": {"headers": client_h, "body": body, "upstream_transport": "websocket"},
                     "attempts": d["attempts"], "websocket": True, "response_headers": {}, "account": acct})
@@ -700,9 +705,7 @@ def project(row, label=sample_label):
         "upstream": {"path": path, "transport": enum("transport", up.get("transport")),
                      "format": enum("format", up.get("format")),
                      "status": up.get("status") if isinstance(up.get("status"), int) else None,
-                     "attempt": up.get("attempt") if isinstance(up.get("attempt"), int) else None,
                      "attempts": up.get("attempts") if isinstance(up.get("attempts"), int) else None},
-        "answered": bool(row.get("answered", True)),
         "affinity": {"header": enum("header", aff.get("header")), "present": bool(aff.get("present")),
                      "equals_client_session": aff.get("equals_client_session"),
                      "same_as_priming": aff.get("same_as_priming")},
@@ -735,11 +738,11 @@ def summary(rows):
         if r.get("websocket_unsplit"):
             a["websocket_unsplit"] += 1
             continue
-        a["attempts"] += 1
-        if not r.get("answered", True):
-            a["retried"] += 1       # an attempt the gateway retried: kept, not a request of its own
-            continue
         a["requests"] += 1
+        n = (r.get("upstream") or {}).get("attempts") or 1
+        a["attempts"] += n
+        if n > 1:
+            a["retried"] += 1       # a request the gateway retried: one row, its attempts counted
         if (r.get("upstream") or {}).get("transport") == "websocket":
             a["websocket"] += 1
         if (r.get("affinity") or {}).get("same_as_priming"):

@@ -117,7 +117,7 @@ class TestKeepWarmRows(Stand):
         for sid in sess:
             self.assertEqual([r["role"] for r in up_rows if r["sample"] == sid].count("keep-warm"), 2, sid)
         summary = [r for r in rows if r["kind"] == "upstream"][0]
-        self.assertTrue(summary["every_request_has_its_row"])
+        self.assertTrue(summary["every_prime_and_check_has_its_row"])
         # every keep-warm request the window recorded (its controls' too) has its upstream row, and no other
         window_warms = [r for r in rows if r.get("role") == "keep-warm" and r["arm"] == "session"]
         self.assertEqual(len(window_warms), 2 * (len(sess) + 1))      # the samples and the control checked

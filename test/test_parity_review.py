@@ -1,11 +1,12 @@
 """Cache parity: the review's blockers of 2026-11-29 (docs/cache-parity.md, R1), each with the chief's decision.
 
-1. The Team vs Solo guard reaches idle sessions: the window's watcher, the gateway's gate, the stand-in's own warm
-   timer; and the cap of 24 open session processes.
+1. The Team vs Solo guard reaches idle sessions: the window's watcher (a backstop since the second review: the gate is
+   gone, and windows keep to the day, test/test_parity_cut.py), the stand-in's own warm timer; and the cap of 24 open
+   session processes.
 2. The meter covers the whole window: the ceiling in the projection, a fresh reading before setup, saved readings that
    expire at the reset, the Claude smoke run recorded as spent, the own client's 5-minute and 1-hour writes.
-3. The upstream record: complete only when every request has its row (else the logs stay and the window says so),
-   every HTTP attempt kept, the control ids, the WebSocket split.
+3. The upstream record: complete only when every priming and check has its row (else the window says so; the logs
+   always stay), a retry as one row with its attempts, the control ids, the WebSocket split.
 4. Routes and accounts: the account marker on each WebSocket answer, the Devin gateway's model id.
 5. The rule ends at 48 rounds.
 7. The live configuration read so that the API-key section is never parsed or kept.
@@ -80,8 +81,8 @@ class Tmp(unittest.TestCase):
 # --- 1. the Team vs Solo guard reaches idle sessions ---------------------------------------------------------------
 
 class Sessions(Tmp):
-    """Long sessions through a scratch gateway whose upstream requests pass the gate; the stand-in warms on its own
-    timer, in real time, while nothing in the test sends anything."""
+    """Long sessions through a scratch gateway; the stand-in warms on its own timer, in real time, while nothing in the
+    test sends anything."""
 
     def start(self, warm_every=0.1, n=3, **conf):
         self.lock = os.path.join(self.tmp, "team-vs-solo", "runs", "real-run.lock")
@@ -95,13 +96,11 @@ class Sessions(Tmp):
         self.addCleanup(p.stop)
         self.scratch = os.path.join(self.tmp, "w")
         os.makedirs(self.scratch, mode=0o700)
-        self.gate = W.Gate(self.lock, poll=0.05).start()
-        self.addCleanup(self.gate.stop)
 
         def cred(folder):
             W._private_write(os.path.join(folder, "codex-parity.json"),
                              json.dumps({"type": "codex", "access_token": "standin-access-0123456789", "refresh_token": ""}))
-        self.g = W.Gateway(self.scratch, W.free_port(), credential=cred, wait_s=30, proxy_url=self.gate.url).up()
+        self.g = W.Gateway(self.scratch, W.free_port(), credential=cred, wait_s=30).up()
         self.addCleanup(self.g.down)
         settings, changes = S.session_settings(OWNER, "low")
         self.d = S.SessionDriver("session", "codex-subscription", "gpt-6.2-sol", "low", self.scratch, self.g, settings,
@@ -110,21 +109,18 @@ class Sessions(Tmp):
         for i in range(n):
             pr = self.d.prime(f"gt-tw-session-real-1800s-r{i}", 100)
             self.assertTrue(pr["ok"], pr)
-        # the sessions idle, and their warmers send on their own timers through the gateway and the gate
+        # the sessions idle, and their warmers send on their own timers through the gateway
         t = time.time()
         while len(self.up.seen) < n + 3 * n and time.time() - t < 10:
             time.sleep(0.05)
         self.assertGreaterEqual(len(self.up.seen), n + 3 * n, "the stand-in warms on its own timer")
-        self.assertGreater(self.gate.opened, n)
         return self
 
 
 class TestWatcher(Sessions):
     def test_the_watcher_kills_every_child_when_the_lock_appears_while_the_window_sleeps(self):
         self.start()
-        seen_at_trip = {}
-        w = W.Watcher(self.lock, every=0.1,
-                      on_trip=[self.gate.shut_now, lambda why: seen_at_trip.setdefault("n", len(self.up.seen))]).start()
+        w = W.Watcher(self.lock, every=0.1).start()
         self.addCleanup(w.stop)
         children = pids_in(self.pids)
         self.assertEqual(len(children), 3 + 1)                 # three Pi sessions and the scratch gateway
@@ -139,48 +135,17 @@ class TestWatcher(Sessions):
                 break
             time.sleep(0.05)
         self.assertTrue(all(gone(p) for p in children), "a Pi session or the gateway is still alive")
-        time.sleep(0.5)                                         # five warm ticks later: nothing reached the provider
-        self.assertEqual(len(self.up.seen), seen_at_trip["n"])
-
-    def test_the_gate_alone_refuses_every_upstream_request_once_the_lock_exists(self):
-        self.start()
-        os.makedirs(self.lock)                                  # no watcher: the sessions and the gateway live on
+        # what was in flight at that moment may land (accepted); then nothing more reaches the provider
         time.sleep(0.2)
         n = len(self.up.seen)
-        time.sleep(0.8)                                         # eight warm ticks of three sessions
+        time.sleep(0.5)                                         # five warm ticks later
         self.assertEqual(len(self.up.seen), n)
-        self.assertGreater(self.gate.refused, 3)
-        self.assertTrue(all(not gone(p) for p in pids_in(self.pids)))   # they tried, and were refused upstream
-
-    def test_the_gate_itself(self):
-        lock = os.path.join(self.tmp, "lock")
-        gate = W.Gate(lock, poll=0.05).start()
-        self.addCleanup(gate.stop)
-        import socket
-
-        def ask(line):
-            s = socket.create_connection(("127.0.0.1", gate.port), timeout=5)
-            s.sendall(line.encode() + b"\r\n\r\n")
-            out = s.recv(200).decode()
-            s.close()
-            return out.split("\r\n")[0]
-        up = StandInUpstream()
-        self.addCleanup(up.close)
-        self.assertIn("200", ask(f"CONNECT 127.0.0.1:{up.port} HTTP/1.1"))
-        self.assertIn("405", ask("GET http://127.0.0.1/ HTTP/1.1"))         # only tunnels
-        self.assertIn("403", ask("CONNECT 127.0.0.1:8317 HTTP/1.1"))        # never the live gateway's port
-        self.assertIn("403", ask("CONNECT 127.0.0.1:8787 HTTP/1.1"))
-        os.makedirs(lock)
-        self.assertIn("403", ask(f"CONNECT 127.0.0.1:{up.port} HTTP/1.1"))
-        self.assertEqual(gate.shut, "a Team vs Solo round took its lock")
-        with self.assertRaises(SystemExit):
-            W.Gate(lock, port=8317)
 
 
 class ScaledClock(W.Clock):
     """The window's own clock, faster: a virtual second is `scale` real seconds; its sleeps wake on interrupt."""
 
-    def __init__(self, t0=1796000000.0, scale=0.002):
+    def __init__(self, t0=1796028800.0, scale=0.002):
         super().__init__()
         self.t0, self.r0, self.scale = t0, time.time(), scale
 
@@ -241,7 +206,7 @@ class TestWholeWindowStopped(Tmp):
                         watch_s=0.05)
         self.assertIn("t", made, said)
         self.assertEqual(code, 1)
-        scratch = os.path.join(g, "parity", os.listdir(os.path.join(g, "parity"))[0])
+        scratch = os.path.join(g, "parity", [d for d in os.listdir(os.path.join(g, "parity")) if d != "meter.jsonl"][0])
         raw = [json.loads(x) for x in open(os.path.join(scratch, "raw.jsonl"))]
         end = [x for x in raw if x["kind"] == "end"][0]
         result = [x for x in raw if x["kind"] == "result"][0]
@@ -249,12 +214,13 @@ class TestWholeWindowStopped(Tmp):
         self.assertTrue(end["stopped"])
         self.assertTrue(result["result"].startswith("stopped"), result)
         self.assertTrue(result["watcher"]["tripped"])
-        self.assertGreater(result["gate"]["opened"], 0)
+        self.assertNotIn("gate", result)
         self.assertEqual(sum(end["outcomes"].values()), end["samples"])  # every sample accounted for
         alive = [(f, os.popen(f"ps -o stat=,command= -p {p}").read()) for f, p in
                  ((f, int(open(os.path.join(pids, f)).read())) for f in os.listdir(pids)) if not gone(p)]
         self.assertEqual(alive, [])
-        self.assertEqual([t for t in stamps if t > made["t"] + 0.2], [])  # nothing reached the provider after
+        # nothing reached the provider once the watcher had killed the children (what was in flight is accepted)
+        self.assertEqual([t for t in stamps if t > made["t"] + 1.0], [])
         self.assertTrue(up.usage_reads)                                    # the fresh reading, before setup
 
 
@@ -396,10 +362,13 @@ class TestMeter(Tmp):
             t0 += 600
         self.assertIn("the first window is the smoke run", m.before_start(t0, t0 + 3600))
         self.assertIsNone(m.before_start(t0, t0 + 3600, smoke=True))
+        # in the day, go refuses the Claude window that is not the smoke run (its night hours aside: the limit is the
+        # owner's, and the day rule refuses those hours, so here the night hours are left out)
+        day = dict(pair, limits={k: v for k, v in pair["limits"].items() if k != "night_hours"})
         with self.assertRaisesRegex(SystemExit, "smoke run"), \
                 mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": self.tmp}):
-            W.go(pair, argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False,
-                                          smoke=False), say=lambda *a: None, clock=VirtualClock(t0))
+            W.go(day, argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False,
+                                         smoke=False), say=lambda *a: None, clock=VirtualClock())
         clock = VirtualClock(t0)
         provider = StandInProvider(clock)
         self.addCleanup(provider.close)
@@ -492,17 +461,22 @@ class TestStatusOnce(Tmp):
 
 # --- 3. the upstream record -----------------------------------------------------------------------------------------
 
-def http_log(sid, attempts):
-    """A Provimux request log of one client request whose upstream was tried `attempts` times."""
-    body = {"model": "gpt-6.2-sol", "input": [{"role": "user", "content": [{"type": "input_text", "text": f"probe {sid}"}]}],
+def http_log(sid, attempts, text=None, t="2026-11-29T16:00:00+02:00"):
+    """A Provimux request log of one client request whose upstream was tried `attempts` times, in pinned Provimux's
+    order (request_logger_format.go): every attempt's request, then the errors, then every attempt's answer."""
+    body = {"model": "gpt-6.2-sol", "input": [{"role": "user", "content": [{"type": "input_text",
+                                                                           "text": text or f"probe {sid}"}]}],
             "prompt_cache_key": sid}
-    out = ("=== REQUEST INFO ===\nURL: /v1/responses\nUpstream Transport: http\nTimestamp: 2026-11-29T16:00:00+02:00\n\n"
+    out = (f"=== REQUEST INFO ===\nURL: /v1/responses\nUpstream Transport: http\nTimestamp: {t}\n\n"
            f"=== HEADERS ===\nSession-Id: {sid}\n\n=== REQUEST BODY ===\n{json.dumps(body)}\n\n")
     for n in range(1, attempts + 1):
         out += (f"=== API REQUEST {n} ===\nUpstream URL: https://chatgpt.com/backend-api/codex/responses\n\nHeaders:\n"
                 f"Session-Id: {sid}\n\nBody:\n{json.dumps(body)}\n\n")
+    for n in range(1, attempts):
+        out += "=== API ERROR RESPONSE ===\nHTTP Status: 502\nupstream reset\n\n"
+    for n in range(1, attempts + 1):
         if n < attempts:
-            out += f"=== API ERROR RESPONSE {n} ===\nHTTP Status: 502\n\n"
+            out += f"=== API RESPONSE {n} ===\nStatus: 502\nHeaders:\n\nBody:\n{{\"error\": \"reset\"}}\n\n"
         else:
             done = {"type": "response.completed", "response": {"id": "resp_x", "model": "gpt-6.2-sol", "usage": {
                 "input_tokens": 100, "input_tokens_details": {"cached_tokens": 0}}}}
@@ -511,20 +485,34 @@ def http_log(sid, attempts):
 
 
 class TestUpstream(Tmp):
-    def test_an_http_retry_keeps_every_attempt(self):
+    def test_a_retry_in_pinned_provimux_s_order_is_one_row_final_200_and_2_attempts(self):
         sid = "gt-rt01-gw-real-300s-r0"
+        log = http_log(sid, 2)
+        # the order Provimux writes (the parser once paired each request with the next section after it)
+        order = [x for x in ("=== API REQUEST 1", "=== API REQUEST 2", "=== API ERROR RESPONSE", "=== API RESPONSE 1",
+                             "=== API RESPONSE 2")]
+        self.assertEqual(sorted(order, key=log.index), order)
         with open(os.path.join(self.tmp, "a.log"), "w") as f:
-            f.write(http_log(sid, 2))
+            f.write(log)
         rows, _ = U.window_rows(self.tmp, {sid: {"arm": "gw"}})
-        self.assertEqual([(r["upstream"]["attempt"], r["upstream"]["attempts"], r["answered"], r["upstream"]["status"])
-                          for r in rows], [(1, 2, False, 502), (2, 2, True, 200)])
-        self.assertEqual({r["role"] for r in rows}, {"prime"})
-        self.assertIsNone(rows[0]["usage"])
+        self.assertEqual([(r["role"], r["upstream"]["status"], r["upstream"]["attempts"]) for r in rows],
+                         [("prime", 200, 2)])
+        self.assertEqual(rows[0]["usage"]["input"], 100)                # the final attempt's answer
+        self.assertNotIn("attempt", rows[0]["upstream"])               # no per-attempt status
         s = U.summary(rows)["gw"]
         self.assertEqual((s["requests"], s["attempts"], s["retried"]), (1, 2, 1))
-        self.assertEqual(U.project(rows[0])["upstream"]["attempt"], 1)
+        pub = U.project(rows[0])
+        self.assertEqual((pub["upstream"]["status"], pub["upstream"]["attempts"]), (200, 2))
+        self.assertNotIn("answered", pub)
+        # one attempt: status 200, 1 attempt
+        with open(os.path.join(self.tmp, "a.log"), "w") as f:
+            f.write(http_log(sid, 1))
+        rows, _ = U.window_rows(self.tmp, {sid: {"arm": "gw"}})
+        self.assertEqual([(r["upstream"]["status"], r["upstream"]["attempts"]) for r in rows], [(200, 1)])
 
     def fake_window(self, sent):
+        for info in sent.values():
+            info.setdefault("expected", {"prime": 1, "check": 0})
         w = types.SimpleNamespace(sent=sent, arms=["gw", "session"], requests_by_arm={}, written=[])
         w.write = w.written.append
         for info in sent.values():
@@ -533,16 +521,15 @@ class TestUpstream(Tmp):
         os.makedirs(os.path.join(self.tmp, "writable", "logs"), exist_ok=True)
         return w, gw
 
-    def test_complete_only_when_every_request_has_its_row(self):
+    def test_complete_only_when_every_priming_and_check_has_its_row(self):
         a, b = "gt-in01-gw-real-300s-r0", "gt-in01-gw-real-300s-r1"
         w, gw = self.fake_window({a: {"arm": "gw", "requests": 1}, b: {"arm": "gw", "requests": 1}})
         with open(os.path.join(self.tmp, "writable", "logs", "a.log"), "w") as f:
             f.write(http_log(a, 2))                     # b's request was never logged; a's was retried once
         out = W.write_upstream(self.tmp, gw, w, say=lambda *x: None)
         self.assertFalse(out["complete"])
-        self.assertFalse(w.upstream_complete)
         line = w.written[-1]
-        self.assertEqual(line["missing"], [{"sample": "gw-real-300s-r1", "requests": 1, "rows": 0}])
+        self.assertEqual(line["missing"], [{"sample": "gw-real-300s-r1", "role": "prime", "sent": 1, "rows": 0}])
         with open(os.path.join(self.tmp, "writable", "logs", "b.log"), "w") as f:
             f.write(http_log(b, 1))
         self.assertTrue(W.write_upstream(self.tmp, gw, w, say=lambda *x: None)["complete"])
@@ -566,14 +553,14 @@ class TestUpstream(Tmp):
             code = W.go(pair, args, say=said.append, clock=clock,
                         status_run=lambda *a, **k: (0, "Logged in using ChatGPT", ""))
         self.assertEqual(code, 1)
-        scratch = os.path.join(g, "parity", os.listdir(os.path.join(g, "parity"))[0])
+        scratch = os.path.join(g, "parity", [d for d in os.listdir(os.path.join(g, "parity")) if d != "meter.jsonl"][0])
         raw = [json.loads(x) for x in open(os.path.join(scratch, "raw.jsonl"))]
         result = [x for x in raw if x["kind"] == "result"][0]
         self.assertEqual(result["result"], "done, upstream incomplete")
         self.assertFalse(result["upstream"]["complete"])
         upline = [x for x in raw if x["kind"] == "upstream"][0]
         self.assertEqual({m["sample"] for m in upline["missing"]}, {"gw-real-300s-r1"})
-        self.assertEqual(upline["by_arm"]["gw"]["retried"], 1)         # the retried priming kept both attempts
+        self.assertEqual(upline["by_arm"]["gw"]["retried"], 1)         # the retried priming: one row, 2 attempts
         self.assertTrue(os.listdir(os.path.join(scratch, "pmx", "writable", "logs")))   # the logs stay, private
         self.assertFalse(os.path.exists(os.path.join(scratch, "pmx", "config.yaml")))
         # the control's rows carry their role (its id ends in -c-<n>): the control that was checked has both
@@ -598,29 +585,31 @@ class TestUpstream(Tmp):
         rows, unmatched = U.window_rows(os.path.join(HERE, "fixtures", "parity_upstream", "websocket"),
                                         {sid: {"arm": "session"}})
         self.assertEqual(unmatched, 0)
-        self.assertEqual([(r["role"], r["upstream"]["attempt"], r["answered"]) for r in rows],
-                         [("prime", 1, True), ("keep-warm", 1, True), ("check", 1, False), ("check", 2, True)])
+        self.assertEqual([(r["role"], r["upstream"]["attempts"]) for r in rows],
+                         [("prime", 1), ("keep-warm", 1), ("check", 2)])
         for r in rows:
             self.assertEqual((r["upstream"]["transport"], r["upstream"]["path"]),
                              ("websocket", "/backend-api/codex/responses"))
             self.assertTrue(r["affinity"]["equals_client_session"] and r["cache_key"]["same_as_priming"])
             self.assertIn("tools[image_generation]", r["changed_by_gateway"]["added"])
-        self.assertEqual([(r["usage"] or {}).get("cache_read") for r in rows], [0, 24064, None, 24064])
-        self.assertTrue(rows[3]["previous_response_id"])
-        self.assertIsNone(rows[3]["fingerprints"]["prefix_same_as_priming"])   # the server's prefix, not the request's
+        self.assertEqual([(r["usage"] or {}).get("cache_read") for r in rows], [0, 24064, 24064])
+        self.assertTrue(rows[2]["previous_response_id"])
+        self.assertIsNone(rows[2]["fingerprints"]["prefix_same_as_priming"])   # the server's prefix, not the request's
         self.assertTrue(rows[1]["fingerprints"]["prefix_same_as_priming"])
         # each answer keeps its account: the check was answered by another account than the priming
         self.assertEqual(rows[0]["account"], rows[1]["account"])
-        self.assertNotEqual(rows[0]["account"], rows[3]["account"])
+        self.assertNotEqual(rows[0]["account"], rows[2]["account"])
         for r in rows:
             U.project(r)
-        # and a window's record of it is complete: four attempts, three requests
-        w, gw = self.fake_window({sid: {"arm": "session", "requests": 3}})
+        # and a window's record of it is complete: its priming and its check have their rows (four attempts, three
+        # requests, one of them keep-warm)
+        w, gw = self.fake_window({sid: {"arm": "session", "requests": 3, "expected": {"prime": 1, "check": 1}}})
         shutil.copy(os.path.join(HERE, "fixtures", "parity_upstream", "websocket", "01.log"),
                     os.path.join(self.tmp, "writable", "logs", "01.log"))
         out = W.write_upstream(self.tmp, gw, w, say=lambda *x: None)
         self.assertEqual((out["complete"], out["not_split"]), (True, None))
         self.assertEqual(w.written[-1]["by_arm"]["session"]["websocket"], 3)
+        self.assertEqual(w.written[-1]["other_rows"], 1)
 
     def test_a_connection_that_cannot_be_split_is_not_split_and_fails_nothing(self):
         sid = "gt-ws01-session-real-300s-r0"
@@ -631,7 +620,6 @@ class TestUpstream(Tmp):
                     "=== API WEBSOCKET TIMELINE ===\n{\"type\": \"response.create\"}\n")
         out = W.write_upstream(self.tmp, gw, w, say=lambda *x: None)
         self.assertEqual((out["complete"], out["not_split"]), (True, ["session"]))
-        self.assertFalse(w.upstream_complete)                   # its log stays private
 
 
 # --- 4. routes and accounts ---------------------------------------------------------------------------------------

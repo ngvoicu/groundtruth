@@ -11,19 +11,22 @@ its arms interleaved:
 
 What one window does, in order:
 1. **The guards, before anything is sent** (`Guards`): no port but 18500 to 18599, never 8317 or 8787 (refused in
-   code: `check_port`); not while the Team vs Solo round's lock folder exists (`team-vs-solo/runs/real-run.lock`), and
+   code: `check_port`); **only in the day**: a window starts from 08:00 to 20:00 local and is planned to end by 20:30
+   (`daytime_refusal`), so that it never meets a Team vs Solo round (they start at 22:00), and it sends nothing after
+   20:30; not while the Team vs Solo round's lock folder exists (`team-vs-solo/runs/real-run.lock`), and
    that folder is looked for again before every request; on the Codex and Devin logins, not across the weekly night
    (Mondays 23:00 to Tuesdays 11:30, Bucharest) and not while a night holds its lock, and the window takes the login's
    night.py lock (`<G>/night-<date>/launch/<client>.json`) for as long as it runs; the meter limits of the owner's
    decision 2 (`OWNER_LIMITS`, which the plan file can only tighten), from a fresh reading of the meter before the
    setup (`Meter.take_fresh`, never a saved one). While the window runs, a **watcher** thread looks for the Team vs
    Solo lock every 5 s whatever the window is doing (a long session sends keep-warm requests while the window
-   sleeps); when it appears it kills every child and the window ends as stopped (`Watcher`). The scratch gateway's
-   upstream requests pass a **gate** that refuses them once the lock exists (`Gate`, its `requests.proxy-url`).
+   sleeps); when it appears it kills every child and the window ends as stopped (`Watcher`): a backstop, since the
+   daytime rule keeps the two apart. A few bytes already in flight at that moment are accepted.
 2. **The scratch gateway** (`Gateway`, for the `gw` arm): Provimux on 127.0.0.1 in its own folder under the window's
    scratch folder, request log on, one credential, the client key made for the window; the seven request-shaping
    settings copied from the live configuration (`copy_request_settings`: those keys only, never printed, recorded by
-   name and one hash). Down at the end, always: the process, the credential and the client key.
+   name and one hash). Down at the end, always: the process, the credential and the client key. Its request log is
+   never deleted by the run: it stays, private, in the window's scratch folder under <G>.
 3. **The baselines** (each arm's own prompt, no block), and from them the sizes (`sizes_of`): `F`, the vendor
    client's floor (the largest baseline plus a 700-word block, rounded up to 1,000), `real` (24,000 or `F`), whether a
    `floor` window of its own is owed (F at most three quarters of real), and the `small` sizes for Pi's arms.
@@ -34,7 +37,10 @@ What one window does, in order:
 5. **The meter** (`Meter`): from the fresh reading and the answers' meter header, the window projects the rest of
    its cost before the controls and before every block of rounds (window_requests and price: the dry run's own
    count) and does not prime past the week's share or up to the ceiling; any limit, quota or wait sign stops it, and
-   a 5-minute write in a 1-hour pair (overage). A route whose header is not known has the smoke run only.
+   a 5-minute write in a 1-hour pair (overage). A route whose header is not known has the smoke run only. Each
+   request's ledger row is on disk before the request is sent (the client's own count added after it answers), and
+   the meter is read again after the window: a window the provider's reset fell inside is charged its projected cost,
+   in the new period.
 6. **The rounds**: each primes one sample per arm and per age back to back (arm order rotated), at least 120 s
    apart; each sample is checked once at its age. With --small (the pair's first window), Pi's arms add the two small
    sizes at the oldest age. The long-session arms only in the rounds that keep at most 24 of their processes open at
@@ -95,6 +101,9 @@ SIZE_TOLERANCE = 0.03                   # every arm's priming within 3% of its s
 TOKENS_PER_WORD = 2.3                   # the first guess for the random block (AB2: 2.2 to 2.3); the control corrects it
 ROUND_GAP_S = 120                       # rounds start at least this far apart
 WATCH_S = 5.0                           # the watcher looks for the Team vs Solo lock this often
+DAY_FIRST_START = (8, 0)                # a window starts from 08:00 ...
+DAY_LAST_START = (20, 0)                # ... to 20:00 local ...
+DAY_END = (20, 30)                      # ... and is planned to end by 20:30 (Team vs Solo's rounds start at 22:00)
 MAX_OPEN_SESSIONS = 24                  # long-session processes open at once in a window (the chief, 2026-11-29)
 CONTROL_AGE_S = 30
 ROUNDS = 12
@@ -460,7 +469,7 @@ def read_request_settings(path, wanted=COPIED):
     return copy_request_settings("\n".join(kept) + "\n", wanted)
 
 
-# --- what runs beside the window: the Team vs Solo watcher, the gateway's gate, the children ------------------------
+# --- what runs beside the window: the Team vs Solo watcher, the children --------------------------------------------
 
 
 def descendants(pid=None):
@@ -508,8 +517,9 @@ def kill_children(pid=None, rounds=3):
 class Watcher:
     """The Team vs Solo lock, looked for every `every` seconds by a thread of its own, whatever the window is doing (a
     long session's process can send keep-warm requests while the window sleeps). When the lock appears: each
-    `on_trip(reason)` (the gate shuts, the clock wakes the window), then every child of this process is killed, and
-    the window ends as stopped with `reason`."""
+    `on_trip(reason)` (the clock wakes the window), then every child of this process is killed, and the window ends
+    as stopped with `reason`. A backstop: the daytime rule keeps windows and rounds apart, and a few bytes a child
+    had in flight at that moment are accepted."""
 
     def __init__(self, lock, every=WATCH_S, on_trip=(), kill=None):
         self.lock, self.every = lock, every
@@ -551,138 +561,6 @@ class Watcher:
             self._thread.join(timeout=self.every + 30)
 
 
-class Gate:
-    """The scratch gateway's way out: an HTTP CONNECT proxy on 127.0.0.1 (a port of PORT_RANGE) that the gateway's
-    `requests.proxy-url` names, so that every upstream request (HTTP or WebSocket, the provider's TLS inside the
-    tunnel) passes it. It opens a tunnel only while the Team vs Solo lock does not exist and the gate is not shut;
-    every open tunnel looks for the lock every `poll` seconds and closes when it appears. Only CONNECT is served
-    (the providers are HTTPS), never to port 8317 or 8787. Nothing of what passes is read or kept."""
-
-    def __init__(self, lock, port=None, poll=0.5):
-        self.lock, self.poll = lock, poll
-        self.port = check_port(port or free_port())
-        self.shut = None
-        self.opened = self.refused = 0
-        self._socks = set()
-        self._mu = threading.Lock()
-        self._srv = None
-
-    @property
-    def url(self):
-        return f"http://127.0.0.1:{self.port}"
-
-    def closed(self):
-        if self.shut is None and self.lock and os.path.lexists(self.lock):
-            self.shut = "a Team vs Solo round took its lock"
-        return self.shut
-
-    def start(self):
-        srv = socket.socket()
-        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        srv.bind(("127.0.0.1", self.port))
-        srv.listen(64)
-        self._srv = srv
-        threading.Thread(target=self._accept, name="gate", daemon=True).start()
-        return self
-
-    def _accept(self):
-        while True:
-            try:
-                c, _ = self._srv.accept()
-            except OSError:
-                return
-            threading.Thread(target=self._serve, args=(c,), daemon=True).start()
-
-    def _track(self, *socks):
-        with self._mu:
-            self._socks.update(socks)
-
-    def _untrack(self, *socks):
-        with self._mu:
-            for s in socks:
-                self._socks.discard(s)
-                try:
-                    s.close()
-                except OSError:
-                    pass
-
-    def _serve(self, c):
-        up = None
-        self._track(c)
-        try:
-            c.settimeout(30)
-            head = b""
-            while b"\r\n\r\n" not in head and len(head) < 65536:
-                chunk = c.recv(4096)
-                if not chunk:
-                    return
-                head += chunk
-            first = head.split(b"\r\n", 1)[0].decode("latin-1").split()
-            if len(first) < 2 or first[0].upper() != "CONNECT":
-                self.refused += 1
-                c.sendall(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n")
-                return
-            host, _, port = first[1].rpartition(":")
-            port = int(port) if port.isdigit() else 0
-            if self.closed() or port in FORBIDDEN_PORTS or not host:
-                self.refused += 1
-                c.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
-                return
-            up = socket.create_connection((host.strip("[]"), port), timeout=30)
-            self._track(up)
-            self.opened += 1
-            c.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
-            rest = head.split(b"\r\n\r\n", 1)[1]
-            if rest:
-                up.sendall(rest)
-            c.settimeout(None)
-            up.settimeout(None)
-            import select
-            while not self.closed():
-                r, _, _ = select.select([c, up], [], [], self.poll)
-                for s in r:
-                    data = s.recv(65536)
-                    if not data:
-                        return
-                    (up if s is c else c).sendall(data)
-        except (OSError, ValueError):
-            return
-        finally:
-            self._untrack(*[s for s in (c, up) if s is not None])
-
-    def shut_now(self, reason="shut"):
-        """No tunnel from now on, and every open one closed."""
-        self.shut = self.shut or reason
-        with self._mu:
-            socks = list(self._socks)
-        for s in socks:
-            try:
-                s.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-
-    def stop(self):
-        self.shut_now(self.shut or "the window ended")
-        if self._srv:
-            try:
-                self._srv.close()
-            except OSError:
-                pass
-
-
-def with_proxy(settings, proxy_url):
-    """The scratch configuration's `requests.proxy-url`, merged into the copied settings' own `requests:` section where
-    they have one (a YAML file has one key of a name)."""
-    line = f'  proxy-url: "{proxy_url}"'
-    text = settings or ""
-    lines = text.splitlines()
-    if "requests:" in lines:
-        i = lines.index("requests:")
-        lines.insert(i + 1, line)
-        return "\n".join(lines) + "\n"
-    return text + ("" if not text or text.endswith("\n") else "\n") + "requests:\n" + line + "\n"
-
-
 # --- the scratch gateway (3.5) --------------------------------------------------------------------------------------
 
 def sandbox_profile(scratch):
@@ -694,16 +572,14 @@ def sandbox_profile(scratch):
 class Gateway:
     """A Provimux of the window's own: 127.0.0.1, a port of PORT_RANGE, its folder under the scratch folder, request
     log on, one credential, a client key made for it. `settings`: the copied request settings (yaml text) or None for
-    Provimux's defaults. `credential(folder)` writes the one credential file and returns its path. `proxy_url`: the
-    window's Gate, through which every upstream request of the gateway passes (`requests.proxy-url`)."""
+    Provimux's defaults. `credential(folder)` writes the one credential file and returns its path."""
 
     def __init__(self, scratch, port, settings=None, credential=None, popen=None, binary="provimux", wait_s=60,
-                 ready=None, proxy_url=None):
+                 ready=None):
         self.scratch = os.path.abspath(scratch)
         self.port = check_port(port)
         self.dir = os.path.join(self.scratch, "pmx")
         self.settings, self.credential = settings, credential
-        self.proxy_url = proxy_url
         self.popen, self.binary, self.wait_s = popen or subprocess.Popen, binary, wait_s
         self.key = None
         self.proc = None
@@ -730,8 +606,7 @@ class Gateway:
                  "oauth:", f'  auth-dir: "{os.path.join(self.dir, "auths")}"', "observability:", "  logs:",
                  "    request-log: true", "    logging-to-file: true",
                  "management:", "  disable-control-panel: true", ""]
-        settings = with_proxy(self.settings, self.proxy_url) if self.proxy_url else (self.settings or "")
-        return "\n".join(parts) + settings
+        return "\n".join(parts) + (self.settings or "")
 
     def up(self):
         check_port(self.port)
@@ -763,8 +638,8 @@ class Gateway:
             time.sleep(1)
         raise SystemExit(f"gateway: no answer in {self.wait_s} s")
 
-    def down(self, keep_logs=True):
-        return gateway_down(self.scratch, keep_logs=keep_logs)
+    def down(self):
+        return gateway_down(self.scratch)
 
 
 def _private_write(path, text):
@@ -773,10 +648,11 @@ def _private_write(path, text):
         f.write(text)
 
 
-def gateway_down(scratch, keep_logs=True, release_lock=False):
-    """The process (its group, by the pid file), then the credential and the client key; the log folder too unless
-    keep_logs (a window writes its upstream rows from it first, harness/parity_upstream.py). With release_lock (the
-    `gateway-down` command, after a crash): the window's own login lock too, when the process that took it is gone."""
+def gateway_down(scratch, release_lock=False):
+    """The process (its group, by the pid file), then the credential, the client key and the configuration. The
+    request log is never deleted: it stays, private, in the window's scratch folder under <G> (only the public
+    projection of harness/parity_upstream.py is ever published). With release_lock (the `gateway-down` command, after
+    a crash): the window's own login lock too, when the process that took it is gone."""
     pmx = os.path.join(os.path.abspath(scratch), "pmx")
     pidf = os.path.join(pmx, "pid")
     if os.path.exists(pidf):
@@ -805,10 +681,7 @@ def gateway_down(scratch, keep_logs=True, release_lock=False):
     for f in (os.path.join(pmx, "client.key"), os.path.join(pmx, "config.yaml")):
         if os.path.exists(f):
             os.remove(f)
-    if not keep_logs:
-        for d in ("writable", "logs"):
-            shutil.rmtree(os.path.join(pmx, d), ignore_errors=True)
-    said = "gateway: down; credential, client key and configuration removed"
+    said = "gateway: down; credential, client key and configuration removed; its log kept, private"
     lock_said = release_window_lock(scratch) if release_lock else None
     return said + (f"; {lock_said}" if lock_said else "")
 
@@ -890,6 +763,25 @@ def in_weekly_night(t):
     lo = NIGHT_START[0] * 1440 + NIGHT_START[1] * 60 + NIGHT_START[2]
     hi = NIGHT_END[0] * 1440 + NIGHT_END[1] * 60 + NIGHT_END[2]
     return lo <= minutes < hi
+
+
+def day_end(t0):
+    """20:30 local on the day of moment t0 (epoch seconds): the latest a window may send."""
+    d = local(t0)
+    return d.replace(hour=DAY_END[0], minute=DAY_END[1], second=0, microsecond=0).timestamp()
+
+
+def daytime_refusal(t0, t1):
+    """Parity and Team vs Solo apart in time: a window starts from 08:00 to 20:00 local and is planned (t1) to end by
+    20:30 the same day; Team vs Solo's rounds start at 22:00. Returns the reason to refuse, or None."""
+    a = local(t0)
+    if not DAY_FIRST_START <= (a.hour, a.minute) < DAY_LAST_START:
+        return (f"a window starts only from {DAY_FIRST_START[0]:02d}:{DAY_FIRST_START[1]:02d} to "
+                f"{DAY_LAST_START[0]:02d}:{DAY_LAST_START[1]:02d} local (it is {a:%H:%M})")
+    if t1 > day_end(t0):
+        return (f"the window is planned to end at {local(t1):%H:%M}, after {DAY_END[0]:02d}:{DAY_END[1]:02d} local "
+                "(fewer rounds, or start earlier)")
+    return None
 
 
 def crosses_weekly_night(t0, t1, step=300):
@@ -983,8 +875,8 @@ def _night_alive(lock):
 
 class Meter:
     """The plan's meter (decision 2), read from the answers (`header`: the Codex plan's weekly meter,
-    x-codex-primary-used-percent; its reset time from the matching -reset-at or -reset-after-seconds header) and once
-    before the window's setup (`take_fresh`: a fresh reading, never a saved one).
+    x-codex-primary-used-percent; its reset time from the matching -reset-at or -reset-after-seconds header), once
+    before the window's setup (`take_fresh`: a fresh reading, never a saved one) and once after the window (`close`).
 
     Limits (OWNER_LIMITS, tightened by the plan): `week_points`, the points of the weekly meter parity may use in the
     provider's period (the ledger <G>/parity/meter.jsonl adds up the windows of the period); `start_below`, the
@@ -992,18 +884,28 @@ class Meter:
     windows the route may have at all (Devin: one, then decide); `night_hours`, the local hours a window must lie in
     (Claude).
 
-    **Saved readings expire** at the provider's reset time (`reset_at`, recorded with each window's row): a row whose
-    reset has passed is the previous period's and counts for nothing. A row without one (no reset header) counts for
-    its local ISO week.
+    **The ledger** has two kinds of rows. A **request** row is written to disk (and synced) before each request is
+    sent, so that a kill mid-request never leaves it out; when the client answers, what it reports beyond that one
+    (a baseline of 2 model calls, a long session's keep-warm requests) is a second row. A **window** row is written
+    at the end: the readings before and after, and what the window is charged (`spent`).
+
+    **A window's charge.** The readings before and after, subtracted, when both are of one period. When the
+    provider's reset fell inside the window (the reset time of the reading before has passed by the end, or, with no
+    reset time, the local ISO week changed, or the meter reads lower after than before) the two readings are of two
+    periods and are not subtracted: the window is charged its projected cost (`planned`, the largest projection it
+    made), in the new period. Conservative, and simple. A window that left request rows and no window row (killed) is
+    charged its requests at the plan's rate.
+
+    **Saved readings expire** at the provider's reset time (`reset_at`, recorded with each row): a row whose reset
+    has passed is the previous period's and counts for nothing. A row without one counts for its local ISO week.
 
     **The whole window is covered**: the fresh reading is the window's first, so the baselines and the controls are
     in what it spent; the projection (`project`) runs before the controls and before every block of rounds, against
     both the period's share and the ceiling.
 
     **A route whose meter header is not known** (the Claude plan, until its smoke run): its first window is the smoke
-    run (baselines only, `--smoke`); any other window is refused before anything is sent. Every request a window sent
-    is recorded in the ledger (`requests_sent`, counted before each is sent, metered or not), so a retry cannot spend
-    them again unrecorded."""
+    run (baselines only, `--smoke`); any other window is refused before anything is sent. Its requests are what the
+    request rows add up to (`unmetered`)."""
 
     def __init__(self, route, limits, ledger, window_id, header=None, prior_points=None, at_tokens=REAL_TOKENS,
                  model=None):
@@ -1013,10 +915,12 @@ class Meter:
         self.prior, self.at_tokens = prior_points, at_tokens
         self.first = self.last = None
         self.reset_at = None
+        self.first_reset_at = None  # the reset time of the window's first reading: the period it started in
         self.fresh = None           # {"reading", "reset_at", "t"}: the reading taken before setup
         self.requests = 0           # answers seen
-        self.sent = 0               # requests sent, counted before each is sent
+        self.sent = 0               # requests sent, as the request rows add them up
         self.projection = None
+        self.planned = None         # the window's own projected cost (points), the largest it projected
 
     # the ledger ------------------------------------------------------------------------------------------------------
     def rows(self):
@@ -1028,6 +932,41 @@ class Meter:
                 except ValueError:
                     pass
         return [r for r in out if r.get("route") == self.route]
+
+    def window_rows(self):
+        return [r for r in self.rows() if r.get("kind") != "request"]
+
+    def request_rows(self):
+        return [r for r in self.rows() if r.get("kind") == "request"]
+
+    def _append(self, row):
+        """One ledger row, on disk (synced) when this returns."""
+        if not self.ledger:
+            return
+        os.makedirs(os.path.dirname(self.ledger), mode=0o700, exist_ok=True)
+        fd = os.open(self.ledger, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            os.write(fd, (json.dumps(row) + "\n").encode())
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    def _request_row(self, arm, role, n, t, **more):
+        self.sent += n
+        self._append({"kind": "request", "route": self.route, "model": self.model, "window": self.window, "arm": arm,
+                      "role": role, "requests": n, "week": self.week(t), "reset_at": self.first_reset_at,
+                      "at": now_iso(t), **more})
+
+    def before_send(self, arm, role, t):
+        """The request's ledger row, on disk before the request is sent."""
+        self._request_row(arm, role, 1, t)
+
+    def after_send(self, arm, role, reported, t):
+        """What the client reports it made for the request (model calls and keep-warm requests), beyond the one
+        written before it was sent: a baseline that makes 2 model calls is 2."""
+        extra = max(0, int(reported or 0) - 1)
+        if extra:
+            self._request_row(arm, role, extra, t, reported=int(reported))
 
     @staticmethod
     def week(t):
@@ -1042,15 +981,39 @@ class Meter:
         return row.get("week") == self.week(t)
 
     def spent_this_week(self, t):
-        """Points spent by the other windows of the provider's current period."""
-        return sum(max(0.0, (r.get("last") or 0) - (r.get("first") or 0)) for r in self.rows()
-                   if self.live(r, t) and r.get("window") != self.window and r.get("first") is not None)
+        """Points charged to the provider's current period by the other windows: each window row's charge (`spent`;
+        an older row without one, its last reading less its first), and the request rows of a window that left no
+        window row, at the plan's rate."""
+        total = 0.0
+        closed = set()
+        for r in self.window_rows():
+            closed.add(r.get("window"))
+            if r.get("window") == self.window or not self.live(r, t):
+                continue
+            if r.get("spent") is not None:
+                total += float(r["spent"])
+            elif r.get("first") is not None:
+                total += max(0.0, (r.get("last") or 0) - (r.get("first") or 0))
+        if self.prior:
+            total += self.prior * sum(r.get("requests") or 0 for r in self.request_rows()
+                                      if r.get("window") not in closed and r.get("window") != self.window
+                                      and self.live(r, t))
+        return total
 
     def unmetered(self, t):
         """Requests the other windows of the period sent without a reading (the smoke runs of a route whose header is
-        not known)."""
-        return sum(r.get("requests_sent", r.get("requests")) or 0 for r in self.rows()
-                   if self.live(r, t) and r.get("window") != self.window and r.get("first") is None)
+        not known, a window killed before its end): their request rows, or an older window row's count."""
+        metered = {r.get("window") for r in self.window_rows() if r.get("first") is not None}
+        n = {}
+        for r in self.request_rows():
+            w = r.get("window")
+            if w != self.window and w not in metered and self.live(r, t):
+                n[w] = n.get(w, 0) + (r.get("requests") or 0)
+        for r in self.window_rows():
+            w = r.get("window")
+            if w != self.window and w not in metered and self.live(r, t):
+                n[w] = max(n.get(w, 0), r.get("requests_sent", r.get("requests")) or 0)
+        return sum(n.values())
 
     # readings --------------------------------------------------------------------------------------------------------
     def _reset_names(self):
@@ -1082,14 +1045,15 @@ class Meter:
         self.fresh = {"reading": reading, "reset_at": reset_at, "t": t}
         if reading is not None:
             self.first = self.last = float(reading)
-            self.reset_at = reset_at
+            self.reset_at = self.first_reset_at = reset_at
 
     def before_start(self, t0, t1, smoke=False):
         """Refusals before anything is read or sent: the route's window count, its night hours, a meter header not
         known (then only the smoke run)."""
         lim = self.limits
         if "windows" in lim:
-            primed = {r["window"] for r in self.rows() if r.get("primed")}
+            primed = ({r.get("window") for r in self.window_rows() if r.get("primed")}
+                      | {r.get("window") for r in self.request_rows() if r.get("role") == "prime"})
             if len(primed) >= lim["windows"]:
                 return f"{self.route}: {len(primed)} window(s) already, the owner's limit is {lim['windows']}: he decides"
         if "night_hours" in lim:
@@ -1129,6 +1093,7 @@ class Meter:
             self.reset_at = reset
         if self.first is None:
             self.first = v
+            self.first_reset_at = reset
         self.last = v
         lim = self.limits
         if "start_below" in lim and v >= lim["start_below"]:
@@ -1151,7 +1116,8 @@ class Meter:
         if self.requests and self.last > self.first:
             rate = max(rate, (self.last - self.first) / self.requests * REAL_TOKENS / float(target))
         ahead = price(remaining, rate)
-        spent = self.last - self.first
+        spent = max(0.0, self.last - self.first)
+        self.planned = round(max(self.planned or 0.0, spent + ahead), 2)
         self.projection = round(self.spent_this_week(t) + spent + ahead, 2)
         self.projected_reading = round(self.last + ahead, 2)
         if "week_points" in lim and self.projection > lim["week_points"]:
@@ -1164,18 +1130,45 @@ class Meter:
 
     def small_done(self, model):
         """Whether a window of this route and model already primed its small rows (the Codex plan: once, Sol)."""
-        return any(r.get("small") and r.get("primed") and r.get("model") == model for r in self.rows())
+        return any(r.get("small") and r.get("primed") and r.get("model") == model for r in self.window_rows())
 
-    def close(self, t, primed, small=False, smoke=False):
+    def reset_inside(self, t_end, after=None):
+        """Whether the provider's reset fell inside the window: the reset time of its first reading has passed by its
+        end; with no reset time, the local ISO week changed; or the meter reads lower after than before."""
+        t0 = (self.fresh or {}).get("t")
+        if self.first_reset_at is not None and self.first_reset_at <= t_end:
+            return True
+        if self.first_reset_at is None and t0 is not None and self.week(t0) != self.week(t_end):
+            return True
+        return after is not None and self.first is not None and after < self.first
+
+    def charge(self, t_end, after=None, after_reset=None):
+        """(points charged to the window, the reset time of the period it is charged to, reset inside)."""
+        if self.first is None:
+            return None, self.reset_at, False
+        if self.reset_inside(t_end, after):
+            spent = self.planned if self.planned is not None else self.sent * (self.prior or 0.0)
+            return round(spent, 2), after_reset, True
+        last = after if after is not None else self.last
+        spent = max(0.0, last - self.first)
+        if after is None and self.planned is not None:   # no reading after: the larger of the two
+            spent = max(spent, self.planned)
+        return round(spent, 2), (after_reset if after is not None and after_reset else self.reset_at), False
+
+    def close(self, t, primed, small=False, smoke=False, after=(None, None)):
+        """The window's row. `after`: the meter read again after the window, (reading, reset time)."""
         if not self.ledger:
             return
-        os.makedirs(os.path.dirname(self.ledger), mode=0o700, exist_ok=True)
-        with open(self.ledger, "a") as f:
-            f.write(json.dumps({"route": self.route, "model": self.model, "window": self.window, "week": self.week(t),
-                                "first": self.first, "last": self.last, "reset_at": self.reset_at,
-                                "fresh": (self.fresh or {}).get("reading"), "requests": self.requests,
-                                "requests_sent": self.sent, "primed": primed, "small": bool(small),
-                                "smoke": bool(smoke), "at": now_iso(t)}) + "\n")
+        a, a_reset = after if after else (None, None)
+        if a is not None:
+            self.last = float(a)
+        spent, reset_at, inside = self.charge(t, a, a_reset)
+        self._append({"route": self.route, "model": self.model, "window": self.window,
+                      "week": self.week(t), "first": self.first, "last": self.last, "after": a,
+                      "reset_at": reset_at, "reset_inside": inside, "spent": spent, "planned": self.planned,
+                      "fresh": (self.fresh or {}).get("reading"), "requests": self.requests,
+                      "requests_sent": self.sent, "primed": primed, "small": bool(small),
+                      "smoke": bool(smoke), "at": now_iso(t)})
 
 
 def codex_usage(url, login, timeout=20, now=None):
@@ -1475,13 +1468,14 @@ class Window:
     through a driver, after the guards (`guards`: callables returning a reason to stop, or None) and the rate."""
 
     def __init__(self, pair, drivers, write, clock=None, guards=(), meter=None, rounds=ROUNDS, small=False,
-                 round_gap=ROUND_GAP_S, control_age=CONTROL_AGE_S, tag=None, say=print, extend=True):
+                 round_gap=ROUND_GAP_S, control_age=CONTROL_AGE_S, tag=None, say=print, extend=True, end_by=None):
         self.p, self.d, self.write = pair, drivers, write
         self.clock = clock or Clock()
         self.guards, self.meter = list(guards), meter
         self.rounds, self.small, self.gap, self.control_age = rounds, small, round_gap, control_age
         self.planned = rounds       # grows to the next stage when a comparison is short of counted rounds
         self.extend = extend
+        self.end_by = end_by        # the latest the window may send (20:30 local): no extension past it
         self.tag = tag or uuid.uuid4().hex[:8]
         self.say = say
         self.arms = [a for a in pair["arms"] if a in drivers]
@@ -1489,7 +1483,8 @@ class Window:
         self.baseline, self.tpw, self.observable = {}, {}, {}
         self.samples = {}           # sample id -> its record (the outcome filled in at the end at the latest)
         self.requests_by_arm = {}   # model requests each arm's driver reported, keep-warm included
-        # every session id a request was sent for -> {"arm", "role_hint", "requests"} (the upstream record)
+        # every session id a request was sent for -> {"arm", "role_hint", "requests", "expected": {"prime", "check"}}:
+        # the upstream record (write_upstream) expects a row for each priming and each check a client said it sent
         self.sent = {}
         self.sizes = None
         self.primed_any = False
@@ -1509,16 +1504,19 @@ class Window:
         t0 = self.clock.time()
         # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
         s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
-                                       "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0})
+                                       "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
+                                       "expected": {"prime": 0, "check": 0}})
         if self.meter:
-            self.meter.sent += 1          # counted before it is sent: a crash never leaves it out of the ledger
+            self.meter.before_send(arm, role, t0)   # its ledger row, on disk before it is sent
         r = fn()
         r["t0"] = t0
         made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
         self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + made
         s["requests"] += made
-        if self.meter and len(r.get("keep_warm") or []):
-            self.meter.sent += len(r["keep_warm"])
+        if r.get("calls"):
+            s["expected"]["check" if role in ("check", "control") else "prime"] += 1
+        if self.meter:
+            self.meter.after_send(arm, role, made, self.clock.time())   # what the client reports, beyond the one
         # a long session's requests between its priming and its check (Pi's warmer, pi-cache-keeper's keep-warm):
         # each its own row, before the check's; they count against the meter, never as the check
         for k in r.get("keep_warm") or []:
@@ -1702,6 +1700,12 @@ class Window:
         if nxt is None:
             return
         plan = self.plan_rounds(start=self.planned, count=nxt - self.planned)
+        ends = self.clock.time() + (nxt - self.planned) * self.gap + max(self.p["ages_s"]) * 1.1 + 90
+        if self.end_by is not None and ends > self.end_by:
+            why = f"the rounds would end at {local(ends):%H:%M}, after {DAY_END[0]:02d}:{DAY_END[1]:02d} local"
+            self.write({"kind": "extend", "refused": why, "short": short})
+            self.say(f"rounds: {', '.join(short)} short of counted rounds; not extended: {why}")
+            return
         if self.meter:
             why = self.meter.project(self.plan_requests(plan), self.clock.time(), self.sizes["target"])
             if why:
@@ -1917,8 +1921,14 @@ def dry_run(pair, args, say=print):
         f" settings: {'the seven request-shaping keys of the live configuration' if pair['settings'] == 'copy' else 'defaults'}")
     lock = tvs_lock_path()
     say(f"  Team vs Solo lock: {'held now: --go would be refused' if lock and os.path.lexists(lock) else ('free' if lock else 'not found: --go would be refused')}"
-        f"; looked for every {WATCH_S:g} s during the window, which then kills every child and ends; the scratch "
-        "gateway's upstream requests pass a gate that refuses them once it exists")
+        f"; looked for every {WATCH_S:g} s during the window, which then kills every child and ends")
+    plan_s = 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
+    say(f"  the day: a window starts from 08:00 to 20:00 local and is planned to end by 20:30 (this one takes about "
+        f"{plan_s / 60:.0f} minutes); Team vs Solo's rounds start at 22:00")
+    if "night_hours" in pair["limits"]:
+        lo, hi = pair["limits"]["night_hours"]
+        say(f"  night hours: this route's windows must lie from {lo:02d}:00 to {hi:02d}:00, outside the day: --go "
+            "is refused until the chief decides between the two")
     lim = pair["limits"]
     if ("week_points" in lim or "start_below" in lim) and not lim.get("header"):
         say("  meter: its header is not known on this route: the first window is the smoke run (--smoke), its "
@@ -1981,6 +1991,10 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     clock = clock or Clock()
     t0 = clock.time()
     t1 = t0 + 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
+    why = daytime_refusal(t0, t1)
+    if why:
+        raise SystemExit(f"--go: {why}: refused")
+    end_by = day_end(t0)
     if pair["route"] in NIGHT_ROUTES and crosses_weekly_night(t0, t1):
         raise SystemExit("--go: the window would meet the weekly night (Monday 23:00 to Tuesday 11:30): refused")
     wid = f"{local(t0).strftime('%Y-%m-%dT%H%M')}-{pair['route']}-{pair['model']}"
@@ -1995,7 +2009,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     night = None
     if pair["route"] in LOGIN_CLIENT:
         night = NightLock(g, LOGIN_CLIENT[pair["route"]], t0).take(launcher_identity())
-    gateway = gate = watcher = upstream = None
+    gateway = watcher = upstream = reader = None
     drivers = {}
     w = None
     login = None
@@ -2021,21 +2035,18 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         if night:
             record_window_lock(scratch, night)
         # the watcher, before any child exists: it looks for the Team vs Solo lock every watch_s seconds, whatever
-        # the window is doing, and when it appears shuts the gate, wakes the window and kills every child
+        # the window is doing, and when it appears wakes the window and kills every child (a backstop: the daytime
+        # rule keeps the two apart)
         watcher = Watcher(lock, every=watch_s,
-                          on_trip=[lambda why: gate and gate.shut_now(why),
-                                   lambda why: getattr(clock, "interrupt", lambda r: None)(why)]).start()
+                          on_trip=[lambda why: getattr(clock, "interrupt", lambda r: None)(why)]).start()
         settings, settings_rec = None, "default settings"
         if any(a in GATEWAY_ARMS for a in pair["arms"]):
             if pair["settings"] == "copy":
                 settings, names, digest = read_request_settings(args.live_config)
                 settings_rec = {"copied": names, "sha12": digest}
-            # the gateway's way out: no upstream request once the lock exists, even from a process the watcher has
-            # not reached yet
-            gate = Gate(lock).start()
             # assigned before it starts: whatever happens in up(), the finally below takes it down
             gateway = Gateway(scratch, args.port or free_port(), settings,
-                              credential=lambda folder: H.gateway_credential(login, folder), proxy_url=gate.url)
+                              credential=lambda folder: H.gateway_credential(login, folder))
             gateway.up()
         token = credential_env(pair["route"], g, login) if "pi" in pair["arms"] else {}
         lt = pair["lifetime"]
@@ -2065,10 +2076,11 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         guards = [lambda: watcher.reason,
                   lambda: "a Team vs Solo round took its lock" if os.path.lexists(lock) else None,
                   lambda: None if night is None or night.still_ours() else "the login's night lock is no longer ours",
-                  lambda: "the window's stop mark" if os.path.lexists(os.path.join(scratch, "stop")) else None]
+                  lambda: "the window's stop mark" if os.path.lexists(os.path.join(scratch, "stop")) else None,
+                  lambda: "20:30 local: the window's day is over" if clock.time() >= end_by else None]
         w = Window(pair, drivers, lambda rec: raw.write(json.dumps(rec) + "\n"), clock=clock, guards=guards,
-                   meter=meter, rounds=args.rounds, small=args.small, say=say)
-        raw.write(json.dumps({"kind": "gateway", "settings": settings_rec, "gate": bool(gate)}) + "\n")
+                   meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by)
+        raw.write(json.dumps({"kind": "gateway", "settings": settings_rec}) + "\n")
         summary = w.run(smoke=smoke)
         result = "stopped" if watcher.reason else ("done" if summary["reason"] in ("done",)
                                                    or summary["reason"].startswith("smoke") else "stopped")
@@ -2085,16 +2097,20 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         raw.write(json.dumps({"kind": "result", "result": result, "reason": summary["reason"],
                               "upstream": None if upstream is None else
                               {k: v for k, v in upstream.items() if k in ("complete", "why", "not_split")},
-                              "watcher": {"tripped": bool(watcher.reason), "killed": watcher.killed},
-                              "gate": None if gate is None else {"opened": gate.opened, "refused": gate.refused,
-                                                                 "shut": gate.shut}}) + "\n")
+                              "watcher": {"tripped": bool(watcher.reason), "killed": watcher.killed}}) + "\n")
         say(f"window: {result}")
         return 0 if result == "done" else 1
     finally:
         if watcher:
             watcher.stop()
-        if w is not None:   # the period's ledger, also after a crash: what was spent is never left out
-            meter.close(clock.time(), w.primed_any, small=bool(args.small), smoke=smoke)
+        if w is not None:   # the period's ledger, also after a crash: the meter read again, and the window's charge
+            after = (None, None)
+            if reader:
+                try:
+                    after = reader()
+                except Exception:  # noqa: BLE001 - no reading after: the window is charged the larger of the two
+                    after = (None, None)
+            meter.close(clock.time(), w.primed_any, small=bool(args.small), smoke=smoke, after=after)
         for d in drivers.values():
             d.close()
         if gateway:
@@ -2103,25 +2119,26 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                     write_upstream(scratch, gateway, w, say)
                 except Exception as e:  # noqa: BLE001
                     say(f"upstream record: not written ({type(e).__name__}); the gateway's log stays private")
-            # the log folder goes only once every request has its upstream row; otherwise it stays, private, in the
-            # scratch folder
-            done = bool(w is not None and getattr(w, "upstream_complete", False))
-            say(gateway.down(keep_logs=not done))
-        if gate:
-            gate.stop()
+            # the request log is never deleted: it stays, private, in the scratch folder under <G>
+            say(gateway.down())
         if night:
             night.release()
+
+
+PRIME_ROLES = ("prime", "control-prime", "baseline")   # the upstream rows that answer a window's priming
+CHECK_ROLES = ("check", "control")                    # ... and its check
 
 
 def write_upstream(scratch, gateway, w, say=print):
     """The window's upstream rows (harness/parity_upstream.py): private rows (<scratch>/upstream.jsonl, hashes and
     flags only), their public projection (<scratch>/upstream-public.jsonl) and a summary line in raw.jsonl.
 
-    **Complete** only when every request the window made through the gateway has its row, sample by sample (an HTTP
-    retry keeps every attempt as a row of its own; a request is the attempt that answered). A long session's WebSocket
-    connection is split into its requests where the log allows it; a connection that cannot be split marks the
-    session arm's upstream \"not split\" (its log stays private) without making the window incomplete. Returns
-    {"complete", "why", "not_split"}; the gateway's log folder may go only when complete."""
+    **Complete** when every priming and every check the window sent through the gateway (a client that reported a
+    model call for it) has its row, sample by sample. Keep-warm rows and any other extra rows are recorded and
+    counted, and decide nothing. A retried request is one row: its final status and its number of attempts. A long
+    session's WebSocket connection that cannot be split into its requests marks the session arm's upstream \"not
+    split\" without making the window incomplete. The gateway's log is never deleted, whatever this says. Returns
+    {"complete", "why", "not_split"}."""
     import parity_upstream as U
     logs = os.path.join(gateway.dir, "writable")
     rows, unmatched = U.window_rows(logs, w.sent)
@@ -2135,23 +2152,23 @@ def write_upstream(scratch, gateway, w, say=print):
     not_split = sorted({w.sent[s]["arm"] for s in unsplit if s in w.sent})
     missing = []
     for sid, info in sorted(w.sent.items()):
-        if info["arm"] not in through or not info.get("requests") or sid in unsplit:
+        if info["arm"] not in through or sid in unsplit:
             continue
-        have = sum(1 for r in rows if r["sample"] == sid and not r.get("websocket_unsplit") and r.get("answered", True))
-        if have < info["requests"]:
-            missing.append({"sample": U.sample_label(sid), "requests": info["requests"], "rows": have})
+        mine = [r for r in rows if r["sample"] == sid and not r.get("websocket_unsplit")]
+        for kind, roles in (("prime", PRIME_ROLES), ("check", CHECK_ROLES)):
+            sent = (info.get("expected") or {}).get(kind, 0)
+            have = sum(1 for r in mine if r.get("role") in roles)
+            if have < sent:
+                missing.append({"sample": U.sample_label(sid), "role": kind, "sent": sent, "rows": have})
+    extra = sum(1 for r in rows if r.get("role") not in PRIME_ROLES + CHECK_ROLES and not r.get("websocket_unsplit"))
     complete = not missing
-    why = None if complete else f"{len(missing)} sample(s) with fewer upstream rows than requests"
-    line = {"kind": "upstream", "rows": len(rows), "logs_without_a_sample": unmatched,
-            "requests_made": made, "by_arm": summ, "every_request_has_its_row": complete,
-            "missing": missing[:50], "not_split": not_split or None}
-    w.write(line)
-    w.upstream_complete = complete
-    say(f"upstream record: {len(rows)} rows for {sum(made.values())} gateway requests"
-        + ("" if complete else " (UPSTREAM INCOMPLETE: the gateway's log stays, private)")
-        + (f"; not split: {', '.join(not_split)} (its log stays, private)" if not_split else ""))
-    if not_split:
-        w.upstream_complete = False   # its log stays private; the window is not failed for it
+    why = None if complete else f"{len(missing)} priming(s) or check(s) without an upstream row"
+    w.write({"kind": "upstream", "rows": len(rows), "logs_without_a_sample": unmatched, "requests_made": made,
+             "by_arm": summ, "every_prime_and_check_has_its_row": complete, "missing": missing[:50],
+             "other_rows": extra, "not_split": not_split or None})
+    say(f"upstream record: {len(rows)} rows for {sum(made.values())} gateway requests ({extra} keep-warm or other)"
+        + ("" if complete else " (UPSTREAM INCOMPLETE)")
+        + (f"; not split: {', '.join(not_split)}" if not_split else "") + "; the gateway's log stays, private")
     return {"complete": complete, "why": why, "not_split": not_split or None}
 
 
