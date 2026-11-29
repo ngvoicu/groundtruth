@@ -233,6 +233,87 @@ class TestWindow(Base):
         self.assertEqual(sum(1 for r in self.provider.requests if r["role"] != "baseline"), 0)
 
 
+class LosingClient(StandInClient):
+    """A stand-in arm whose priming of rounds 0 and 1 reports two model requests: those rounds never count."""
+
+    def prime(self, sid, words):
+        r = super().prime(sid, words)
+        if sid.endswith(("-r0", "-r1")):
+            r["calls"] = 2
+        return r
+
+
+class TestChiefDecisions(Base):
+    """The chief's decisions of 2026-11-29 on P1/P2's open points."""
+
+    def test_fewer_than_11_of_12_counted_rounds_extend_the_window_to_24(self):
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300}, arms=("own", "gw"))
+        w.d["gw"] = LosingClient("gw", self.provider, self.clock, 1300)
+        end = w.run()
+        self.assertEqual(end["reason"], "done")
+        ext = [r for r in self.rows if r["kind"] == "extend"]
+        self.assertEqual(len(ext), 1)
+        self.assertEqual((ext[0]["from"], ext[0]["to"]), (12, 24))
+        self.assertEqual(sorted(ext[0]["short"]), sorted(f"gw|real|{a}" for a in w.p["ages_s"]))
+        self.assertEqual(end["rounds_planned"], 24)
+        self.assertEqual(len(self.samples()), 2 * len(w.p["ages_s"]) * 24)
+        for key, c in end["comparisons"].items():
+            # 22 of 24 counted (rounds 0 and 1 lost): enough for "same" at the second stage
+            self.assertEqual((c["n"], c["planned"], c["result"], c["short_of_counted"]), (22, 24, "same", False), key)
+
+    def test_with_the_meter_s_no_the_window_ends_undecided(self):
+        class Tight(W.Meter):
+            calls = 0
+
+            def project(self, remaining, tokens, t):
+                Tight.calls += 1
+                self.projection = 9.9
+                return None if Tight.calls == 1 else "meter: the window would bring the week past the owner's 10"
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300}, arms=("own", "gw"))
+        w.d["gw"] = LosingClient("gw", self.provider, self.clock, 1300)
+        w.meter = Tight("codex-subscription", w.p["limits"], os.path.join(self.tmp, "m.jsonl"), "w2",
+                        header=w.p["limits"]["header"])
+        end = w.run()
+        ext = [r for r in self.rows if r["kind"] == "extend"]
+        self.assertIn("past the owner's 10", ext[0]["refused"])
+        self.assertEqual(end["rounds_planned"], 12)
+        for c in end["comparisons"].values():
+            self.assertEqual((c["n"], c["result"], c["short_of_counted"]), (10, "undecided", True))
+
+    def test_the_rule_needs_11_of_12(self):
+        import parity_rule as R
+        self.assertEqual([R.min_counted(n) for n in (12, 24, 48)], [11, 22, 44])
+        rounds = [{"ref": True, "arm": True, "day": "d"}] * 11 + [{"ref": None, "arm": True, "day": "d"}]
+        self.assertEqual(R.compare(rounds)["result"], "same")
+        rounds = [{"ref": True, "arm": True, "day": "d"}] * 10 + [{"ref": None, "arm": True, "day": "d"}] * 2
+        c = R.compare(rounds)
+        self.assertEqual((c["result"], c["short_of_counted"], c["next_stage"]), ("undecided", True, 24))
+        rounds = [{"ref": True, "arm": True, "day": "d"}] * 21 + [{"ref": None, "arm": True, "day": "d"}] * 3
+        self.assertEqual(R.compare(rounds)["result"], "undecided")       # 21 of 24: short of 22
+
+    def test_the_codex_small_rows_once_in_sol_s_window_and_the_meter_in_the_dry_run(self):
+        sol = W.pair_plan(PLAN, "codex-subscription", "gpt-6.2-sol")
+        terra = W.pair_plan(PLAN, "codex-subscription", "gpt-6.1-terra")
+        self.assertIsNone(W.small_allowed(sol))
+        self.assertIn("only gpt-6.2-sol", W.small_allowed(terra))
+        m = W.Meter("codex-subscription", sol["limits"], os.path.join(self.tmp, "ledger.jsonl"), "w1", model="gpt-6.2-sol")
+        self.assertIsNone(W.small_allowed(sol, m))
+        m.close(self.clock.time(), primed=True, small=True)
+        self.assertIn("measured once already", W.small_allowed(sol, m))
+        # the claude plan names no small_models: its first window may carry them
+        self.assertIsNone(W.small_allowed(W.pair_plan(PLAN, "claude-subscription", "claude-opus-5-5", "1h")))
+        # the window's projected points: 4 arms, 3 ages, 12 rounds at 24k, and the small rows priced by their size
+        self.assertEqual(W.points_estimate(sol), round((3 * 4 + 4 * 3 * 12 * 2) * 0.018, 2))
+        self.assertGreater(W.points_estimate(sol, small=True), W.points_estimate(sol))
+        self.assertIsNone(W.points_estimate(W.pair_plan(PLAN, "devin", "swe-2-1")))
+        for model, want in (("gpt-6.2-sol", "points of the weekly meter projected"),
+                            ("gpt-6.1-terra", "small rows: refused: no small rows for gpt-6.1-terra")):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                W.main(["--route", "codex-subscription", "--model", model, "--dry-run", "--small"])
+            self.assertIn(want, out.getvalue())
+
+
 class TestGuards(unittest.TestCase):
     def test_ports_8317_and_8787_are_refused(self):
         for port in (8317, 8787):

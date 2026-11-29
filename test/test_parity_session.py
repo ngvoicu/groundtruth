@@ -77,7 +77,7 @@ class TestKeepWarmRows(Stand):
                                     os.path.join(self.tmp, "pi-provimux")),
                    "session": self.session(g, ages=pair["ages_s"])}
         rows = []
-        w = W.Window(pair, drivers, rows.append, clock=self.clock, rounds=2, tag="t1", say=lambda *a: None)
+        w = W.Window(pair, drivers, rows.append, clock=self.clock, rounds=2, tag="t1", say=lambda *a: None, extend=False)
         try:
             end = w.run()
         finally:

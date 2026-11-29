@@ -216,6 +216,7 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
             "arms": pair_arms, "reference": r["reference"], "ages_s": ages, "documented_s": documented,
             "expected": m.get("expected") or lt.get("expected") or r.get("expected"), "size": size,
             "small_arms": [a for a in r.get("small_arms", ["pi", "gw"]) if a in pair_arms],
+            "small_models": r.get("small_models"), "small_once": bool(r.get("small_once")),
             "vendor_client": r.get("vendor_client"), "limits": limits_of(plan, route),
             "rate": r.get("rate"), "settings": plan.get("gateway_settings", "default")}
 
@@ -227,6 +228,30 @@ def requests_estimate(pair, rounds=ROUNDS, small=False):
     if small:
         n += len(pair["small_arms"]) * len(SMALL_TOKENS) * rounds * 2
     return n
+
+
+def points_estimate(pair, rounds=ROUNDS, small=False, target=REAL_TOKENS):
+    """The window's projected points of the plan's weekly meter, where the plan file gives a rate (Codex: about 0.018
+    points a request at 24,000 tokens, 5.2): each request priced by its size against 24,000. None without a rate."""
+    ppr = pair["limits"].get("points_per_request")
+    if not ppr:
+        return None
+    a = len(pair["arms"])
+    real = (3 * a + a * len(pair["ages_s"]) * rounds * 2) * ppr * target / REAL_TOKENS
+    sm = sum(len(pair["small_arms"]) * rounds * 2 * ppr * t / REAL_TOKENS for t in SMALL_TOKENS) if small else 0.0
+    return round(real + sm, 2)
+
+
+def small_allowed(pair, meter=None):
+    """Why the small rows may not ride in this window, or None. The chief's decision of 2026-11-29 on the Codex plan:
+    the small rows in one window only, Sol's, once (the size effect is shown by AB1 to AB3)."""
+    models = pair.get("small_models")
+    if models is not None and pair["model"] not in models:
+        return (f"no small rows for {pair['model']} on {pair['route']}: only {', '.join(models) or 'none'} "
+                "(the chief's decision of 2026-11-29)")
+    if pair.get("small_once") and meter is not None and meter.small_done(pair["model"]):
+        return f"the small rows of {pair['model']} on {pair['route']} were measured once already"
+    return None
 
 
 # --- the sizes (3.2) ------------------------------------------------------------------------------------------------
@@ -639,8 +664,10 @@ class Meter:
     local hours a window must lie in (Claude). A route with a week's share and no meter header it can read primes
     nothing (the Claude plan's header is open until its smoke run)."""
 
-    def __init__(self, route, limits, ledger, window_id, header=None, prior_points=None, at_tokens=REAL_TOKENS):
+    def __init__(self, route, limits, ledger, window_id, header=None, prior_points=None, at_tokens=REAL_TOKENS,
+                 model=None):
         self.route, self.limits, self.ledger, self.window = route, limits, ledger, window_id
+        self.model = model
         self.header = header
         self.prior, self.at_tokens = prior_points, at_tokens
         self.first = self.last = None
@@ -724,13 +751,18 @@ class Meter:
                     f"{lim['week_points']:g}: nothing primed")
         return None
 
-    def close(self, t, primed):
+    def small_done(self, model):
+        """Whether a window of this route and model already primed its small rows (the Codex plan: once, Sol)."""
+        return any(r.get("small") and r.get("primed") and r.get("model") == model for r in self.rows())
+
+    def close(self, t, primed, small=False):
         if not self.ledger:
             return
         os.makedirs(os.path.dirname(self.ledger), mode=0o700, exist_ok=True)
         with open(self.ledger, "a") as f:
-            f.write(json.dumps({"route": self.route, "window": self.window, "week": self.week(t), "first": self.first,
-                                "last": self.last, "requests": self.requests, "primed": primed, "at": now_iso(t)}) + "\n")
+            f.write(json.dumps({"route": self.route, "model": self.model, "window": self.window, "week": self.week(t),
+                                "first": self.first, "last": self.last, "requests": self.requests, "primed": primed,
+                                "small": bool(small), "at": now_iso(t)}) + "\n")
 
 
 # --- the clock and the rate ------------------------------------------------------------------------------------------
@@ -969,11 +1001,13 @@ class Window:
     through a driver, after the guards (`guards`: callables returning a reason to stop, or None) and the rate."""
 
     def __init__(self, pair, drivers, write, clock=None, guards=(), meter=None, rounds=ROUNDS, small=False,
-                 round_gap=ROUND_GAP_S, control_age=CONTROL_AGE_S, tag=None, say=print):
+                 round_gap=ROUND_GAP_S, control_age=CONTROL_AGE_S, tag=None, say=print, extend=True):
         self.p, self.d, self.write = pair, drivers, write
         self.clock = clock or Clock()
         self.guards, self.meter = list(guards), meter
         self.rounds, self.small, self.gap, self.control_age = rounds, small, round_gap, control_age
+        self.planned = rounds       # grows to the next stage when a comparison is short of counted rounds
+        self.extend = extend
         self.tag = tag or uuid.uuid4().hex[:8]
         self.say = say
         self.arms = [a for a in pair["arms"] if a in drivers]
@@ -1097,11 +1131,11 @@ class Window:
         return cr["usage"]["cache_read"] >= b + blk / 2.0
 
     # 3. the rounds
-    def plan_rounds(self):
+    def plan_rounds(self, start=0, count=None):
         ages = sorted(self.p["ages_s"], reverse=True)   # the longer age first: its wait covers the others' priming
         arms = [a for a in self.arms if self.observable.get(a)]
         out = []
-        for r in range(self.rounds):
+        for r in range(start, start + (self.rounds if count is None else count)):
             k = r % len(arms)
             order = arms[k:] + arms[:k]
             items = [(a, self.p["size"], self.sizes["target"], age) for age in ages for a in order]
@@ -1148,22 +1182,50 @@ class Window:
         rec["not_counted_because"] = why
 
     def run_rounds(self):
-        plan = self.plan_rounds()
+        """The window's rounds; then, when a comparison is short of counted rounds (fewer than 11 of 12: the chief's
+        rule of 2026-11-29), the rounds up to the next stage in the same window, when the meter allows them."""
+        self.run_plan(self.plan_rounds(), 0)
+        short = self.short_comparisons()
+        if not short or not self.extend:
+            return
+        nxt = next((x for x in R.STAGES if x > self.planned), None)
+        if nxt is None:
+            return
+        plan = self.plan_rounds(start=self.planned, count=nxt - self.planned)
+        if self.meter:
+            why = self.meter.project(sum(len(x) for x in plan) * 2, self.sizes["target"], self.clock.time())
+            if why:
+                self.write({"kind": "extend", "refused": why, "short": short})
+                self.say(f"rounds: {', '.join(short)} short of counted rounds; not extended: {why}")
+                return
+        self.write({"kind": "extend", "from": self.planned, "to": nxt, "short": short})
+        self.say(f"rounds: {', '.join(short)} short of counted rounds: {nxt - self.planned} more rounds")
+        first = self.planned
+        self.planned = nxt
+        self.run_plan(plan, first)
+
+    def short_comparisons(self):
+        """The comparisons undecided for want of counted rounds (fewer than parity_rule.min_counted of the planned)."""
+        return sorted(k for k, c in self.comparisons().items()
+                      if c.get("short_of_counted") and c["result"] == R.UNDECIDED)
+
+    def run_plan(self, plan, first):
         remaining = sum(len(x) for x in plan) * 2
         if self.meter:
             why = self.meter.project(remaining, self.sizes["target"], self.clock.time())
             self.write({"kind": "meter", "reading_first": self.meter.first, "reading_last": self.meter.last,
                         "projected_week_points": getattr(self.meter, "projection", None),
-                        "limits": self.meter.limits})
+                        "limits": self.meter.limits, "rounds_from": first})
             if why:
                 raise Stop(why)
-        for rnd, items in enumerate(plan):
+        for i, items in enumerate(plan):
             for arm, size, target, age in items:
-                self.new_sample(rnd, arm, size, target, age)
+                self.new_sample(first + i, arm, size, target, age)
         due = []          # (due time, sample id, prime result)
         start = self.clock.time()
-        for rnd, items in enumerate(plan):
-            begin = start + rnd * self.gap
+        for i, items in enumerate(plan):
+            rnd = first + i
+            begin = start + i * self.gap
             while due and due[0][0] <= begin:
                 self.check_due(due)
             self.clock.sleep(max(0, begin - self.clock.time()))
@@ -1201,7 +1263,7 @@ class Window:
         self.write({"kind": "start", "t": now_iso(self.clock.time()), "tool": "parity", "tag": self.tag,
                     **{k: self.p[k] for k in ("route", "model", "lifetime", "effort", "arms", "reference", "ages_s",
                                               "documented_s", "expected", "size")},
-                    "rounds": self.rounds, "small": self.small, "round_gap_s": self.gap,
+                    "rounds": self.rounds, "small": self.small, "round_gap_s": self.gap, "extend": self.extend,
                     "drivers": {a: self.d[a].shown() for a in self.arms}})
         reason = "done"
         try:
@@ -1233,7 +1295,7 @@ class Window:
             counts[rec["outcome"]] = counts.get(rec["outcome"], 0) + 1
         comparisons = self.comparisons()
         summary = {"kind": "end", "t": now_iso(self.clock.time()), "reason": reason, "samples": len(self.samples),
-                   "outcomes": counts, "observable": dict(self.observable), "sizes": self.sizes,
+                   "rounds_planned": self.planned, "outcomes": counts, "observable": dict(self.observable), "sizes": self.sizes,
                    "comparisons": comparisons}
         self.write(summary)
         self.say(f"end: {reason}; {len(self.samples)} samples: {counts}")
@@ -1257,7 +1319,7 @@ class Window:
                     continue
                 key = f"{arm}|{size}|{age}"
                 out.setdefault(key, []).append({"ref": warm.get(ref), "arm": warm.get(arm), "day": day})
-        return {k: {x: v for x, v in R.compare(rs, planned=self.rounds).items() if x != "by_day"}
+        return {k: {x: v for x, v in R.compare(rs, planned=self.planned).items() if x != "by_day"}
                 for k, rs in out.items()}
 
 
@@ -1280,7 +1342,18 @@ def dry_run(pair, args, say=print):
     say(f"  sizes: real {REAL_TOKENS} tokens or the vendor client's floor F (its largest baseline + {MIN_BLOCK_TOKENS}, "
         f"to 1,000), whichever is larger; a floor window of its own when F <= {int(FLOOR_SHARE * 100)}% of real; "
         f"small {', '.join(map(str, SMALL_TOKENS))}; every priming within {int(SIZE_TOLERANCE * 100)}%")
-    say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window")
+    say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window; a comparison "
+        f"with fewer than {R.min_counted(args.rounds)} of {args.rounds} counted rounds adds rounds up to the next stage, "
+        "within the meter's limits")
+    if args.small:
+        why = small_allowed(pair)
+        if why:
+            say(f"  small rows: refused: {why}")
+    pts = points_estimate(pair, args.rounds, args.small and not small_allowed(pair))
+    if pts is not None:
+        say(f"  meter: about {pts:g} points of the weekly meter projected for this window (at "
+            f"{pair['limits']['points_per_request']:g} a request of {REAL_TOKENS} tokens); the owner's limits "
+            f"{json.dumps({k: v for k, v in pair['limits'].items() if k in ('week_points', 'start_below')})}")
     say(f"  meter limits: {json.dumps(pair['limits'])}")
     say(f"  scratch gateway: {'yes, on a port from 18500 to 18599 (never 8317 or 8787)' if 'gw' in pair['arms'] else 'none'};"
         f" settings: {'the seven request-shaping keys of the live configuration' if pair['settings'] == 'copy' else 'defaults'}")
@@ -1344,8 +1417,9 @@ def go(pair, args, say=print, clock=None, status_run=None):
     wid = f"{local(t0).strftime('%Y-%m-%dT%H%M')}-{pair['route']}-{pair['model']}"
     scratch = os.path.join(g, "parity", wid)
     meter = Meter(pair["route"], pair["limits"], os.path.join(g, "parity", "meter.jsonl"), wid,
-                  header=(pair["limits"].get("header")), prior_points=pair["limits"].get("points_per_request"))
-    why = meter.before_start(t0, t1)
+                  header=(pair["limits"].get("header")), prior_points=pair["limits"].get("points_per_request"),
+                  model=pair["model"])
+    why = meter.before_start(t0, t1) or (small_allowed(pair, meter) if args.small else None)
     if why:
         raise SystemExit(f"--go: {why}: refused")
     night = None
@@ -1407,7 +1481,7 @@ def go(pair, args, say=print, clock=None, status_run=None):
         return 0 if summary["reason"] in ("done",) or summary["reason"].startswith("smoke") else 1
     finally:
         if w is not None:   # the week's ledger, also after a crash: what was spent is never left out
-            meter.close(clock.time(), w.primed_any)
+            meter.close(clock.time(), w.primed_any, small=bool(args.small))
         for d in drivers.values():
             d.close()
         if gateway:

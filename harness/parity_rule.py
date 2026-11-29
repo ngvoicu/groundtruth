@@ -22,6 +22,11 @@ rate is then under 30%, so a difference of 30 points or more is ruled out. Betwe
 count leave 10 or 11 of 12) the same bound decides: the largest k whose exact (Clopper-Pearson) 97.5% upper bound
 over n rounds is under 30%; at 12, 24 and 48 it gives the design's 0, 2 and 7.
 
+**Rounds that count** (the chief, 2026-11-29): "same" needs at least 11 of every 12 planned rounds counted (11 of 12,
+22 of 24, 44 of 48: `min_counted`). With fewer, the comparison is `undecided` and says it is short of counted rounds
+(`short_of_counted`): the window adds rounds up to the next stage (harness/parity.py) instead of ending undecided. At
+12 the bound alone already refuses "same" over 10 rounds; the explicit floor holds the later stages to the same share.
+
 **The stages**: 12 rounds, then 24 (another day), then 48 (two more windows). Anything not decided once 48 rounds
 were planned is `not told apart`, published with b, c and n; never "same".
 
@@ -36,6 +41,7 @@ ALPHA = 0.05               # the sign test, two-sided
 SAME_BOUND = 0.30          # a one-way rate this large or larger is ruled out by "same"
 SAME_CONFIDENCE = 0.975    # the one-sided upper bound used for it
 SHORT_MISSES = {12: 2, 24: 3, 48: 5}   # falls short: this many misses of the stage's checks, or more
+COUNTED_SHARE = (11, 12)                # "same" needs at least 11 of every 12 planned rounds counted
 
 SAME = "same"
 DIFFERENT = "different"
@@ -93,6 +99,11 @@ def same_max(n):
     return k
 
 
+def min_counted(planned):
+    """The counted rounds "same" needs: 11 of 12, 22 of 24, 44 of 48 (11 of every 12 planned, rounded up)."""
+    return -(-planned * COUNTED_SHARE[0] // COUNTED_SHARE[1])
+
+
 def is_different(b, c):
     return sign_test_p(b, c) <= ALPHA
 
@@ -138,12 +149,16 @@ def compare(rounds, planned=None):
         steady = all((d["b"] - d["c"]) * sign > 0 for d in by_day.values())
         out["direction"] = "reference warmer" if sign > 0 else "arm warmer"
         out["result"] = DIFFERENT if len(out["days"]) >= 2 and steady else CANDIDATE
-    elif n and k >= 0 and b <= k and c <= k:
+    elif n and k >= 0 and b <= k and c <= k and n >= min_counted(planned):
         out["result"] = SAME
+    elif n < min_counted(planned) and planned < STAGES[-1]:
+        out["result"] = UNDECIDED
     elif planned >= STAGES[-1]:
         out["result"] = NOT_TOLD_APART
     else:
         out["result"] = UNDECIDED
+    out["min_counted"] = min_counted(planned)
+    out["short_of_counted"] = n < out["min_counted"]
     if out["result"] in (UNDECIDED, CANDIDATE):
         nxt = [s for s in STAGES if s > planned]
         out["next_stage"] = nxt[0] if nxt else None
