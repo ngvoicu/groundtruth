@@ -967,7 +967,8 @@
    "models_dev": null,
    "base_model": "anthropic/claude-fable-5-2",
    "options": {
-    "format": "messages"
+    "format": "messages",
+    "ttl": "1h"
    },
    "date": "2026-11-17",
    "source": "results/logins-2026-11-17/LF1-2026-11-17T14-37-20.json",
@@ -1067,7 +1068,10 @@
     "transport": null,
     "cache_warming": null
    },
-   "note": "one Claude login (login A of two, priority -15, as CS1 - CS8), pinned by a temporary alias (probe/claude-fable-5-2) that no other login or API key serves; no ttl asked. Served by build ngvoicu-local-a64b6855 (from 16:18:13 local); login A rose, the other Claude login and both Claude API keys stayed at 0",
+   "note": "one Claude login (login A of two, priority -15, as CS1 - CS8), pinned by a temporary alias (probe/claude-fable-5-2) that no other login or API key serves; the probe asked for no ttl (its recorded request: a cache_control marker without one), Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login; filed by the lifetime that reached Anthropic. The run file records no cache-write split (probe 0.3.1 keeps only cached-token counts); the 1-hour lifetime shows in its checks: warm in every one through 1 h and cold at 65 min, as LF2 (ttl 1h, same login and build), where Anthropic's 5-minute default (direct-2026-11-17/an-fable-5m, an API key) was cold at 7.5 min. Served by build ngvoicu-local-a64b6855 (from 16:18:13 local); login A rose, the other Claude login and both Claude API keys stayed at 0",
+   "added_by_proxy": {
+    "ttl": "1h"
+   },
    "latest": true
   },
   {
@@ -1190,6 +1194,7 @@
    "models_dev": null,
    "base_model": "anthropic/claude-fable-5-2",
    "options": {
+    "ttl": "1h",
     "reasoning": "low"
    },
    "date": "2026-11-27",
@@ -1247,7 +1252,10 @@
     "claude-login-1"
    ],
    "not_counted": 0,
-   "note": "Ages planned around the documented lifetimes (5 minutes, 1 hour), not from 2.5 minutes; 2 hours not checked because every 65-minute check was cold. Every cache write was a 1-hour one (Provimux asks for it on Claude logins). Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers).",
+   "note": "Ages planned around the documented lifetimes (5 minutes, 1 hour), not from 2.5 minutes; 2 hours not checked because every 65-minute check was cold. Pi sent its cache markers without a ttl (cache_control_ttls empty on every request); Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login: every cache write in Anthropic's usage was a 1-hour one (ephemeral_1h_input_tokens; none under 5m), so the run is filed by that lifetime and its 5-minute lifetime is not measured. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers).",
+   "added_by_proxy": {
+    "ttl": "1h"
+   },
    "first_ages": "4 and 6 minutes, then 30, 55 and 65: on both sides of the documented 5-minute and 1-hour lifetimes",
    "latest": true
   },
@@ -1259,7 +1267,8 @@
    "models_dev": null,
    "base_model": "anthropic/claude-haiku-5-5",
    "options": {
-    "format": "messages"
+    "format": "messages",
+    "ttl": "1h"
    },
    "date": "2026-11-16",
    "source": "results/claude-login-2026-11-16/CS7-2026-11-16T21-07-43.json",
@@ -1359,7 +1368,10 @@
     "transport": null,
     "cache_warming": null
    },
-   "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe's `list` filler (plain numbered sentences): Anthropic refused the default filler of random words on this model (category \"bio\", CS5 and CS6); no ttl asked: CLIProxyAPI wrote the 1-hour cache tier itself (tier.jsonl)",
+   "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe's `list` filler (plain numbered sentences): Anthropic refused the default filler of random words on this model (category \"bio\", CS5 and CS6); the probe asked for no ttl, Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login: Anthropic's usage put every token a request without a ttl wrote on this login under ephemeral_1h_input_tokens, none under 5m (tier.jsonl, this model); filed by the lifetime that reached Anthropic",
+   "added_by_proxy": {
+    "ttl": "1h"
+   },
    "latest": true
   },
   {
@@ -1482,7 +1494,8 @@
    "models_dev": null,
    "base_model": "anthropic/claude-opus-5-5",
    "options": {
-    "format": "messages"
+    "format": "messages",
+    "ttl": "1h"
    },
    "date": "2026-11-16",
    "source": "results/claude-login-2026-11-16/CS1-2026-11-16T19-45-21.json",
@@ -1582,7 +1595,10 @@
     "transport": null,
     "cache_warming": null
    },
-   "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; no ttl asked: CLIProxyAPI wrote the 1-hour cache tier itself (tier.jsonl)",
+   "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe asked for no ttl, Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login: Anthropic's usage put every token a request without a ttl wrote on this login under ephemeral_1h_input_tokens, none under 5m (tier.jsonl, this model); filed by the lifetime that reached Anthropic",
+   "added_by_proxy": {
+    "ttl": "1h"
+   },
    "latest": true
   },
   {
@@ -1705,7 +1721,8 @@
    "models_dev": null,
    "base_model": "anthropic/claude-sonnet-5-5",
    "options": {
-    "format": "messages"
+    "format": "messages",
+    "ttl": "1h"
    },
    "date": "2026-11-16",
    "source": "results/claude-login-2026-11-16/CS3-2026-11-16T19-46-01.json",
@@ -1805,7 +1822,10 @@
     "transport": null,
     "cache_warming": null
    },
-   "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; no ttl asked: CLIProxyAPI wrote the 1-hour cache tier itself (tier.jsonl)",
+   "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves; the probe asked for no ttl, Provimux asked Anthropic for the 1-hour cache, as it does on every Claude login: Anthropic's usage put every token a request without a ttl wrote on this login under ephemeral_1h_input_tokens, none under 5m (tier.jsonl, this model); filed by the lifetime that reached Anthropic",
+   "added_by_proxy": {
+    "ttl": "1h"
+   },
    "latest": true
   },
   {
@@ -8860,6 +8880,9 @@
     "cache_warming": null
    },
    "note": "the probe does not send prompt_cache_retention; CLIProxyAPI's payload rule for muse-* adds \"24h\" to every request to the Meta login (in the config since 2026-11-10). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58); its 2-hour checks ran at 14:27 UTC through build ngvoicu-local-a64b6855 (the owner restarted the proxy at 16:18:13 local), answered by the Meta login: its counter rose by exactly the 6 two-hour checks of LM1 and LM3 (muse-* ids have no other account). Warm in all its checks through 2 h, where the standard schedule ends; continued at 4, 8, 12 and 24 h by ML1 (logins-long-2026-11-17), and published with it as one evaluation, whatever it showed (decided on 2026-11-17, before any of ML1's later checks; held in excluded until then). ML1 was cut off by a restart of the Mac before 24 h and has no data at 8 h.",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": false
   },
   {
@@ -8990,6 +9013,9 @@
    },
    "note": "continues LM1 (warm in all its checks to 2 h), planned at 4, 8, 12 and 24 h, made as it was: the plain probe, no body extra; CLIProxyAPI's payload rule for muse-* adds prompt_cache_retention \"24h\" to every request to the Meta login. muse-* ids have one account, the Meta login (/v1/models?include=accounts); every answer's X-CPA-AUTH-KIND was oauth. The probe also checks at 2.5, 5 and 7.5 min (always), which adds samples to those ages of LM1. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. Cut off: all three 8-hour checks failed after their retries (HTTP 504 from CLIProxyAPI between 02:32 and 02:58 local on 2026-11-18: its lookup of Meta's API host timed out), and the Mac was restarted at 10:16 local on 2026-11-18, before the 24-hour check, which ended the run. The run file is the probe's progress file as the restart left it (status \"running\"), unchanged. A check that errored counts neither warm nor cold, so this run has data at 2.5, 5, 7.5 min, 4 h and 12 h, none at 8 h or 24 h. LM1 and this run are published together, as one evaluation, whatever they show (decided on 2026-11-17, before any of this run's later checks).",
    "continues": "logins-2026-11-17/LM1",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": true
   },
   {
@@ -9110,6 +9136,9 @@
     "cache_warming": null
    },
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": false
   },
   {
@@ -9193,6 +9222,9 @@
    },
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "continues": "ember-2026-11-10/E2",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": true
   },
   {
@@ -9370,6 +9402,9 @@
     "cache_warming": null
    },
    "note": "the probe does not send prompt_cache_retention; CLIProxyAPI's payload rule for muse-* adds \"24h\" to every request to the Meta login (in the config since 2026-11-10). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58)",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": true
   },
   {
@@ -9428,6 +9463,9 @@
     "cache_warming": null
    },
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": true
   },
   {
@@ -9731,6 +9769,9 @@
     "cache_warming": null
    },
    "note": "the probe does not send prompt_cache_retention; CLIProxyAPI's payload rule for muse-* adds \"24h\" to every request to the Meta login (in the config since 2026-11-10). Served by build ngvoicu-local-e8d8d777 (process of 2026-11-16 18:48:58); its 2-hour checks ran at 14:27 UTC through build ngvoicu-local-a64b6855 (the owner restarted the proxy at 16:18:13 local), answered by the Meta login: its counter rose by exactly the 6 two-hour checks of LM1 and LM3 (muse-* ids have no other account). Warm in all its checks through 2 h, where the standard schedule ends; continued at 4, 8, 12 and 24 h by ML3 (logins-long-2026-11-17), and published with it as one evaluation, whatever it showed (decided on 2026-11-17, before any of ML3's later checks; held in excluded until then). ML3 was cut off by a restart of the Mac before 24 h and has no data at 8 h.",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": false
   },
   {
@@ -9861,6 +9902,9 @@
    },
    "note": "continues LM3 (warm in all its checks to 2 h), planned at 4, 8, 12 and 24 h, made as it was: the plain probe, no body extra; CLIProxyAPI's payload rule for muse-* adds prompt_cache_retention \"24h\" to every request to the Meta login. muse-* ids have one account, the Meta login (/v1/models?include=accounts); every answer's X-CPA-AUTH-KIND was oauth. The probe also checks at 2.5, 5 and 7.5 min (always), which adds samples to those ages of LM3. Served by build ngvoicu-local-c52243ab (process of 18:09:07 local) until the owner restarted the proxy at 18:38:51 local, build ngvoicu-local-4c071f30 (the same plus one commit for the WebSocket auth-kind event, nothing in this request path) after that. Cut off: all three 8-hour checks failed after their retries (HTTP 504 from CLIProxyAPI between 02:32 and 02:58 local on 2026-11-18: its lookup of Meta's API host timed out), and the Mac was restarted at 10:16 local on 2026-11-18, before the 24-hour check, which ended the run. The run file is the probe's progress file as the restart left it (status \"running\"), unchanged. A check that errored counts neither warm nor cold, so this run has data at 2.5, 5, 7.5 min, 4 h and 12 h, none at 8 h or 24 h. LM3 and this run are published together, as one evaluation, whatever they show (decided on 2026-11-17, before any of this run's later checks).",
    "continues": "logins-2026-11-17/LM3",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": true
   },
   {
@@ -10062,6 +10106,9 @@
     "cache_warming": null
    },
    "note": "No age under 4 h was tested in this run; prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
+   "added_by_proxy": {
+    "prompt_cache_retention": "24h"
+   },
    "latest": true
   },
   {

@@ -263,14 +263,17 @@ class OwnClients(unittest.TestCase):
         self.assertEqual(e["client"], "pi+cliproxyapi")
 
     def test_the_written_ttl_is_recorded_and_checked_against_the_options(self):
-        e = self.build(own_file(w1=11000))
+        # Filed by the lifetime that reached the provider: Claude Code asked for one hour by itself.
+        e = self.build(own_file(w1=11000), options={"ttl": "1h"})
         self.assertEqual(e["written_ttl"], "1h")
         self.assertNotIn("client_version", e)  # never published for an own client
-        self.assertNotIn("ttl", e["options"])
+        self.assertEqual(e["options"]["ttl"], "1h")
+        with self.assertRaisesRegex(SystemExit, "wrote the 1-hour cache: its options must say ttl 1h"):
+            self.build(own_file(w1=11000))
         with self.assertRaisesRegex(SystemExit, "replies wrote 1h"):
             self.build(own_file(w1=11000), options={"ttl": "5m"})
         with self.assertRaisesRegex(SystemExit, "more than one lifetime"):
-            self.build(own_file(w1=11000, w5=200))
+            self.build(own_file(w1=11000, w5=200), options={"ttl": "1h"})
 
     def test_a_ttl_the_run_set_must_be_in_the_options(self):
         env = {"CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"}
@@ -286,7 +289,7 @@ class OwnClients(unittest.TestCase):
         self.assertNotIn("written_ttl", e)  # an older run: no isolation recorded, accepted as before
 
     def test_check_invalid_rows_are_not_checks(self):
-        e = self.build(own_file(w1=11000))
+        e = self.build(own_file(w1=11000), options={"ttl": "1h"})
         self.assertEqual(e["checks"], [{"age": "2.5m", "age_s": 150, "warm": 1, "total": 1}])
 
     def test_an_own_client_limits_row_needs_the_providers_refusal(self):
@@ -324,6 +327,8 @@ class Review(unittest.TestCase):
             with open(os.path.join(root, NIGHT, "H.jsonl"), "w") as out:
                 out.write("".join(json.dumps(r) + "\n" for r in rows))
             bo.ROOT = root
+            # Claude Code's replies wrote the 1-hour cache: the lifetime that reached the provider is in the options.
+            run = {"options": {"ttl": "1h"}, **run}
             return bo.build_cache({"runs": [{"id": "x/H", "file": NIGHT + "/H.jsonl", "route": route, "model": "m", **run}]})[0]
 
     def rows(self, control_late=False, stop=None):
