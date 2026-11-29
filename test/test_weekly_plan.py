@@ -331,8 +331,11 @@ class ListingDates(unittest.TestCase):
                      "entries": [{"provider": "openrouter", "model": "openai/gpt-x", "canonical_id": "openai/gpt-x",
                                   "release_date": None, "type": "chat"}]}
             os.makedirs(os.path.join(folder, "listings"))
+            os.makedirs(os.path.join(folder, "entries", "openrouter"))
             with open(os.path.join(folder, "index.json"), "w") as f:
                 json.dump(index, f)
+            with open(os.path.join(folder, "entries", "openrouter", "0.json"), "w") as f:  # the entry's shard
+                json.dump({"openai/gpt-x": {"id": "openai/gpt-x"}}, f)
             for p, rows in (("devin", [("swe-9", None, "openai", None)]), ("openai", [("swe-9", "2026-11-21", None,
                                                                                     None)]),
                             ("mistral", [("m", "2026-11-01", None, None)])):

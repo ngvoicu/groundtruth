@@ -1054,23 +1054,8 @@ class World:
     def site(self):
         if self.site_data:
             return P.load_site(self.site_data)
-        import urllib.request
-
-        def get(path):
-            req = urllib.request.Request("https://providers.dev" + path, headers={"User-Agent": "groundtruth"})
-            with urllib.request.urlopen(req, timeout=120) as r:
-                data = r.read()
-            if data[:2] == b"\x1f\x8b":
-                import gzip
-                data = gzip.decompress(data)
-            return json.loads(data)
-        def listing(provider):  # a provider with no listing (404), or one not read: no row, no date from it
-            try:
-                return get(f"/data/listings/{provider}.json")
-            except (OSError, ValueError):
-                return None
-        index = get("/data/index.json")
-        return P.site_from(index, lambda provider, shard: get(f"/data/entries/{provider}/{shard}.json"), listing)
+        # Every file asked for as gzip; a model missing from its shard reads the index again once, then stops.
+        return P.fetch_site()
 
     def discover(self):
         """harness/discover.py as installed in $G/bin (else this checkout's), without --publish; None, or why not."""

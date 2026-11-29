@@ -160,8 +160,104 @@ def load_site(folder):
     def listing(provider):
         path = os.path.join(folder, "listings", f"{provider}.json")
         return _read_json(path) if os.path.isfile(path) else None
+    # A copy on disk is read once: a model missing from its shard there is an error at once (SiteDataError).
     return site_from(index, lambda provider, shard: _read_json(os.path.join(folder, "entries", provider,
                                                                             f"{shard}.json")), listing)
+
+
+# --- reading providers.dev itself -----------------------------------------------------------------------------------
+
+SITE = "https://providers.dev"
+
+
+class SiteDataError(SystemExit):
+    """providers.dev's data could not be read whole and consistent: the plan stops rather than go on with part of it."""
+
+
+class Inconsistent(SiteDataError):
+    """The index and a shard disagree: a model the index places in a shard is not there, or the two are of different
+    dataset versions. Read again with a fresh index (read_site); a copy on disk can't be read again."""
+
+
+def decode_body(data, encoding=None):
+    """An answer's bytes as sent: gzip (said by Content-Encoding, or recognized by its magic bytes) is inflated, a plain
+    answer passes as it is. JSON never starts with the gzip magic, so the sniffing can't mistake one for the other."""
+    encoding = (encoding or "").strip().lower()
+    if encoding in ("gzip", "x-gzip") or data[:2] == b"\x1f\x8b":
+        import gzip
+        return gzip.decompress(data)
+    if encoding not in ("", "identity"):
+        raise SiteDataError(f"providers.dev answered with Content-Encoding {encoding!r}; groundtruth asked for gzip")
+    return data
+
+
+def fetch_json(path, fresh=False, base=SITE, urlopen=None):
+    """(document, X-Dataset-Version or None) of one of providers.dev's data files. Asks for gzip (urllib alone sends
+    `Accept-Encoding: identity`, and providers.dev's Worker then inflates the file for us) and reads a plain answer the
+    same. `fresh`: past every cache (a query of its own and `Cache-Control: no-cache`): the index is cached up to 5
+    minutes, and a shard read after a publication must be matched by an index read after it too."""
+    import time
+    import urllib.request
+    url = base + path
+    headers = {"User-Agent": "groundtruth", "Accept-Encoding": "gzip"}
+    if fresh:
+        url += ("&" if "?" in url else "?") + f"fresh={time.time_ns()}"
+        headers.update({"Cache-Control": "no-cache", "Pragma": "no-cache"})
+    req = urllib.request.Request(url, headers=headers)
+    with (urlopen or urllib.request.urlopen)(req, timeout=120) as r:
+        data = r.read()
+        encoding = r.headers.get("Content-Encoding")
+        version = r.headers.get("X-Dataset-Version")
+    return json.loads(decode_body(data, encoding)), version
+
+
+def read_site(read_index, read_shard, listing_reader=None):
+    """site_from over providers.dev itself, never on part of its data. `read_index(fresh)` gives (index, its
+    X-Dataset-Version or None); `read_shard(provider, shard, fresh)` gives (shard, its X-Dataset-Version or None).
+
+    A shard can change at any publication (entries move between shards with the catalog) while the index is cached up
+    to 5 minutes: an index read before a publication and a shard after it lose models. So a model missing from the
+    shard the index names, or a shard of another dataset version than the index, reads everything again once, index
+    and shards past every cache; still missing or mismatched: SiteDataError naming the model and the shard."""
+    first = None
+    for fresh in (False, True):
+        index, header = read_index(fresh)
+        version = index.get("dataset_version") or header
+
+        def shard(provider, n, fresh=fresh, version=version):
+            doc, got = read_shard(provider, n, fresh)
+            if version and got and got != version:
+                raise Inconsistent(f"providers.dev: shard entries/{provider}/{n}.json is of dataset {got}, the index of "
+                                   f"{version}")
+            return doc
+        try:
+            return site_from(index, shard, listing_reader)
+        except Inconsistent as e:
+            if fresh:
+                raise SiteDataError(f"{e} (still, with the index and the shard read again past every cache; first: "
+                                    f"{first}): the plan stops rather than go on with part of the data") from None
+            first = e
+
+
+def fetch_site(get=fetch_json):
+    """providers.dev's dataset from the site (read_site), every file asked for as gzip (`get`: fetch_json)."""
+    import urllib.error
+
+    def read_shard(provider, n, fresh):
+        try:
+            return get(f"/data/entries/{provider}/{n}.json", fresh)
+        except urllib.error.HTTPError as e:
+            e.close()
+            if e.code == 404:  # a shard gone with a publication: the model is missing from it, as above
+                return {}, None
+            raise
+
+    def listing(provider):  # a provider with no listing (404), or one not read: no row, no date from it
+        try:
+            return get(f"/data/listings/{provider}.json")[0]
+        except (OSError, ValueError):
+            return None
+    return read_site(lambda fresh: get("/data/index.json", fresh), read_shard, listing)
 
 
 def _read_json(path):
@@ -202,7 +298,10 @@ def listing_providers(index, entries, login_rows=()):
 def site_from(index, shard_reader, listing_reader=None):
     """The plan's view of providers.dev: every entry's summary (by `provider/model`), with the full records of the
     night's own providers read through `shard_reader(provider, shard)`; and, with `listing_reader(provider)` (a
-    listing's document, or None), the listings' rows of the logins and of the labs (listing_providers)."""
+    listing's document, or None), the listings' rows of the logins and of the labs (listing_providers).
+
+    A model the index places in a shard that is not there is never taken as a record without values (Pi's window, the
+    cache-write price): Inconsistent, naming the model and the shard (read_site reads again once)."""
     shards = {}
     entries = {}
     for row in index.get("entries") or []:
@@ -212,6 +311,10 @@ def site_from(index, shard_reader, listing_reader=None):
             if key not in shards:
                 shards[key] = shard_reader(*key) or {}
             full = shards[key].get(row["model"])
+            if not isinstance(full, dict):
+                raise Inconsistent(f"providers.dev: {row['provider']}/{row['model']} is in the index "
+                                   f"(dataset {index.get('dataset_version')}) but not in the shard it names, "
+                                   f"entries/{key[0]}/{key[1]}.json")
         entries[f"{row['provider']}/{row['model']}"] = summarize_entry(row, full)
     listings = {}
     if listing_reader:
