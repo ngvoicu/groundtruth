@@ -13,7 +13,7 @@ answered both its priming and its check, with one model request each; any other 
 Measure (the gateway's client key in PROVIMUX_API_KEY, never on the command line):
 
     python3 harness/agent_gateway.py --model claude-fable-5-2 --login claude --ages 4,6,30,55,65 \
-        --extend 120 --lazy-extend --replicas 3 --words 1200 --scratch <a new folder> \
+        --extend 120 --lazy-extend --replicas 3 --scratch <a new folder> \
         --extension <the pi-provimux package> --outfile raw/F1.jsonl \
         --budget 3 --price-in 8 --price-cached 0.2 --price-write 16 --price-out 40
 
@@ -24,7 +24,16 @@ answers are dropped; the whole set of files is labelled together, so one account
 
 A run first sends Pi's prompt without a block (the baseline), then the control: a sample checked after 30 seconds,
 and one more in a fresh session if that one is cold (as harness/probe.py). Every sample is primed once, up front, and
-checked once at its age. A run stops at the first answer from an API key (a paid route), at any limit or overage
+checked once at its age.
+
+The size of the whole prompt (Pi's own prompt and tools plus the block) decides how long some backends keep it
+(docs/cache-parity.md, section 1.1), so a run is sized to a whole-prompt target, --prompt-tokens (default 24,000, the
+realistic size of a working session), not to a number of words. The block's length is first estimated from the
+baseline at 2.5 tokens a word; the control's priming then gives the real tokens per word, and a control that lands
+outside 3% of the target is not checked: it is primed once more, in a new session, at the corrected length. A run still
+outside 3% stops before any sample is primed. A sample whose priming lands outside 3% is not counted. The target is in
+the start line (prompt_tokens) and the block's words in a `size` line. --words N gives a fixed block instead (the
+method before 29 November 2026; the start line's prompt_tokens is then null). A run stops at the first answer from an API key (a paid route), at any limit or overage
 sign (a refusal that names a quota or limit, a limit header), after four failed requests in a row, or when its
 list-price budget is reached. Two runs on one login never overlap: they share a lock in --scratch.
 
@@ -64,6 +73,10 @@ SYLL = ["ka", "lo", "mi", "ne", "su", "ta", "ri", "po", "de", "fu", "ga", "hi", 
         "si", "to", "vu", "we", "ya", "zo", "bi", "ce", "da", "fe", "gu", "ho"]
 LIMIT_WORDS = re.compile(r"overage|extra[ _-]usage|usage[ _-]limit|quota|rate[ _-]?limit|limit reached|out of credits"
                          r"|insufficient|billing|exceeded", re.I)
+REALISTIC_TOKENS = 24000  # the whole-prompt size of a working session (docs/cache-parity.md, 3.2; the owner's choice)
+SIZE_TOLERANCE = 0.03  # a priming counts within 3% of the target
+FIRST_TOKENS_PER_WORD = 2.5  # the first estimate of a block's tokens per word (Codex, 27 November 2026: about 2.5)
+MIN_BLOCK_WORDS = 100
 SECRETISH = re.compile(r"(sk-[A-Za-z0-9_\-]{8,}|Bearer\s+\S+|[A-Za-z0-9_\-]{32,})")
 
 
@@ -82,6 +95,25 @@ def block(salt, words):
     if line:
         out.append(" ".join(line) + ".")
     return "\n".join(out)
+
+
+def within_target(size, target):
+    """Whether a priming's whole prompt (as the provider counts it) is within 3% of the target."""
+    return isinstance(size, int) and size > 0 and abs(size - target) <= SIZE_TOLERANCE * target
+
+
+def block_words(target, baseline, tokens_per_word):
+    """The block's length in words that brings a priming of a prompt whose own part is `baseline` tokens to `target`
+    tokens. None when the target leaves no room for a block of MIN_BLOCK_WORDS."""
+    if not (baseline and tokens_per_word and tokens_per_word > 0):
+        return None
+    words = round((target - baseline) / tokens_per_word)
+    return words if words >= MIN_BLOCK_WORDS else None
+
+
+def tokens_per_word(prime_size, baseline, words):
+    """The tokens a word of the block costs, as one priming shows it (the first line and the ask ride along)."""
+    return (prime_size - baseline) / words if prime_size and baseline and words and prime_size > baseline else None
 
 
 def answered_by_model(reported, requested):
@@ -306,6 +338,11 @@ class Relay:
 
 # --- Pi -----------------------------------------------------------------------------------------------------------
 
+def package_version(folder):
+    with open(os.path.join(folder, "package.json")) as f:
+        return json.load(f)["version"]
+
+
 def sandbox_profile(scratch):
     home = os.path.realpath(os.path.expanduser("~"))
     return ('(version 1)(allow default)(deny file-write* (subpath "%s"))'
@@ -368,6 +405,7 @@ class Run:
         self.out = open(a.outfile, "a", buffering=1)
         self.lockfile = open(os.path.join(a.scratch, f"login-{a.login}.lock"), "a")
         self.stop_reason = None
+        self.target = self.words = None
         self.fails = 0
         self.cost = 0.0
         self.tokens = {"requests": 0, "input": 0, "cache_read": 0, "cache_write": 0, "output": 0}
@@ -452,16 +490,21 @@ class Run:
                 why.append(f"{name}: the answer names another model ({r.get('answer_model')})")
         if prime.get("account") and check.get("account") and prime["account"] != check["account"]:
             why.append("prime and check answered by different accounts")
+        size = (prime.get("usage") or {}).get("input")
+        if self.target and size and not within_target(size, self.target):
+            why.append(f"prime: a whole prompt of {size} tokens, outside 3% of the target {self.target}")
         return (not why), why
 
     def main(self):
         a = self.a
         accts, self.intended = self.accounts()
+        self.target = a.prompt_tokens if a.words is None else None
         self.log({"kind": "start", "tool": TOOL, "client": CLIENT_ID, "t": now_iso(), "accounts": accts, "intended": self.intended, "ages_min": a.ages,
-                  "extend_min": a.extend, "replicas": a.replicas, "words": a.words, "thinking": a.thinking,
+                  "extend_min": a.extend, "replicas": a.replicas, "prompt_tokens": self.target, "words": a.words,
+                  "thinking": a.thinking,
                   "pi": subprocess.run(["pi", "--version"], capture_output=True, text=True).stdout.strip(),
                   "provimux": subprocess.run(["provimux", "-v"], capture_output=True, text=True).stdout.strip()[:120],
-                  "pi_provimux": json.load(open(os.path.join(a.extension, "package.json")))["version"],
+                  "pi_provimux": package_version(a.extension),
                   "transport": "sse", "cache_warming": "off"})
         if not self.intended:
             raise SystemExit("no login of that kind serves the model")
@@ -473,9 +516,16 @@ class Run:
         self.baseline = (b.get("usage") or {}).get("input")
         if self.stop_reason or not self.baseline:
             return self.end(self.stop_reason or "no baseline")
+        if self.target:
+            self.words = block_words(self.target, self.baseline, FIRST_TOKENS_PER_WORD)
+            if not self.words:
+                return self.end(f"the target of {self.target} tokens leaves no room for a block beside Pi's own "
+                                f"prompt ({self.baseline} tokens)")
+        else:
+            self.words = a.words
 
         def prime(sid):
-            text = FIRST_LINE.format(salt=sid) + "\n\n" + block(sid, a.words) + "\n\n" + ASK
+            text = FIRST_LINE.format(salt=sid) + "\n\n" + block(sid, self.words) + "\n\n" + ASK
             r, t0 = self.invoke("prime", sid, text)
             self.log(r)
             return r, t0
@@ -492,20 +542,40 @@ class Run:
             self.log(r)
             return r
 
-        # control: primed, checked at 30 s; a cold one gets one more, in a fresh session (as harness/probe.py)
-        for k in range(2):
+        # control: primed, checked at 30 s; a cold one gets one more, in a fresh session (as harness/probe.py). With a
+        # target, a control primed outside 3% of it is not checked: it is primed once more, in a new session, at the
+        # length its priming shows is right; one still outside 3% stops the run before any sample is primed.
+        k, cold, corrected = 0, 0, False
+        while True:
             cid = f"gt-{tag}-c{k}"
+            k += 1
             cp, ct0 = prime(cid)
             if self.stop_reason:
                 return self.end(self.stop_reason)
+            size = (cp.get("usage") or {}).get("input")
+            if self.target and size and not within_target(size, self.target):  # unanswered: checked, not counted
+                was = self.words
+                words = block_words(self.target, self.baseline, tokens_per_word(size, self.baseline, was))
+                self.log({"kind": "size", "sample": cid, "target": self.target, "baseline": self.baseline,
+                          "words": was, "prime_tokens": size, "within": False})
+                if corrected or not words:
+                    return self.end(f"the priming is outside 3% of the target of {self.target} tokens "
+                                    f"({size} tokens at {was} words){' after one correction' if corrected else ''}")
+                self.log({"kind": "not-checked", "sample": cid, "target_age_s": 30,
+                          "reason": f"its priming ({size} tokens) is outside 3% of the target: primed again at {words} words"})
+                self.words, corrected = words, True
+                continue
             time.sleep(max(0, ct0 + 30 - time.time()))
             c = check(cid, cp, ct0, 30, role="control")
             if self.stop_reason:
                 return self.end(self.stop_reason)
             if c["warm"]:
                 break
-        else:
-            return self.end("no observable cache: both controls cold")
+            cold += 1
+            if cold == 2:
+                return self.end("no observable cache: both controls cold")
+        self.log({"kind": "size", "sample": cid, "target": self.target, "baseline": self.baseline, "words": self.words,
+                  "prime_tokens": size, "within": within_target(size, self.target) if self.target else None})
         # every sample primed once, up front (the extension's too, so no 2-hour wait after 65 minutes)
         plan = [(age, r) for age in a.ages + ([a.extend] if a.extend and not a.lazy_extend else [])
                 for r in range(a.replicas)]
@@ -626,16 +696,19 @@ def publish(argv):
         print(label)
 
 
-def main():
-    if sys.argv[1:2] == ["publish"]:
-        return publish(sys.argv[2:])
+def parse_args(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--login", required=True, help="the provider of the intended login in include=accounts")
     ap.add_argument("--ages", required=True, help="minutes, comma-separated")
     ap.add_argument("--extend", type=float, default=0, help="minutes; checked only if a counted last-age check was warm")
     ap.add_argument("--replicas", type=int, default=3)
-    ap.add_argument("--words", type=int, default=700)
+    size = ap.add_mutually_exclusive_group()
+    size.add_argument("--prompt-tokens", type=int, default=REALISTIC_TOKENS,
+                      help="the whole prompt at priming, as the provider counts it (default %(default)s); the block is "
+                           "sized to it within 3%%")
+    size.add_argument("--words", type=int, default=None,
+                      help="a fixed block of this many words instead of a whole-prompt target")
     ap.add_argument("--thinking", default="low")
     ap.add_argument("--delay", type=float, default=0)
     ap.add_argument("--gap", type=float, default=2)
@@ -646,10 +719,18 @@ def main():
     ap.add_argument("--lazy-extend", action="store_true", help="prime the extension only after a warm last age")
     for k in ("in", "cached", "write", "out"):
         ap.add_argument(f"--price-{k}", type=float, required=True, help="USD per million tokens")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     a.ages = [float(x) if "." in x else int(x) for x in a.ages.split(",")]
     a.extend = int(a.extend) if a.extend == int(a.extend) else a.extend
-    Run(a).main()
+    if a.words is None and a.prompt_tokens <= 0:
+        ap.error("--prompt-tokens must be a positive number of tokens")
+    return a
+
+
+def main():
+    if sys.argv[1:2] == ["publish"]:
+        return publish(sys.argv[2:])
+    Run(parse_args(sys.argv[1:])).main()
 
 
 if __name__ == "__main__":

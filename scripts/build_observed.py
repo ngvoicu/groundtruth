@@ -11,6 +11,7 @@ from the raw files under results/, so the file can't drift from the data.
 import json
 import os
 import re
+import statistics
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -261,6 +262,7 @@ def read_harness(path):
 GATEWAY_LABEL = re.compile(r"^[a-z0-9-]+-(login|apikey)-\d+$")
 # What sent a run's requests, with versions, as its raw file records them: the same keys on every run, null where
 # the file records none (harness/probe.py records no versions; an own client's is only in its private console log).
+PROMPT_TOLERANCE = 0.03  # a counted priming is within 3% of the run's whole-prompt target (harness/agent_gateway.py)
 NO_TOOLS = {"probe": None, "pi": None, "pi_provimux": None, "provimux": None, "transport": None,
             "cache_warming": None}
 
@@ -273,6 +275,27 @@ def gateway_tools(start, path):
         raise SystemExit(f"{path}: the start line does not record the versions of Pi, pi-provimux and Provimux")
     return {**NO_TOOLS, "pi": start["pi"], "pi_provimux": start["pi_provimux"], "provimux": m.group(1),
             "transport": start["transport"], "cache_warming": start["cache_warming"]}
+
+
+def gateway_prompt_tokens(start, rows, path):
+    """The whole prompt at priming (Pi's own prompt and tools plus the block), as the provider counted it. From
+    29 November 2026 the start line records the run's target (prompt_tokens), and every counted check's priming must be
+    within 3% of it. An older file records none: its size is the median of its own primings' usage (each one model
+    request), null when no priming was answered."""
+    target = start.get("prompt_tokens")
+    if target is not None:
+        if type(target) is not int or target <= 0:
+            raise SystemExit(f"{path}: prompt_tokens in the start line is not a positive number of tokens")
+        for r in rows:
+            if r.get("kind") == "request" and r.get("role") in ("check", "control") and r.get("counted"):
+                size = (r.get("prime_usage") or {}).get("input")
+                if type(size) is not int or abs(size - target) > PROMPT_TOLERANCE * target:
+                    raise SystemExit(f"{path}: a counted {r['role']} of {r.get('sample')} was primed at {size} tokens, "
+                                     f"outside 3% of the run's prompt_tokens ({target}): the file contradicts its own count")
+        return target
+    sizes = [r["usage"]["input"] for r in rows if r.get("kind") == "request" and r.get("role") == "prime"
+             and r.get("calls") == 1 and type((r.get("usage") or {}).get("input")) is int and r["usage"]["input"] > 0]
+    return int(statistics.median(sizes) + 0.5) if sizes else None
 
 
 def gateway_late(age_s, target_s):
@@ -341,6 +364,7 @@ def read_gateway(path):
         "not_counted": not_counted,
         "gateway": True,
         "tools": gateway_tools(start, path),
+        "prompt_tokens": gateway_prompt_tokens(start, rows, path),
     }
 
 
@@ -630,6 +654,7 @@ def build_cache(manifest):
             "late_excluded": data["late"],
             **summarize(data["checks"]),
             "tools": data.get("tools") or NO_TOOLS,
+            "prompt_tokens": data.get("prompt_tokens"),
         }
         if written:
             entry["written_ttl"] = written
