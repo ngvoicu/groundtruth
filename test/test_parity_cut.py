@@ -100,46 +100,57 @@ class TestTheDay(Tmp):
         self.assertIn("starts from 08:00 to 20:00 local and is planned to end by 20:30", out.getvalue())
         self.assertNotIn(" gate ", out.getvalue())
         self.assertNotIn("owner's hours", out.getvalue())
-        # the Claude plan's night hours and the day do not meet: said, not hidden (the chief decides)
+        # the Claude plan has no night hours since the owner's word of 2026-11-29: the day's rule, said as for Codex
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h", "--dry-run"])
-        self.assertIn("the owner's hours for this route (00:00 to 07:00) and the day (08:00 to 20:30) do not meet: "
-                      "--go is refused until the owner's hours move", out.getvalue())
+        self.assertIn("starts from 08:00 to 20:00 local and is planned to end by 20:30", out.getvalue())
+        self.assertNotIn("owner's hours", out.getvalue())
+        self.assertNotIn("do not meet", out.getvalue())
 
 
 class TestTheOwnersHours(Tmp):
-    """The owner's hours for the Claude plan are one value in OWNER_LIMITS (night_hours), checked together with the
-    day's rule; today's [0, 7] meets no part of the day, so no Claude window starts. Moving them is one line."""
+    """The owner lifted the Claude plan's night hours (00:00 to 07:00) on 2026-11-29 ("measure anytime"): a Claude
+    window keeps the day's rule alone and its 5-point weekly share. Hours for a route, should he give them again, are
+    one key in OWNER_LIMITS (night_hours), checked together with the day's rule."""
 
     def claude(self):
         return W.pair_plan(W.load_plan(), "claude-subscription", "claude-opus-5-5", "1h")
 
-    def test_one_value_in_the_owner_s_limits_and_not_in_the_plan(self):
-        self.assertEqual(W.OWNER_LIMITS["claude-subscription"]["night_hours"], [0, 7])
+    def test_no_hours_of_its_own_and_its_share_kept(self):
+        self.assertEqual(W.OWNER_LIMITS["claude-subscription"], {"week_points": 5.0})
         plan = json.load(open(os.path.join(ROOT, "plan", "parity.json")))
         self.assertNotIn("night_hours", json.dumps(plan))
-        self.assertEqual(self.claude()["limits"]["night_hours"], [0, 7])
+        lim = self.claude()["limits"]
+        self.assertNotIn("night_hours", lim)
+        self.assertEqual(lim["week_points"], 5.0)
+        self.assertNotIn("night_hours", json.dumps(W.OWNER_LIMITS))      # no route has hours of its own today
         self.assertEqual(W.allowed_hours(None), (8 * 60, 20 * 60, 20 * 60 + 30))
-        self.assertIsNone(W.allowed_hours(self.claude()["limits"]))
+        self.assertEqual(W.allowed_hours(lim), W.allowed_hours(None))
         import inspect
         self.assertNotIn("night_hours", inspect.getsource(W.Meter.before_start))   # one check, not two
 
-    def test_today_no_claude_window_starts_by_day_or_by_night(self):
+    def test_a_claude_window_now_starts_in_the_day(self):
         lim = self.claude()["limits"]
-        for t in (at(1, 0), at(10, 0), at(21, 0)):
-            self.assertIn("(00:00 to 07:00) and the day (08:00 to 20:30) do not meet",
-                          W.daytime_refusal(t, t + 3600, lim))
+        for t in (at(8, 0), at(10, 0), at(15, 30), at(19, 0)):
+            self.assertIsNone(W.daytime_refusal(t, t + 3600, lim))
+        self.assertEqual(W.day_end(at(10, 0), lim), at(20, 30))
+        # the day's rule still holds: not at night, not before 08:00, not past 20:30 (Team vs Solo starts at 22:00)
+        for t in (at(1, 0), at(6, 30), at(21, 0)):
+            self.assertIn("from 08:00 to 20:00", W.daytime_refusal(t, t + 3600, lim))
+        self.assertIn("after 20:30", W.daytime_refusal(at(19, 45), at(20, 45), lim))
+        # go at 10:00 passes the hours and reaches the meter: the first Claude window is the smoke run
         g = os.path.join(self.tmp, "g")
         os.makedirs(g)
-        args = argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False, smoke=True,
+        args = argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False, smoke=False,
                                   port=0, live_config=None, extension=None, cache_keeper=None, owner_settings=None)
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
-                self.assertRaisesRegex(SystemExit, "do not meet"):
+                self.assertRaisesRegex(SystemExit, "smoke run") as e:
             W.go(self.claude(), args, say=lambda *a: None, clock=VirtualClock(at(10, 0)))
-        self.assertEqual(os.listdir(g), [])
+        self.assertNotIn("08:00", str(e.exception))
+        self.assertNotIn("do not meet", str(e.exception))
 
-    def test_moving_the_owner_s_hours_is_one_line(self):
+    def test_giving_a_route_hours_again_is_one_line(self):
         hours = dict(W.OWNER_LIMITS["claude-subscription"], night_hours=[9, 18])
         with mock.patch.dict(W.OWNER_LIMITS, {"claude-subscription": hours}):
             lim = self.claude()["limits"]
@@ -156,6 +167,13 @@ class TestTheOwnersHours(Tmp):
         # hours wider than the day: the day decides
         with mock.patch.dict(W.OWNER_LIMITS, {"claude-subscription": dict(hours, night_hours=[6, 23])}):
             self.assertEqual(W.allowed_hours(self.claude()["limits"]), W.allowed_hours(None))
+        # hours that miss the day (the old 00:00 to 07:00): said, and no window starts
+        with mock.patch.dict(W.OWNER_LIMITS, {"claude-subscription": dict(hours, night_hours=[0, 7])}):
+            lim = self.claude()["limits"]
+            self.assertIsNone(W.allowed_hours(lim))
+            for t in (at(1, 0), at(10, 0), at(21, 0)):
+                self.assertIn("(00:00 to 07:00) and the day (08:00 to 20:30) do not meet",
+                              W.daytime_refusal(t, t + 3600, lim))
 
 
 class TestNotPastTheDay(Base):

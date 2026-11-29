@@ -119,9 +119,10 @@ NIGHT_ROUTES = ("codex-subscription", "devin")   # the weekly night's logins
 # The owner's decision 2 (2026-11-29). The plan file may tighten these, never loosen them.
 OWNER_LIMITS = {
     "codex-subscription": {"week_points": 10.0, "start_below": 60.0},
-    # night_hours: the owner's hours for the Claude plan's windows, [from, to) local; checked with the day's rule
-    # (allowed_hours), and moved here only, in one place
-    "claude-subscription": {"week_points": 5.0, "night_hours": [0, 7]},
+    # The Claude plan has no hours of its own since the owner's word of 2026-11-29 ("measure anytime"): the day's
+    # rule alone. A route's hours, should he give them again, are one key here: night_hours [from, to) local,
+    # checked with the day's rule (allowed_hours).
+    "claude-subscription": {"week_points": 5.0},
     "devin": {"windows": 1},
 }
 
@@ -912,7 +913,7 @@ class Meter:
     provider's period (the ledger <G>/parity/meter.jsonl adds up the windows of the period); `start_below`, the
     ceiling: no window starts at or above it, and none primes when its projection would reach it; `windows`, how many
     windows the route may have at all (Devin: one, then decide); `night_hours`, the owner's local hours a window must
-    lie in (Claude), checked together with the day's rule (allowed_hours, daytime_refusal).
+    lie in where he gives them (none today), checked together with the day's rule (allowed_hours, daytime_refusal).
 
     **The ledger** has two kinds of rows. A **request** row is written to disk (and synced) before each request is
     sent, so that a kill mid-request never leaves it out; when the client answers, what it reports beyond that one

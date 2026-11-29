@@ -486,12 +486,12 @@ its lifetime) drops them for its other pairs; the table is the most it can be.
 - **Never across the weekly night** (Mondays 23:00 to Tuesday 11:30, Bucharest) on the Codex and Devin logins: the
   window takes `night.py`'s per-client lock and is refused while the night holds it.
 - **The Claude plan is the owner's working tool** (about 54,000 of his Pi's answers in 14 days were Claude's). Its
-  windows were to run in his night hours, when the 5-hour meter is low. His hours for the Claude plan are one value,
-  `night_hours` in `OWNER_LIMITS` (`harness/parity.py`; no longer in the plan file), checked together with the
-  daytime rule (`allowed_hours`): a window starts and ends inside both. Today's 00:00 to 07:00 meets no part of the
-  day, so no Claude window starts; the owner has been asked to move Claude to daytime, which is that one line
-  *(open)*. Never in overage (the run ends at a first 5-minute write where 1 hour was asked, as `tier-changed` does
-  today).
+  windows were first to run in his night hours (00:00 to 07:00), which met no part of the day; on 2026-11-29 the
+  owner lifted that limit ("measure anytime"). A Claude window now keeps the daytime rule alone, like the others:
+  it starts from 08:00 to 20:00 and ends by 20:30 local, and its share of the meter (5 points of the weekly meter a
+  week, decision 2) stays. Hours for a route, should he give them again, are one key in `OWNER_LIMITS`
+  (`night_hours`, `harness/parity.py`), checked together with the daytime rule (`allowed_hours`). Never in overage
+  (the run ends at a first 5-minute write where 1 hour was asked, as `tier-changed` does today).
 - **Order of the windows**: section 8. Each is started by hand with `--go`; none is scheduled by a timer.
 - **Two days per verdict** means a pair takes at least two calendar days when its first window does not decide it.
 
@@ -647,7 +647,8 @@ Claude part and the owner's login; the `session` arm (P5) can join from the seco
 1. **Is "same" the rule of 4.1** (a difference of 30 points ruled out; 12, 24 or 48 rounds; a "different" on two
    days)? Recommended: yes. A tighter "same" (15 points) needs about 100 rounds per age and four times the quota.
 2. **How much of each plan's meter parity may use.** Recommended: Codex up to 10 points of the weekly meter a week,
-   and no window started above 60% used; Claude up to 5% of the weekly meter a week, at night; Devin one window,
+   and no window started above 60% used; Claude up to 5% of the weekly meter a week (at night at first; any hour of
+   the day since 2026-11-29); Devin one window,
    then decide from what it cost.
 3. **The realistic size.** Recommended: 24,000 tokens for every pair (the vendor client's floor where that is
    larger): it is inside the 10k to 25k of a working session, above Codex CLI's floor, and the size AB2 already
@@ -732,5 +733,5 @@ in machinery that tried to be exact in hard corners. The chief's decision: delet
 parity is kept apart from Team vs Solo by the clock, with the watcher as a backstop. It never deletes the gateway's
 logs: they stay, private, in the window's scratch folder under `$G` on the owner's machine, and only the public
 projection is published. It counts retries and does not itemise them: one row per request, its final status and its
-number of attempts. It runs windows only from 08:00 to 20:30 local, narrowed by the owner's hours for a route where
-he gives them; today the Claude plan's 00:00 to 07:00 (5.3) leaves it no slot until those hours move.
+number of attempts. It runs windows only from 08:00 to 20:30 local, on every route; the Claude plan's night hours
+were lifted by the owner on 2026-11-29 (5.3), so a Claude window starts in the day like the others.

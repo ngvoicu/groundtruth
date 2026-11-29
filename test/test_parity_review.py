@@ -362,13 +362,13 @@ class TestMeter(Tmp):
             t0 += 600
         self.assertIn("the first window is the smoke run", m.before_start(t0, t0 + 3600))
         self.assertIsNone(m.before_start(t0, t0 + 3600, smoke=True))
-        # in the day, go refuses the Claude window that is not the smoke run (its night hours aside: the limit is the
-        # owner's, and the day rule refuses those hours, so here the night hours are left out)
-        day = dict(pair, limits={k: v for k, v in pair["limits"].items() if k != "night_hours"})
+        # in the day, go refuses the Claude window that is not the smoke run (the Claude plan has no night hours of
+        # its own since 2026-11-29: the day's rule alone)
+        self.assertNotIn("night_hours", pair["limits"])
         with self.assertRaisesRegex(SystemExit, "smoke run"), \
                 mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": self.tmp}):
-            W.go(day, argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False,
-                                         smoke=False), say=lambda *a: None, clock=VirtualClock())
+            W.go(pair, argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False,
+                                          smoke=False), say=lambda *a: None, clock=VirtualClock())
         clock = VirtualClock(t0)
         provider = StandInProvider(clock)
         self.addCleanup(provider.close)
