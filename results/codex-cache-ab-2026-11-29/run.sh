@@ -11,3 +11,7 @@ $T run --scratch $S --port 18517 --reps 5 --outfile $S/AB1.jsonl --extension $PI
 $T keys --scratch $S --raw $S/AB1.jsonl                       # equal / not equal, counts only
 $T gateway-down --scratch $S                                  # then the scratch gateway's folder was removed
 $T publish --out results/codex-cache-ab-2026-11-29 $S/AB1.jsonl   # account ids become labels; quota meters only
+# 11:58 UTC, added: one request asking for the 12-hour retention (prompt_cache_options.ttl "12h"): refused, HTTP 400
+$T run --scratch $S --arms f --smoke --outfile $S/ttl-probe.jsonl
+$T publish --out results/codex-cache-ab-2026-11-29 $S/ttl-probe.jsonl
+# (had it been accepted: run --arms bf --ages 600,1800 --reps 3)

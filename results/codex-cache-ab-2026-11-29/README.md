@@ -53,8 +53,16 @@ prompt about 2,900 tokens), today's 3,000 words with Pi 1.7.0's 1,234-token prom
 **Quota.** `x-codex-primary-used-percent` 32 at the first answer, 33 at the last (weekly window); secondary 0. No
 answer reported a limit, a wait or a refusal.
 
+**The 12-hour retention (arm f, added on request).** OpenAI's docs name it `prompt_cache_options: {"ttl": "12h"}`
+(Responses API, GPT-5.6 and later; `30m` is the default). One request at 11:58:38 UTC, Pi straight to the Codex
+backend over SSE (as b) with that field added to the body by the recorder (`GT_CACHE_TTL=12h`), on the same login
+and model: **refused**, HTTP 400, `prompt_cache_options is not supported on this model` (`ttl-probe.jsonl`). No
+answer, so nothing was cached or billed as a write; the arm was skipped, nothing checked at 10 or 30 minutes. The
+message refuses the field itself, not the value, so the plan's backend offers no way to ask for a lifetime.
+
 **Not as a night run**: the baselines of b to e show 2 model requests: their per-invocation record files had the
 same names as the smoke run's in the same scratch folder, so the smoke request is counted with them (the tool now
 names them by session). Baselines are not judged by that count.
 
-Files: `AB1.jsonl` (one invocation or decision per line), `smoke/smoke.jsonl` (the baselines tried first), `run.sh`.
+Files: `AB1.jsonl` (one invocation or decision per line), `smoke/smoke.jsonl` (the baselines tried first),
+`ttl-probe.jsonl` (the 12-hour request), `run.sh`.

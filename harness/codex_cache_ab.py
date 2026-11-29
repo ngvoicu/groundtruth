@@ -59,11 +59,12 @@ EFFORT = "low"
 WORDS = 3000
 CHECK_AGE = 600
 CONTROL_AGE = 30
-ARMS = "abcde"
+ARMS = "abcdef"
 FORBIDDEN_PORTS = (8317, 8787)
 RECORDER = os.path.join(HERE, "codex_cache_ab_recorder.ts")
 ARM_DOC = {"a": "codex-cli (WebSocket)", "b": "pi direct, SSE", "c": "pi direct, WebSocket",
-           "d": "pi + scratch provimux, SSE", "e": "pi direct, SSE, + thread-id"}
+           "d": "pi + scratch provimux, SSE", "e": "pi direct, SSE, + thread-id",
+           "f": "pi direct, SSE, + prompt_cache_options.ttl 12h"}
 
 
 def now_iso(t=None):
@@ -109,14 +110,14 @@ def setup(a):
         raise SystemExit("--scratch must lie under <client-home>")
     for d in ("", "home", "tmp", "sessions", "work", "records", "pmx", "pmx/auths", "pmx/writable"):
         os.makedirs(os.path.join(s, d), mode=0o700, exist_ok=True)
-    for arm in "bcde":
+    for arm in "bcdef":
         ad = pi_agent_dir(s, arm)
         os.makedirs(ad, mode=0o700, exist_ok=True)
         settings = {"cacheWarming": "off", "transport": "websocket" if arm == "c" else "sse",
                     "defaultThinkingLevel": EFFORT, "quietStartup": True}
         with open(os.path.join(ad, "settings.json"), "w") as f:
             json.dump(settings, f)
-        if arm in "bce":
+        if arm in "bcef":
             prov = {"apiKey": "$GT_CODEX_TOKEN"}
             if a.dry_base_url:
                 prov["baseUrl"] = a.dry_base_url
@@ -326,6 +327,8 @@ class Arms:
             model = f"openai-codex/{MODEL}"
         if arm == "e":
             env["GT_ADD_THREAD_ID"] = "1"
+        if arm == "f":
+            env["GT_CACHE_TTL"] = "12h"
         exts += ["-e", RECORDER]
         argv = ["pi", "-p", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates", "--no-context-files",
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sample, "--model", model,
@@ -362,6 +365,9 @@ class Arms:
                        "header_hook_calls": len(hdrs),
                        "effort": [r.get("effort") for r in reqs], "model": [r.get("model") for r in reqs],
                        "previous_response_id": [r.get("previous_response_id") for r in reqs]}
+        out["cache_options_sent"] = [r.get("prompt_cache_options") for r in reqs]
+        out["cache_options_echoed"] = last.get("prompt_cache_options") if last else None
+        out["usage_raw"] = last.get("usage") if last else None
         # transport: an SSE answer fires after_provider_response, a WebSocket answer does not
         out["transport"] = "sse" if resps else ("websocket" if answers else None)
         if arm == "d":
@@ -461,7 +467,7 @@ def run(a):
                 why.append(f"{name}: no answer")
             if not x.get("model_ok"):
                 why.append(f"{name}: the answer is not shown to be {MODEL}")
-            if arm in "bcde" and x.get("transport") != ("websocket" if arm == "c" else "sse"):
+            if arm in "bcdef" and x.get("transport") != ("websocket" if arm == "c" else "sse"):
                 why.append(f"{name}: transport {x.get('transport')}")
         if prime.get("account") != rec.get("account"):
             why.append("prime and check answered by different accounts")
@@ -483,7 +489,7 @@ def run(a):
 
     log({"kind": "start", "t": now_iso(), "tool": "codex_cache_ab", "arms": {x: ARM_DOC[x] for x in arms},
          "model": MODEL, "effort": EFFORT, "words": WORDS, "filler": "random (harness/probe.py prime_prompt)",
-         "reps": a.reps, "check_age_s": CHECK_AGE, "control_age_s": CONTROL_AGE,
+         "reps": a.reps, "check_ages_s": a.ages, "control_age_s": CONTROL_AGE,
          "pi": subprocess.run(["pi", "--version"], capture_output=True, text=True).stdout.strip(),
          "provimux": (subprocess.run(["provimux", "-h"], capture_output=True, text=True).stdout.splitlines() or [""])[0][:120]
          if "d" in arms else None,
@@ -521,22 +527,25 @@ def run(a):
                 if crec.get("warm"):
                     break
         primed = []
+        k = 0
         for rep in range(a.reps):
-            order = arms[rep % len(arms):] + arms[:rep % len(arms)]
-            for arm in order:
-                sid = f"gt-{tag}-{arm}-{rep}"
-                prec, pr = call(arm, "prime", sid, P.prime_prompt(sid, WORDS))
-                log(prec)
-                if prec.get("stop"):
-                    return end(prec["stop"])
-                if pr.get("ok"):
-                    primed.append((pr["t0"], arm, sid, prec, pr))
+            for age in sorted(a.ages, reverse=True):  # the longer age first: its wait covers the others' priming
+                order = arms[k % len(arms):] + arms[:k % len(arms)]
+                k += 1
+                for arm in order:
+                    sid = f"gt-{tag}-{arm}-{age // 60}m-{rep}" if len(a.ages) > 1 else f"gt-{tag}-{arm}-{rep}"
+                    prec, pr = call(arm, "prime", sid, P.prime_prompt(sid, WORDS))
+                    log(prec)
+                    if prec.get("stop"):
+                        return end(prec["stop"])
+                    if pr.get("ok"):
+                        primed.append((pr["t0"] + age, pr["t0"], age, arm, sid, prec, pr))
         primed.sort(key=lambda x: x[0])
-        for t0, arm, sid, prec, pr in primed:
-            time.sleep(max(0, t0 + CHECK_AGE - time.time()))
+        for due, t0, age, arm, sid, prec, pr in primed:
+            time.sleep(max(0, due - time.time()))
             tc = time.time()
             crec, cr = call(arm, "check", sid, C.OK_PROMPT, prime=prec, resume=pr.get("handle"))
-            judge(arm, crec, prec, CHECK_AGE, t0, tc)
+            judge(arm, crec, prec, age, t0, tc)
             log(crec)
             if crec.get("stop"):
                 return end(crec["stop"])
@@ -607,6 +616,9 @@ def publish(a):
             if "account" in r:
                 r["account"] = label(r["account"])
             if "stderr" in r:
+                # the answer's own error line (already redacted), without Pi's warnings; the rest stays private
+                lines = [x for x in (r["stderr"] or "").splitlines() if x.strip() and not x.startswith("Warning:")]
+                r["error_text"] = lines[-1][:200] if lines and not re.search(r"/|@|<redacted>", lines[-1]) else None
                 r["stderr"] = "<kept private>"
             if "limit_headers" in r:  # the quota meters only, nothing else about the account
                 r["limit_headers"] = {k: v for k, v in r["limit_headers"].items() if k.endswith("used-percent")}
@@ -632,6 +644,7 @@ def main():
     p.add_argument("--arms", default=ARMS)
     p.add_argument("--reps", type=int, default=5)
     p.add_argument("--smoke", action="store_true", help="the baselines only")
+    p.add_argument("--ages", default=str(CHECK_AGE), help="check ages in seconds, comma-separated (default 600)")
     p.add_argument("--outfile", required=True)
     p.add_argument("--extension", default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))),
                                                        "pi-provimux"))
@@ -642,6 +655,8 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("raw")
     a = ap.parse_args()
+    if getattr(a, "ages", None):
+        a.ages = [int(x) for x in a.ages.split(",")]
     {"setup": setup, "gateway-up": gateway_up, "gateway-down": gateway_down, "run": run, "keys": keys,
      "publish": publish}[a.cmd](a)
 

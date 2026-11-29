@@ -9,6 +9,8 @@ import { appendFileSync } from "node:fs";
 
 const OUT = process.env.GT_RECORD;
 const ADD_THREAD_ID = process.env.GT_ADD_THREAD_ID === "1";
+// GT_CACHE_TTL=12h (arm f): adds `prompt_cache_options: {ttl: "12h"}` to the request body, as OpenAI's docs name it
+const CACHE_TTL = process.env.GT_CACHE_TTL;
 const LIMIT = /ratelimit|overage|quota|limit|retry|usage|x-codex-/i;
 const SECRETISH = /(sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|eyJ[A-Za-z0-9_-]{10,}\S*|[A-Za-z0-9_-]{32,})/g;
 
@@ -50,7 +52,12 @@ export default function (pi: any): void {
 	});
 	pi.on("before_provider_request", (event: any, ctx: any) => {
 		const sid: string = ctx.sessionManager.getSessionId();
-		const p = event.payload ?? {};
+		let p = event.payload ?? {};
+		let replaced = false;
+		if (CACHE_TTL) {
+			p = { ...p, prompt_cache_options: { ...(p.prompt_cache_options ?? {}), ttl: CACHE_TTL } };
+			replaced = true;
+		}
 		const s = JSON.stringify(p);
 		rec({
 			ev: "request",
@@ -60,8 +67,10 @@ export default function (pi: any): void {
 			prompt_cache_retention: p.prompt_cache_retention ?? null,
 			previous_response_id: p.previous_response_id ? "<set>" : null,
 			input_items: Array.isArray(p.input) ? p.input.length : null,
+			prompt_cache_options: p.prompt_cache_options ?? null,
 			bytes: s.length,
 		});
+		return replaced ? p : undefined;
 	});
 	pi.on("after_provider_response", (event: any) => {
 		const h = (event.headers ?? {}) as Record<string, string>;
@@ -84,7 +93,14 @@ export default function (pi: any): void {
 		const type: string | undefined = d.type;
 		if (type === "response.completed" || type === "response.done" || type === "response.incomplete") {
 			const r = d.response ?? {};
-			rec({ ev: "answer", type, model: r.model ?? null, usage: r.usage ?? null, provimux_account: r.provimux_account ?? null });
+			rec({
+				ev: "answer",
+				type,
+				model: r.model ?? null,
+				usage: r.usage ?? null,
+				prompt_cache_options: r.prompt_cache_options ?? null,
+				provimux_account: r.provimux_account ?? null,
+			});
 		} else if (type === "response.created") {
 			const r = d.response ?? {};
 			rec({ ev: "created", model: r.model ?? null, provimux_account: r.provimux_account ?? null });
