@@ -180,7 +180,7 @@ def login_runs(plan, part, late=False, values=None, cap=LOGIN_CAP):
         model = devin_model(i["model"], i.get("efforts")) if part == "devin" else i["model"]
         runs.append({"label": f"{prefix}-{slug(model)}", "part": part, "route": route, "model": i["model"],
                      "ask_model": model, "quantity": "cache", "schedule": i.get("schedule", "std"), "key": i["key"],
-                     "state_before": i["state"]})
+                     "state_before": i["state"], "documented_s": i.get("documented_s")})
     return runs, left
 
 
@@ -191,8 +191,21 @@ def login_schedule(part, runs):
     plain spacing). {"starts": {label: seconds after the go}, "ends", "requests", "max", "limits"}; nothing sent."""
     if not runs:
         return {"starts": {}, "ends": {}, "requests": 0, "max": {}, "limits": {}}
-    steps = [N.probe(r["label"], part, r["ask_model"], schedule=r["schedule"]) for r in runs]
+    steps = [N.probe(r["label"], part, r["ask_model"], schedule=r["schedule"], extra=documented_args(r)) for r in runs]
     return N.plan({part: steps})[part]
+
+
+def documented_args(run):
+    """The --documented a cache run gets: for an API-key run (the TypeScript probe, which knows no route) the route's
+    documented lifetimes (harness/documented_ages.py) and providers.dev's; for a login run (harness/probe.py, which
+    adds its route's own) providers.dev's, where it states one. Each is checked exactly, with the age after it."""
+    import documented_ages as DA
+    site = run.get("documented_s")
+    if run.get("part") == "keys":
+        lifetimes = DA.documented_lifetimes(run["route"], run["model"], site_documented_s=[site] if site else ())
+    else:
+        lifetimes = [site] if site else []
+    return ["--documented", ",".join(DA.label(x) for x in lifetimes)] if lifetimes else []
 
 
 def key_items(plan, late=False, values=None, routes=None):
@@ -210,7 +223,8 @@ def key_items(plan, late=False, values=None, routes=None):
         out.append({"label": f"{short}-{slug(i['model'])}" + ("-window" if i["quantity"] == "window" else ""),
                     "part": "keys", "route": i["route"], "model": i["model"], "quantity": i["quantity"],
                     "schedule": i.get("schedule"), "key": i["key"], "estimate": i.get("estimate_usd"),
-                    "words": i.get("words"), "prices": i.get("prices") or {}, "state_before": i["state"]})
+                    "words": i.get("words"), "prices": i.get("prices") or {}, "state_before": i["state"],
+                    "documented_s": i.get("documented_s")})
     return out
 
 
@@ -794,8 +808,9 @@ class Night:
         prices = None if self.dry else self.w.price(v)
         if prices and prices.get("in") is not None:
             v["prices"] = prices
-            e = {"price_in": prices["in"], "price_out": prices.get("out"), "price_write": prices.get("write")}
-            v["estimate"] = P.estimate_usd(e, v["schedule"]) if v["quantity"] == "cache" else \
+            e = {"price_in": prices["in"], "price_out": prices.get("out"), "price_write": prices.get("write"),
+                 "cache": {"documented": v.get("documented_s")}}
+            v["estimate"] = P.estimate_usd(e, v["schedule"], v["route"], v["model"]) if v["quantity"] == "cache" else \
                 P.window_usd(e, v["words"])
         return v["estimate"]
 
@@ -1150,7 +1165,7 @@ class World:
             argv = ["caffeinate", "-i", "node", "src/cli.ts", "--base-url", cfg["base"], "--format", cfg["format"],
                     "--model", run["model"], "--schedule", run["schedule"], "--stop-on-refusal", "--label",
                     run["label"], "--out", results_dir(date), "--usage-log",
-                    os.path.join(usage, run["label"] + ".usage.jsonl"), *cfg.get("extra", [])]
+                    os.path.join(usage, run["label"] + ".usage.jsonl"), *cfg.get("extra", []), *documented_args(run)]
             if run["route"] == "openrouter" and run["model"].startswith("anthropic/"):
                 argv += OPENROUTER_ANTHROPIC
                 run["options"] = {"cache_control": {"type": "ephemeral"}, "session_id": True}
@@ -1159,7 +1174,7 @@ class World:
                 p = subprocess.Popen(argv, cwd=self.root, env=env, stdout=log, stderr=subprocess.STDOUT,
                                      stdin=subprocess.DEVNULL, start_new_session=True)
             return p
-        step = N.probe(run["label"], run["part"], run["ask_model"], schedule=run["schedule"])
+        step = N.probe(run["label"], run["part"], run["ask_model"], schedule=run["schedule"], extra=documented_args(run))
         argv = [sys.executable, "harness/probe.py", *step["args"], "--out", results_dir(date),
                 "--delay", str(run.get("delay", 0)), "--launch-id", launch_id]
         with N.private_log(os.path.join(logs, run["label"] + ".log")) as log:

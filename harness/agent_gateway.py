@@ -52,6 +52,7 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clients import same_model  # noqa: E402  (the probe's rule for a reported model)
+import documented_ages as DA  # noqa: E402  (the ages every run checks around a documented lifetime)
 
 TOOL = "agent_gateway"
 CLIENT_ID = "pi+cliproxyapi"  # the client id of observed.json (providers.dev: agent+cliproxyapi)
@@ -65,6 +66,31 @@ SYLL = ["ka", "lo", "mi", "ne", "su", "ta", "ri", "po", "de", "fu", "ga", "hi", 
 LIMIT_WORDS = re.compile(r"overage|extra[ _-]usage|usage[ _-]limit|quota|rate[ _-]?limit|limit reached|out of credits"
                          r"|insufficient|billing|exceeded", re.I)
 SECRETISH = re.compile(r"(sk-[A-Za-z0-9_\-]{8,}|Bearer\s+\S+|[A-Za-z0-9_\-]{32,})")
+
+
+def gateway_ages(ages_min, login, model, documented=None):
+    """(ages in minutes, documented lifetimes in seconds) of a run: the ages asked, with each documented lifetime of
+    the login's route and the age after it (harness/documented_ages.py, the rule every kind of run keeps).
+    `documented`: more lifetimes, comma-separated durations (providers.dev's)."""
+    extra = [DA.seconds(x) for x in (documented or "").split(",") if x.strip()]
+    if None in extra:
+        raise SystemExit(f"--documented {documented}: durations such as 30m, 1h")
+    route = DA.LOGIN_ROUTE.get(login)
+    ages_s, lifetimes = DA.plan_ages([round(m * 60, 3) for m in ages_min], route, model, site_documented_s=extra)
+    DA.require_documented(ages_s, lifetimes, f"{model} on the {login} login")
+    minutes = [s / 60 for s in ages_s]
+    return [int(m) if m == int(m) else m for m in minutes], lifetimes
+
+
+def unfinished(results, lifetimes):
+    """The documented lifetimes a run warm just below them never checked (a lost or late check), from its counted
+    checks: the run is not finished, a continuation must check them (harness/documented_ages.py)."""
+    by_age = {}
+    for r in results:
+        if r.get("counted") and r.get("warm") is not None:
+            w, t = by_age.get(r["target_age_s"], (0, 0))
+            by_age[r["target_age_s"]] = (w + bool(r["warm"]), t + 1)
+    return DA.unchecked_documented_ages(by_age, lifetimes)
 
 
 def now_iso(t=None):
@@ -458,6 +484,7 @@ class Run:
         a = self.a
         accts, self.intended = self.accounts()
         self.log({"kind": "start", "tool": TOOL, "client": CLIENT_ID, "t": now_iso(), "accounts": accts, "intended": self.intended, "ages_min": a.ages,
+                  "documented_s": a.documented_s,
                   "extend_min": a.extend, "replicas": a.replicas, "words": a.words, "thinking": a.thinking,
                   "pi": subprocess.run(["pi", "--version"], capture_output=True, text=True).stdout.strip(),
                   "provimux": subprocess.run(["provimux", "-v"], capture_output=True, text=True).stdout.strip()[:120],
@@ -518,7 +545,7 @@ class Run:
                 return self.end(self.stop_reason)
             time.sleep(a.gap)
         primed.sort(key=lambda s: s["t0"] + s["age"] * 60)
-        results = {}
+        results = self.results = {}
         for s in primed:
             if s["age"] == a.extend:
                 last = [r for (age, _), r in results.items() if age == max(a.ages) and r.get("counted")]
@@ -552,6 +579,12 @@ class Run:
         return self.end("done")
 
     def end(self, why):
+        if why == "done":
+            for L in unfinished(getattr(self, "results", {}).values(), self.a.documented_s):
+                self.log({"kind": "unfinished", "documented_age_s": L,
+                          "reason": f"warm below the documented {DA.label(L)}, which no counted check reached: a "
+                                    "continuation of this run must check it"})
+                print(f"{self.a.model}: not finished: the documented {DA.label(L)} is still to be checked", flush=True)
         self.log({"kind": "end", "t": now_iso(), "reason": why, "used": self.tokens,
                   "list_price_usd": round(self.cost, 4)})
         print(f"{self.a.model}: {why}", flush=True)
@@ -632,7 +665,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--login", required=True, help="the provider of the intended login in include=accounts")
-    ap.add_argument("--ages", required=True, help="minutes, comma-separated")
+    ap.add_argument("--ages", required=True, help="minutes, comma-separated; each documented lifetime of the login's "
+                                                   "route and the age after it are always added")
+    ap.add_argument("--documented", help="more documented lifetimes, e.g. 30m (providers.dev's)")
     ap.add_argument("--extend", type=float, default=0, help="minutes; checked only if a counted last-age check was warm")
     ap.add_argument("--replicas", type=int, default=3)
     ap.add_argument("--words", type=int, default=700)
@@ -648,6 +683,7 @@ def main():
         ap.add_argument(f"--price-{k}", type=float, required=True, help="USD per million tokens")
     a = ap.parse_args()
     a.ages = [float(x) if "." in x else int(x) for x in a.ages.split(",")]
+    a.ages, a.documented_s = gateway_ages(a.ages, a.login, a.model, a.documented)
     a.extend = int(a.extend) if a.extend == int(a.extend) else a.extend
     Run(a).main()
 

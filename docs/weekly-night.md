@@ -91,7 +91,9 @@ method is named in the plan, never left out without a word.
 - **The stops that stay**, none of them a cap on money: a provider that refuses for billing (HTTP 402: no credit, a
   limit the owner set on the account) stops that route and asks; a key refused (401/403) stops its route; a vendor
   refusing twice in a row stops its route; a run's probe stops itself on a refusal (`--stop-on-refusal`); every run
-  has a fixed schedule (`std` 87 requests, `long` 105; a window check one request) and each value is run once a night;
+  has a fixed schedule (`std` 87 requests, `long` 105, and 6 more for each age the documented lifetimes add: every
+  documented lifetime of the route is checked exactly, with the age after it, `harness/documented_ages.py`; 65
+  minutes on a Claude route, 30 and 32.5 on a GPT one; a window check one request) and each value is run once a night;
   at Tuesday 11:30 every run still alive gets its stop mark.
 - A night that runs out of candidates ends early; it never fills a login's six with repeats.
 

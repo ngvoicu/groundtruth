@@ -677,7 +677,9 @@ answered requests and one refused. They settle every *(open)* of section 1 and g
 ### 4.3 Cache lifetimes through the own clients
 
 `std+65` is `--ages 10m,15m,20m,25m,30m,40m,50m,60m,65m,75m,90m,120m` on top of the ladder's start: `std` and the
-65-minute age the proxy's Claude runs have.
+65-minute age the proxy's Claude runs have. From 29 November 2026 `harness/probe.py` adds the documented lifetimes of
+the route itself, with the age after each (`harness/documented_ages.py`): every Claude run checks 60 and 65 minutes
+(5 minutes and 7.5 with `CLAUDE_CODE_PROMPT_CACHE_TTL=5m`), every GPT run 30 and 32.5.
 
 | Id | Route | Client | Model | Ages | Setting |
 |---|---|---|---|---|---|

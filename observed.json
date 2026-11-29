@@ -480,6 +480,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {
@@ -1249,6 +1250,7 @@
    "not_counted": 0,
    "note": "Ages planned around the documented lifetimes (5 minutes, 1 hour), not from 2.5 minutes; 2 hours not checked because every 65-minute check was cold. Every cache write was a 1-hour one (Provimux asks for it on Claude logins). Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers).",
    "first_ages": "4 and 6 minutes, then 30, 55 and 65: on both sides of the documented 5-minute and 1-hour lifetimes",
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {
@@ -4422,6 +4424,7 @@
    "not_counted": 0,
    "note": "Continues A1, whose control was cold: its control counts here, so the chain's control is 1 of 2. Ages 25, 35, 55 and 65 minutes and 2 hours, around the documented 30 minutes; not from 2.5 minutes. Warm at random from 35 minutes on. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers).",
    "continues": "agent-gateway-2026-11-27/A1",
+   "unchecked_documented_age_s": 1800,
    "latest": true
   },
   {
@@ -11515,6 +11518,7 @@
    },
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {
@@ -11655,6 +11659,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {

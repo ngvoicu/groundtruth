@@ -1,0 +1,30 @@
+{
+ "about": "Cases of the documented-lifetime rule (harness/documented_ages.py with_documented, src/schedule.ts withDocumented): the run's ages and the documented lifetimes in, the ages it checks out, all in seconds. test/test_documented_ages.py and test/schedule.test.ts both read them.",
+ "next": [[300, 450], [1800, 1950], [3600, 3900], [43200, 46800], [86400, 93600], [150, 300], [600, 750]],
+ "cases": [
+  {"name": "a 1-hour route, planned around 55 and 65 minutes (agent-gateway-2026-11-27/F1)",
+   "ages": [240, 360, 1800, 3300, 3900], "documented": [300, 3600],
+   "want": [240, 300, 360, 1800, 3300, 3600, 3900]},
+  {"name": "std on a 1-hour route: 60 is there, 65 is added (75 is past the next age)",
+   "ages": [150, 300, 450, 600, 900, 1200, 1500, 1800, 2400, 3000, 3600, 4500, 5400, 7200], "documented": [3600],
+   "want": [150, 300, 450, 600, 900, 1200, 1500, 1800, 2400, 3000, 3600, 3900, 4500, 5400, 7200]},
+  {"name": "std on a 5-minute route: 5 and 7.5 are there, nothing added",
+   "ages": [150, 300, 450, 600, 900, 1200, 1500, 1800, 2400, 3000, 3600, 4500, 5400, 7200], "documented": [300],
+   "want": [150, 300, 450, 600, 900, 1200, 1500, 1800, 2400, 3000, 3600, 4500, 5400, 7200]},
+  {"name": "the ladder's start and 30 minutes documented: 30 and 32.5 added",
+   "ages": [150, 300, 450], "documented": [1800],
+   "want": [150, 300, 450, 1800, 1950]},
+  {"name": "long with 12 hours documented: 13 hours added",
+   "ages": [150, 300, 450, 14400, 28800, 43200], "documented": [43200],
+   "want": [150, 300, 450, 14400, 28800, 43200, 46800]},
+  {"name": "24 hours asked: 24 and 26 hours added",
+   "ages": [150, 300, 450], "documented": [86400],
+   "want": [150, 300, 450, 86400, 93600]},
+  {"name": "parity's 4 and 6.5 minutes around 5: 5 added, 6.5 is the age after it",
+   "ages": [240, 390], "documented": [300],
+   "want": [240, 300, 390]},
+  {"name": "nothing documented: the ages as they are",
+   "ages": [150, 300, 450], "documented": [],
+   "want": [150, 300, 450]}
+ ]
+}

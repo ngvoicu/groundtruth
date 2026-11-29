@@ -38,6 +38,56 @@ export function agesFor(schedule: string | undefined, custom: string | undefined
   return ages;
 }
 
+/**
+ * The ages around a documented lifetime (the rule of harness/documented_ages.py, the one every kind of run keeps; the
+ * cases in test/fixtures/documented-ages.json are tested on both sides). A run checks each documented lifetime of its
+ * route, or of the lifetime it asks, exactly, and an age after it no later than `nextAgeMs`: L + max(2.5 min, L / 12),
+ * rounded up to 2.5 minutes (5m -> 7.5m, 30m -> 32.5m, 1h -> 65m, 12h -> 13h, 24h -> 26h).
+ */
+export const STEP_MS = 150_000;
+
+export function nextAgeMs(lifetimeMs: number): number {
+  return lifetimeMs + Math.max(STEP_MS, Math.ceil(lifetimeMs / 12 / STEP_MS) * STEP_MS);
+}
+
+/** The run's ages with each documented lifetime and an age after it (added where the run has none); sorted, each once. */
+export function withDocumented(ages: readonly number[], documentedMs: readonly number[]): number[] {
+  const out = new Set(ages);
+  for (const lifetime of documentedMs) {
+    out.add(lifetime);
+    if (![...out].some((age) => age > lifetime && age <= nextAgeMs(lifetime))) out.add(nextAgeMs(lifetime));
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+const LIFETIME_UNIT_MS: Record<string, number> = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+
+/** A lifetime such as "1h", "24h" or "1d" in milliseconds; undefined for anything else ("in_memory"). */
+export function lifetimeMs(text: unknown): number | undefined {
+  const m = typeof text === "string" ? /^\s*(\d+(?:\.\d+)?)\s*([smhd])\s*$/.exec(text) : null;
+  return m ? Math.round(Number(m[1]) * LIFETIME_UNIT_MS[m[2]]) : undefined;
+}
+
+/**
+ * The documented lifetimes a run checks: the one it asks for (--ttl, or prompt_cache_retention or
+ * prompt_cache_options.ttl in --body-extra), else the route's (--documented, which harness/weekly.py fills from
+ * harness/documented_ages.py and providers.dev).
+ */
+export function documentedFor(ttl: string | undefined, bodyExtra: Record<string, unknown> | undefined, documented: string | undefined): number[] {
+  const options = bodyExtra?.prompt_cache_options;
+  const asked = [ttl, bodyExtra?.prompt_cache_retention, options && typeof options === "object" ? (options as Record<string, unknown>).ttl : undefined]
+    .find((value) => typeof value === "string" && value);
+  const askedMs = lifetimeMs(asked);
+  if (askedMs) return [askedMs];
+  const list = (documented ?? "").split(",").filter((item) => item.trim());
+  const out = list.map((item) => {
+    const ms = lifetimeMs(item);
+    if (!ms) throw new Error(`invalid documented lifetime "${item}" (use e.g. 30m, 1h, 24h)`);
+    return ms;
+  });
+  return [...new Set(out)].sort((a, b) => a - b);
+}
+
 export interface Sample {
   id: string;
   /** Planned age at check time. */

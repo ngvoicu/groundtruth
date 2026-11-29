@@ -93,7 +93,18 @@ the ages they were made with. A run of `harness/agent_gateway.py` (below) may in
 lifetimes the provider documents; its manifest entry says so in `first_ages`, and its youngest age is published as it
 is (providers.dev shows it as `tested_from_s`).
 
-Options: `--schedule std|long|quick`, `--ages 30m,65m`, `--replicas 3`, `--prefix-tokens 2500`, `--filler words|list`, `--max-output 16`,
+**Every documented lifetime is checked exactly** (from 29 November 2026, every kind of run: this probe,
+`harness/probe.py`, `harness/agent_gateway.py`, the weekly night and the parity run). A run's ages always include each
+lifetime documented for its route, or the lifetime it asks for (`--ttl`, `prompt_cache_retention` or
+`prompt_cache_options.ttl`), and an age just after it: L + max(2.5 minutes, L / 12), rounded up to 2.5 minutes
+(5 min → 7.5, 30 min → 32.5, 1 h → 65 min, 12 h → 13 h, 24 h → 26 h), added where the run has no age between the two.
+A run warm at 55 minutes and cold at 65 that never checked 60 would publish 55 minutes for a 1-hour cache only because
+60 was not checked. The rule and groundtruth's table of documented lifetimes, each with its source, are in
+[`harness/documented_ages.py`](harness/documented_ages.py); this probe takes the route's lifetimes as `--documented`
+(it knows no route) and adds the one it asks for itself: `--ttl 1h --ages 30m,55m` checks at 2.5, 5, 7.5, 30, 55, 60
+and 65 minutes.
+
+Options: `--schedule std|long|quick`, `--ages 30m,65m`, `--documented 30m`, `--replicas 3`, `--prefix-tokens 2500`, `--filler words|list`, `--max-output 16`,
 `--stream`, `--ttl`, `--beta`, `--header k:v`, `--body-extra '<json>'`, `--label`, `--salt`, `--out`,
 `--stop-on-refusal`, `--prime-pause <ms>`, `--usage-log <file>` (one JSON line per reply with the usage as reported,
 for a cost ledger; from 0.3.4 also the upstream an aggregator such as OpenRouter names in its reply (`reply_provider`),
@@ -181,7 +192,9 @@ extension, pi-cache-keeper included, is loaded). `observed.json` carries them in
 Its limits: one gateway (Provimux), one agent (Pi with pi-provimux) and one account per login, small samples; Pi runs
 over SSE (the relay reads each answer's headers), so a Codex model is not measured over the WebSocket Pi can use; and
 the ages are planned around the documented lifetimes, not from 2.5 minutes, so a run says nothing about the ages it
-did not check. The first runs are in
+did not check. Each documented lifetime of the login's route and the age after it are always added to `--ages`
+(`--ages 4,6,30,55,65` on a Claude login checks 4, 5, 6, 30, 55, 60 and 65 minutes), and a run warm just below one
+that no counted check reached ends with an `unfinished` line: a continuation must check it. The first runs are in
 [`results/agent-gateway-2026-11-27/`](results/agent-gateway-2026-11-27/README.md).
 
 ## observed.json
@@ -214,6 +227,11 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   `all_warm_through_s` (every age up to here was fully warm: **the safe value**), `last_warm_s` (the oldest age with
   any warm check) and `first_all_cold_s` (the youngest age with none). When `last_warm_s` is past
   `first_all_cold_s`, the route misses at random rather than by age.
+- `unchecked_documented_age_s` (from 2026-11-29): a run warm at every age it checked below a documented lifetime of
+  its route (or of the lifetime it asked, or wrote: `written_ttl`), not fully warm at the first age above it, that
+  never checked that lifetime itself: its safe value falls short of the documented lifetime only because that age was
+  not checked. The run's numbers stay as measured; the field names the age still to be checked (providers.dev can say
+  "60 min not yet checked"). `python3 scripts/documented_age_gaps.py` lists these runs from `observed.json`.
 - `control` is an immediate re-send, counted like a check (`warm` of `total`); `0/1` means that the re-send was not
   served from cache by the probe's rule (at least half of the prompt and 500 tokens), which shows no lifetime: a run
   with nothing else says nothing about how long a cache lives. `late_excluded` counts checks that ran too long after
