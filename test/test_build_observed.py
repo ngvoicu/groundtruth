@@ -230,11 +230,13 @@ class OwnClients(unittest.TestCase):
 
     def test_proxy_client_texts_keep_the_existing_ids(self):
         expected = {
-            "pi+cliproxyapi": "the Pi coding agent through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026): "
-                             "real sessions, resumed once (harness/probe.py until 22 November 2026; "
-                             "harness/agent_gateway.py from 27 November 2026, which records the account that answered)",
-            "cliproxyapi": "plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026) "
-                           "(the TypeScript probe)",
+            "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November "
+                              "2026 harness/agent_gateway.py, which records the account that answered and the versions "
+                              "of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py, "
+                              "with the extension pi-provimux was forked from (pi-cliproxyapi-provider) through "
+                              "CLIProxyAPI 8.0.53, versions not recorded",
+            "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests "
+                           "through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
         }
         with open(os.path.join(HERE, "..", "observed.json")) as f:
             published = json.load(f)["clients"]

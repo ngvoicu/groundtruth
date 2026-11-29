@@ -30,9 +30,9 @@ ROUTES = {
     "antigravity": "Google Antigravity login",
 }
 CLIENTS = {
-    "pi+cliproxyapi": "the Pi coding agent through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026): real sessions, resumed once (harness/probe.py until 22 November 2026; harness/agent_gateway.py from 27 November 2026, which records the account that answered)",
-    "cliproxyapi": "plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026) (the TypeScript probe)",
-    "direct": "plain HTTP requests straight to the vendor (the TypeScript probe)",
+    "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py, with the extension pi-provimux was forked from (pi-cliproxyapi-provider) through CLIProxyAPI 8.0.53, versions not recorded",
+    "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
+    "direct": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests straight to the vendor",
     "codex-cli": "OpenAI's Codex CLI (harness/probe.py)",
     "devin-cli": "the Devin CLI (harness/probe.py)",
     "muse-code": "Meta's Muse Code CLI (harness/probe.py)",
@@ -259,6 +259,20 @@ def read_harness(path):
 
 # harness/agent_gateway.py: a label of the gateway's account, as its publish step writes it (never a marker).
 GATEWAY_LABEL = re.compile(r"^[a-z0-9-]+-(login|apikey)-\d+$")
+# What sent a run's requests, with versions, as its raw file records them: the same keys on every run, null where
+# the file records none (harness/probe.py records no versions; an own client's is only in its private console log).
+NO_TOOLS = {"probe": None, "pi": None, "pi_provimux": None, "provimux": None, "transport": None,
+            "cache_warming": None}
+
+
+def gateway_tools(start, path):
+    """The versions harness/agent_gateway.py writes into its start line: Pi's, pi-provimux's and Provimux's (from
+    `provimux -v`, "Provimux Version: 8.1.7-pmx.3 (based on ..."), the transport and Pi's cache warming."""
+    m = re.match(r"Provimux Version: (\S+)", start.get("provimux") or "")
+    if not (m and start.get("pi") and start.get("pi_provimux") and start.get("transport") and start.get("cache_warming")):
+        raise SystemExit(f"{path}: the start line does not record the versions of Pi, pi-provimux and Provimux")
+    return {**NO_TOOLS, "pi": start["pi"], "pi_provimux": start["pi_provimux"], "provimux": m.group(1),
+            "transport": start["transport"], "cache_warming": start["cache_warming"]}
 
 
 def gateway_late(age_s, target_s):
@@ -320,6 +334,7 @@ def read_gateway(path):
         "answered_by": sorted(accounts),
         "not_counted": not_counted,
         "gateway": True,
+        "tools": gateway_tools(start, path),
     }
 
 
@@ -354,6 +369,7 @@ def read_plain(path):
         "checks": checks,
         "late": late,
         "probe_version": j.get("probeVersion"),
+        "tools": {**NO_TOOLS, "probe": j.get("probeVersion")},
         # From probe 0.3.0 the run file records what was sent; --body-extra as given, or None.
         "body_extra": (j.get("request") or {}).get("bodyExtra"),
     }
@@ -537,6 +553,7 @@ def build_cache(manifest):
             ],
             "late_excluded": data["late"],
             **summarize(data["checks"]),
+            "tools": data.get("tools") or NO_TOOLS,
         }
         if written:
             entry["written_ttl"] = written

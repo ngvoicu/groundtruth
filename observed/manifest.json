@@ -2440,7 +2440,7 @@
    "models_dev": null,
    "base_model": "anthropic/claude-fable-5-2",
    "first_ages": "4 and 6 minutes, then 30, 55 and 65: on both sides of the documented 5-minute and 1-hour lifetimes",
-   "note": "Ages planned around the documented lifetimes (5 minutes, 1 hour), not from 2.5 minutes; 2 hours not checked because every 65-minute check was cold. Every cache write was a 1-hour one (Provimux asks for it on Claude logins). Pi 1.6.0 with pi-provimux 105.0.7 over SSE, cache warming off, through Provimux 8.1.7-pmx.3; each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
+   "note": "Ages planned around the documented lifetimes (5 minutes, 1 hour), not from 2.5 minutes; 2 hours not checked because every 65-minute check was cold. Every cache write was a 1-hour one (Provimux asks for it on Claude logins). Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
   },
   {
    "id": "agent-gateway-2026-11-27/A1",
@@ -2450,7 +2450,7 @@
    "model": "gpt-6.2-astra",
    "models_dev": null,
    "base_model": "openai/gpt-6.2-astra",
-   "note": "The first control, cold at 30 seconds; the run ended there (the tool then had no second control) and A2 is its continuation in fresh sessions. Pi 1.6.0 with pi-provimux 105.0.7 over SSE, cache warming off, through Provimux 8.1.7-pmx.3; each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
+   "note": "The first control, cold at 30 seconds; the run ended there (the tool then had no second control) and A2 is its continuation in fresh sessions. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
   },
   {
    "id": "agent-gateway-2026-11-27/A2",
@@ -2461,7 +2461,7 @@
    "models_dev": null,
    "base_model": "openai/gpt-6.2-astra",
    "continues": "agent-gateway-2026-11-27/A1",
-   "note": "Continues A1, whose control was cold: its control counts here, so the chain's control is 1 of 2. Ages 25, 35, 55 and 65 minutes and 2 hours, around the documented 30 minutes; not from 2.5 minutes. Warm at random from 35 minutes on. Pi 1.6.0 with pi-provimux 105.0.7 over SSE, cache warming off, through Provimux 8.1.7-pmx.3; each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
+   "note": "Continues A1, whose control was cold: its control counts here, so the chain's control is 1 of 2. Ages 25, 35, 55 and 65 minutes and 2 hours, around the documented 30 minutes; not from 2.5 minutes. Warm at random from 35 minutes on. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
   },
   {
    "id": "agent-gateway-2026-11-27/S1",
@@ -2472,7 +2472,7 @@
    "models_dev": null,
    "base_model": "openai/gpt-6.2-sol",
    "first_ages": "25, 35, 55 and 65 minutes: around the documented 30 minutes; the younger ages are in S2, which continues this run",
-   "note": "Cold at every age from 25 minutes; the 2-hour samples were primed and not checked (every 65-minute check was cold). Pi 1.6.0 with pi-provimux 105.0.7 over SSE, cache warming off, through Provimux 8.1.7-pmx.3; each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
+   "note": "Cold at every age from 25 minutes; the 2-hour samples were primed and not checked (every 65-minute check was cold). Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
   },
   {
    "id": "agent-gateway-2026-11-27/S2",
@@ -2483,7 +2483,7 @@
    "models_dev": null,
    "base_model": "openai/gpt-6.2-sol",
    "continues": "agent-gateway-2026-11-27/S1",
-   "note": "Continues S1 with 2.5, 5, 10 and 15 minutes, started after S1 was cold at 25 minutes. Not all warm even at 2.5 minutes. Pi 1.6.0 with pi-provimux 105.0.7 over SSE, cache warming off, through Provimux 8.1.7-pmx.3; each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
+   "note": "Continues S1 with 2.5, 5, 10 and 15 minutes, started after S1 was cold at 25 minutes. Not all warm even at 2.5 minutes. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
   },
   {
    "id": "devin-swe-2-1-2026-11-27/W1",
@@ -2493,7 +2493,7 @@
    "model": "swe-2-1",
    "models_dev": null,
    "base_model": null,
-   "note": "Served by the gateway as devin/swe-2-1, on the Devin login only; Devin's answers name devin/swe-2-1. Warm at random at 2.5 and 5 minutes (1 of 3 each), cold at every age from 10 minutes; 2 hours not checked because no 60-minute check was warm. Sent while the login's weekly quota was used up (other Devin models were refused): SWE-2.1 was answered. Pi 1.6.0 with pi-provimux 105.0.7 over SSE, cache warming off, through Provimux 8.1.7-pmx.4; each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
+   "note": "Served by the gateway as devin/swe-2-1, on the Devin login only; Devin's answers name devin/swe-2-1. Warm at random at 2.5 and 5 minutes (1 of 3 each), cold at every age from 10 minutes; 2 hours not checked because no 60-minute check was warm. Sent while the login's weekly quota was used up (other Devin models were refused): SWE-2.1 was answered. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
   }
  ],
  "excluded": [

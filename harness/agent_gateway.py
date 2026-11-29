@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The cache lifetime a real coding agent gets through a gateway, with the account that answered every request.
+"""The cache lifetime Pi with pi-provimux gets through Provimux, with the account that answered every request.
 
-Pi (the coding agent) talks to Provimux (a distribution of CLIProxyAPI) as its user's Pi does. Each sample is a new
+Pi (a coding agent), with its extension pi-provimux, talks to Provimux (a distribution of CLIProxyAPI) as its user's Pi does. Each sample is a new
 Pi session whose first message carries a block no other sample has; after its age the session is resumed once with a
 short message, and the check is warm when the cache covers Pi's own prompt and at least half of the block. This is
 the method of the published `pi+cliproxyapi` runs made by harness/probe.py until 22 November 2026; this file replaced

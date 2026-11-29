@@ -57,12 +57,17 @@ class Answer(unittest.TestCase):
         self.assertFalse(ag.answered_by_model("claude-opus-5", "claude-fable-5-2"))
 
 
+# What the harness writes into every start line (harness/agent_gateway.py, main).
+VERSIONS = {"pi": "1.6.0", "pi_provimux": "105.0.7", "transport": "sse", "cache_warming": "off",
+            "provimux": "Provimux Version: 8.1.7-pmx.3 (based on CLIProxyAPI 8.1.7) by providers.dev, Commit: c80afa86"}
+
+
 def run_rows(checks, control=(True,), marker=M1, model="m", start_extra=None):
     """A run of agent_gateway as it writes it, with raw markers: checks are (target_s, age_s, warm, counted)."""
     acct = [{"provider": "codex", "kind": "oauth", "priority": -14, "account": marker},
             {"provider": "codex", "kind": "apikey", "priority": -25, "account": KEY}]
     rows = [{"kind": "start", "tool": "agent_gateway", "client": "pi+cliproxyapi", "t": "2026-11-27T14:45:00.000+00:00",
-             "accounts": acct, "intended": [marker], "model": model, "thinking": "low", **(start_extra or {})}]
+             "accounts": acct, "intended": [marker], "model": model, "thinking": "low", **VERSIONS, **(start_extra or {})}]
 
     def req(role, warm=None, counted=True, target=None, age=None):
         q = {"method": "POST", "path": "/v1/messages", "status": 200, "account": marker, "answer_model": model,
@@ -128,6 +133,15 @@ class Reader(unittest.TestCase):
         self.assertEqual(e["not_counted"], 1)
         self.assertEqual(e["options"], {"reasoning": "low"})
 
+    def test_the_tools_and_their_versions(self):
+        e = self.build(run_rows([(150, 150.0, True, True)]))
+        self.assertEqual(e["tools"], {"probe": None, "pi": "1.6.0", "pi_provimux": "105.0.7", "provimux": "8.1.7-pmx.3",
+                                      "transport": "sse", "cache_warming": "off"})
+
+    def test_a_start_line_without_versions_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "versions of Pi, pi-provimux and Provimux"):
+            self.build(run_rows([(150, 150.0, True, True)], start_extra={"provimux": ""}))
+
     def test_a_late_check_is_left_out(self):
         e = self.build(run_rows([(150, 150.0, True, True), (150, 190.0, True, True)]))
         self.assertEqual(e["late_excluded"], 1)
@@ -165,6 +179,12 @@ class Reader(unittest.TestCase):
                 json.dump({"probeVersion": "0.3.5", "startedAt": "2026-11-27T10:00:00.000Z", "control": {"warm": True},
                            "checks": [{"targetAgeMs": 1500000, "actualAgeMs": 1500000, "warm": True}]}, f)
             bo.ROOT = root
+            with open(os.path.join(root, "results", "P.json"), "w") as f:
+                json.dump({"probeVersion": "0.3.5", "startedAt": "2026-11-27T10:00:00.000Z", "control": {"warm": True},
+                           "checks": [{"targetAgeMs": 150000, "actualAgeMs": 150000, "warm": True}]}, f)
+            plain = bo.build_cache({"runs": [{"id": "x/P", "file": "results/P.json", "route": "codex-subscription",
+                                              "client": "cliproxyapi", "model": "m"}]})[0]
+            self.assertEqual(plain["tools"], {**bo.NO_TOOLS, "probe": "0.3.5"})
             with self.assertRaisesRegex(SystemExit, "only for runs of harness/agent_gateway.py"):
                 bo.build_cache({"runs": [{"id": "x/T", "file": "results/T.json", "route": "codex-subscription",
                                           "client": "cliproxyapi", "model": "m", "first_ages": "x"}]})

@@ -148,15 +148,16 @@ CLI only; after the smoke runs, `--go <client>` (or `--go all`) starts a client'
 lock per client (`status`, `stop <client>|all`). [`docs/own-clients-RUN.md`](docs/own-clients-RUN.md) has the steps: the
 owner's one-time setup, the night, the morning.
 
-### A real coding agent through a gateway
+### Pi with pi-provimux, through Provimux
 
-What a coding agent gets through a gateway is often not what the provider's own client gets: the gateway adds its
+What Pi, a coding agent, gets through a gateway is often not what the provider's own client gets: the gateway adds its
 own prompt, asks for its own cache lifetime, and may hand a conversation to another account when one is overloaded.
-`harness/agent_gateway.py` measures that lifetime the way a real agent meets it, Pi through Provimux, and proves for
-every request **which account answered**: Provimux names it in a reply header (`X-Provimux-Account`, an opaque
-marker), and a sample counts only when one login of the intended kind answered both its priming and its check. Every
-other sample is kept in the file and marked, never dropped. It replaced the Pi client that `harness/probe.py` had
-until 22 November 2026, with the same method (a new session per sample, resumed once after its age).
+`harness/agent_gateway.py` measures that lifetime the way Pi's user meets it, Pi with its extension pi-provimux
+through Provimux, and proves for every request **which account answered**: Provimux names it in a reply header
+(`X-Provimux-Account`, an opaque marker), and a sample counts only when one login of the intended kind answered both
+its priming and its check. Every other sample is kept in the file and marked, never dropped. It replaced the Pi client
+that `harness/probe.py` had until 22 November 2026, with the same method (a new session per sample, resumed once after
+its age).
 
 ```bash
 export PROVIMUX_API_KEY=...       # the gateway's client key: read from the environment, never printed or written
@@ -173,10 +174,15 @@ Where the gateway serves a login's models under ids with the login's provider in
 login), the run is entered under the route's own id (`swe-2-1`); `build_observed.py` sets aside that provider part,
 and only that one, when it compares the model the answers name with the manifest's.
 
-Its limits: one gateway, one agent and one account per login, small samples; Pi runs over SSE (the relay reads each
-answer's headers), so a Codex model is not measured over the WebSocket Pi can use; and the ages are planned around
-the documented lifetimes, not from 2.5 minutes, so a run says nothing about the ages it did not check. The first
-runs are in [`results/agent-gateway-2026-11-27/`](results/agent-gateway-2026-11-27/README.md).
+Every run file records what sent its requests, with versions: Pi's (`pi --version`), pi-provimux's (its
+`package.json`), Provimux's (`provimux -v`), the transport and Pi's cache warming (off: Pi warms nothing, and no other
+extension, pi-cache-keeper included, is loaded). `observed.json` carries them in `tools`.
+
+Its limits: one gateway (Provimux), one agent (Pi with pi-provimux) and one account per login, small samples; Pi runs
+over SSE (the relay reads each answer's headers), so a Codex model is not measured over the WebSocket Pi can use; and
+the ages are planned around the documented lifetimes, not from 2.5 minutes, so a run says nothing about the ages it
+did not check. The first runs are in
+[`results/agent-gateway-2026-11-27/`](results/agent-gateway-2026-11-27/README.md).
 
 ## observed.json
 
@@ -226,6 +232,12 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   that answered the run's counted checks (`claude-login-1`: a label standing for the gateway's account marker, never
   the marker), and how many checks the run did not count (answered by another account, more than one model request,
   or no answer). `first_ages` says why such a run's ages do not start at 2.5 minutes.
+- `tools` (from 2026-11-29, on every run): what sent the requests, with versions, as the raw file records them, the
+  same keys on every run and `null` where it records none: `probe` (the TypeScript probe's version, from its run
+  file), and for a run of `harness/agent_gateway.py` `pi`, `pi_provimux`, `provimux` (as `provimux -v` names it,
+  `8.1.7-pmx.3`), `transport` (`sse`) and `cache_warming` (Pi's setting, `off`). A run of `harness/probe.py` records no
+  versions: the Pi runs of 7 to 11 November 2026 went through the extension pi-provimux was forked from
+  (pi-cliproxyapi-provider) and CLIProxyAPI 8.0.53, and an own client's version is only in its private console log.
 - `requires` / `lacks` name a CLIProxyAPI change the run had or did not have yet (for OpenRouter, the cache markers
   and session id of router-for-me/CLIProxyAPI#7284). A reader on a build with that change should skip `lacks` runs.
 - `models_dev` is the matching entry in models.dev (`provider/model`) when that route exists there, and
