@@ -124,7 +124,8 @@ class Point1Logins(Owner):
             seen.append((argv, env))
             return status_run(argv, env, cwd, stdin, timeout)
         with mock.patch.dict(os.environ, {"TMPDIR": self.user}), mock.patch.object(C, "CONFINED", True), \
-                mock.patch.object(C.os.path, "exists", lambda p: True if p == C.SANDBOX_EXEC else os.path.lexists(p)):
+                mock.patch.object(C.os.path, "exists", lambda p: True if p == C.SANDBOX_EXEC else os.path.lexists(p)), \
+                mock.patch.object(C, "keychain_barrier_holds", return_value=None):  # test_keychain_barrier.py
             env = C.Claude("m").environment(os.path.join(base, "claude-code"))
             C.state_folder(C.Claude("m"), base, self.repo, user_home=self.user, run=run)
         self.assertEqual(env["TMPDIR"], C.throwaway_tmp(os.path.join(base, "claude-code")))
