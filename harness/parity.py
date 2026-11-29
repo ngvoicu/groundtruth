@@ -30,7 +30,7 @@ What one window does, in order:
    never deleted by the run: it stays, private, in the window's scratch folder under <G>.
 3. **The baselines** (each arm's own prompt, no block), and from them the sizes (`sizes_of`): `F`, the vendor
    client's floor (the largest baseline plus a 700-word block, rounded up to 1,000), `real` (24,000 or `F`), whether a
-   `floor` window of its own is owed (F at most three quarters of real), and the `small` sizes for Pi's arms.
+   `floor` window of its own is owed (F below three quarters of real), and the `small` sizes for Pi's arms.
 4. **The controls**, which also size each arm (`size_arm`): primed at the target size, checked at 30 s; a priming
    outside 3% of the target is primed once more in a new session at the corrected length, and an arm still outside
    3% stops the window before any sample is primed; a cold control gets one more in a fresh session; an arm with
@@ -97,7 +97,7 @@ PORT_RANGE = (18500, 18599)             # the scratch gateway's ports
 REAL_TOKENS = 24000                     # the owner's decision 3
 SMALL_TOKENS = (2900, 8400)             # Pi's own prompt plus 700 and 3,000 words (S2's and AB1's sizes)
 MIN_BLOCK_TOKENS = 1700                 # a 700-word block: the smallest the harness has used
-FLOOR_SHARE = 0.75                      # a floor row is measured apart only when F <= 3/4 of real
+FLOOR_SHARE = 0.75                      # a floor row is measured apart only when F is below 3/4 of real
 SIZE_TOLERANCE = 0.03                   # every arm's priming within 3% of its size's target
 TOKENS_PER_WORD = 2.3                   # the first guess for the random block (AB2: 2.2 to 2.3); the control corrects it
 ROUND_GAP_S = 120                       # rounds start at least this far apart
@@ -342,7 +342,7 @@ def sizes_of(baselines, has_vendor_client, real=REAL_TOKENS):
         return {"vendor_floor": None, "real": real, "floor": "the small row (no vendor client)",
                 "floor_window": False, "small": list(SMALL_TOKENS)}
     F = vendor_floor(baselines)
-    apart = F <= FLOOR_SHARE * real
+    apart = F < FLOOR_SHARE * real   # below three quarters: at three quarters the two sizes are too close (2026-11-29)
     return {"vendor_floor": F, "real": max(real, F), "floor": F if apart else "real stands for it",
             "floor_window": apart, "small": list(SMALL_TOKENS)}
 
@@ -1493,7 +1493,8 @@ class Window:
     through a driver, after the guards (`guards`: callables returning a reason to stop, or None) and the rate."""
 
     def __init__(self, pair, drivers, write, clock=None, guards=(), meter=None, rounds=ROUNDS, small=False,
-                 round_gap=ROUND_GAP_S, control_age=CONTROL_AGE_S, tag=None, say=print, extend=True, end_by=None):
+                 round_gap=ROUND_GAP_S, control_age=CONTROL_AGE_S, tag=None, say=print, extend=True, end_by=None,
+                 accounts_from=None):
         self.p, self.d, self.write = pair, drivers, write
         self.clock = clock or Clock()
         self.guards, self.meter = list(guards), meter
@@ -1515,6 +1516,11 @@ class Window:
         self.primed_any = False
         self.stopped = None
         self.session_plan = {}      # the rounds that carry the long-session arms (fit_sessions), by block of rounds
+        # the gateway's own record of its answers (the upstream rows of harness/parity_upstream.py, private), read when
+        # an answer through the gateway reached the window without its account's marker: name_accounts
+        self.accounts_from = accounts_from
+        self.answers = {}           # sample id -> (its priming's result, its check's result, the check's time)
+        self.broken = {}            # arms with samples and not one counted (broken_arms)
 
     # every request passes here
     def guard(self):
@@ -1547,16 +1553,10 @@ class Window:
         for k in r.get("keep_warm") or []:
             self.write({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": "keep-warm", "sample": sid,
                         **{x: v for x, v in k.items()}})
-            if self.meter:
-                why = self.meter.see(k.get("limit_headers"), self.clock.time())
-                if why:
-                    raise Stop(why)
+            self.see(arm, k.get("limit_headers"))
         self.write({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": role, "sample": sid,
                     "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0", "keep_warm")}})
-        if self.meter:
-            why = self.meter.see(r.get("limit_headers"), self.clock.time())
-            if why:
-                raise Stop(why)
+        self.see(arm, r.get("limit_headers"))
         if r.get("stop"):
             raise Stop(r["stop"])
         if r.get("limit_sign"):
@@ -1566,6 +1566,20 @@ class Window:
             raise Stop(f"{arm}: {why}")
         self.guard()      # stopped from outside while this request ran (the watcher): nothing more is sent
         return r
+
+    def see(self, arm, headers):
+        """One answer's headers to the meter. Its last reading is that answer's whenever the answer carries one, and a
+        `meter` row records each new reading as it comes (the first real window's rows showed the reading only at
+        the projections, before blocks of rounds); a Stop when the reading passes a limit."""
+        if not self.meter:
+            return
+        before = self.meter.last
+        why = self.meter.see(headers, self.clock.time())
+        if self.meter.last is not None and self.meter.last != before:
+            self.write({"kind": "meter-reading", "t": now_iso(self.clock.time()), "reading_first": self.meter.first,
+                        "reading_last": self.meter.last, "from": arm})
+        if why:
+            raise Stop(why)
 
     def tier_changed(self, r):
         """A 1-hour pair whose answer wrote for 5 minutes and not for 1 hour: the plan's overage (5.3), where the run
@@ -1594,7 +1608,7 @@ class Window:
         self.sizes = sizes_of({a: self.baseline[a] for a in self.arms}, bool(own))
         if self.p["size"] == "floor":
             if not self.sizes["floor_window"]:
-                raise Stop(f"no floor window: F is {self.sizes['vendor_floor']}, more than three quarters of real "
+                raise Stop(f"no floor window: F is {self.sizes['vendor_floor']}, not below three quarters of real "
                            "(real stands for it)")
             self.sizes["target"] = self.sizes["vendor_floor"]
         else:
@@ -1684,6 +1698,7 @@ class Window:
         return rec
 
     def judge(self, rec, pr, cr, t_check):
+        self.answers[rec["sample"]] = (pr, cr, t_check)
         why = []
         for name, x in (("prime", pr), ("check", cr)):
             if x.get("calls") != 1:
@@ -1718,7 +1733,18 @@ class Window:
         """The window's rounds; then, when a comparison is short of counted rounds (fewer than 11 of 12: the chief's
         rule of 2026-11-29), the rounds up to the next stage in the same window, when the meter allows them."""
         self.run_plan(self.plan_rounds(), 0)
+        self.take_accounts()
+        broken = self.broken_arms()
         short = self.short_comparisons()
+        if broken and self.extend:
+            # extra rounds cannot make an arm that counts nothing count: the window is not extended, for any
+            # comparison, and the arm is reported broken (the first real window ran 12 rounds more for a session arm
+            # that counted none of its samples, 2026-11-29)
+            why = "no counted sample in " + ", ".join(f"{a} ({b['samples']} samples: {b['why']})"
+                                                      for a, b in sorted(broken.items()))
+            self.write({"kind": "extend", "refused": why, "broken": sorted(broken), "short": short})
+            self.say(f"rounds: not extended: {why}")
+            return
         if not short or not self.extend:
             return
         nxt = next((x for x in R.STAGES if x > self.planned), None)
@@ -1748,7 +1774,71 @@ class Window:
         A long-session arm held to fewer rounds by the cap of open sessions never asks for more rounds: its rounds
         are added up over windows."""
         return sorted(k for k, c in self.comparisons().items()
-                      if c.get("short_of_counted") and c["result"] == R.UNDECIDED and c["planned"] == self.planned)
+                      if c.get("short_of_counted") and c["result"] == R.UNDECIDED and c["planned"] == self.planned
+                      and c["n"] > 0)
+
+    def broken_arms(self):
+        """The arms with samples in the window and not one counted: {arm: {"samples", "why"}} (`why`: the reason
+        most of its samples were not counted). Such an arm stops the window's extension and is reported broken."""
+        out = {}
+        for arm in self.arms:
+            mine = [r for r in self.samples.values() if r["arm"] == arm and r.get("outcome") is not None]
+            if not mine or any(r["outcome"] == "counted" for r in mine):
+                continue
+            reasons = {}
+            for r in mine:
+                for x in r.get("not_counted_because") or [r["outcome"]]:
+                    reasons[x] = reasons.get(x, 0) + 1
+            out[arm] = {"samples": len(mine), "why": max(sorted(reasons), key=reasons.get) if reasons else None}
+        self.broken = out
+        return out
+
+    def take_accounts(self):
+        """The gateway's record of the answers through it (`accounts_from`), read when one of them reached the window
+        without its account's marker: name_accounts. Never stops the window: a log that cannot be read names nothing."""
+        if not self.accounts_from or not any(
+                not (pr.get("account") and cr.get("account")) for sid, (pr, cr, _) in self.answers.items()
+                if self.samples.get(sid, {}).get("arm") in GATEWAY_ARMS):
+            return 0
+        try:
+            rows = self.accounts_from()
+        except Exception as e:  # noqa: BLE001 - the window goes on; its samples stay as judged
+            self.say(f"accounts from the gateway's log: not read ({type(e).__name__})")
+            return 0
+        n = self.name_accounts(rows or [])
+        if n:
+            self.write({"kind": "accounts", "named_from_the_gateway_log": n})
+        return n
+
+    def name_accounts(self, rows):
+        """A gateway arm's priming or check whose answer reached the client without the account's marker (the
+        session arm over the WebSocket in the first real window) is named by the gateway's own record of that answer:
+        the upstream row of its sample and role (harness/parity_upstream.py, read from the request log: the marker on
+        the turn's `response.created` frame). The sample is then judged again, with every other condition as before:
+        a priming and a check named by two accounts still do not count. Returns how many samples were named."""
+        by = {}
+        for r in rows:
+            if r.get("websocket_unsplit") or not r.get("account"):
+                continue
+            kind = "prime" if r.get("role") in PRIME_ROLES else "check" if r.get("role") in CHECK_ROLES else None
+            if kind:
+                by.setdefault((r["sample"], kind), set()).add(str(r["account"]).replace("sha12:", ""))
+        named = 0
+        for sid, (pr, cr, tc) in list(self.answers.items()):
+            rec = self.samples.get(sid)
+            if not rec or rec["arm"] not in GATEWAY_ARMS:
+                continue
+            changed = False
+            for kind, x in (("prime", pr), ("check", cr)):
+                accts = by.get((sid, kind))
+                if not x.get("account") and accts:
+                    x["account"] = "gw:" + ",".join(sorted(accts))
+                    changed = True
+            if changed:
+                self.judge(rec, pr, cr, tc)
+                rec["account_from"] = "the gateway's log"
+                named += 1
+        return named
 
     @staticmethod
     def plan_requests(plan):
@@ -1843,6 +1933,7 @@ class Window:
         except Stop as e:
             reason = str(e)
             self.stopped = reason
+        self.take_accounts()
         return self.end(reason)
 
     def end(self, reason):
@@ -1858,13 +1949,20 @@ class Window:
         summary = {"kind": "end", "t": now_iso(self.clock.time()), "reason": reason, "samples": len(self.samples),
                    "rounds_planned": self.planned, "outcomes": counts, "observable": dict(self.observable), "sizes": self.sizes,
                    "comparisons": comparisons, "stopped": self.stopped is not None,
+                   "broken": self.broken_arms() or None,
+                   "meter": None if not self.meter else {"reading_first": self.meter.first,
+                                                         "reading_last": self.meter.last},
                    "session_rounds": self.session_rounds_planned() or None}
         self.write(summary)
         self.say(f"end: {reason}; {len(self.samples)} samples: {counts}")
         return summary
 
-    def comparisons(self):
-        """Each arm against the reference, per size and age, by harness/parity_rule.py (one window: one day)."""
+    def comparisons(self, pairs=None, rounds=None):
+        """Each arm against the reference, per size and age, by harness/parity_rule.py (one window: one day).
+        `pairs`: [(arm, reference)] to compare instead (the replay's `session` against `gw`), keyed `arm~ref|size|age`;
+        `rounds`: only the rounds below it."""
+        if pairs is not None:
+            return self._pairs(pairs, rounds)
         day = local(self.clock.time()).date().isoformat()
         out = {}
         by = {}
@@ -1885,6 +1983,23 @@ class Window:
         return {k: {x: v for x, v in R.compare(rs, planned=planned.get(k.split("|")[0], {}).get("rounds", self.planned)
                                                ).items() if x != "by_day"}
                 for k, rs in out.items()}
+
+    def _pairs(self, pairs, rounds=None):
+        day = local(self.clock.time()).date().isoformat()
+        by = {}
+        for rec in self.samples.values():
+            if rounds is not None and rec["round"] >= rounds:
+                continue
+            w = rec.get("warm") if rec["outcome"] == "counted" else None
+            by.setdefault((rec["size"], rec["age_s"], rec["round"]), {})[rec["arm"]] = w
+        out = {}
+        for (size, age, rnd), warm in sorted(by.items()):
+            for arm, ref in pairs:
+                if arm in warm and ref in warm:
+                    out.setdefault(f"{arm}~{ref}|{size}|{age}", []).append(
+                        {"ref": warm.get(ref), "arm": warm.get(arm), "day": day})
+        n = rounds if rounds is not None else self.planned
+        return {k: {x: v for x, v in R.compare(rs, planned=n).items() if x != "by_day"} for k, rs in out.items()}
 
     def session_rounds_planned(self):
         """Per long-session arm held to fewer rounds than the others: {arm: {"rounds", "of", "why"}}."""
@@ -1915,7 +2030,7 @@ def dry_run(pair, args, say=print):
     say(f"  ages: {', '.join(f'{a}s' for a in pair['ages_s'])} (documented lifetimes "
         f"{', '.join(f'{a}s' for a in pair['documented_s']) or 'none'}: each checked exactly, and the next age)")
     say(f"  sizes: real {REAL_TOKENS} tokens or the vendor client's floor F (its largest baseline + {MIN_BLOCK_TOKENS}, "
-        f"to 1,000), whichever is larger; a floor window of its own when F <= {int(FLOOR_SHARE * 100)}% of real; "
+        f"to 1,000), whichever is larger; a floor window of its own when F is below {int(FLOOR_SHARE * 100)}% of real; "
         f"small {', '.join(map(str, SMALL_TOKENS))}; every priming within {int(SIZE_TOLERANCE * 100)}%")
     say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window; a comparison "
         f"with fewer than {R.min_counted(args.rounds)} of {args.rounds} counted rounds adds rounds up to the next stage, "
@@ -2106,8 +2221,13 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                   lambda: "the window's stop mark" if os.path.lexists(os.path.join(scratch, "stop")) else None,
                   lambda: f"{local(end_by):%H:%M} local: the window's day is over" if clock.time() >= end_by
                   else None]
+        def accounts_from():
+            # the gateway's own record of its answers, read in memory (the log stays private, in the scratch folder)
+            import parity_upstream as U
+            return U.window_rows(os.path.join(gateway.dir, "writable"), w.sent)[0]
         w = Window(pair, drivers, lambda rec: raw.write(json.dumps(rec) + "\n"), clock=clock, guards=guards,
-                   meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by)
+                   meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by,
+                   accounts_from=accounts_from if gateway else None)
         raw.write(json.dumps({"kind": "gateway", "settings": settings_rec}) + "\n")
         summary = w.run(smoke=smoke)
         result = "stopped" if watcher.reason else ("done" if summary["reason"] in ("done",)
@@ -2200,8 +2320,106 @@ def write_upstream(scratch, gateway, w, say=print):
     return {"complete": complete, "why": why, "not_split": not_split or None}
 
 
+class _At:
+    """A clock that stands at one time (a replay sends nothing and waits for nothing)."""
+
+    def __init__(self, t):
+        self.t = t
+
+    def time(self):
+        return self.t
+
+    def sleep(self, s):
+        pass
+
+
+def _epoch(iso):
+    import datetime as dt
+    return dt.datetime.fromisoformat(iso).timestamp()
+
+
+def replay_window(raw_path, rounds=None):
+    """A window rebuilt from its `raw.jsonl`, its samples judged again by Window.judge from the answers each driver
+    reported (the request rows), as the window wrote them: (the window, the outcomes as the window wrote them, by
+    arm). Only the rounds below `rounds` (default: the window's planned rounds). Sends nothing."""
+    rows = [json.loads(x) for x in open(raw_path) if x.strip()]
+    start = next(r for r in rows if r.get("kind") == "start")
+    sizes = next(r for r in rows if r.get("kind") == "sizes")
+    pair = {k: start.get(k) for k in ("route", "model", "lifetime", "effort", "arms", "reference", "ages_s",
+                                      "documented_s", "expected", "size")}
+    rounds = rounds or start.get("rounds") or ROUNDS
+    w = Window(pair, {a: None for a in pair["arms"]}, lambda rec: None, clock=_At(_epoch(start["t"])), rounds=rounds,
+               tag=start.get("tag"), say=lambda *a: None, extend=False)
+    w.planned = rounds
+    w.baseline = dict(sizes["baselines"])
+    w.sizes = {k: v for k, v in sizes.items() if k != "kind"}
+    reqs = {}
+    for r in rows:
+        if r.get("kind") != "request":
+            continue
+        sid = r["sample"]
+        reqs.setdefault(sid, []).append(r)
+        s = w.sent.setdefault(sid, {"arm": r["arm"], "role_hint": "baseline" if r["role"] == "baseline" else
+                                    "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
+                                    "expected": {"prime": 0, "check": 0}})
+        if r["role"] != "keep-warm" and r.get("calls"):
+            s["requests"] += r["calls"]
+            s["expected"]["check" if r["role"] in ("check", "control") else "prime"] += 1
+        w.requests_by_arm[r["arm"]] = w.requests_by_arm.get(r["arm"], 0) + (r.get("calls") or 0)
+    before = {}
+    for r in rows:
+        if r.get("kind") != "sample" or r["round"] >= rounds:
+            continue
+        rec = dict(r)
+        w.samples[rec["sample"]] = rec
+        o = before.setdefault(rec["arm"], {})
+        o[rec["outcome"]] = o.get(rec["outcome"], 0) + 1
+        if rec["outcome"] not in ("counted", "not counted"):
+            continue
+        mine = reqs.get(rec["sample"], [])
+        pr = next((x for x in mine if x["role"] == "prime"), None)
+        cr = next((x for x in mine if x["role"] == "check"), None)
+        if not pr or not cr:
+            continue
+        pr = dict(pr, t0=_epoch(pr["t"]))
+        cr = dict(cr, t0=_epoch(cr["t"]))
+        if rec["arm"].startswith("session"):
+            cr["keep_warm"] = [x for x in mine if x["role"] == "keep-warm"]
+        w.judge(rec, pr, cr, cr["t0"])
+    return w, before
+
+
+def replay(raw_path, logs, rounds=None, pairs=(("session", "gw"),)):
+    """A window's records judged again, with what the runner reads today: its `raw.jsonl` (replay_window) and the
+    scratch gateway's request logs (`logs`, private; read in memory, never copied), which name the account of a
+    gateway arm's answer that reached the window unnamed (Window.name_accounts); then the comparisons made again: each
+    arm against the reference, and `pairs` ([(arm, reference)], keyed `arm~reference|size|age`). Sends nothing.
+    Returns {"rounds", "named", "before": the outcomes by arm as the window wrote them, "outcomes": as judged again,
+    "comparisons", "broken", "upstream": the rows' summary}: counts only, no id."""
+    import parity_upstream as U
+    w, before = replay_window(raw_path, rounds)
+    up = U.window_rows(logs, w.sent)[0]
+    named = w.name_accounts(up)
+    outcomes = {}
+    for rec in w.samples.values():
+        o = outcomes.setdefault(rec["arm"], {})
+        o[rec["outcome"]] = o.get(rec["outcome"], 0) + 1
+    comparisons = dict(w.comparisons())
+    comparisons.update(w.comparisons(pairs=list(pairs), rounds=w.planned))
+    return {"rounds": w.planned, "named": named, "before": before, "outcomes": outcomes, "comparisons": comparisons,
+            "broken": w.broken_arms() or None, "upstream": U.summary(up)}
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["replay"]:
+        ap = argparse.ArgumentParser(prog="parity.py replay", description=replay.__doc__.split("\n")[0])
+        ap.add_argument("--scratch", required=True, help="the window's scratch folder under <G>/parity")
+        ap.add_argument("--rounds", type=int, default=None)
+        a = ap.parse_args(argv[1:])
+        out = replay(os.path.join(a.scratch, "raw.jsonl"), os.path.join(a.scratch, "pmx", "writable"), a.rounds)
+        print(json.dumps({k: v for k, v in out.items() if k != "upstream"}, indent=1))
+        return 0
     if argv[:1] == ["gateway-down"]:
         ap = argparse.ArgumentParser(prog="parity.py gateway-down")
         ap.add_argument("--scratch", required=True)

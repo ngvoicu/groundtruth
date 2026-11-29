@@ -28,8 +28,12 @@ call, not the bytes; its row has the session mapping, the usage and the account,
 WebSocket timeline is one connection with many requests (the long session's `websocket-cached`): Provimux logs each
 upstream request of it as an `api.websocket.request` event with its URL, final headers and body, and each frame of the
 answer after it, so the connection is split into its requests (`split_websocket`), each paired with the client's
-request it answers. A connection that cannot be split that way is recorded as one `websocket_unsplit` row, never
-guessed into rows.
+request it answers. A WebSocket client's connection that Provimux sends upstream over HTTP (`Upstream Transport:
+http`, as the long session's turns were in the first real window, 2026-11-29) has its turns in the downstream
+timeline and one numbered `API REQUEST n` / `API RESPONSE n` pair per upstream attempt, each with its timestamp: it
+is split by those timestamps (`split_websocket_http`). On either, the answering account is the marker Provimux puts on
+the turn's `response.created` frame, at the frame's top level. A connection that cannot be split is recorded as one
+`websocket_unsplit` row, never guessed into rows.
 
 A request the gateway retried is one row: the final attempt's request and status, and the number of attempts
 (`upstream.status`, `upstream.attempts`). Earlier attempts' statuses are not itemised.
@@ -131,7 +135,8 @@ def parse_log(text):
             hdrs, _, b = rest.partition("\nBody:\n")
             h = _headers(head)
             out["upstream"].append({"url": h.get("upstream url"), "auth": h.get("auth"), "headers": _headers(hdrs),
-                                    "body": _json(b), "status": None, "response_headers": {}, "response_body": ""})
+                                    "body": _json(b), "status": None, "response_headers": {}, "response_body": "",
+                                    "t": h.get("timestamp")})
         elif name.startswith("API ERROR RESPONSE"):
             m = re.search(r"HTTP Status: (\d+)", body)
             if m:
@@ -148,6 +153,9 @@ def parse_log(text):
             head = body.split("\nBody:\n", 1)[0]
             out["response"] = {"status": int(st.group(1)) if st else None,
                                "headers": _headers(head.split("Headers:\n", 1)[1] if "Headers:\n" in head else "")}
+    # every numbered answer to its own attempt (a WebSocket client's connection over HTTP upstream has one attempt per
+    # turn, each with its answer: split_websocket_http); the final attempt's, as below
+    out["answers"] = {a["n"]: a for a in answers if a["n"] is not None}
     if out["upstream"]:
         final = out["upstream"][-1]
         n = len(out["upstream"])
@@ -447,11 +455,11 @@ def window_rows(folder, samples, account_label=None):
         if not sid:
             unmatched += 1
             continue
-        many = sum(1 for e in ws_events(p.get("ws_down")) if e["event"] == "websocket.request") > 1
-        if p.get("websocket") and (not p["upstream"] or many):
-            # a connection: split into its requests from its timelines (an HTTP upstream under a WebSocket client
-            # with several requests has no way to tell its attempts apart: not split)
-            reqs = split_websocket(p) if not p["upstream"] else None
+        if p.get("websocket") and (not p["upstream"] or p.get("ws_down") is not None):
+            # a connection: split into its turns from its timelines (upstream over WebSocket: split_websocket; over
+            # HTTP, the numbered attempts by their timestamps: split_websocket_http); one that cannot be split is
+            # one `websocket_unsplit` row
+            reqs = split_websocket(p) if not p["upstream"] else split_websocket_http(p)
             if reqs is None:
                 by_sample.setdefault(sid, []).append(("unsplit", p.get("timestamp") or "", p))
                 continue
@@ -480,7 +488,11 @@ def window_rows(folder, samples, account_label=None):
             last = _text(turns[li]) if li is not None else ""
             chained = bool(isinstance(fb, dict) and fb.get("previous_response_id"))
             check_turn = CHECK_TEXT in last and li is not None and (li > 0 or chained)
-            if check_turn:
+            if info.get("role_hint") == "baseline":
+                # a baseline is one request with no block, whose prompt ends in the check's words: by its sample,
+                # never by its text (the gw baseline was read as a check in the first real window, 2026-11-29)
+                role = "baseline"
+            elif check_turn:
                 role = "control" if info.get("role_hint") == "control" else "check"
             elif priming is None:
                 role = "baseline" if info.get("role_hint") == "baseline" else \
@@ -513,7 +525,7 @@ def _row(sid, info, role, q, client, up, fmt, priming, attempts, acct, resp_h, l
     return {
         "sample": sid, "arm": info.get("arm"), "role": role, "t": q.get("t"),
         "upstream": {"path": re.sub(r"^(https?|wss?)://[^/]+", "", (up.get("url") or "").split("?")[0]),
-                     "transport": "websocket" if q.get("websocket") else
+                     "transport": (q.get("upstream_transport") or "websocket") if q.get("websocket") else
                      ((client.get("upstream_transport") or "http").replace("http", "sse")),
                      "format": fmt, "status": up.get("status"), "attempts": attempts},
         "affinity": {"header": aff_name, "present": aff is not None,
@@ -574,14 +586,8 @@ def split_websocket(p):
     body of each upstream request, a retry included; `api.websocket.response`: each frame of the answer). An upstream
     request belongs to the latest downstream request sent before it. Returns None when the log cannot be split this
     way (no upstream request events, or one that comes before any downstream request)."""
-    down = ws_events(p.get("ws_down"))
+    dreqs = _downstream(p)
     up = ws_events(p.get("ws_up"))
-    dreqs = []
-    for e in down:
-        if e["event"] == "websocket.request":
-            dreqs.append({"t": e["t"], "ts": _ts(e["t"]), "body": _json(e["body"]), "responses": [], "attempts": []})
-        elif e["event"] == "websocket.response" and dreqs:
-            dreqs[-1]["responses"].append(_json(e["body"]))
     ureqs = [e for e in up if e["event"] == "api.websocket.request"]
     if not dreqs or not ureqs:
         return None
@@ -591,13 +597,12 @@ def split_websocket(p):
             head, _, rest = e["body"].partition("Headers:\n")
             hdrs, _, b = ("\n" + rest).partition("\nBody:\n")
             h = _headers(head)
-            ts = _ts(e["t"])
-            owner = [d for d in dreqs if d["ts"] is not None and ts is not None and d["ts"] <= ts]
-            if not owner:
+            owner = _owner(dreqs, e["t"])
+            if owner is None:
                 return None
             cur = {"url": h.get("upstream url"), "auth": h.get("auth"), "headers": _headers(hdrs),
                    "body": _json(b), "status": None, "response_headers": {}, "frames": []}
-            owner[-1]["attempts"].append(cur)
+            owner["attempts"].append(cur)
         elif cur is not None and e["event"] == "api.websocket.handshake":
             st = re.search(r"^Status: (\d+)", e["body"], re.M)
             cur["status"] = int(st.group(1)) if st else cur["status"]
@@ -607,24 +612,76 @@ def split_websocket(p):
             cur["frames"].append(e["body"].strip())
         elif cur is not None and e["event"] == "api.websocket.error":
             cur["error"] = True
+    for d in dreqs:
+        for a in d["attempts"]:
+            a["response_body"] = "\n".join("data: " + f for f in a.pop("frames"))
+        if d["attempts"]:
+            a = d["attempts"][-1]
+            if a["status"] in (None, 101) and '"response.completed"' in a["response_body"]:
+                a["status"] = 200
+    return _ws_requests(p, dreqs, "websocket")
+
+
+def split_websocket_http(p):
+    """A WebSocket client's connection that Provimux sent upstream over HTTP (`Upstream Transport: http`: the long
+    session's turns in the first real window, 2026-11-29): the downstream timeline has the client's turns
+    (`websocket.request`, then the frames it got), and the log's numbered `API REQUEST n` sections, each with its
+    timestamp, are the upstream attempts, `API RESPONSE n` the answer to attempt n. An attempt belongs to the latest
+    turn sent before it, as in split_websocket, so a retried turn is one request with two attempts. Returns the
+    requests as split_websocket does, or None when an attempt has no timestamp or comes before every turn."""
+    dreqs = _downstream(p)
+    if not dreqs or not p.get("upstream"):
+        return None
+    answers = p.get("answers") or {}
+    for i, a in enumerate(p["upstream"], 1):
+        owner = _owner(dreqs, a.get("t"))
+        if owner is None:
+            return None
+        att = {k: v for k, v in a.items() if k != "t"}
+        ans = answers.get(i)
+        if ans is not None:
+            att.update(status=ans["status"], response_headers=ans["headers"], response_body=ans["body"])
+        owner["attempts"].append(att)
+    return _ws_requests(p, dreqs, "sse")
+
+
+def _downstream(p):
+    """The client's turns on a WebSocket connection: [{"t", "ts", "body", "responses", "attempts"}]."""
+    dreqs = []
+    for e in ws_events(p.get("ws_down")):
+        if e["event"] == "websocket.request":
+            dreqs.append({"t": e["t"], "ts": _ts(e["t"]), "body": _json(e["body"]), "responses": [], "attempts": []})
+        elif e["event"] == "websocket.response" and dreqs:
+            dreqs[-1]["responses"].append(_json(e["body"]))
+    return dreqs
+
+
+def _owner(dreqs, t):
+    """The turn an upstream attempt sent at `t` belongs to: the latest sent before it; None when there is none."""
+    ts = _ts(t)
+    owner = [d for d in dreqs if d["ts"] is not None and ts is not None and d["ts"] <= ts]
+    return owner[-1] if owner else None
+
+
+def _ws_requests(p, dreqs, upstream):
+    """The turns that reached upstream, each as one request. The answering account is the marker Provimux puts on
+    the turn's frames: at the frame's top level on `response.created` (as the real logs have it), or inside its
+    `response`; with it the auth kind (`cpa_auth_kind`). `upstream`: how the turns went on, `websocket` or `sse`."""
     out = []
     client_h = (p.get("client") or {}).get("headers") or {}
     for d in dreqs:
         if not d["attempts"]:
             continue
-        acct = None
+        acct = kind = None
         for r in d["responses"]:
             if isinstance(r, dict):
                 resp = r.get("response") if isinstance(r.get("response"), dict) else {}
-                acct = resp.get("provimux_account") or r.get("provimux_account") or acct
-        for a in d["attempts"]:
-            a["response_body"] = "\n".join("data: " + f for f in a.pop("frames"))
-        a = d["attempts"][-1]
-        if a["status"] in (None, 101) and '"response.completed"' in a["response_body"]:
-            a["status"] = 200
+                acct = r.get("provimux_account") or resp.get("provimux_account") or acct
+                kind = r.get("cpa_auth_kind") or resp.get("cpa_auth_kind") or kind
         body = dict(d["body"]) if isinstance(d["body"], dict) else d["body"]
         out.append({"t": d["t"], "client": {"headers": client_h, "body": body, "upstream_transport": "websocket"},
-                    "attempts": d["attempts"], "websocket": True, "response_headers": {}, "account": acct})
+                    "attempts": d["attempts"], "websocket": True, "upstream_transport": upstream,
+                    "response_headers": {"x-cpa-auth-kind": kind} if kind else {}, "account": acct})
     return out
 
 

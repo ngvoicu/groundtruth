@@ -268,8 +268,10 @@ class SessionDriver:
             lim.update({k: v for k, v in (r.get("limit_headers") or {}).items()
                         if "turn-state" not in k and len(str(v)) <= 40})
         # the account marker of every answer: the SSE response's header, or on the WebSocket the turn's
-        # response.created (and its response.completed, where Provimux puts it there too). Each request is named by
-        # its own; a request that answered with none, or two requests named differently, show in the account.
+        # response.created (and its response.completed, where Provimux puts it there too). Provimux puts it at the
+        # frame's top level, which the recorder reads since the first real window (2026-11-29: it read only the
+        # frame's `response`, so no WebSocket answer was named). Each request is named by its own; a request that
+        # answered with none, or two requests named differently, show in the account.
         acc = set()
         unnamed = 0
         for r in reqs:
@@ -279,7 +281,8 @@ class SessionDriver:
             if r["answers"] and not mine:
                 unnamed += 1
             acc |= mine
-        kinds = sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")})
+        kinds = sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")}
+                       | {c.get("auth_kind") for q in reqs for c in q["created"] if c.get("auth_kind")})
         out = {"ok": ok and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
                "model_ok": W.model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(answers), "transport": "sse" if resps else ("websocket" if answers else None),

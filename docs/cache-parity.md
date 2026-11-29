@@ -222,10 +222,13 @@ Every arm of a pair uses the same account, through the same login or key.
   | Size | Whole prompt | Arms | What it is for |
   |---|---|---|---|
   | `real` | 24,000 tokens (inside the 10k to 25k of a working session, and AB2's size); `F` where `F` is larger | every arm | **The pair's verdict.** Required for every pair |
-  | `floor` | `F` | every arm | The smallest size at which the tools can be compared. Named in every pair; measured only where `F` is at most three quarters of `real` (else `real` stands for it, and the pair says so) |
+  | `floor` | `F` | every arm | The smallest size at which the tools can be compared. Named in every pair; measured only where `F` is **below** three quarters of `real` (else `real` stands for it, and the pair says so) |
   | `small` | 2,900 and 8,400 tokens (Pi's own prompt plus 700 and 3,000 words: S2's size and AB1's) | `pi` and `gw` only; `gw` alone on Devin | Below the vendor client's floor: whether size matters on this route, and whether the gateway adds anything where it does. The rows say "the vendor's client cannot be this small" |
 
-  On the Codex plan `F` is about 19k (Codex CLI's 17.2k), so `real` at 24k stands for it. On a key route there is no
+  On the Codex plan `F` is about 18k to 19k (Codex CLI's baseline: 17.2k in AB1, 15,677 tokens with `gpt-6.1-terra` in
+  the first real window, which gives `F` = 18,000, exactly three quarters of `real`), so `real` at 24k stands for it:
+  at three quarters the two sizes are too close to be worth a window of their own (the chief's decision of
+  2026-11-29; the rule was "at most three quarters" before). On a key route there is no
   vendor client: `F` is Pi's floor, which is the `small` row's 2,900. Claude Code's and the Devin CLI's baselines are
   not known before their first run; the window computes `F` and decides the `floor` row from it.
 - **Hitting the size.** Each arm's block is sized so that its priming prompt is within 3% of the size's target: the
@@ -650,7 +653,7 @@ Each task with its test.
 |---|---|---|---|
 | P0 | Land `codex-cache-ab` (`1cc2ec7`, with AB3) on `main` | groundtruth | The commit hook passes; the README's tables match the three `.jsonl` files (a script counts them) |
 | P1 | `harness/parity_rule.py`: the rule of section 4 as pure functions (`compare(rounds)`, `falls_short(checks, expected)`, `verdict(pair)`) | groundtruth | Table tests: every threshold of 4.1 and 4.2; the nine rows of 4.1's table recomputed to one decimal; the 13 rounds of `gw` against `pi` in AB1 to AB3 as an arithmetic fixture (1 and 1: not decided, never `different`); a `different` on one day stays a candidate |
-| P2 | `harness/parity.py`: the plan file, arms as drivers (`own` from `clients.py`, `pi` and `gw` from `codex_cache_ab.py`), the sizes of 3.2 (`F` computed from the baselines, the `floor` row decided from it, sizing to 3%), rounds, the scratch gateway, the guards (ports, the Team vs Solo lock, the night's lock, the meter), `--dry-run` | groundtruth | No network: a stand-in provider on loopback and stand-in clients. A window of 3 arms × 12 rounds ends with every sample accounted for; ports 8317 and 8787 are refused; a lock folder that appears mid-window stops the sending; an arm 4% off its size stops before priming; a stand-in client with a 17k baseline gets `F` = 19k and no separate `floor` row, one with 9k gets it; the settings copier takes the named keys only (a secret planted in any other section of a fixture configuration never reaches the scratch one); `--dry-run` sends nothing |
+| P2 | `harness/parity.py`: the plan file, arms as drivers (`own` from `clients.py`, `pi` and `gw` from `codex_cache_ab.py`), the sizes of 3.2 (`F` computed from the baselines, the `floor` row decided from it, sizing to 3%), rounds, the scratch gateway, the guards (ports, the Team vs Solo lock, the night's lock, the meter), `--dry-run` | groundtruth | No network: a stand-in provider on loopback and stand-in clients. A window of 3 arms × 12 rounds ends with every sample accounted for; ports 8317 and 8787 are refused; a lock folder that appears mid-window stops the sending; an arm 4% off its size stops before priming; a stand-in client with a 17k baseline gets `F` = 19k and no separate `floor` row, one with 9k gets it, and one whose `F` is exactly 18k (three quarters of `real`) does not; the settings copier takes the named keys only (a secret planted in any other section of a fixture configuration never reaches the scratch one); `--dry-run` sends nothing |
 | P3 | The credential hand-off for Codex, Claude and Devin; `night.py login claude` back | groundtruth | The scratch credential never holds a refresh token (a test reads the file the code writes); it is gone after `gateway-down`, also after a crash; no token in any log line (the secret scan over a full stand-in window) |
 | P4 | The upstream record (3.6) from the gateway's log, and its public projection | groundtruth | Fixture logs of the three formats (made by a scratch Provimux against the stand-in provider): equal and not-equal cases, an added tool, a removed field, a changed prefix; no session id, key, response id or header value in any published row |
 | P5 | The long-session arm (`pi --mode rpc`, the owner's three settings, keep-warm rows) | groundtruth | Against the stand-in: a session whose stand-in warmer fires twice records two `keep-warm` rows and one counted check; a check with two model requests is not counted |
@@ -761,3 +764,36 @@ logs: they stay, private, in the window's scratch folder under `$G` on the owner
 projection is published. It counts retries and does not itemise them: one row per request, its final status and its
 number of attempts. It runs windows only from 08:00 to 20:30 local, on every route; the Claude plan's night hours
 were lifted by the owner on 2026-11-29 (5.3), so a Claude window starts in the day like the others.
+
+## 11. After the first real window (2026-11-29)
+
+The first real window (the Codex plan, `gpt-6.1-terra`, `real` at 24k; results on the branch
+`parity-results-2026-11-29`) found four faults in the runner. What changed:
+
+- **The account of a WebSocket answer.** Provimux names the answering account at the top level of the turn's
+  `response.created` frame (`{"type": "response.created", "provimux_account": …, "response": {…}}`); the recorder read it
+  only inside `response`, so no answer of the `session` arm was named and none of its 30 samples counted. The recorder
+  reads both places now, with the auth kind. And a gateway arm's answer that still reaches the window unnamed is named
+  by the gateway's own record of it (its request log, read in memory: `Window.name_accounts`) before the window decides
+  whether to extend and before it ends; a priming and a check named by two accounts still do not count. Its test
+  fixture is made from the window's own private records and logs, every identifying value replaced
+  (`test/fixtures/parity_window/`), so it has the real shape: a hand-made fixture with the marker inside `response`
+  had passed.
+- **A WebSocket connection over HTTP upstream is split.** Provimux sent the long session's turns upstream over HTTP:
+  the log has the turns in the downstream timeline and one numbered `API REQUEST n` and `API RESPONSE n` per upstream
+  attempt, each with its timestamp. An attempt belongs to the latest turn sent before it (as over a WebSocket
+  upstream), so the connection is split into its turns, and its rows say `sse` upstream.
+- **The baseline is recorded as a baseline**, by its sample, never by its text (its prompt ends in the check's words;
+  through the gateway a developer message comes first, so it was read as a check).
+- **Extension.** A window is extended only for comparisons that have counted rounds and are short of them. An arm
+  with samples and not one counted stops the extension of the whole window and is reported `broken` in the window's
+  end, with the reason most of its samples gave: more rounds cannot make it count.
+- **The meter.** Each answer that carries the meter's header moves its last reading, and a `meter-reading` row records
+  each new reading as it comes; the window's end row has the first and last readings. (Only Pi direct's answers carry
+  the header on the Codex plan: Codex CLI reports none, and Provimux does not pass the plan's headers on.)
+- **The floor window**: measured apart only where `F` is **below** three quarters of `real` (section 3.2).
+- **A replay**: `harness/parity.py replay --scratch <G>/parity/<window>` judges a window's records again with the
+  runner as it is (its `raw.jsonl` and the gateway's logs, read only), and prints counts and comparisons, `session`
+  against `gw` included. Sends nothing. Replayed, the first window's 30 session samples all count; over rounds 0 to 11,
+  `session` against `gw` is same at 5 minutes (n 12, b 0, c 0) and undecided at 30 minutes (n 12: the session check
+  read 0 tokens twice where `gw` was warm).

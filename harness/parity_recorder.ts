@@ -97,6 +97,11 @@ export default function (pi: any): void {
 	pi.on("agent_settled", () => rec({ ev: "settled" }));
 	pi.on("cache_warming_decision", (event: any) => rec({ ev: "warming", action: event?.action ?? null }));
 	let pending: Record<string, any> = {};
+	// Provimux names the answering account on a WebSocket turn's `response.created` frame, at the frame's top level
+	// (`{"type": "response.created", "provimux_account": ..., "response": {...}}`: seen in the first real window,
+	// 2026-11-29), not inside `response`; both places are read.
+	const accountOf = (d: any, r: any) => d.provimux_account ?? r.provimux_account ?? null;
+	const authOf = (d: any, r: any) => d.cpa_auth_kind ?? r.cpa_auth_kind ?? null;
 	pi.on("provider_stream_event", (event: any) => {
 		const d = event.data ?? {};
 		const type: string | undefined = d.type;
@@ -125,11 +130,11 @@ export default function (pi: any): void {
 				prompt_cache_options: r.prompt_cache_options ?? null,
 				response_id: r.id ?? null,
 				service_tier: r.service_tier ?? null,
-				provimux_account: r.provimux_account ?? null,
+				provimux_account: accountOf(d, r),
 			});
 		} else if (type === "response.created") {
 			const r = d.response ?? {};
-			rec({ ev: "created", model: r.model ?? null, provimux_account: r.provimux_account ?? null });
+			rec({ ev: "created", model: r.model ?? null, provimux_account: accountOf(d, r), auth_kind: authOf(d, r) });
 		} else if (type === "error" || type === "response.failed") {
 			rec({ ev: "error", type, text: JSON.stringify(d).slice(0, 600).replace(SECRETISH, "<redacted>") });
 		}

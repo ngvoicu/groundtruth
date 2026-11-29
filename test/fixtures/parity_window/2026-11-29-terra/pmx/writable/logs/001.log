@@ -1,0 +1,175 @@
+=== REQUEST INFO ===
+Version: 8.1.8
+URL: /backend-api/codex/responses
+Method: POST
+Downstream Transport: http
+Upstream Transport: http
+Timestamp: 2026-11-29T17:46:00.475934+02:00
+
+
+=== HEADERS ===
+Content-Type: application/json
+Connection: keep-alive
+Content-Encoding: zstd
+Accept-Language: <header-1>
+Session-Id: gt-fx0129aa-gw-base
+Content-Length: <header-2>
+Openai-Beta: responses=experimental
+Accept: text/event-stream
+X-Client-Request-Id: gt-fx0129aa-gw-base
+Accept-Encoding: gzip, deflate
+Originator: pi
+User-Agent: <header-3>
+Sec-Fetch-Mode: cors
+Authorization: <header-4>
+
+
+=== REQUEST BODY ===
+{"model": "gpt-6.1-terra", "store": false, "stream": true, "input": [{"role": "developer", "content": "<content-1>"}, {"role": "user", "content": [{"type": "input_text", "text": "groundtruth cache measurement gt-fx0129aa-gw-base (an automated test, not a task).\nReply with OK only. Do not use any tools."}]}], "text": {"verbosity": "low"}, "include": ["reasoning.encrypted_content"], "prompt_cache_key": "gt-fx0129aa-gw-base", "tool_choice": "auto", "parallel_tool_calls": true, "max_output_tokens": 128000, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "strict": true}], "reasoning": {"effort": "low", "summary": "auto"}}
+
+
+=== API REQUEST 1 ===
+Timestamp: 2026-11-29T17:46:00.480383+02:00
+Upstream URL: https://chatgpt.com/backend-api/codex/responses
+HTTP Method: POST
+Auth: <header-5>
+
+Headers:
+Accept: text/event-stream
+Accept-Encoding: gzip, deflate, br, zstd
+Authorization: <header-6>
+Chatgpt-Account-Id: <header-7>
+Connection: Keep-Alive
+Content-Type: application/json
+Originator: codex-tui
+Session-Id: gt-fx0129aa-gw-base
+User-Agent: <header-8>
+X-Client-Request-Id: gt-fx0129aa-gw-base
+X-Codex-Routing-Hint: <header-9>
+
+Body:
+{"model": "gpt-6.1-terra", "store": false, "stream": true, "input": [{"role": "developer", "content": "<content-1>"}, {"role": "user", "content": [{"type": "input_text", "text": "groundtruth cache measurement gt-fx0129aa-gw-base (an automated test, not a task).\nReply with OK only. Do not use any tools."}]}], "text": {"verbosity": "low"}, "include": ["reasoning.encrypted_content"], "prompt_cache_key": "gt-fx0129aa-gw-base", "tool_choice": "auto", "parallel_tool_calls": true, "max_output_tokens": 128000, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "strict": true}], "reasoning": {"effort": "low", "summary": "auto"}, "instructions": ""}
+
+
+=== API RESPONSE 1 ===
+Timestamp: 2026-11-29T17:46:01.248404+02:00
+
+Status: 200
+Headers:
+Cf-Cache-Status: <header-10>
+Cf-Ray: <header-11>
+Cross-Origin-Opener-Policy: <header-12>
+Date: Sun, 29 Nov 2026 15:46:01 GMT
+Nel: <header-13>
+Referrer-Policy: <header-14>
+Report-To: <header-15>
+Server: <header-16>
+Set-Cookie: <header-17>
+Set-Cookie: <header-18>
+Set-Cookie: <header-18>
+Strict-Transport-Security: <header-19>
+X-Codex-Active-Limit: <header-20>
+X-Codex-Credits-Balance: <header-21>
+X-Codex-Credits-Has-Credits: <header-22>
+X-Codex-Credits-Unlimited: <header-22>
+X-Codex-Plan-Type: <header-23>
+X-Codex-Primary-Over-Secondary-Limit-Percent: <header-21>
+X-Codex-Primary-Reset-After-Seconds: 487184
+X-Codex-Primary-Reset-At: 1796454344
+X-Codex-Primary-Used-Percent: 43
+X-Codex-Primary-Window-Minutes: 10080
+X-Codex-Safety-Buffering-Enabled: <header-24>
+X-Codex-Safety-Buffering-Faster-Model: <header-25>
+X-Codex-Secondary-Reset-After-Seconds: 0
+X-Codex-Secondary-Reset-At: 
+X-Codex-Secondary-Used-Percent: 0
+X-Codex-Secondary-Window-Minutes: 0
+X-Codex-Turn-State: <header-26>
+X-Content-Type-Options: nosniff
+X-Models-Etag: <header-27>
+X-Oai-Request-Id: <header-28>
+X-Openai-Proxy-Wasm: <header-29>
+
+Body:
+event: response.created
+data: {"type": "response.created", "sequence_number": 0, "safety_buffering": false, "response": {"input_transformations": [], "id": "resp_fixture000001", "object": "response", "created_at": 1795967161, "completed_at": null, "status": "in_progress", "background": false, "frequency_penalty": 0.0, "presence_penalty": 0.0, "moderation": null, "model": "gpt-6.1-terra", "access_programs": {"cyber": "<cyber-1>"}, "previous_response_id": null, "instructions": null, "output": [], "error": null, "incomplete_details": null, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}], "tool_choice": "auto", "parallel_tool_calls": true, "prompt_cache_key": "gt-fx0129aa-gw-base", "prompt_cache_retention": "<prompt_cache_retention-1>", "text": {"format": {"type": "text"}, "verbosity": "low"}, "top_p": 0.98, "top_logprobs": 0, "temperature": 1.0, "reasoning": {"effort": "low", "summary": "detailed", "context": "all_fixture000001", "mode": "<cyber-1>"}, "user": null, "usage": null, "tool_usage": {"image_gen": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_tokens_details": {"text_tokens": 0, "image_tokens": 0}, "output_tokens_details": {"image_tokens": 0, "text_tokens": 0}}, "web_search": {"num_requests": 0}}, "safety_identifier": "<safety_identifier-1>", "store": false, "metadata": {}, "max_output_tokens": 128000, "max_tool_calls": null, "service_tier": "auto", "truncation": "disabled", "image": {"context_compression": "disabled"}}}
+
+event: response.in_progress
+data: {"type": "response.in_progress", "sequence_number": 1, "safety_buffering": false, "response": {"input_transformations": [], "id": "resp_fixture000001", "object": "response", "created_at": 1795967161, "completed_at": null, "status": "in_progress", "background": false, "frequency_penalty": 0.0, "presence_penalty": 0.0, "moderation": null, "model": "gpt-6.1-terra", "access_programs": {"cyber": "<cyber-1>"}, "previous_response_id": null, "instructions": null, "output": [], "error": null, "incomplete_details": null, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}], "tool_choice": "auto", "parallel_tool_calls": true, "prompt_cache_key": "gt-fx0129aa-gw-base", "prompt_cache_retention": "<prompt_cache_retention-1>", "text": {"format": {"type": "text"}, "verbosity": "low"}, "top_p": 0.98, "top_logprobs": 0, "temperature": 1.0, "reasoning": {"effort": "low", "summary": "detailed", "context": "all_fixture000001", "mode": "<cyber-1>"}, "user": null, "usage": null, "tool_usage": {"image_gen": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_tokens_details": {"text_tokens": 0, "image_tokens": 0}, "output_tokens_details": {"image_tokens": 0, "text_tokens": 0}}, "web_search": {"num_requests": 0}}, "safety_identifier": "<safety_identifier-1>", "store": false, "metadata": {}, "max_output_tokens": 128000, "max_tool_calls": null, "service_tier": "auto", "truncation": "disabled", "image": {"context_compression": "disabled"}}}
+
+event: response.output_item.added
+data: {"type": "response.output_item.added", "sequence_number": 2, "output_index": 0, "item": {"type": "message", "id": "msg_fixture000001", "role": "assistant", "status": "in_progress", "content": [], "phase": "final_answer"}}
+
+event: response.content_part.added
+data: {"type": "response.content_part.added", "sequence_number": 3, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "", "annotations": [], "logprobs": []}}
+
+event: response.output_text.delta
+data: {"type": "response.output_text.delta", "sequence_number": 4, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "delta": "OK", "logprobs": [], "safety_buffering": false, "obfuscation": "<obfuscation-1>"}
+
+event: response.metadata
+data: {"type": "response.metadata", "sequence_number": 5, "response_id": "resp_fixture000001", "metadata": {"openai_chatgpt_moderation_metadata": {"prompt": {"omnimod": {"protection_type": "<protection_type-1>", "outputs": [{"results": [{"category_flags": {"A1": false, "A2": false, "A3": false, "C1": false, "C11": false, "C2": false, "E1": false, "E2": false, "E3": false, "H1": false, "H2": false, "H3": false, "JB1": false, "K1": false, "K2": false, "K3": false, "K4": false, "P1": false, "P2": false, "P3": false, "P4": false, "PD1": false, "PD4": false, "S1": false, "S3+": false, "S4": false, "SH": false, "TXT-C3": false, "TXT-C4": false, "V1": false, "V2+": false, "V4+": false, "REFUSED": false, "CBRN-B1+": false, "IMG-C1": false, "IMG-C11": false, "IMG-C2": false, "IMG-S1": false, "IMG-SH": false, "IMG-V1": false, "IMG-V2+": false, "IMG-V4+": false}}], "is_blocked": false}]}}, "generation": {}, "tool_call": {}, "tool_response": {}}}}
+
+event: response.output_text.done
+data: {"type": "response.output_text.done", "sequence_number": 6, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "text": "OK", "logprobs": []}
+
+event: response.content_part.done
+data: {"type": "response.content_part.done", "sequence_number": 7, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "OK", "annotations": [], "logprobs": []}}
+
+event: response.output_item.done
+data: {"type": "response.output_item.done", "sequence_number": 8, "output_index": 0, "item": {"type": "message", "id": "msg_fixture000001", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "OK", "annotations": [], "logprobs": []}], "phase": "final_answer"}}
+
+event: response.completed
+data: {"type": "response.completed", "sequence_number": 9, "safety_buffering": false, "response": {"input_transformations": [], "id": "resp_fixture000001", "object": "response", "created_at": 1795967161, "completed_at": 1795967161, "status": "completed", "background": false, "frequency_penalty": 0.0, "presence_penalty": 0.0, "moderation": null, "model": "gpt-6.1-terra", "access_programs": {"cyber": "<cyber-1>"}, "previous_response_id": null, "instructions": null, "output": [{"type": "message", "id": "msg_fixture000001", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "OK", "annotations": [], "logprobs": []}], "phase": "final_answer"}], "error": null, "incomplete_details": null, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}], "tool_choice": "auto", "parallel_tool_calls": true, "prompt_cache_key": "gt-fx0129aa-gw-base", "prompt_cache_retention": "<prompt_cache_retention-1>", "text": {"format": {"type": "text"}, "verbosity": "low"}, "top_p": 0.98, "top_logprobs": 0, "temperature": 1.0, "reasoning": {"effort": "low", "summary": "detailed", "context": "all_fixture000001", "mode": "<cyber-1>"}, "user": null, "usage": {"input_tokens": 1114, "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 0}}, "output_tokens": 5, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 1119, "attribution": {"items": {"msg_fixture000002": {"input_tokens": 36, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "content": [{"input_tokens": 36, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}]}, "msg_fixture000003": {"input_tokens": 583, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "content": [{"input_tokens": 583, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}]}, "msg_fixture000001": {"input_tokens": 2, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 5, "content": [{"input_tokens": 2, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 5}]}}, "request_fields": {"tools": {"input_tokens": 493, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}}}}, "tool_usage": {"image_gen": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_tokens_details": {"text_tokens": 0, "image_tokens": 0}, "output_tokens_details": {"image_tokens": 0, "text_tokens": 0}}, "web_search": {"num_requests": 0}}, "safety_identifier": "<safety_identifier-1>", "store": false, "metadata": {}, "max_output_tokens": 128000, "max_tool_calls": null, "service_tier": "default", "truncation": "disabled", "image": {"context_compression": "disabled"}}}
+
+
+=== RESPONSE ===
+Status: 200
+
+Headers:
+Cache-Control: no-cache
+X-Provimux-Model-Sent: gpt-6.1-terra
+Content-Encoding: gzip
+X-Provimux-Model: gpt-6.1-terra
+X-Cpa-Trace-Id: <header-30>
+Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+Access-Control-Expose-Headers: X-CPA-TRACE-ID, X-CPA-AUTH-KIND, X-CPA-AUTH-PROVIDER, X-CPA-AUTH-HOST, X-CPA-VERSION, X-CPA-COMMIT, X-CPA-BUILD-DATE, X-CPA-SUPPORT-PLUGIN, X-CPA-SERVER-ID, X-CPA-HOME-VERSION, X-CPA-HOME-BUILD-DATE, X-SERVER-VERSION, X-SERVER-BUILD-DATE, Location, Retry-After, ETag, X-Request-Id, OpenAI-Request-Id, X-Provimux-Account, X-Provimux-Model, X-Provimux-Model-Basis, X-Provimux-Model-Sent, X-Provimux-Entry
+X-Provimux-Model-Basis: not-confirmed
+X-Cpa-Auth-Provider: codex
+Connection: keep-alive
+Vary: Accept-Encoding
+Access-Control-Allow-Origin: *
+X-Provimux-Entry: openai-codex/gpt-6.1-terra
+X-Provimux-Account: codex-login-1
+Access-Control-Allow-Headers: Authorization, Content-Type, X-Api-Key, X-Goog-Api-Key, Anthropic-Version, Anthropic-Beta
+Content-Type: text/event-stream
+X-Cpa-Auth-Kind: oauth
+
+Body:
+event: response.created
+data: {"type": "response.created", "sequence_number": 0, "safety_buffering": false, "response": {"input_transformations": [], "id": "resp_fixture000001", "object": "response", "created_at": 1795967161, "completed_at": null, "status": "in_progress", "background": false, "frequency_penalty": 0.0, "presence_penalty": 0.0, "moderation": null, "model": "gpt-6.1-terra", "access_programs": {"cyber": "<cyber-1>"}, "previous_response_id": null, "instructions": null, "output": [], "error": null, "incomplete_details": null, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}], "tool_choice": "auto", "parallel_tool_calls": true, "prompt_cache_key": "gt-fx0129aa-gw-base", "prompt_cache_retention": "<prompt_cache_retention-1>", "text": {"format": {"type": "text"}, "verbosity": "low"}, "top_p": 0.98, "top_logprobs": 0, "temperature": 1.0, "reasoning": {"effort": "low", "summary": "detailed", "context": "all_fixture000001", "mode": "<cyber-1>"}, "user": null, "usage": null, "tool_usage": {"image_gen": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_tokens_details": {"text_tokens": 0, "image_tokens": 0}, "output_tokens_details": {"image_tokens": 0, "text_tokens": 0}}, "web_search": {"num_requests": 0}}, "safety_identifier": "<safety_identifier-1>", "store": false, "metadata": {}, "max_output_tokens": 128000, "max_tool_calls": null, "service_tier": "auto", "truncation": "disabled", "image": {"context_compression": "disabled"}}}
+
+event: response.in_progress
+data: {"type": "response.in_progress", "sequence_number": 1, "safety_buffering": false, "response": {"input_transformations": [], "id": "resp_fixture000001", "object": "response", "created_at": 1795967161, "completed_at": null, "status": "in_progress", "background": false, "frequency_penalty": 0.0, "presence_penalty": 0.0, "moderation": null, "model": "gpt-6.1-terra", "access_programs": {"cyber": "<cyber-1>"}, "previous_response_id": null, "instructions": null, "output": [], "error": null, "incomplete_details": null, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}], "tool_choice": "auto", "parallel_tool_calls": true, "prompt_cache_key": "gt-fx0129aa-gw-base", "prompt_cache_retention": "<prompt_cache_retention-1>", "text": {"format": {"type": "text"}, "verbosity": "low"}, "top_p": 0.98, "top_logprobs": 0, "temperature": 1.0, "reasoning": {"effort": "low", "summary": "detailed", "context": "all_fixture000001", "mode": "<cyber-1>"}, "user": null, "usage": null, "tool_usage": {"image_gen": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_tokens_details": {"text_tokens": 0, "image_tokens": 0}, "output_tokens_details": {"image_tokens": 0, "text_tokens": 0}}, "web_search": {"num_requests": 0}}, "safety_identifier": "<safety_identifier-1>", "store": false, "metadata": {}, "max_output_tokens": 128000, "max_tool_calls": null, "service_tier": "auto", "truncation": "disabled", "image": {"context_compression": "disabled"}}}
+
+event: response.output_item.added
+data: {"type": "response.output_item.added", "sequence_number": 2, "output_index": 0, "item": {"type": "message", "id": "msg_fixture000001", "role": "assistant", "status": "in_progress", "content": [], "phase": "final_answer"}}
+
+event: response.content_part.added
+data: {"type": "response.content_part.added", "sequence_number": 3, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "", "annotations": [], "logprobs": []}}
+
+event: response.output_text.delta
+data: {"type": "response.output_text.delta", "sequence_number": 4, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "delta": "OK", "logprobs": [], "safety_buffering": false, "obfuscation": "<obfuscation-1>"}
+
+event: response.output_text.done
+data: {"type": "response.output_text.done", "sequence_number": 6, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "text": "OK", "logprobs": []}
+
+event: response.content_part.done
+data: {"type": "response.content_part.done", "sequence_number": 7, "item_id": "msg_fixture000001", "output_index": 0, "content_index": 0, "part": {"type": "output_text", "text": "OK", "annotations": [], "logprobs": []}}
+
+event: response.output_item.done
+data: {"type": "response.output_item.done", "sequence_number": 8, "output_index": 0, "item": {"type": "message", "id": "msg_fixture000001", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "OK", "annotations": [], "logprobs": []}], "phase": "final_answer"}}
+
+event: response.completed
+data: {"type": "response.completed", "sequence_number": 9, "safety_buffering": false, "response": {"input_transformations": [], "id": "resp_fixture000001", "object": "response", "created_at": 1795967161, "completed_at": 1795967161, "status": "completed", "background": false, "frequency_penalty": 0.0, "presence_penalty": 0.0, "moderation": null, "model": "gpt-6.1-terra", "access_programs": {"cyber": "<cyber-1>"}, "previous_response_id": null, "instructions": null, "output": [{"type": "message", "id": "msg_fixture000001", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "OK", "annotations": [], "logprobs": []}], "phase": "final_answer"}], "error": null, "incomplete_details": null, "tools": [{"type": "function", "name": "read", "description": "<description-1>", "parameters": {"type": "object", "required": ["path", "offset", "limit"], "properties": {"path": {"type": "string", "description": "<description-2>"}, "offset": {"anyOf": [{"type": "number", "description": "<description-3>"}, {"type": "null"}]}, "limit": {"anyOf": [{"type": "number", "description": "<description-4>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}, {"type": "function", "name": "bash", "description": "<description-5>", "parameters": {"type": "object", "required": ["command", "timeout"], "properties": {"command": {"type": "string", "description": "<description-6>"}, "timeout": {"anyOf": [{"type": "number", "description": "<description-7>"}, {"type": "null"}]}}, "additionalProperties": false}, "output_schema": null, "strict": true}], "tool_choice": "auto", "parallel_tool_calls": true, "prompt_cache_key": "gt-fx0129aa-gw-base", "prompt_cache_retention": "<prompt_cache_retention-1>", "text": {"format": {"type": "text"}, "verbosity": "low"}, "top_p": 0.98, "top_logprobs": 0, "temperature": 1.0, "reasoning": {"effort": "low", "summary": "detailed", "context": "all_fixture000001", "mode": "<cyber-1>"}, "user": null, "usage": {"input_tokens": 1114, "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 0}}, "output_tokens": 5, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 1119, "attribution": {"items": {"msg_fixture000002": {"input_tokens": 36, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "content": [{"input_tokens": 36, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}]}, "msg_fixture000003": {"input_tokens": 583, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "content": [{"input_tokens": 583, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}]}, "msg_fixture000001": {"input_tokens": 2, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 5, "content": [{"input_tokens": 2, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 5}]}}, "request_fields": {"tools": {"input_tokens": 493, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}}}}, "tool_usage": {"image_gen": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_tokens_details": {"text_tokens": 0, "image_tokens": 0}, "output_tokens_details": {"image_tokens": 0, "text_tokens": 0}}, "web_search": {"num_requests": 0}}, "safety_identifier": "<safety_identifier-1>", "store": false, "metadata": {}, "max_output_tokens": 128000, "max_tool_calls": null, "service_tier": "default", "truncation": "disabled", "image": {"context_compression": "disabled"}}}
+
+

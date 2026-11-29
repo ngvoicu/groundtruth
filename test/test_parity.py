@@ -231,6 +231,15 @@ class TestWindow(Base):
         sizes = [r for r in self.rows if r["kind"] == "sizes"][0]
         self.assertEqual((sizes["vendor_floor"], sizes["real"], sizes["floor_window"], sizes["floor"]),
                          (11000, 24000, True, 11000))
+        # F exactly three quarters of real (Codex CLI's 15,677 with gpt-6.1-terra gives 18,000): no window of its own,
+        # real stands for it (the chief's decision of 2026-11-29: only below three quarters)
+        self.rows.clear()
+        self.window({"own": 15677, "pi": 1200, "gw": 1300}).run(smoke=True)
+        sizes = [r for r in self.rows if r["kind"] == "sizes"][0]
+        self.assertEqual((sizes["vendor_floor"], sizes["floor_window"], sizes["floor"]), (18000, False, "real stands for it"))
+        self.assertEqual(W.sizes_of({"own": 16200}, True)["vendor_floor"], 18000)
+        self.assertEqual(W.sizes_of({"own": 16200}, True)["floor_window"], False)
+        self.assertEqual(W.sizes_of({"own": 15300}, True)["floor_window"], True)     # F 17,000: below
         # the floor window of a 17k client is refused: real stands for it
         self.rows.clear()
         end = self.window({"own": 17000, "pi": 1200, "gw": 1300}, size="floor").run()
@@ -320,6 +329,114 @@ class TestChiefDecisions(Base):
             with contextlib.redirect_stdout(out):
                 W.main(["--route", "codex-subscription", "--model", model, "--dry-run", "--small"])
             self.assertIn(want, out.getvalue())
+
+
+class NamelessClient(StandInClient):
+    """A gateway arm whose answers name no account (the session arm over the WebSocket in the first real window)."""
+
+    def _post(self, sid, role, text, tpw=None):
+        r = super()._post(sid, role, text, tpw)
+        r["account"] = None
+        return r
+
+
+class LostAt1800(StandInClient):
+    """A stand-in arm whose 30-minute samples never count, and whose 5-minute ones of rounds 0 and 1 do not either."""
+
+    def prime(self, sid, words):
+        r = super().prime(sid, words)
+        if "-1800s-" in sid or sid.endswith(("-300s-r0", "-300s-r1")):
+            r["calls"] = 2
+        return r
+
+
+class TestFirstRealWindow(Base):
+    """What the first real window (2026-11-29) showed, in the runner."""
+
+    def test_an_arm_that_counts_nothing_stops_the_extension_and_is_reported_broken(self):
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300})
+        w.d["pi"] = LosingClient("pi", self.provider, self.clock, 1200)      # short of counted rounds: would extend
+        w.d["gw"] = NamelessClient("gw", self.provider, self.clock, 1300)    # counts nothing
+        end = w.run()
+        self.assertEqual(end["reason"], "done")
+        ext = [r for r in self.rows if r["kind"] == "extend"]
+        self.assertEqual(len(ext), 1)
+        self.assertEqual(ext[0]["broken"], ["gw"])
+        self.assertIn("no counted sample in gw", ext[0]["refused"])
+        self.assertNotIn("to", ext[0])
+        self.assertEqual(end["rounds_planned"], 12)
+        self.assertEqual(len(self.samples()), 3 * 2 * 12)
+        self.assertEqual(end["broken"]["gw"]["samples"], 24)
+        self.assertIn("no account named on the answer", end["broken"]["gw"]["why"])
+        for age in w.p["ages_s"]:
+            self.assertEqual(end["comparisons"][f"gw|real|{age}"]["n"], 0)
+            self.assertEqual(end["comparisons"][f"pi|real|{age}"]["n"], 10)
+
+    def test_only_comparisons_with_counted_rounds_extend_the_window(self):
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300}, arms=("own", "gw"))
+        w.d["gw"] = LostAt1800("gw", self.provider, self.clock, 1300)
+        end = w.run()
+        ext = [r for r in self.rows if r["kind"] == "extend"]
+        # gw counts at 5 minutes (10 of 12: short) and nothing at 30 minutes: only the 5-minute comparison asks
+        self.assertEqual((ext[0]["from"], ext[0]["to"], ext[0]["short"]), (12, 24, ["gw|real|300"]))
+        self.assertIsNone(end["broken"])
+        self.assertEqual(end["comparisons"]["gw|real|300"]["n"], 22)
+        self.assertEqual(end["comparisons"]["gw|real|1800"]["n"], 0)
+
+    def test_answers_named_by_the_gateway_s_log_count(self):
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300}, arms=("own", "gw"))
+        w.d["gw"] = NamelessClient("gw", self.provider, self.clock, 1300)
+        reads = []
+
+        def from_log():
+            # the gateway's record: every gw priming and check named, as its request log names them
+            reads.append(1)
+            return [{"sample": sid, "role": role, "account": "sha12:0123456789ab"}
+                    for sid, info in w.sent.items() if info["arm"] == "gw" for role in ("prime", "check")]
+        w.accounts_from = from_log
+        end = w.run()
+        self.assertEqual(end["outcomes"], {"counted": 2 * 2 * 12})
+        self.assertIsNone(end["broken"])
+        self.assertEqual([r for r in self.rows if r["kind"] == "extend"], [])
+        self.assertGreaterEqual(len(reads), 1)
+        gw = [x for x in self.samples() if x["arm"] == "gw"]
+        self.assertTrue(all(x["account_from"] == "the gateway's log" for x in gw))
+        self.assertEqual([r for r in self.rows if r["kind"] == "accounts"][0]["named_from_the_gateway_log"], 24)
+
+    def test_a_check_the_log_names_by_another_account_does_not_count(self):
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300}, arms=("own", "gw"))
+        w.d["gw"] = NamelessClient("gw", self.provider, self.clock, 1300)
+        w.accounts_from = lambda: [{"sample": sid, "role": role, "account": "sha12:" + ("a" if role == "prime" else "b") * 12}
+                                   for sid, info in w.sent.items() if info["arm"] == "gw" for role in ("prime", "check")]
+        end = w.run()
+        gw = [x for x in self.samples() if x["arm"] == "gw"]
+        self.assertTrue(all(x["outcome"] == "not counted" for x in gw))
+        self.assertTrue(all("prime and check answered by different accounts" in x["not_counted_because"] for x in gw))
+        self.assertIn("gw", end["broken"])
+
+    def test_the_meter_s_last_reading_follows_each_answer(self):
+        self.provider.meter = 43.0
+
+        def jump(n, body):
+            if n == 40:
+                self.provider.meter = 45.0
+        self.provider.on_request = jump
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300})
+        end = w.run()
+        rows = self.rows
+        # the first answer that reads 45 (the 41st request) is followed at once by a row with the reading
+        i = next(k for k, r in enumerate(rows) if r["kind"] == "request"
+                 and float((r.get("limit_headers") or {}).get("x-codex-primary-used-percent", 0)) >= 45)
+        self.assertEqual(rows[i + 1]["kind"], "meter-reading")
+        self.assertAlmostEqual(rows[i + 1]["reading_last"], 45.0, places=2)
+        self.assertEqual(rows[i + 1]["reading_first"], 43.001)
+        # every projection after it shows it too, and the window's end has the last one
+        for r in rows[i:]:
+            if r["kind"] == "meter":
+                self.assertGreaterEqual(r["reading_last"], 45.0)
+        last = [r for r in rows if r["kind"] == "meter-reading"][-1]["reading_last"]
+        self.assertEqual(end["meter"]["reading_last"], last)
+        self.assertAlmostEqual(last, self.provider.meter, places=3)
 
 
 class TestGuards(unittest.TestCase):
