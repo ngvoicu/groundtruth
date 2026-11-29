@@ -72,8 +72,13 @@ class Point1Logins(Owner):
         self.client_home()
         self.snapshot()
         files = {"codex": "auth.json", "devin": "config/devin/credentials.toml"}
-        with self.assertRaisesRegex(SystemExit, "not in the first night"):
-            self.login("claude", creates=".credentials.json")
+        # Claude Code's login is back for cache parity (docs/cache-parity.md, P3): done only with its file and status
+        with self.assertRaisesRegex(SystemExit, "no login file"):
+            self.login("claude")
+        lines, statuses = self.login("claude", creates=".credentials.json")
+        self.assertIn("done", lines[-1])
+        self.assertEqual(mode(os.path.join(night.client_home(), "claude-code", ".credentials.json")), 0o600)
+        self.assertEqual(statuses[0][-4:], ["claude", "auth", "status", "--json"])
         for name in files:
             with self.subTest(client=name, case="nothing"), self.assertRaisesRegex(SystemExit, "no login file"):
                 self.login(name)

@@ -16,6 +16,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 from clients import same_model  # noqa: E402  (one rule for the probe's model_matches and for the manifest's model)
+import documented_ages  # noqa: E402  (the ages every run checks around a documented lifetime)
 MANIFEST = "observed/manifest.json"
 OUT = "observed.json"
 
@@ -708,6 +709,17 @@ def build_cache(manifest):
         e["control"] = {"warm": sum(e["_merged_control"]), "total": len(e["_merged_control"])}
         e["checks"] = [{"age": age_label(age), "age_s": age, "warm": sum(v), "total": len(v)} for age, v in sorted(merged.items())]
         e.update(summarize(merged))
+
+    # A run warm through an age below a documented lifetime of its route (or of the lifetime it asked), whose next
+    # age checked is above it and not fully warm, never checked that lifetime: its safe value falls short of it only
+    # for that. Its numbers stay as measured; `unchecked_documented_age_s` says which documented age is still to be
+    # checked (the shortest, where two are), so that providers.dev can say so (harness/documented_ages.py).
+    for e in entries:
+        lifetimes = documented_ages.documented_lifetimes(e["route"], e["model"], e["options"],
+                                                         written_ttl=e.get("written_ttl"))
+        gaps = documented_ages.unchecked_documented_ages(e["checks"], lifetimes)
+        if gaps:
+            e["unchecked_documented_age_s"] = gaps[0]
 
     # "latest": the newest run of the same route, client, model and options, and the same fields a proxy added (a run
     # whose client asked for a lifetime is not replaced by one where the proxy did, nor the other way round).

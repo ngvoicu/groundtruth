@@ -612,13 +612,26 @@ def release_of(route, row, site, labs):
 REQUESTS = {"std": 3 + 2 * 3 * 14, "long": 3 + 2 * 3 * 17}
 
 
-def estimate_usd(e, schedule="std"):
+def cache_ages(schedule, route, model, documented_s=None):
+    """(ages in seconds, documented lifetimes) of a night's cache run: its schedule, with each documented lifetime of
+    its route and the age after it (harness/documented_ages.py; providers.dev's documented value too, where it states
+    one)."""
+    import documented_ages as DA
+    import probe as PR
+    ages, _ = PR.ages_of(schedule, None)
+    return DA.plan_ages(ages, route, model, site_documented_s=[documented_s] if documented_s else ())
+
+
+def estimate_usd(e, schedule="std", route=None, model=None):
     """The worst case of one API-key cache run, as on 18 November: every request (control 3, then priming and check
-    3 per age) of 3,000 prompt tokens billed at the higher of the input and the cache-write price, plus 32 output
-    tokens. None when providers.dev states no input price. For the record (the night's estimate), never a limit."""
+    3 per age, the documented lifetimes' ages included when the route is given) of 3,000 prompt tokens billed at the
+    higher of the input and the cache-write price, plus 32 output tokens. None when providers.dev states no input
+    price. For the record (the night's estimate), never a limit."""
     if not e or e.get("price_in") is None:
         return None
     requests = REQUESTS[schedule]
+    if route:
+        requests = 3 + 2 * 3 * len(cache_ages(schedule, route, model, (e.get("cache") or {}).get("documented"))[0])
     pin = max(e["price_in"], e.get("price_write") or 0)
     return round((requests * 3000 * pin + requests * 32 * (e.get("price_out") or 0)) / 1e6, 4)
 
@@ -699,8 +712,9 @@ def build(date, observed, site, values=None, listed=None, root=ROOT, last_night=
                     item["prices"] = {"in": e.get("price_in"), "out": e.get("price_out"), "write": e.get("price_write")}
                 if q == "cache":
                     item["schedule"] = "long" if (route, model) in long_warm else "std"
+                    item["documented_s"] = ((e or {}).get("cache") or {}).get("documented")
                     if kind == "api_key":
-                        item["estimate_usd"] = estimate_usd(e, item["schedule"])
+                        item["estimate_usd"] = estimate_usd(e, item["schedule"], route, model)
                 elif q == "window" and kind == "api_key":
                     item["words"] = window_words(e)
                     item["estimate_usd"] = window_usd(e, item["words"])

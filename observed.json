@@ -498,6 +498,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {
@@ -1302,6 +1303,7 @@
     "ttl": "1h"
    },
    "first_ages": "4 and 6 minutes, then 30, 55 and 65: on both sides of the documented 5-minute and 1-hour lifetimes",
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {
@@ -11967,6 +11969,7 @@
    },
    "requires": "router-for-me/CLIProxyAPI#7284",
    "note": "CLIProxyAPI 8.0.53 with router-for-me/CLIProxyAPI#7284 (cache markers and session id for OpenRouter)",
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {
@@ -12116,6 +12119,7 @@
     "transport": null,
     "cache_warming": null
    },
+   "unchecked_documented_age_s": 3600,
    "latest": true
   },
   {

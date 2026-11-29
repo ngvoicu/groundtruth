@@ -40,7 +40,8 @@ class Removed(unittest.TestCase):
         self.assertEqual(sorted(s["id"] for s in night.PARTS["smoke"]), ["S2", "S3", "S3b"])
         self.assertEqual(night.CLIENT_PARTS, ("codex", "devin"))
         self.assertFalse(any(s.get("harness") in ("claude", "muse") for s in night.ALL_STEPS.values()))
-        for argv in (["--go", "claude"], ["--go", "muse"], ["login", "claude"], ["stop", "muse"], ["--dry-run", "claude"]):
+        # `login claude` is back for cache parity (docs/cache-parity.md, P3): no night command runs Claude Code
+        for argv in (["--go", "claude"], ["--go", "muse"], ["login", "muse"], ["stop", "muse"], ["--dry-run", "claude"]):
             with self.subTest(argv=argv), self.assertRaisesRegex(SystemExit, "not in the first night"):
                 night.main(["--date", DATE, *argv])
         for gone in ("KEYCHAIN", "key_reader", "claude_overage", "overage_args"):

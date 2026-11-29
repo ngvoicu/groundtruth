@@ -253,7 +253,10 @@ class Schedule(unittest.TestCase):
         starts = list(p["starts"].values())
         self.assertEqual(starts, sorted(starts))
         self.assertTrue(all(b - a >= 20 for a, b in zip(starts, starts[1:])))
-        self.assertEqual(p["requests"], 16 * 89 + 3 * 107)  # every first control cold: 2 more a run
+        # every first control cold: 2 more a run; DV1-DV3 (Claude: 65 minutes after the documented hour) check one age
+        # more each (harness/documented_ages.py); DV4-DV7 (GPT) no longer: Devin documents no lifetime for its GPT
+        # models, and OpenAI's 30 minutes is the API's (the chief, 2026-11-29)
+        self.assertEqual(p["requests"], 16 * 89 + 3 * 107 + 3 * 6)
 
     def test_the_limits_are_configurable_and_the_go_refuses_a_schedule_over_them(self):
         with mock.patch.dict(night.LIMITS, {"devin": {60: 30, 900: 200}}):
@@ -274,7 +277,9 @@ class Schedule(unittest.TestCase):
     def test_the_plan_is_the_real_loop(self):
         run = night.sim_runs([night.ALL_STEPS["DV1"]])[0]
         times, end = NP.profile(run, 4.0)
-        self.assertEqual(len(times), 89)  # 87, and the second control's two: the plan's first control is cold
+        # 87, the second control's two (the plan's first control is cold), and 65 minutes (3 primings, 3 checks): the
+        # age after Claude's documented hour (harness/documented_ages.py)
+        self.assertEqual(len(times), 95)
         self.assertTrue(2 * 3600 < end < 2.5 * 3600)
 
     def test_the_dry_run_reports_the_schedule_and_its_maxima(self):
@@ -284,7 +289,7 @@ class Schedule(unittest.TestCase):
         self.assertIn("(limit 36)", text)
         self.assertIn("(limit 270)", text)
         self.assertIn("DV3 +", text)
-        self.assertEqual(planned["devin"]["requests"], 3 * 89)
+        self.assertEqual(planned["devin"]["requests"], 3 * 95)  # with 65 minutes (harness/documented_ages.py)
 
 # --- 3. the control's second chance -------------------------------------------------------------------------------
 

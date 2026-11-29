@@ -255,7 +255,7 @@ class Point3Gate(unittest.TestCase):
             env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
             subprocess.run(["git", "clone", "-q", ROOT, clone], check=True, env=env)
             for rel in ("scripts/pre-commit", "scripts/build_observed.py", "harness/scan_secrets.py",
-                        "harness/clients.py"):
+                        "harness/clients.py", "harness/documented_ages.py"):
                 shutil.copyfile(os.path.join(ROOT, rel), os.path.join(clone, rel))
             nothing = os.path.join(t, "nothing")
             env.update(SCAN_CLIENT_KEYS=nothing, SCAN_KEYS_FILE=nothing, SCAN_CONFIG=nothing,
