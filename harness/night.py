@@ -6,6 +6,7 @@ are docs/own-clients-RUN.md.
 
     python3 harness/night.py --date 2026-11-23 untouched --save|--report   # the everyday state: snapshot, report
     python3 harness/night.py --date 2026-11-23 login codex|devin           # a login, in the client's own folders
+    python3 harness/night.py --date 2026-11-29 login claude                # cache parity's Claude login (no night run)
     python3 harness/night.py --date 2026-11-23 --dry-run all               # every command, each run's own dry run
     python3 harness/night.py --date 2026-11-23 --go smoke                  # in the foreground, about 10 minutes
     python3 harness/night.py --date 2026-11-23 smoke-reviewed              # checks the smoke results, then marks them
@@ -15,8 +16,9 @@ are docs/own-clients-RUN.md.
 
 Parts: smoke (S2, S3, S3b), codex (CX1 - CX6), devin (DV1 - DV18, DV9d). `all`, for --go and stop: the two clients.
 
-Not in the first night: no Claude Code or Muse Code run, login or key (and so no overage logic and no key read from the
-Keychain),
+Not in the first night: no Claude Code or Muse Code run or key (and so no overage logic and no key read from the
+Keychain); Claude Code's login is back for cache parity only (docs/cache-parity.md, 5.4: its windows hand the login's
+access token to Pi and a scratch gateway, harness/handoff.py), and no night command runs Claude Code;
 no pi run and no Provimux (the parity pairs come in a later night), no OpenRouter run and no
 window request (and so no money stop), no supervisor, no input-limit walk, no Antigravity run.
 
@@ -118,7 +120,13 @@ SPACING_DEFAULT = 15
 LIMITS = {c: dict(v) for c, v in NP.LIMITS.items()}
 STATE_FOLDERS = tuple(C.CLIENTS[h].client_id for h in CLIENT_PARTS)
 LOGINS = {"codex": ["codex", "login", "-c", 'cli_auth_credentials_store="file"', "-c", 'model_provider="openai"'],
-          "devin": ["devin", "auth", "--process-model", "in-process", "login"]}
+          "devin": ["devin", "auth", "--process-model", "in-process", "login"],
+          # cache parity's (docs/cache-parity.md, 5.4); under its throwaway HOME Claude Code finds no Keychain and keeps
+          # the login in <client-home>/claude-code/.credentials.json (harness/clients.py)
+          "claude": ["claude", "auth", "login", "--claudeai"]}
+# Logins that exist for cache parity, not for a night: their state folder is made by the login (mode 700), and the
+# everyday snapshot of the date is taken first when there is none (the morning report compares against it).
+PARITY_LOGINS = ("claude",)
 
 
 def folders(date):
@@ -508,13 +516,14 @@ def untouched(date, mode, user_home=None, lister=None, out=print, at=None, dry=F
 
 # --- the logins: each client's own command, in its own folders and under its sandbox ---------------------------------
 
-def login(name, date, run=None, dry=False, out=print, user_home=None, status_run=None):
-    """`login codex|devin`: the client's login command with exactly the environment every run of the night
+def login(name, date, run=None, dry=False, out=print, user_home=None, status_run=None, lister=None):
+    """`login codex|devin|claude`: the client's login command with exactly the environment every run of the night
     has (its state folder's variables, its throwaway HOME and TMPDIR, the short allow-list) and under sandbox-exec (no
     write under the home folder but its own folders). Only after step 1's snapshot. Success is said only when the
     client's login file is in its state folder (a regular, non-empty file, then set to mode 600) and the client's own
-    status command, in the same folders and sandbox, shows the subscription login."""
-    if name in NOT_THIS_NIGHT:
+    status command, in the same folders and sandbox, shows the subscription login. `login claude` (cache parity's,
+    PARITY_LOGINS) makes its state folder when there is none and takes the date's snapshot first when there is none."""
+    if name in NOT_THIS_NIGHT and name not in PARITY_LOGINS:
         raise SystemExit(f"login {name}: {NOT_THIS_NIGHT[name]} is not in the first night (Codex and Devin only)")
     if name not in LOGINS:
         raise SystemExit(f"login: one of {', '.join(LOGINS)}")
@@ -527,9 +536,17 @@ def login(name, date, run=None, dry=False, out=print, user_home=None, status_run
             "checked. Dry run: nothing run.")
         return None
     base = need_client_home("login")
+    state = os.path.abspath(os.path.join(base, client.client_id))
+    if name in PARITY_LOGINS:
+        if not os.path.exists(everyday_path(date)):
+            out(f"login {name}: the everyday snapshot of {date} first (`untouched --save`), so that `untouched --report` "
+                "can show the login changed nothing of yours")
+            untouched(date, "save", user_home=user_home, lister=lister, out=out)
+        if not os.path.lexists(state):
+            os.mkdir(state, 0o700)
+            os.chmod(state, 0o700)
     if not os.path.exists(everyday_path(date)):
         raise SystemExit(f"login {name}: no snapshot of {date} (`untouched --save`, step 1): it comes before the logins")
-    state = os.path.abspath(os.path.join(base, client.client_id))
     env = client.environment(state)
     user_home = os.path.realpath(user_home or os.path.expanduser("~"))
     C.state_folder(client, base, ROOT, user_home=user_home, env=env, check_login=False)
@@ -1103,7 +1120,7 @@ def main(argv=None):
     mode.add_argument("--dry-run", action="store_true", help="say what the command would do; do nothing")
     mode.add_argument("--go", action="store_true", help="run them")
     ap.add_argument("what", nargs="+", help="smoke | codex | devin | all | run ids (CX1,CX3,DV1); or: untouched, "
-                                             "login codex|devin, smoke-reviewed, status, stop codex|devin|all")
+                                             "login codex|devin|claude, smoke-reviewed, status, stop codex|devin|all")
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--limit", action="append", default=[], metavar="CLIENT=N60/N900",
@@ -1135,7 +1152,7 @@ def main(argv=None):
         return
     if head == "login":
         if len(a.what) < 2:
-            raise SystemExit("login codex|devin")
+            raise SystemExit("login codex|devin|claude")
         login(a.what[1], a.date, dry=dry)
         return
     if head == "smoke-reviewed":

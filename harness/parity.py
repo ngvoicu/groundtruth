@@ -37,9 +37,11 @@ What one window does, in order:
 
 The arms are drivers (`Driver`): `own` the vendor's client (harness/clients.py's drivers), `pi` and `gw` Pi straight
 to the provider and through the scratch gateway (as harness/codex_cache_ab.py), `session` the long session (task P5).
-Today the Codex login's hand-off exists (codex_cache_ab.py); the Claude and Devin logins' hand-off is task P3, the
-upstream record task P4: until they land, those arms refuse `--go` and the gateway's log folder stays in the scratch
-folder (private, under <client-home>) instead of being removed after its rows are written.
+On a login every arm uses the own client's login: its access token only, handed to Pi and to the scratch gateway by
+harness/handoff.py (Codex, Claude, Devin), so that only the own client ever refreshes it.
+
+`gateway-down --scratch <window>` after a crash: the gateway's process, its credential, client key and configuration,
+and the window's own login lock when the process that took it is gone.
 
 The window's raw file (`<G>/parity/<window>/raw.jsonl`) and its console say equal / not equal, counts and hashes,
 never a token, a key, a session id or a line of any configuration.
@@ -377,7 +379,8 @@ class Gateway:
                  '  host: "127.0.0.1"', f"  port: {self.port}", "  kv-store:",
                  f'    path: "{os.path.join(self.dir, "kv")}"', "access:", "  api-keys:", f'    - "{self.key}"',
                  "oauth:", f'  auth-dir: "{os.path.join(self.dir, "auths")}"', "observability:", "  logs:",
-                 "    request-log: true", "    logging-to-file: true", ""]
+                 "    request-log: true", "    logging-to-file: true",
+                 "management:", "  disable-control-panel: true", ""]
         return "\n".join(parts) + (self.settings or "")
 
     def up(self):
@@ -420,23 +423,27 @@ def _private_write(path, text):
         f.write(text)
 
 
-def gateway_down(scratch, keep_logs=True):
+def gateway_down(scratch, keep_logs=True, release_lock=False):
     """The process (its group, by the pid file), then the credential and the client key; the log folder too unless
-    keep_logs (until task P4 writes the upstream rows first, it stays in the private scratch folder)."""
+    keep_logs (a window writes its upstream rows from it first, harness/parity_upstream.py). With release_lock (the
+    `gateway-down` command, after a crash): the window's own login lock too, when the process that took it is gone."""
     pmx = os.path.join(os.path.abspath(scratch), "pmx")
     pidf = os.path.join(pmx, "pid")
     if os.path.exists(pidf):
-        pid = int(open(pidf).read().strip())
+        with open(pidf) as f:
+            pid = int(f.read().strip())
         try:
             os.killpg(pid, signal.SIGTERM)
-            for _ in range(30):
+            for _ in range(60):
                 try:
                     if os.waitpid(pid, os.WNOHANG)[0] == pid:   # our own child: reaped, gone
                         raise ProcessLookupError
                 except ChildProcessError:
                     pass
                 os.kill(pid, 0)
-                time.sleep(1)
+                if _zombie(pid):                                 # ended, not yet reaped by its parent: gone
+                    raise ProcessLookupError
+                time.sleep(0.5)
             os.killpg(pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
@@ -451,7 +458,62 @@ def gateway_down(scratch, keep_logs=True):
     if not keep_logs:
         for d in ("writable", "logs"):
             shutil.rmtree(os.path.join(pmx, d), ignore_errors=True)
-    return "gateway: down; credential, client key and configuration removed"
+    said = "gateway: down; credential, client key and configuration removed"
+    lock_said = release_window_lock(scratch) if release_lock else None
+    return said + (f"; {lock_said}" if lock_said else "")
+
+
+def _zombie(pid):
+    p = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return p.stdout.strip().startswith("Z")
+
+
+WINDOW_FILE = "window.json"
+
+
+def record_window_lock(scratch, lock):
+    """The window's scratch folder (<G>/parity/<window>) names the login lock it took, relative to <G>, and its launch
+    id, for `gateway-down`."""
+    g = os.path.dirname(os.path.dirname(os.path.abspath(scratch)))
+    _private_write(os.path.join(scratch, WINDOW_FILE),
+                   json.dumps({"lock": os.path.relpath(lock.path, g), "launch_id": lock.id}))
+
+
+def release_window_lock(scratch, alive=None):
+    """The login lock the window took, removed when it is still the window's own (same launch id, a parity lock) and
+    the process that took it is gone. Returns what was done, or None when the window took no lock."""
+    try:
+        w = json.load(open(os.path.join(os.path.abspath(scratch), WINDOW_FILE)))
+    except (OSError, ValueError):
+        return None
+    rel = w.get("lock")
+    path = rel and os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(scratch))), rel)
+    if rel and (os.path.isabs(rel) or ".." in rel.split(os.sep)):
+        return "the login lock's name is not under <client-home>: left in place"
+    if not path or not os.path.lexists(path):
+        return "the login lock is gone already"
+    try:
+        lock = json.load(open(path))
+    except (OSError, ValueError):
+        return "the login lock cannot be read: left in place"
+    if not lock.get("parity") or lock.get("launch_id") != w.get("launch_id"):
+        return "the login lock is not this window's: left in place"
+    if (alive or _launcher_alive)(lock):
+        return "the process that took the login lock is alive: left in place"
+    os.remove(path)
+    return "the window's login lock removed (the process that took it is gone)"
+
+
+def _launcher_alive(lock):
+    import night as N
+    return N.launcher_alive(lock)
+
+
+def launcher_identity():
+    """This process, as night.py records a launcher (pid, start time, command line): what `gateway-down` checks."""
+    import night as N
+    pid = os.getpid()
+    return {"launcher_pid": pid, "launcher_started": N.process_started(pid), "launcher_command": N.process_command(pid)}
 
 
 # --- the guards: the Team vs Solo lock, the night, the calendar -----------------------------------------------------
@@ -804,8 +866,8 @@ class PiDriver(Driver):
     confined by sandbox-exec, the recorder extension (harness/codex_cache_ab_recorder.ts). `pi`: Pi's own provider for
     the route; `gw`: pi-provimux to the scratch gateway. As harness/codex_cache_ab.py's arms b and d."""
 
-    PROVIDER = {"codex-subscription": "openai-codex", "anthropic-api": "anthropic", "openai-api": "openai",
-                "openrouter": "openrouter"}
+    PROVIDER = {"codex-subscription": "openai-codex", "claude-subscription": "anthropic", "anthropic-api": "anthropic",
+                "openai-api": "openai", "openrouter": "openrouter"}
 
     def __init__(self, arm, route, model, effort, scratch, credential_env, gateway=None, extension=None, env_extra=None):
         self.arm, self.route, self.model, self.effort = arm, route, model, effort
@@ -844,7 +906,7 @@ class PiDriver(Driver):
         else:
             env.update(self.cred)
             model = f"{self.PROVIDER[self.route]}/{self.model}"
-        exts += ["-e", os.path.join(HERE, "codex_cache_ab_recorder.ts")]
+        exts += ["-e", os.path.join(HERE, "parity_recorder.ts")]
         argv = ["pi", "-p", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates", "--no-context-files",
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sid, "--model", model,
                 "--thinking", self.effort, text]
@@ -1215,19 +1277,19 @@ def dry_run(pair, args, say=print):
 def not_built(route, arm):
     if arm.startswith("session"):
         return "the long session is task P5: not in a window yet"
-    if arm in ("pi", "gw") and route in ("claude-subscription", "devin"):
-        return f"the {route} login's credential hand-off is task P3: refused by --go"
+    if arm == "pi" and route == "devin":
+        return "Pi has no Devin provider"
     if arm == "gw" and route not in LOGIN_CLIENT:
         return "the scratch gateway's key configuration is not built (with the key routes' windows, P9): refused by --go"
     return None
 
 
-def credential_env(route, g):
-    """Pi direct's credential, for the child's environment only: the Codex CLI login's access token, or the route's
-    key from <G>/keys.env (mode 600). Never printed."""
-    if route == "codex-subscription":
-        import codex_cache_ab as X
-        return {"GT_KEY": X.codex_login()[0]}
+def credential_env(route, g, login=None):
+    """Pi direct's credential, for the child's environment only: the login's access token (harness/handoff.py), or
+    the route's key from <G>/keys.env (mode 600). Never printed."""
+    if route in LOGIN_CLIENT:
+        import handoff as H
+        return H.pi_env(login or H.read_login(route, g))
     var = {"openrouter": "OPENROUTER_API_KEY", "openai-api": "OPENAI_API_KEY", "anthropic-api": "ANTHROPIC_API_KEY"}[route]
     path = os.path.join(g, "keys.env")
     if os.stat(path).st_mode & 0o077:
@@ -1239,22 +1301,9 @@ def credential_env(route, g):
     raise SystemExit(f"--go: no {var} in <client-home>/keys.env")
 
 
-def codex_credential(folder):
-    """The Codex CLI login's access token for the scratch gateway, without its refresh token (codex_cache_ab.py)."""
-    import codex_cache_ab as X
-    tok, acct, _ = X.codex_login()
-    claims = X.jwt_claims(tok)
-    auth = claims.get("https://api.openai.com/auth") or {}
-    cred = {"type": "codex", "access_token": tok, "refresh_token": "", "id_token": "",
-            "account_id": acct or auth.get("chatgpt_account_id") or "", "email": "",
-            "expired": dt.datetime.fromtimestamp(claims["exp"], dt.timezone.utc).isoformat(),
-            "last_refresh": dt.datetime.now(dt.timezone.utc).isoformat()}
-    path = os.path.join(folder, "codex-gt.json")
-    _private_write(path, json.dumps(cred))
-    return path
-
-
-def go(pair, args, say=print):
+def go(pair, args, say=print, clock=None, status_run=None):
+    """One window. `clock` and `status_run` (the own client's status command) are the tests' stand-ins."""
+    import handoff as H
     g = client_home()
     if not g:
         raise SystemExit("--go: GROUNDTRUTH_CLIENT_HOME is not set")
@@ -1267,7 +1316,7 @@ def go(pair, args, say=print):
         raise SystemExit("--go: the Team vs Solo lock's folder cannot be found (--tvs-lock): refused")
     if os.path.lexists(lock):
         raise SystemExit("--go: a Team vs Solo round holds its lock: refused")
-    clock = Clock()
+    clock = clock or Clock()
     t0 = clock.time()
     t1 = t0 + 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
     if pair["route"] in NIGHT_ROUTES and crosses_weekly_night(t0, t1):
@@ -1281,20 +1330,32 @@ def go(pair, args, say=print):
         raise SystemExit(f"--go: {why}: refused")
     night = None
     if pair["route"] in LOGIN_CLIENT:
-        night = NightLock(g, LOGIN_CLIENT[pair["route"]], t0).take()
+        night = NightLock(g, LOGIN_CLIENT[pair["route"]], t0).take(launcher_identity())
     gateway = None
     drivers = {}
     w = None
+    login = None
     try:
+        if pair["route"] in LOGIN_CLIENT and any(a != "own" for a in pair["arms"]):
+            # with the login's lock held: the own client's status in its folder (it shows the subscription login, and
+            # refreshes where it does), then the access token, which must outlive the window
+            H.refresh(pair["route"], g, ROOT, status_run=status_run)
+            login = H.read_login(pair["route"], g)
+            H.check_fresh(login, time.time() + (t1 - t0))
         os.makedirs(scratch, mode=0o700, exist_ok=False)
+        if night:
+            record_window_lock(scratch, night)
         settings, settings_rec = None, "default settings"
         if "gw" in pair["arms"]:
             if pair["settings"] == "copy":
                 with open(args.live_config) as f:
                     settings, names, digest = copy_request_settings(f.read())
                 settings_rec = {"copied": names, "sha12": digest}
-            gateway = Gateway(scratch, args.port or free_port(), settings, credential=codex_credential).up()
-        token = credential_env(pair["route"], g) if "pi" in pair["arms"] else {}
+            # assigned before it starts: whatever happens in up(), the finally below takes it down
+            gateway = Gateway(scratch, args.port or free_port(), settings,
+                              credential=lambda folder: H.gateway_credential(login, folder))
+            gateway.up()
+        token = credential_env(pair["route"], g, login) if "pi" in pair["arms"] else {}
         lt = pair["lifetime"]
         for arm in pair["arms"]:
             if arm == "own":
@@ -1332,7 +1393,7 @@ def main(argv=None):
         ap = argparse.ArgumentParser(prog="parity.py gateway-down")
         ap.add_argument("--scratch", required=True)
         a = ap.parse_args(argv[1:])
-        print(gateway_down(a.scratch))
+        print(gateway_down(a.scratch, release_lock=True))
         return 0
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--plan", default=PLAN)

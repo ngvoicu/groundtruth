@@ -51,7 +51,8 @@ class Plan(unittest.TestCase):
 
     def test_claude_and_muse_are_refused_by_every_night_command(self):
         # The owner's decision of 2026-11-22: the first night is Codex CLI and Devin CLI only.
-        for argv in (["--go", "claude"], ["--go", "muse"], ["--dry-run", "claude"], ["login", "claude"],
+        # `login claude` is back for cache parity (docs/cache-parity.md, P3); every other night command refuses it
+        for argv in (["--go", "claude"], ["--go", "muse"], ["--dry-run", "claude"],
                      ["login", "muse"], ["stop", "claude"], ["--go", "CC1"], ["--go", "S1"]):
             with self.subTest(argv=argv), self.assertRaises(SystemExit) as e:
                 night.main(["--date", "2099-01-01", *argv])
@@ -63,7 +64,8 @@ class Plan(unittest.TestCase):
             self.assertFalse(hasattr(probe, gone), gone)
         self.assertNotIn("--allow-overage", probe.parser().format_help())
         self.assertEqual(night.CLIENT_PARTS, ("codex", "devin"))
-        self.assertEqual(sorted(night.LOGINS), ["codex", "devin"])
+        self.assertEqual(sorted(night.LOGINS), ["claude", "codex", "devin"])
+        self.assertEqual(night.PARITY_LOGINS, ("claude",))
 
     def test_the_starts_of_a_client_are_staggered(self):
         self.assertEqual([night.delay_of(s, i) for i, s in enumerate(night.PARTS["devin"])][:3], [0, 20, 40])
