@@ -1002,8 +1002,17 @@ class Window:
         r = fn()
         r["t0"] = t0
         self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + (r.get("calls") or 0) + len(r.get("keep_warm") or [])
+        # a long session's requests between its priming and its check (Pi's warmer, pi-cache-keeper's keep-warm):
+        # each its own row, before the check's; they count against the meter, never as the check
+        for k in r.get("keep_warm") or []:
+            self.write({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": "keep-warm", "sample": sid,
+                        **{x: v for x, v in k.items()}})
+            if self.meter:
+                why = self.meter.see(k.get("limit_headers"), self.clock.time())
+                if why:
+                    raise Stop(why)
         self.write({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": role, "sample": sid,
-                    "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0")}})
+                    "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0", "keep_warm")}})
         if self.meter:
             why = self.meter.see(r.get("limit_headers"), self.clock.time())
             if why:
@@ -1059,6 +1068,8 @@ class Window:
             self.write({"kind": "sizing", "arm": arm, "control": primes, "words": words, "priming_tokens": got,
                         "target": target, "off": round(off, 4), "tokens_per_word": round(tpw, 4)})
             if off > SIZE_TOLERANCE:
+                if hasattr(self.d[arm], "abandon"):   # a long session's priming that is never checked: ended now
+                    self.d[arm].abandon(sid)
                 if primes >= 2:
                     raise Stop(f"{arm}: its priming is {got} tokens, {off * 100:.1f}% off the target {target} after "
                                "the corrected length: stopped before any sample is primed")
@@ -1129,6 +1140,10 @@ class Window:
             why.append(f"priming {tokens} tokens, outside 3% of {rec['target_tokens']}")
         rec.update(real_age_s=age, priming_tokens=tokens, warm=self.warm(rec["arm"], pr, cr),
                    check_cache_read=(cr.get("usage") or {}).get("cache_read"))
+        if "keep_warm" in cr:   # the long session: what kept it warm between priming and check, apart from the check
+            rec["keep_warm"] = {"requests": len(cr["keep_warm"]),
+                                "hit": sum(1 for k in cr["keep_warm"] if (k.get("usage") or {}).get("cache_read")),
+                                **(cr.get("warmer") or {})}
         rec["outcome"] = "counted" if not why else "not counted"
         rec["not_counted_because"] = why
 
@@ -1280,8 +1295,8 @@ def dry_run(pair, args, say=print):
 
 
 def not_built(route, arm):
-    if arm.startswith("session"):
-        return "the long session is task P5: not in a window yet"
+    if arm.startswith("session") and route not in LOGIN_CLIENT:
+        return "the long session goes through the scratch gateway, whose key configuration comes with P9: refused by --go"
     if arm == "pi" and route == "devin":
         return "Pi has no Devin provider"
     if arm == "gw" and route not in LOGIN_CLIENT:
@@ -1362,8 +1377,17 @@ def go(pair, args, say=print, clock=None, status_run=None):
             gateway.up()
         token = credential_env(pair["route"], g, login) if "pi" in pair["arms"] else {}
         lt = pair["lifetime"]
+        owner = None
         for arm in pair["arms"]:
-            if arm == "own":
+            if arm.startswith("session"):
+                import parity_session as S
+                if owner is None:
+                    owner = S.owner_settings(args.owner_settings)   # three keys, by name; the file is only read
+                settings, changes = S.session_settings(owner, pair["effort"], lt, keep_warm=arm == "session-keepwarm",
+                                                       longest_age_s=max(pair["ages_s"]))
+                drivers[arm] = S.SessionDriver(arm, pair["route"], pair["model"], pair["effort"], scratch, gateway,
+                                               settings, changes, [args.extension, args.cache_keeper])
+            elif arm == "own":
                 extra = {"CLAUDE_CODE_PROMPT_CACHE_TTL": lt} if pair["route"] == "claude-subscription" and lt else None
                 drivers[arm] = OwnDriver(LOGIN_CLIENT[pair["route"]], pair["model"], pair["effort"], g, extra)
             else:
@@ -1445,6 +1469,9 @@ def main(argv=None):
     ap.add_argument("--tvs-lock", help="the Team vs Solo round's lock folder (found next to groundtruth by default)")
     ap.add_argument("--live-config", default="/opt/homebrew/etc/provimux.conf")
     ap.add_argument("--extension", default=os.path.join(workspace() or os.path.dirname(ROOT), "pi-provimux"))
+    ap.add_argument("--cache-keeper", default=os.path.join(workspace() or os.path.dirname(ROOT), "pi-cache-keeper"))
+    ap.add_argument("--owner-settings", default=os.path.join(os.path.expanduser("~"), ".pi", "agent", "settings.json"),
+                    help="Pi's settings, read for three keys only (cacheWarming, transport, cacheKeeper); never written")
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--go", action="store_true")
