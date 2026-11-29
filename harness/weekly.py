@@ -431,6 +431,9 @@ class Night:
             return self.state
         if not self.look_at_checkout():
             return self.state
+        # providers.dev's dataset before the lock: a stop on data that can't be read whole (plan.SiteDataError) leaves
+        # no lock, and the same night can be started again once the data reads whole.
+        site = self.w.site()
         self.take_lock(now)
         # A night of the same week started (by hand, with --date <today>): the week's night-not-started asks close.
         for subject in self.asks.subjects("night-not-started"):
@@ -438,7 +441,6 @@ class Night:
                 self.asks.passed("night-not-started", subject)
         self.discover()
         self.snapshot()
-        site = self.w.site()
         observed = _load(os.path.join(self.root, "observed.json"), {})
         values = _load(os.path.join(self.root, "plan", "values.json"), {})
         # Discovery's last version ($G/listed.json, docs/discovery.md) when there is one, else the checkout's file.

@@ -57,7 +57,7 @@ method is named in the plan, never left out without a word.
   --write-values`): per value its count, date, last value and what the two sources stated on the day we measured it,
   and per route the day each model was first seen. Its first version (2026-11-22, dataset `0b47455c15b331fa`)
   records that day's sources for every existing value.
-- The night runs discovery first (step G1, `harness/discover.py`, [`discovery.md`](discovery.md); without
+- After its lock, the night runs discovery first (step G1, `harness/discover.py`, [`discovery.md`](discovery.md); without
   `--publish`) and plans from `<client-home>/listed.json` when it exists, else the checkout's `listed.json`. Until
   discovery has written one, a login's offered models are providers.dev's entries of the login.
 
@@ -160,7 +160,7 @@ missed while the Mac slept runs when it wakes; `--uninstall --owner-ok` removes 
 
 | When (Bucharest) | What |
 |---|---|
-| Mon 23:00 | the checkout's look (above; a fast-forward and a restart when behind); the lock (`$G/night-<date>/weekly.json`, exclusive: a second start of the night is refused); the everyday snapshot; the plan, `results/night-<date>/PLAN.md`; the estimate, in the log and the ledger |
+| Mon 23:00 | the checkout's look (above; a fast-forward and a restart when behind); providers.dev's dataset, read whole or not at all (a model missing from the shard its index names, or a shard of another dataset version, reads the index again once past every cache, then stops the night before its lock); the lock (`$G/night-<date>/weekly.json`, exclusive: a second start of the night is refused); the everyday snapshot; the plan, `results/night-<date>/PLAN.md`; the estimate, in the log and the ledger |
 | | the checks before anything is spent: each login's status, each key's free request, one smoke run per client. A failure: that part does not start, and an ask |
 | Mon ~23:15 | the runs: each login's six, each started as the first night's launcher plans it (`night.plan`: Devin's whole schedule under 36 requests in any 60 s and 270 in any 15 minutes; the dry run shows each start and end); the window checks one by one; the key runs, twelve at a time |
 | Tue ~01:30 | the `std` runs have ended |

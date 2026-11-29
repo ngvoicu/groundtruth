@@ -506,6 +506,25 @@ class TheAsks(NightCase):
 
 
 class Night(NightCase):
+    def test_data_that_cannot_be_read_whole_stops_the_night_before_its_lock(self):
+        """providers.dev's data read before the lock: a SiteDataError leaves no lock, nothing started, and the same
+        night starts again once the data reads whole."""
+        class Broken(Fake):
+            def site(self):
+                self.calls.append(("site",))
+                raise P.SiteDataError("providers.dev: openrouter/a/cheap is in the index but not in the shard it "
+                                      "names, entries/openrouter/0.json")
+        broken = Broken(bucharest(0, 23), fixture_site(codex=1, devin=0))
+        with self.assertRaises(P.SiteDataError) as c:
+            self.night(broken)
+        self.assertIn("entries/openrouter/0.json", str(c.exception))
+        self.assertEqual([x[0] for x in broken.calls], ["site"])  # no keep_awake: the lock was never taken
+        self.assertFalse(os.path.exists(os.path.join(self.home, f"night-{DATE}", "weekly.json")))
+        fake = Fake(bucharest(0, 23, 10), fixture_site(codex=1, devin=0))
+        self.night(fake, only=["codex"])  # the same night again: not refused as started already
+        self.assertTrue(os.path.exists(os.path.join(self.home, f"night-{DATE}", "weekly.json")))
+        self.assertEqual(fake.started("cx-"), ["cx-gpt-c0"])
+
     def test_dry_run_sends_nothing_and_writes_nothing(self):
         fake = Fake(bucharest(0, 23), fixture_site(codex=8, devin=2,
                                                    keys=(("openrouter", "a/cheap", 0.1), ("openrouter", "a/dear", 9))))

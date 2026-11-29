@@ -477,8 +477,9 @@ class Finding9Handoff(Base):
         home = self.home
         fake = WithDiscovery(TW.bucharest(0, 23), TW.fixture_site(codex=1, devin=1))
         W.Night(TW.DATE, fake, home, out=lambda line: None, root=root).run()
-        self.assertEqual(fake.calls[0:2], [("keep_awake",), ("discover",)])
-        self.assertLess(fake.calls.index(("discover",)), fake.calls.index(("site",)))
+        # providers.dev's dataset is read before the lock (a stop on it leaves none); discovery is the first step
+        # after the lock, and the plan, made after it, reads what it wrote.
+        self.assertEqual(fake.calls[0:3], [("site",), ("keep_awake",), ("discover",)])
         import asks as A
         self.assertEqual(A.Asks(os.path.join(home, "asks")).open_of("discovery-stale"), [])  # $G's, not the checkout's
 
