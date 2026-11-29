@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agesFor, formatDuration, parseDuration, planSamples, shouldStop } from "../src/schedule.ts";
+import { agesFor, documentedFor, formatDuration, nextAgeMs, parseDuration, planSamples, shouldStop, withDocumented } from "../src/schedule.ts";
 
 test("durations", () => {
   assert.equal(parseDuration("90s"), 90_000);
@@ -19,6 +19,27 @@ test("schedules", () => {
   assert.deepEqual(agesFor("std", "5m,1h"), [150_000, 300_000, 450_000, 3_600_000]);
   for (const name of ["std", "long", "quick"]) assert.deepEqual(agesFor(name, undefined).slice(0, 3), [150_000, 300_000, 450_000], name);
   assert.throws(() => agesFor("nope", undefined));
+});
+
+test("documented lifetimes: the same cases as harness/documented_ages.py", async () => {
+  const { readFileSync } = await import("node:fs");
+  const fixture = JSON.parse(readFileSync(new URL("./fixtures/documented-ages.json", import.meta.url), "utf8"));
+  const ms = (list: number[]) => list.map((s) => s * 1000);
+  for (const [lifetime, next] of fixture.next) assert.equal(nextAgeMs(lifetime * 1000), next * 1000, String(lifetime));
+  for (const c of fixture.cases) assert.deepEqual(withDocumented(ms(c.ages), ms(c.documented)), ms(c.want), c.name);
+});
+
+test("documented lifetimes: a 1-hour run checks 60 minutes and the next age", () => {
+  // --ttl 1h asks for the hour: 60 and 65 minutes are checked whatever --ages says
+  const ages = withDocumented(agesFor("std", "30m,55m"), documentedFor("1h", undefined, undefined));
+  assert.ok(ages.includes(3_600_000) && ages.includes(3_900_000));
+  assert.deepEqual(documentedFor(undefined, { prompt_cache_retention: "24h" }, "30m"), [86_400_000]);
+  assert.deepEqual(documentedFor(undefined, { prompt_cache_options: { ttl: "12h" } }, undefined), [43_200_000]);
+  assert.deepEqual(documentedFor(undefined, { prompt_cache_retention: "in_memory" }, "30m,5m"), [300_000, 1_800_000]);
+  assert.deepEqual(documentedFor(undefined, undefined, undefined), []);
+  assert.throws(() => documentedFor(undefined, undefined, "an hour"));
+  // std on a 1-hour route: 65 minutes added between 60 and 75
+  assert.deepEqual(withDocumented(agesFor("std", undefined), [3_600_000]).filter((a) => a >= 3_600_000 && a <= 4_500_000), [3_600_000, 3_900_000, 4_500_000]);
 });
 
 test("plan: one sample per age and replica, unique ids", () => {

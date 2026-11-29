@@ -220,7 +220,9 @@ class Point4CodexRunLevel(R5.CodexNight):
     def test_a_clean_run_is_scanned_and_published(self):
         path, text, events, row = self.run_case("matching-evidence")
         scans = [e for e in events if e["event"] == "model-scan"]
-        self.assertEqual([s["final"] for s in scans], [False] * 4 + [True])  # control, 2.5m, 5m, 7.5m, the end
+        # control, 2.5m, 5m, 7.5m, then 30m and 32.5m (a GPT model's documented 30 minutes and the age after it,
+        # harness/documented_ages.py), the end
+        self.assertEqual([s["final"] for s in scans], [False] * 6 + [True])
         self.assertTrue(all(s["other_models"] == 0 for s in scans))
         self.assertEqual(set(scans[-1]), {"event", "final", "other_models", "unreadable", "at"})
         self.assertEqual(R5.build_in_night(events)["model"], MODEL)

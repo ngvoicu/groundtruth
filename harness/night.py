@@ -1003,7 +1003,7 @@ def sim_runs(steps):
     runs = []
     for s in steps:
         a = PR.parser().parse_args([*s["args"], "--out", "-"])
-        ages, labels = PR.ages_of(a.schedule, a.ages)
+        ages, labels, _ = PR.planned_ages(a)  # with the documented lifetimes, as the run will check them
         runs.append({"id": s["id"], "ages": ages, "labels": labels, "replicas": a.replicas, "waves": a.waves,
                      "wave_gap": a.wave_gap})
     return runs

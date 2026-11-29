@@ -44,6 +44,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clients as C  # noqa: E402
+import documented_ages as DA  # noqa: E402
 
 OK_PROMPT = C.OK_PROMPT
 
@@ -80,6 +81,19 @@ def ages_of(schedule, extra):
         by_age.setdefault(parse_age(x), x)
     ages = sorted(by_age)
     return ages, [by_age[x] for x in ages]
+
+
+def planned_ages(a):
+    """(ages, labels, documented lifetimes) of a run: its schedule (ages_of), with each documented lifetime of its
+    route, or of the lifetime it asks (CLAUDE_CODE_PROMPT_CACHE_TTL), and the age after it (harness/documented_ages.py,
+    the rule every kind of run keeps). --documented adds lifetimes (providers.dev's, from harness/weekly.py)."""
+    ages, labels = ages_of(a.schedule, a.ages)
+    lifetimes = DA.documented_lifetimes(DA.HARNESS_ROUTE.get(a.harness), a.model, client_env=settings_of(a.client_env),
+                                        site_documented_s=[parse_age(x) for x in (a.documented or "").split(",") if x.strip()])
+    by_age = dict(zip(ages, labels))
+    full = [float(x) for x in DA.with_documented(ages, lifetimes)]
+    DA.require_documented(full, lifetimes, a.label)
+    return full, [by_age.get(x) or DA.label(x) for x in full], lifetimes
 
 
 def unique_block(salt, words):
@@ -516,6 +530,8 @@ def parser():
     ap.add_argument("--model", required=True)
     ap.add_argument("--schedule", choices=sorted(SCHEDULES), default="std", help="std: 2.5m to 2h; long: std + 4h, 8h, 12h")
     ap.add_argument("--ages", help="more ages instead of --schedule, e.g. 30m,1h; 2.5m, 5m and 7.5m are always added")
+    ap.add_argument("--documented", help="more documented lifetimes (e.g. 30m, providers.dev's); the route's own and the "
+                                           "lifetime asked are always added, each with the age after it")
     ap.add_argument("--replicas", type=int, default=3)
     ap.add_argument("--label", required=True)
     ap.add_argument("--out", required=True)
@@ -688,7 +704,7 @@ def stay_awake_and_stoppable(launched):
 
 def _main(argv=None):
     a = parser().parse_args(argv)
-    ages, labels = ages_of(a.schedule, a.ages)
+    ages, labels, lifetimes = planned_ages(a)
     settings = settings_of(a.client_env)
     client = HARNESSES[a.harness](a.model, a.effort, settings=settings)
     if a.devin_daemon:
@@ -697,7 +713,7 @@ def _main(argv=None):
         client.daemon = True
     salt = os.urandom(4).hex()
     start = {"event": "start", "harness": a.harness, "client": client.client_id, "model": a.model,
-             "ages": ",".join(labels), "replicas": a.replicas, "words": a.words, "filler": a.filler, "effort": client.effective_effort(),
+             "ages": ",".join(labels), "documented": ",".join(DA.label(x) for x in lifetimes), "replicas": a.replicas, "words": a.words, "filler": a.filler, "effort": client.effective_effort(),
              "salt": salt}
     if settings:
         start["client_env"] = settings

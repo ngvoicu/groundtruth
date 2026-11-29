@@ -8,7 +8,7 @@ import { buildRequest, type Format, FORMATS } from "./formats.ts";
 import { FILLERS, type Filler, makePrefix, newRunSalt } from "./prefix.ts";
 import { renderMarkdown } from "./report.ts";
 import { DEFAULT_REPLY_HEADERS, type Deps, describeRequest, PROBE_VERSION, type RunOptions, runProbe } from "./run.ts";
-import { agesFor, formatDuration, planSamples } from "./schedule.ts";
+import { agesFor, documentedFor, formatDuration, planSamples, withDocumented } from "./schedule.ts";
 import { usageLogLine } from "./usagelog.ts";
 
 const HELP = `groundtruth ${PROBE_VERSION}
@@ -32,6 +32,9 @@ Options:
   --schedule <name>       std (2.5m..2h) | long (std + 4h, 8h, 12h) | quick (2.5m, 5m, 7.5m, 10m) (default: std)
   --ages <list>           more ages, comma-separated (e.g. 30m,65m), instead of --schedule. Every run checks at once,
                           then at 2.5m, 5m and 7.5m: those are always added
+  --documented <list>     the route's documented cache lifetimes, comma-separated (e.g. 30m). Each documented
+                          lifetime is checked exactly, and an age just after it: the lifetime the run asks (--ttl,
+                          or prompt_cache_retention / prompt_cache_options.ttl in --body-extra) in place of these
   --replicas <n>          samples per age (default: 3)
   --prefix-tokens <n>     approximate prefix size (default: 2500; must exceed the provider's minimum)
   --filler <words|list>   filler text of the prefix (default: words, random words; list: plain numbered sentences,
@@ -82,6 +85,7 @@ const { values } = parseArgs({
     "body-extra": { type: "string" },
     schedule: { type: "string" },
     ages: { type: "string" },
+    documented: { type: "string" },
     replicas: { type: "string" },
     "prefix-tokens": { type: "string" },
     filler: { type: "string", default: "words" },
@@ -135,7 +139,7 @@ if (values.beta) extraHeaders["anthropic-beta"] = values.beta;
 
 let ages: number[];
 try {
-  ages = agesFor(values.schedule, values.ages);
+  ages = withDocumented(agesFor(values.schedule, values.ages), documentedFor(values.ttl, bodyExtra, values.documented));
 } catch (err) {
   fail((err as Error).message);
 }
