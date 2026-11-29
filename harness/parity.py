@@ -65,6 +65,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import documented_ages as DA  # noqa: E402  (the owner's rule of 2026-11-29: each documented lifetime and the next age)
 import parity_rule as R  # noqa: E402
 
 try:
@@ -72,11 +73,6 @@ try:
     TZ = ZoneInfo("Europe/Bucharest")
 except Exception:  # noqa: BLE001 - no tz database: the Mac's local time (the owner's Mac is in Bucharest)
     TZ = None
-
-try:  # the owner's rule of 2026-11-29, one importable function (branch documented-ages); until it lands, the same rule
-    import documented_ages as DA  # noqa: E402
-except ImportError:
-    DA = None
 
 PLAN = os.path.join(ROOT, "plan", "parity.json")
 FORBIDDEN_PORTS = (8317, 8787)          # the owner's live gateway, and a reserved one: never
@@ -155,28 +151,14 @@ def free_port(bind=None):
 
 # --- the plan -------------------------------------------------------------------------------------------------------
 
-def next_age_s(lifetime_s):
-    """As harness/documented_ages.py: L + max(2.5 min, L / 12 rounded up to 2.5 min)."""
-    return lifetime_s + max(150, math.ceil(lifetime_s / 12 / 150) * 150)
-
-
-def with_documented(ages_s, lifetimes_s):
-    out = set(ages_s)
-    for L in lifetimes_s:
-        out.add(L)
-        if not any(L < a <= next_age_s(L) for a in out):
-            out.add(next_age_s(L))
-    return sorted(out)
-
-
 def pair_ages(route, model, ages_s, lifetime=None, documented_s=()):
-    """The owner's rule: the pair's ages, each documented lifetime of its route (and of the lifetime it asks) exactly,
-    and the next age after each. harness/documented_ages.py's plan_ages once it exists; else the same rule over the
-    lifetimes the plan file names. Returns (ages, documented lifetimes)."""
+    """The owner's rule (harness/documented_ages.py): the pair's ages, each documented lifetime of its route (or of
+    the lifetime it asks) exactly, and the next age after each; the plan file's documented_s count as documented too.
+    A result that still misses one is refused (require_documented). Returns (ages, documented lifetimes)."""
     options = {"ttl": lifetime} if lifetime else None
-    if DA is not None and hasattr(DA, "plan_ages"):
-        return DA.plan_ages(ages_s, route, model, options=options, site_documented_s=tuple(documented_s))
-    return with_documented(ages_s, documented_s), sorted(set(documented_s))
+    ages, lifetimes = DA.plan_ages(ages_s, route, model, options=options, site_documented_s=tuple(documented_s))
+    DA.require_documented(ages, lifetimes, who=f"parity {route} {model}")
+    return ages, lifetimes
 
 
 def load_plan(path=PLAN):
