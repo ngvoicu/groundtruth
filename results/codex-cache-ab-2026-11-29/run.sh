@@ -23,7 +23,7 @@ $T run --scratch $S --port 18517 --arms abcd --reps 3 --words-a 3000 --words-pi 
 $T keys --scratch $S --raw $S/AB2.jsonl --rows $S/keys-AB2.private.jsonl   # published with response ids hashed
 $T gateway-down --scratch $S                                  # then the scratch gateway's folder was removed
 $T publish --out results/codex-cache-ab-2026-11-29 $S/AB2.jsonl
-# 12:16 UTC, AB3 (T-899): S2's size, a 700-word block in every arm; Codex CLI as the control
+# 12:16 UTC, AB3: S2's size, a 700-word block in every arm; Codex CLI as the control
 $T setup --scratch $S
 $T gateway-up --scratch $S --port 18517
 $T run --scratch $S --port 18517 --arms abd --reps 5 --words-a 700 --words-pi 700 --outfile $S/AB3.jsonl --extension $PIPMX

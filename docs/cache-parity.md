@@ -1,6 +1,6 @@
 # Cache parity: the same prompt cache through every tool, measured side by side
 
-A design, written on 2026-11-29 (spec `cache-parity`, CPY-02). Nothing in it has run, and nothing was sent to write
+A design, written on 2026-11-29. Nothing in it has run, and nothing was sent to write
 it. It says how groundtruth measures, for one login or key and one model, whether the provider's prompt cache behaves
 the same through the vendor's own client, through Pi, and through Pi with Provimux; how a difference is put on our
 side or on the backend's; what it costs; where a fix goes; and what providers.dev needs to show it.
@@ -38,7 +38,7 @@ task that settles it is named.
   own port (never 8317 or 8787): the affinity header, the cache key, the lifetime asked, the cache marks, the tools
   and prefix fingerprints, `service_tier`, the response id, cache read and write. Only "equal / not equal", counts
   and hashes are published.
-- **Today's evidence** (T-887, section 1.1): on the Codex plan with GPT-6.2 Sol, at equal prompt size, Pi through
+- **Today's evidence** (section 1.1): on the Codex plan with `gpt-6.2-sol`, at equal prompt size, Pi through
   Provimux is as warm as Codex CLI at 10 minutes, and the session id and cache key reach the backend unchanged.
   Pi's warm rate at 10 minutes follows the size of the whole prompt, **the same with and without the gateway**:
   4 of 10 at about 2.9k tokens, 8 of 10 at 8.4k, 6 of 6 at 24k. Codex CLI, whose prompt is 17k before any block,
@@ -50,7 +50,7 @@ task that settles it is named.
 
 ## 1. What is known
 
-### 1.1 The first like-for-like run (T-887, 2026-11-29, branch `codex-cache-ab`)
+### 1.1 The first like-for-like run (AB1 to AB3, 2026-11-29, branch `codex-cache-ab`)
 
 `results/codex-cache-ab-2026-11-29/` on that branch *(run)*. Codex plan, `gpt-6.2-sol`, reasoning low, one login,
 every sample its own session, checked once at 10 minutes. "Size" is the whole prompt at priming, as the backend
@@ -62,7 +62,7 @@ counts it.
 | AB2 | 24.2k in every arm | 3 of 3 | 3 of 3 | 2 of 3 | 3 of 3 | — |
 | AB3 | Codex CLI 18.9k, Pi 2.9k | 5 of 5 | 2 of 5 | — | 2 of 5 | — |
 
-AB3 is T-899's round (commit `1cc2ec7`). Codex CLI's own prompt is 17.2k tokens, so it cannot be made as small as
+AB3 is the third round (commit `2a7f757`). Codex CLI's own prompt is 17.2k tokens, so it cannot be made as small as
 Pi's. Pi's two arms together, by the size of the whole prompt, same login, model, hour and method *(run)*:
 
 | Pi's whole prompt | Warm at 10 minutes, direct and through Provimux together |
@@ -140,7 +140,7 @@ Provimux `v8.1.8-pmx.1` (`0fb41cc64`), Codex CLI 0.172.0, groundtruth `138c7ed` 
 |---|---|---|---|
 | `own` | The vendor's own client | `harness/clients.py`'s driver: Claude Code, Codex CLI, Devin CLI, in its state folder under `$G`, a new session per sample, resumed once | the reference on a login |
 | `pi` | Pi straight to the provider | `pi -p`, Pi's own provider for the route, a recorder extension, warming off | the reference on a key |
-| `gw` | Pi through Provimux | `pi -p` with pi-provimux, to the scratch gateway, warming off, SSE (as `agent_gateway.py` and T-887's arm d) | ours |
+| `gw` | Pi through Provimux | `pi -p` with pi-provimux, to the scratch gateway, warming off, SSE (as `agent_gateway.py` and AB1's arm d) | ours |
 | `session` | Pi as a long session with pi-cache-keeper, through Provimux | one `pi --mode rpc` process per sample that stays open from priming to check, with pi-provimux and pi-cache-keeper and the owner's cache settings (section 3.7) | ours |
 | `x-<name>` | An explaining arm | one of the above with one field changed (section 4.3) | proof only |
 
@@ -199,7 +199,7 @@ Every arm of a pair uses the same account, through the same login or key.
   before a window the client's own status command runs there (it refreshes the token), then the **access token only**
   is handed to Pi (`pi`: as the provider's key, in the child's environment) and to the scratch gateway (a credential
   file with an empty refresh token, mode 600). Only the own client can ever refresh the login. The token is never
-  printed or logged, and its copies are removed when the gateway goes down. Proven for Codex (T-887); for Claude and
+  printed or logged, and its copies are removed when the gateway goes down. Proven for Codex (AB1 to AB3); for Claude and
   Devin it is *(open)* until the first smoke run, and the fallback is a one-time login of the scratch gateway by the
   owner (section 5.4).
 - **A key**: from `$G/keys.env` into the child's environment and into the scratch gateway's configuration (mode 600,
@@ -231,7 +231,7 @@ Every arm of a pair uses the same account, through the same login or key.
   new session, at the corrected length. An arm still outside 3% stops the window before any sample is primed. (AB2
   held 24,100 to 24,350 in every arm, with word counts chosen by hand.) The run records, per arm and size, the
   baseline, the block's words and the priming size.
-- **Why the totals and not the blocks.** The cache entry's size is what a backend can evict by, and T-899 shows it
+- **Why the totals and not the blocks.** The cache entry's size is what a backend can evict by, and AB3 shows it
   does. The blocks therefore differ in length between arms (Codex CLI 3,000 words, Pi 9,700 in AB2). That is the
   stated difference; the block's generator, position and wording are the same.
 - **A size is its own row, with its own counts and its own result** by the rule of section 4. Rows of different
@@ -259,7 +259,7 @@ Every arm of a pair uses the same account, through the same login or key.
 
 ### 3.4 What counts
 
-As `harness/probe.py`, `agent_gateway.py` and T-887, unchanged:
+As `harness/probe.py`, `agent_gateway.py` and `codex_cache_ab.py`, unchanged:
 
 - A check is **warm** when its cache read covers the arm's baseline and at least half of the block.
 - A check **counts** when its priming and itself were one model request each, answered by the requested model, by
@@ -325,7 +325,7 @@ headers and body, then the upstream answer *(src, `request_logger_format.go`)*.
   line of any configuration.
 - **The arms that do not pass the gateway.** `pi`: the body fields come per request from the recorder extension
   (Pi's hook sees the payload, not the headers); the headers come from one dry run per window to a local sink, as
-  T-887 did. `own`: what the client's own output and session files show (session or thread id, model, usage, the
+  AB2 did. `own`: what the client's own output and session files show (session or thread id, model, usage, the
   lifetime written where the client reports it) and the source reading of 1.2, named as such. An own client is not
   sent through a recording relay: with another address it is no longer the vendor's client as shipped.
 - **Devin** is weaker: Provimux logs a rebuilt JSON of the call, not the bytes, without the session token and the
@@ -410,8 +410,8 @@ runs.
 **The explaining arm** is what turns "different" into "ours with the request difference that explains it". It is an
 arm of ours with one field of `changed_by_gateway` (or one difference of 1.2) undone, measured in the same rounds:
 
-- on Pi's side by the recorder extension, which can add or change one header or body field (as `thread-id` and the
-  12-hour lifetime were added in T-887);
+- on Pi's side by the recorder extension, which can add or change one header or body field (as `thread-id` was added in
+  AB1's arm e and the 12-hour lifetime in its probe);
 - on the gateway's side by one payload rule or one setting in the scratch configuration (Provimux applies payload
   rules last, to the final request).
 
@@ -449,8 +449,8 @@ its lifetime) drops them for its other pairs; the table is the most it can be.
 
 ### 5.2 Quota and money
 
-- **Codex plan.** T-887's 111 requests moved the weekly meter from 32% to 34% at 8k to 24k tokens a request: about
-  0.018 points a request; T-899's 39 requests, most of them at 2.9k, did not move it. One `real` window of 204
+- **Codex plan.** The 111 requests before AB3 moved the weekly meter from 32% to 34% at 8k to 24k tokens a request: about
+  0.018 points a request; AB3's 39 requests, most of them at 2.9k, did not move it. One `real` window of 204
   requests is about **3.7 points**, and its `small` rows well under one more; all three models once, about 13
   points; the Codex plan is noisy, so most pairs will need the second day, and some the third and fourth windows:
   up to about 45 points over the weeks it is spread across. This is an estimate from one afternoon.
@@ -523,7 +523,7 @@ changed before one.
 | 7 | A reused WebSocket carries `previous_response_id`, which Provimux removes on the HTTP path | Codex plan, long session | Provimux or pi-provimux, by what the session arm shows |
 | 8 | A conversation can move between accounts when `routing.session-affinity` is off (Provimux's default) | every login with two accounts | Provimux's default, or the owner's configuration. Not measurable with one credential (section 9) |
 
-**`prompt_cache_options` on the Codex plan: Provimux keeps removing it.** On T-887's evidence the plan's backend
+**`prompt_cache_options` on the Codex plan: Provimux keeps removing it.** On the 12-hour probe's evidence the plan's backend
 refuses the field itself with HTTP 400 (2026-11-29, `gpt-6.2-sol`, `ttl: "12h"`). If Provimux passed it, every
 request of a client that sets it would fail where it is answered today. Codex CLI sends none, so removing it is also
 what parity asks. Three things stay to do, none of them a code change:
@@ -539,7 +539,7 @@ it in the upstream record.
 
 ## 7. What providers.dev needs
 
-Only the data. How it is shown is the frontend's (T-889 and what follows it).
+Only the data. How it is shown is the frontend's (the site's redesign of the cache evaluations section and what follows it).
 
 A new top-level list `parity` in `observed.json`, beside `cache`. The site's import lets an unknown top-level key
 through today and ignores it, so publishing it breaks nothing before the site reads it. **A parity run is never a
@@ -607,17 +607,17 @@ resting on one day; a gateway arm with fewer upstream rows than requests.
 
 ## 8. The order of the work
 
-Each task with its test. P1 to P5 are CPY-03, the review CPY-04, P6 to P9 CPY-05, P10 CPY-06, P11 CPY-07.
+Each task with its test.
 
 | # | Task | Where | Its test |
 |---|---|---|---|
 | P0 | Land `codex-cache-ab` (`1cc2ec7`, with AB3) on `main` | groundtruth | The commit hook passes; the README's tables match the three `.jsonl` files (a script counts them) |
-| P1 | `harness/parity_rule.py`: the rule of section 4 as pure functions (`compare(rounds)`, `falls_short(checks, expected)`, `verdict(pair)`) | groundtruth | Table tests: every threshold of 4.1 and 4.2; the nine rows of 4.1's table recomputed to one decimal; T-887's 13 rounds of `gw` against `pi` as an arithmetic fixture (1 and 1: not decided, never `different`); a `different` on one day stays a candidate |
+| P1 | `harness/parity_rule.py`: the rule of section 4 as pure functions (`compare(rounds)`, `falls_short(checks, expected)`, `verdict(pair)`) | groundtruth | Table tests: every threshold of 4.1 and 4.2; the nine rows of 4.1's table recomputed to one decimal; the 13 rounds of `gw` against `pi` in AB1 to AB3 as an arithmetic fixture (1 and 1: not decided, never `different`); a `different` on one day stays a candidate |
 | P2 | `harness/parity.py`: the plan file, arms as drivers (`own` from `clients.py`, `pi` and `gw` from `codex_cache_ab.py`), the sizes of 3.2 (`F` computed from the baselines, the `floor` row decided from it, sizing to 3%), rounds, the scratch gateway, the guards (ports, the Team vs Solo lock, the night's lock, the meter), `--dry-run` | groundtruth | No network: a stand-in provider on loopback and stand-in clients. A window of 3 arms × 12 rounds ends with every sample accounted for; ports 8317 and 8787 are refused; a lock folder that appears mid-window stops the sending; an arm 4% off its size stops before priming; a stand-in client with a 17k baseline gets `F` = 19k and no separate `floor` row, one with 9k gets it; the settings copier takes the named keys only (a secret planted in any other section of a fixture configuration never reaches the scratch one); `--dry-run` sends nothing |
 | P3 | The credential hand-off for Codex, Claude and Devin; `night.py login claude` back | groundtruth | The scratch credential never holds a refresh token (a test reads the file the code writes); it is gone after `gateway-down`, also after a crash; no token in any log line (the secret scan over a full stand-in window) |
 | P4 | The upstream record (3.6) from the gateway's log, and its public projection | groundtruth | Fixture logs of the three formats (made by a scratch Provimux against the stand-in provider): equal and not-equal cases, an added tool, a removed field, a changed prefix; no session id, key, response id or header value in any published row |
 | P5 | The long-session arm (`pi --mode rpc`, the owner's three settings, keep-warm rows) | groundtruth | Against the stand-in: a session whose stand-in warmer fires twice records two `keep-warm` rows and one counted check; a check with two model requests is not counted |
-| R1 | Review by the other model family (CPY-04) | groundtruth | Its findings closed |
+| R1 | Review by the other model family | groundtruth | Its findings closed |
 | P6 | The Codex windows: `gpt-6.2-sol` first (with the `small` rows and the one `prompt_cache_options` request), then `gpt-6.1-terra`, then `gpt-6.2-astra` | a run | Every gateway request has its upstream row; at least 10 of 12 rounds count per comparison; the pair has a result by the rule or goes to its second day |
 | P7 | The Claude windows, after the owner's login: `claude-opus-5-5` at `1h`, then `5m`, then `claude-fable-5-2` | a run | As P6; the lifetime each arm writes is the one the pair asked (Claude Code and the gateway report it) |
 | P8 | The Devin window: `swe-2-1` | a run | As P6; the Devin CLI reported cached tokens in its control, or the pair says the own client measured nothing |

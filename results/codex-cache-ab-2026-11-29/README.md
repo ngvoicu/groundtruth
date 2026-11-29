@@ -105,7 +105,7 @@ request, the transport or `thread-id`. S2's 0 of 3 against today's 4 of 10 leave
 these sample sizes. The vendor's own client cannot be run at ~2.9k: its own prompt is 17k.
 
 **The 12-hour retention (arm f, added on request).** OpenAI's docs name it `prompt_cache_options: {"ttl": "12h"}`
-(Responses API, GPT-5.6 and later; `30m` is the default). One request at 11:58:38 UTC, Pi straight to the Codex
+(Responses API, gpt-5.6 and later; `30m` is the default). One request at 11:58:38 UTC, Pi straight to the Codex
 backend over SSE (as b) with that field added to the body by the recorder (`GT_CACHE_TTL=12h`), on the same login
 and model: **refused**, HTTP 400, `prompt_cache_options is not supported on this model` (`ttl-probe.jsonl`). No
 answer, so nothing was cached or billed as a write; the arm was skipped, nothing checked at 10 or 30 minutes. The
