@@ -43,3 +43,34 @@ The rule, 12 rounds, one day:
   window is due (the design expected F about 19k and none).
 - Meter (weekly, `x-codex-primary-used-percent`): 43% fresh before, 46% after; 293 requests; projected 3.67 points
   for 12 rounds.
+
+# Claude plan smoke run (P7's first window): `claude-opus-5-5` · `1h` · baselines only
+
+Window `2026-11-29T1926-claude-subscription-claude-opus-5-5`, `harness/parity.py --go --smoke` at `d230e69` (branch
+`parity-smoke-end`: a smoke run is planned as setup and baselines, not as a whole window). Sent 19:26:44 to 19:27:05
+local, 5 requests, one baseline per arm. **Run as an exception to section 5.3's six hours before a Team vs Solo round
+on the same login** (round at 22:00), by the chief's decision (m-18855).
+
+Files: `claude-opus-smoke.jsonl` (the window's records, sample labels cut, accounts as `account_named`, limit headers
+by name only) and `claude-opus-smoke-upstream-public.jsonl` (the runner's public upstream projection, section 3.6).
+
+| Arm | Baseline input | Cache read | Written 1 h | Written 5 m | Login |
+|---|---|---|---|---|---|
+| `own` Claude Code (`CLAUDE_CODE_PROMPT_CACHE_TTL=1h`, set by the pair) | 21,066 | 17,502 | 3,562 | 0 | setup-token, `oauth_token` |
+| `pi` Pi direct (`PI_CACHE_RETENTION=long`) | 2,489 | 0 | 2,485 | 0 | the same token |
+| `gw` Pi + scratch Provimux | 2,639 | 0 | 2,637 | 0 | the same token, `oauth` |
+| `session` | 2,638 | 1,479 | 1,157 | 0 | as `gw` |
+| `session-keepwarm` | 2,644 | 1,479 | 1,163 | 0 | as `gw` |
+
+- **Sizes**: F = 23,000 (Claude Code's 21,066 + 1,700, rounded up), so `real` is 24,000 and stands for `floor`
+  (F > 75% of `real`): no `floor` window.
+- **Lifetimes asked**: every arm wrote 1 h only. Through Provimux the upstream asks `cache_control.ttl` `1h` with 4
+  marks (`system[-1]`, `tools[-2]`, `messages[-1]`, `messages[-3]`). Claude Code's lifetime *without* the setting was
+  not observed: the runner sets `CLAUDE_CODE_PROMPT_CACHE_TTL` to the pair's lifetime.
+- **The meter header**: `anthropic-ratelimit-unified-7d-utilization` (a fraction; reset in
+  `anthropic-ratelimit-unified-7d-reset`), with `anthropic-ratelimit-unified-representative-claim: seven_day` and
+  overage rejected. Seen on Pi direct's answer only; Claude Code's records and the gateway arms' records carried no
+  limit headers. Named in `plan/parity.json` on `parity-smoke-end`.
+- **Upstream**: complete (3 rows for 3 gateway requests). The gateway replaces Pi's tools with renamed ones
+  (`mcp__…`), replaces `system` and `messages`, and adds `context_management`, `diagnostics`, `metadata`.
+- No Keychain dialog; no `security` executed (the barrier).
