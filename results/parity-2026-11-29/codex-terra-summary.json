@@ -1,0 +1,235 @@
+{
+ "window": "2026-11-29T1745-codex-subscription-gpt-6.1-terra",
+ "route": "codex-subscription",
+ "model": "gpt-6.1-terra",
+ "size": "real",
+ "prompt_tokens": 24000,
+ "rounds_planned": 12,
+ "rounds_judged": "0-11",
+ "arms": {
+  "own": {
+   "300": {
+    "counted_warm": 10,
+    "counted": 12,
+    "checked_warm": 10,
+    "checked": 12,
+    "cache_read": [
+     23936,
+     23808,
+     23808,
+     23808,
+     23808,
+     23808,
+     14720,
+     23680,
+     23936,
+     12288,
+     23808,
+     23936
+    ]
+   },
+   "1800": {
+    "counted_warm": 12,
+    "counted": 12,
+    "checked_warm": 12,
+    "checked": 12,
+    "cache_read": [
+     23808,
+     23808,
+     23808,
+     23808,
+     23936,
+     23808,
+     23808,
+     23808,
+     23808,
+     23808,
+     23808,
+     23808
+    ]
+   }
+  },
+  "pi": {
+   "300": {
+    "counted_warm": 12,
+    "counted": 12,
+    "checked_warm": 12,
+    "checked": 12,
+    "cache_read": [
+     23936,
+     23936,
+     23936,
+     23936,
+     23808,
+     24064,
+     23808,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936
+    ]
+   },
+   "1800": {
+    "counted_warm": 12,
+    "counted": 12,
+    "checked_warm": 12,
+    "checked": 12,
+    "cache_read": [
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     23808,
+     23808,
+     23936,
+     23936,
+     23936,
+     24064,
+     23936
+    ]
+   }
+  },
+  "gw": {
+   "300": {
+    "counted_warm": 12,
+    "counted": 12,
+    "checked_warm": 12,
+    "checked": 12,
+    "cache_read": [
+     24064,
+     23808,
+     23936,
+     23808,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936
+    ]
+   },
+   "1800": {
+    "counted_warm": 12,
+    "counted": 12,
+    "checked_warm": 12,
+    "checked": 12,
+    "cache_read": [
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     23936,
+     24064,
+     23936,
+     23936,
+     23936
+    ]
+   }
+  },
+  "session": {
+   "300": {
+    "counted_warm": 0,
+    "counted": 0,
+    "checked_warm": 12,
+    "checked": 12,
+    "cache_read": [
+     23936,
+     23808,
+     23936,
+     23936,
+     23936,
+     24064,
+     23936,
+     23808,
+     23808,
+     23936,
+     24064,
+     23936
+    ]
+   },
+   "1800": {
+    "counted_warm": 0,
+    "counted": 0,
+    "checked_warm": 10,
+    "checked": 12,
+    "cache_read": [
+     23808,
+     23936,
+     0,
+     23808,
+     23808,
+     23808,
+     23936,
+     23936,
+     0,
+     24064,
+     24064,
+     23936
+    ]
+   }
+  }
+ },
+ "comparisons": {
+  "gw vs own @300s": {
+   "result": "undecided",
+   "n": 12,
+   "b": 0,
+   "c": 2,
+   "p": 0.5,
+   "same_max": 0,
+   "next_stage": 24
+  },
+  "gw vs own @1800s": {
+   "result": "same",
+   "n": 12,
+   "b": 0,
+   "c": 0,
+   "p": 1.0,
+   "same_max": 0,
+   "next_stage": null
+  },
+  "pi vs own @300s": {
+   "result": "undecided",
+   "n": 12,
+   "b": 0,
+   "c": 2,
+   "p": 0.5,
+   "same_max": 0,
+   "next_stage": 24
+  },
+  "pi vs own @1800s": {
+   "result": "same",
+   "n": 12,
+   "b": 0,
+   "c": 0,
+   "p": 1.0,
+   "same_max": 0,
+   "next_stage": null
+  },
+  "session vs gw @300s": {
+   "result": "undecided",
+   "n": 0,
+   "b": 0,
+   "c": 0,
+   "p": 1.0,
+   "same_max": -1,
+   "next_stage": 24
+  },
+  "session vs gw @1800s": {
+   "result": "undecided",
+   "n": 0,
+   "b": 0,
+   "c": 0,
+   "p": 1.0,
+   "same_max": -1,
+   "next_stage": 24
+  }
+ }
+}
