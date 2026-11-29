@@ -13,11 +13,11 @@
   "antigravity": "Google Antigravity login"
  },
  "clients": {
-  "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py, with the extension pi-provimux was forked from (pi-cliproxyapi-provider) through CLIProxyAPI 8.0.53, versions not recorded",
+  "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded",
   "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
   "direct": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests straight to the vendor",
-  "codex-cli": "OpenAI's Codex CLI (harness/probe.py)",
-  "devin-cli": "the Devin CLI (harness/probe.py)",
+  "codex-cli": "OpenAI's Codex CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
+  "devin-cli": "the Devin CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
   "muse-code": "Meta's Muse Code CLI (harness/probe.py)",
   "claude-code": "Anthropic's Claude Code (harness/probe.py)",
   "antigravity-cli": "Google's Antigravity CLI (harness/probe.py)"
@@ -146,9 +146,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -202,9 +205,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -313,9 +319,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -370,9 +379,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -423,9 +435,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -474,9 +489,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -585,9 +603,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -641,9 +662,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -752,9 +776,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -808,9 +835,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -876,9 +906,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -950,9 +983,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1062,9 +1098,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1177,9 +1216,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1241,9 +1283,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": "1.6.0",
+    "pi_extension": "pi-provimux",
     "pi_provimux": "105.0.7",
     "provimux": "8.1.7-pmx.3",
+    "cliproxyapi": null,
     "transport": "sse",
     "cache_warming": "off"
    },
@@ -1362,9 +1407,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1477,9 +1525,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1589,9 +1640,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1704,9 +1758,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1816,9 +1873,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -1931,9 +1991,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2046,9 +2109,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2161,9 +2227,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2300,9 +2369,12 @@
    "first_all_cold_s": 28800,
    "tools": {
     "probe": null,
+    "client": "0.171.0",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2363,9 +2435,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -2465,9 +2540,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2568,9 +2646,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2707,9 +2788,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": "0.171.0",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2770,9 +2854,12 @@
    "first_all_cold_s": 7200,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -2896,9 +2983,12 @@
    "first_all_cold_s": 43200,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -2993,9 +3083,12 @@
    "first_all_cold_s": 43200,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3107,9 +3200,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3222,9 +3318,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3319,9 +3418,12 @@
    "first_all_cold_s": 43200,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3453,9 +3555,12 @@
    "first_all_cold_s": 28800,
    "tools": {
     "probe": null,
+    "client": "0.171.0",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3546,9 +3651,12 @@
    "first_all_cold_s": 43200,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -3588,9 +3696,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3654,9 +3765,12 @@
    "first_all_cold_s": 240,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3703,9 +3817,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3764,9 +3881,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3861,9 +3981,12 @@
    "first_all_cold_s": 14400,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -3995,9 +4118,12 @@
    "first_all_cold_s": 14400,
    "tools": {
     "probe": null,
+    "client": "0.171.0",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -4088,9 +4214,12 @@
    "first_all_cold_s": 14400,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -4196,9 +4325,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -4331,9 +4463,12 @@
    "first_all_cold_s": 14400,
    "tools": {
     "probe": null,
+    "client": "0.171.0",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -4363,9 +4498,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": "1.6.0",
+    "pi_extension": "pi-provimux",
     "pi_provimux": "105.0.7",
     "provimux": "8.1.7-pmx.3",
+    "cliproxyapi": null,
     "transport": "sse",
     "cache_warming": "off"
    },
@@ -4430,9 +4568,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": "1.6.0",
+    "pi_extension": "pi-provimux",
     "pi_provimux": "105.0.7",
     "provimux": "8.1.7-pmx.3",
+    "cliproxyapi": null,
     "transport": "sse",
     "cache_warming": "off"
    },
@@ -4484,9 +4625,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -4619,9 +4763,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": null,
+    "client": "0.171.0",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -4676,9 +4823,12 @@
    "first_all_cold_s": 1500,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": "1.6.0",
+    "pi_extension": "pi-provimux",
     "pi_provimux": "105.0.7",
     "provimux": "8.1.7-pmx.3",
+    "cliproxyapi": null,
     "transport": "sse",
     "cache_warming": "off"
    },
@@ -4762,9 +4912,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": "1.6.0",
+    "pi_extension": "pi-provimux",
     "pi_provimux": "105.0.7",
     "provimux": "8.1.7-pmx.3",
+    "cliproxyapi": null,
     "transport": "sse",
     "cache_warming": "off"
    },
@@ -4830,9 +4983,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -4946,9 +5102,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5008,9 +5167,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -5082,9 +5244,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5198,9 +5363,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5272,9 +5440,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -5334,9 +5505,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5450,9 +5624,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5512,9 +5689,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -5574,9 +5754,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5708,9 +5891,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5771,9 +5957,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -5833,9 +6022,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -5894,9 +6086,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -5962,9 +6157,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6024,9 +6222,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6140,9 +6341,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6203,9 +6407,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -6265,9 +6472,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -6382,9 +6592,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6479,9 +6692,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6541,9 +6757,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6657,9 +6876,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6778,9 +7000,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -6841,9 +7066,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -6903,9 +7131,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -6994,9 +7225,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -7056,9 +7290,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -7124,9 +7361,12 @@
    "first_all_cold_s": 2700,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -7186,9 +7426,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -7248,9 +7491,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -7310,9 +7556,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -7376,9 +7625,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -7438,9 +7690,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -7554,9 +7809,12 @@
    "first_all_cold_s": 1200,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -7617,9 +7875,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -7679,9 +7940,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -7709,9 +7973,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -7825,9 +8092,12 @@
    "first_all_cold_s": 7200,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -7887,9 +8157,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8021,9 +8294,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8138,9 +8414,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8201,9 +8480,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -8263,9 +8545,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8301,9 +8586,12 @@
    "first_all_cold_s": 120,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8435,9 +8723,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": "3000.14.30821",
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8498,9 +8789,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -8537,9 +8831,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -8566,9 +8863,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8628,9 +8928,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -8690,9 +8993,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -8752,9 +9058,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": "1.6.0",
+    "pi_extension": "pi-provimux",
     "pi_provimux": "105.0.7",
     "provimux": "8.1.7-pmx.4",
+    "cliproxyapi": null,
     "transport": "sse",
     "cache_warming": "off"
    },
@@ -8873,9 +9182,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9005,9 +9317,12 @@
    "first_all_cold_s": 14400,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9066,9 +9381,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -9129,9 +9447,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -9214,9 +9535,12 @@
    "first_all_cold_s": 28800,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -9309,9 +9633,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9395,9 +9722,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9456,9 +9786,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -9574,9 +9907,12 @@
    "first_all_cold_s": 7200,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9646,9 +9982,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9762,9 +10101,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.1",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9894,9 +10236,12 @@
    "first_all_cold_s": 43200,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -9973,9 +10318,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10048,9 +10396,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -10099,9 +10450,12 @@
    "first_all_cold_s": 43200,
    "tools": {
     "probe": null,
+    "client": null,
     "pi": null,
+    "pi_extension": "pi-cliproxyapi-provider",
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": "8.0.53",
     "transport": null,
     "cache_warming": null
    },
@@ -10217,9 +10571,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10277,9 +10634,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10367,9 +10727,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10427,9 +10790,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10517,9 +10883,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10607,9 +10976,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10667,9 +11039,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10809,9 +11184,12 @@
    "first_all_cold_s": 86400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10900,9 +11278,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -10990,9 +11371,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11080,9 +11464,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.2",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11170,9 +11557,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.2",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11278,9 +11668,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11386,9 +11779,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11445,9 +11841,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11501,9 +11900,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11554,9 +11956,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11613,9 +12018,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11642,9 +12050,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11696,9 +12107,12 @@
    "first_all_cold_s": 3900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11755,9 +12169,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11869,9 +12286,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -11971,9 +12391,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12097,9 +12520,12 @@
    "first_all_cold_s": 14400,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12213,9 +12639,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12285,9 +12714,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12365,9 +12797,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12445,9 +12880,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12526,9 +12964,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12601,9 +13042,12 @@
    "first_all_cold_s": 1200,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12650,9 +13094,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12740,9 +13187,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12771,9 +13221,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12815,9 +13268,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12877,9 +13333,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12935,9 +13394,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -12991,9 +13453,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13035,9 +13500,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13092,9 +13560,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13147,9 +13618,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13189,9 +13663,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13291,9 +13768,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13407,9 +13887,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13518,9 +14001,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13563,9 +14049,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13678,9 +14167,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13751,9 +14243,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13849,9 +14344,12 @@
    "first_all_cold_s": 3000,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13903,9 +14401,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -13989,9 +14490,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14061,9 +14565,12 @@
    "first_all_cold_s": 1200,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14109,9 +14616,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14177,9 +14687,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14225,9 +14738,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14267,9 +14783,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14309,9 +14828,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14365,9 +14887,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14469,9 +14994,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14583,9 +15111,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14697,9 +15228,12 @@
    "first_all_cold_s": 5400,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14739,9 +15273,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14853,9 +15390,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -14967,9 +15507,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15084,9 +15627,12 @@
    "first_all_cold_s": 7200,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15145,9 +15691,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15207,9 +15756,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15299,9 +15851,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15390,9 +15945,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15480,9 +16038,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15571,9 +16132,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15663,9 +16227,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15753,9 +16320,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15844,9 +16414,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -15936,9 +16509,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16026,9 +16602,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16117,9 +16696,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16201,9 +16783,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16292,9 +16877,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16365,9 +16953,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16419,9 +17010,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16449,9 +17043,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16481,9 +17078,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16544,9 +17144,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16589,9 +17192,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16698,9 +17304,12 @@
    "first_all_cold_s": 1500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16788,9 +17397,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16878,9 +17490,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -16926,9 +17541,12 @@
    "first_all_cold_s": 300,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17016,9 +17634,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17118,9 +17739,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17233,9 +17857,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17348,9 +17975,12 @@
    "first_all_cold_s": 7200,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17377,9 +18007,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17409,9 +18042,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17500,9 +18136,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17614,9 +18253,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17674,9 +18316,12 @@
    "first_all_cold_s": 600,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17788,9 +18433,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17831,9 +18479,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -17945,9 +18596,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18053,9 +18707,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18143,9 +18800,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18185,9 +18845,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.3",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18251,9 +18914,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18319,9 +18985,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18433,9 +19102,12 @@
    "first_all_cold_s": 450,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18548,9 +19220,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18662,9 +19337,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18776,9 +19454,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18892,9 +19573,12 @@
    "first_all_cold_s": 3600,
    "tools": {
     "probe": "0.1.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -18970,9 +19654,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19050,9 +19737,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.2.0",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19149,9 +19839,12 @@
    "first_all_cold_s": 3000,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19263,9 +19956,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19377,9 +20073,12 @@
    "first_all_cold_s": 7200,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19493,9 +20192,12 @@
    "first_all_cold_s": null,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19536,9 +20238,12 @@
    "first_all_cold_s": 150,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19621,9 +20326,12 @@
    "first_all_cold_s": 1800,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19712,9 +20420,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19803,9 +20514,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -19894,9 +20608,12 @@
    "first_all_cold_s": 2400,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -20003,9 +20720,12 @@
    "first_all_cold_s": 4500,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -20106,9 +20826,12 @@
    "first_all_cold_s": 1200,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },
@@ -20173,9 +20896,12 @@
    "first_all_cold_s": 900,
    "tools": {
     "probe": "0.3.4",
+    "client": null,
     "pi": null,
+    "pi_extension": null,
     "pi_provimux": null,
     "provimux": null,
+    "cliproxyapi": null,
     "transport": null,
     "cache_warming": null
    },

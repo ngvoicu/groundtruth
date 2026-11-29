@@ -243,12 +243,15 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   that answered the run's counted checks (`claude-login-1`: a label standing for the gateway's account marker, never
   the marker), and how many checks the run did not count (answered by another account, more than one model request,
   or no answer). `first_ages` says why such a run's ages do not start at 2.5 minutes.
-- `tools` (from 2026-11-29, on every run): what sent the requests, with versions, as the raw file records them, the
-  same keys on every run and `null` where it records none: `probe` (the TypeScript probe's version, from its run
-  file), and for a run of `harness/agent_gateway.py` `pi`, `pi_provimux`, `provimux` (as `provimux -v` names it,
-  `8.1.7-pmx.3`), `transport` (`sse`) and `cache_warming` (Pi's setting, `off`). A run of `harness/probe.py` records no
-  versions: the Pi runs of 7 to 11 November 2026 went through the extension pi-provimux was forked from
-  (pi-cliproxyapi-provider) and CLIProxyAPI 8.0.53, and an own client's version is only in its private console log.
+- `tools` (from 2026-11-29, on every run): what sent the requests, with versions, the same keys on every run and
+  `null` where none is recorded. `probe`: the TypeScript probe's version, from its run file. `client`: an own client's
+  version, the number alone (`0.171.0`), from the manifest's `client_version`: a run file never carries the client's
+  own text (it is in the run's private record), so the number is written there by hand from that record; the build
+  refuses anything else. `pi`, `pi_extension`, `pi_provimux`, `provimux` (as `provimux -v` names it, `8.1.7-pmx.3`),
+  `transport` (`sse`) and `cache_warming` (Pi's setting, `off`): a run of `harness/agent_gateway.py`, from its start
+  line. The Pi runs of `harness/probe.py` (7 to 11 November 2026) are `pi_extension` `pi-cliproxyapi-provider` (the
+  extension pi-provimux was forked from) and `cliproxyapi` `8.0.53` (the proxy before it became Provimux), with no
+  version of Pi or of the extension recorded. The own-client runs before the night of 23 November 2026 record none.
 - `requires` / `lacks` name a CLIProxyAPI change the run had or did not have yet (for OpenRouter, the cache markers
   and session id of router-for-me/CLIProxyAPI#7284). A reader on a build with that change should skip `lacks` runs.
 - `models_dev` is the matching entry in models.dev (`provider/model`) when that route exists there, and

@@ -232,9 +232,9 @@ class OwnClients(unittest.TestCase):
         expected = {
             "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November "
                               "2026 harness/agent_gateway.py, which records the account that answered and the versions "
-                              "of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py, "
-                              "with the extension pi-provimux was forked from (pi-cliproxyapi-provider) through "
-                              "CLIProxyAPI 8.0.53, versions not recorded",
+                              "of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi "
+                              "with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through "
+                              "CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded",
             "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests "
                            "through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
         }
@@ -257,6 +257,22 @@ class OwnClients(unittest.TestCase):
     def test_a_run_with_no_cached_token_in_any_reply_is_refused(self):
         with self.assertRaisesRegex(SystemExit, "goes in excluded"):
             self.build(own_file(cached=0, w1=11000))
+
+    def test_an_own_clients_version_is_the_number_alone_from_the_manifest(self):
+        e = self.build(own_file(w1=11000), options={"ttl": "1h"}, client_version="2.1.330")
+        self.assertEqual(e["tools"], {**bo.NO_TOOLS, "client": "2.1.330"})
+        self.assertNotIn("client_version", e)
+        self.assertEqual(self.build(own_file(w1=11000), options={"ttl": "1h"})["tools"], bo.NO_TOOLS)
+        for bad in ("2.1.330 (Claude Code)", "WARNING: workspace at 10.23.45.67"):
+            with self.assertRaisesRegex(SystemExit, "the number alone"):
+                self.build(own_file(w1=11000), options={"ttl": "1h"}, client_version=bad)
+        with self.assertRaisesRegex(SystemExit, "only for an own client"):
+            self.build(own_file(harness="pi", isolation=False), route="devin", client_version="1.6.0")
+
+    def test_pi_through_harness_probe_before_provimux(self):
+        early = self.build(own_file(harness="pi", date="2026-11-08", isolation=False), route="devin")
+        self.assertEqual(early["tools"], {**bo.NO_TOOLS, "pi_extension": "pi-cliproxyapi-provider", "cliproxyapi": "8.0.53"})
+        self.assertEqual(self.build(own_file(harness="pi", isolation=False), route="devin")["tools"], bo.NO_TOOLS)
 
     def test_a_proxy_run_with_no_cached_token_is_not_this_rule(self):
         e = self.build(own_file(harness="pi", cached=0, isolation=False), route="devin")

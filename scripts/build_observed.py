@@ -30,11 +30,11 @@ ROUTES = {
     "antigravity": "Google Antigravity login",
 }
 CLIENTS = {
-    "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py, with the extension pi-provimux was forked from (pi-cliproxyapi-provider) through CLIProxyAPI 8.0.53, versions not recorded",
+    "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded",
     "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
     "direct": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests straight to the vendor",
-    "codex-cli": "OpenAI's Codex CLI (harness/probe.py)",
-    "devin-cli": "the Devin CLI (harness/probe.py)",
+    "codex-cli": "OpenAI's Codex CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
+    "devin-cli": "the Devin CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
     "muse-code": "Meta's Muse Code CLI (harness/probe.py)",
     "claude-code": "Anthropic's Claude Code (harness/probe.py)",
     "antigravity-cli": "Google's Antigravity CLI (harness/probe.py)",
@@ -259,10 +259,19 @@ def read_harness(path):
 
 # harness/agent_gateway.py: a label of the gateway's account, as its publish step writes it (never a marker).
 GATEWAY_LABEL = re.compile(r"^[a-z0-9-]+-(login|apikey)-\d+$")
-# What sent a run's requests, with versions, as its raw file records them: the same keys on every run, null where
-# the file records none (harness/probe.py records no versions; an own client's is only in its private console log).
-NO_TOOLS = {"probe": None, "pi": None, "pi_provimux": None, "provimux": None, "transport": None,
-            "cache_warming": None}
+# What sent a run's requests, with versions: the same keys on every run, null where none is recorded. From the raw
+# file where it records them (the probe's version; harness/agent_gateway.py's start line); an own client's version from
+# the manifest (client_version: the number alone, written by hand from the run's private record; the client's own text
+# is never published); Pi's runs of harness/probe.py, from what that harness was (PROBE_PI).
+NO_TOOLS = {"probe": None, "client": None, "pi": None, "pi_extension": None, "pi_provimux": None, "provimux": None,
+            "cliproxyapi": None, "transport": None, "cache_warming": None}
+# harness/probe.py's Pi client (7 to 11 November 2026): Pi with the extension pi-provimux was later forked from,
+# router-for-me's pi-cliproxyapi-provider (pi's model ids `cliproxyapi/<model>`), through CLIProxyAPI 8.0.53, before it
+# became Provimux on 22 November 2026 (PROVIMUX_SINCE; a later Pi run of that harness records nothing). No version of
+# Pi or of the extension was recorded.
+PROBE_PI = {**NO_TOOLS, "pi_extension": "pi-cliproxyapi-provider", "cliproxyapi": "8.0.53"}
+PROVIMUX_SINCE = "2026-11-22"
+VERSION_NUMBER = re.compile(r"^\d+(\.\d+)+$")
 
 
 def gateway_tools(start, path):
@@ -271,7 +280,8 @@ def gateway_tools(start, path):
     m = re.match(r"Provimux Version: (\S+)", start.get("provimux") or "")
     if not (m and start.get("pi") and start.get("pi_provimux") and start.get("transport") and start.get("cache_warming")):
         raise SystemExit(f"{path}: the start line does not record the versions of Pi, pi-provimux and Provimux")
-    return {**NO_TOOLS, "pi": start["pi"], "pi_provimux": start["pi_provimux"], "provimux": m.group(1),
+    return {**NO_TOOLS, "pi": start["pi"], "pi_extension": "pi-provimux", "pi_provimux": start["pi_provimux"],
+            "provimux": m.group(1),
             "transport": start["transport"], "cache_warming": start["cache_warming"]}
 
 
@@ -342,6 +352,19 @@ def read_gateway(path):
         "gateway": True,
         "tools": gateway_tools(start, path),
     }
+
+
+def tools_of(run, client, data):
+    """The tools of a run (NO_TOOLS): the raw file's, PROBE_PI for harness/probe.py's Pi, and an own client's version
+    from the manifest, refused anywhere else and unless it is a version number alone."""
+    probe_pi = data.get("harness") == "pi" and data["date"] < PROVIMUX_SINCE
+    tools = data.get("tools") or (PROBE_PI if probe_pi else NO_TOOLS)
+    version = run.get("client_version")
+    if version is None:
+        return dict(tools)
+    if CLIENT_KINDS.get(client) != "own_client" or not VERSION_NUMBER.match(str(version)):
+        raise SystemExit(f"{run['id']}: client_version is the number alone (0.171.0), and only for an own client")
+    return {**tools, "client": version}
 
 
 def read_run(path):
@@ -629,7 +652,7 @@ def build_cache(manifest):
             ],
             "late_excluded": data["late"],
             **summarize(data["checks"]),
-            "tools": data.get("tools") or NO_TOOLS,
+            "tools": tools_of(run, client, data),
         }
         if written:
             entry["written_ttl"] = written

@@ -2306,6 +2306,7 @@
    "file": "results/own-clients-2026-11-23/CX2.jsonl",
    "route": "codex-subscription",
    "client": "codex-cli",
+   "client_version": "0.171.0",
    "model": "gpt-6.2-astra",
    "base_model": "openai/gpt-6.2-astra",
    "note": "37 of 51 timed checks warm: every check warm through 20 minutes, 2 of 3 at 25 minutes, 3 of 3 at 2 hours, all three cold at 4, 8 and 12 hours. The first night's harness recorded wall-clock ages only."
@@ -2315,6 +2316,7 @@
    "file": "results/own-clients-2026-11-23/CX4.jsonl",
    "route": "codex-subscription",
    "client": "codex-cli",
+   "client_version": "0.171.0",
    "model": "gpt-6.1-terra",
    "base_model": "openai/gpt-6.1-terra",
    "note": "38 of 51 timed checks warm: every check warm through 25 minutes, first mixed age 30 minutes, one hit at 2 hours, all three cold at 4, 8 and 12 hours. The first night's harness recorded wall-clock ages only."
@@ -2324,6 +2326,7 @@
    "file": "results/own-clients-2026-11-23/CX5.jsonl",
    "route": "codex-subscription",
    "client": "codex-cli",
+   "client_version": "0.171.0",
    "model": "gpt-6-astra",
    "base_model": "openai/gpt-6-astra",
    "note": "38 of 51 timed checks warm: every check warm through 5 minutes, first mixed age 7.5 minutes, 3 of 3 at 4 hours, all three cold at 8 and 12 hours. The first night's harness recorded wall-clock ages only."
@@ -2333,6 +2336,7 @@
    "file": "results/own-clients-2026-11-23/DV8.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "deepseek-v4-1-flash-1017",
    "base_model": "deepseek/deepseek-v4.1-flash-1017",
    "note": "27 of 51 timed checks warm, mixed from 2.5 minutes (1 of 3), none at 7.5 minutes, 2 of 3 at 4 hours, all three cold at 8 and 12 hours: intermittent, the samples do not support a single expiry time. The first night's harness recorded wall-clock ages only."
@@ -2342,6 +2346,7 @@
    "file": "results/own-clients-2026-11-23/DV9.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "glm-5-3",
    "base_model": "zhipuai/glm-5.3",
    "note": "Devin CLI in-process (--process-model in-process) with its cache keepalive off (DEVIN_CACHE_KEEPALIVE_MAX_PINGS=0), like every Devin run of both nights except DV9d. Every check warm to 2 hours, the end of its configured ladder: a lower bound, not an expiry. 41 of 41 timed checks warm as recorded; five of them followed a retried priming that already read warm (the first night's harness retried an empty-response priming in a new session with the same text), and without those five 36 of 36 fresh timed checks were warm, 2 of 2 at 2 hours. One of 42 planned samples was lost. The first night's harness recorded wall-clock ages only."
@@ -2351,6 +2356,7 @@
    "file": "results/own-clients-2026-11-23/DV11.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "nemotron-3-5-super",
    "base_model": "nvidia/nemotron-3.5-super-120b-a12b",
    "note": "51 of 51 timed checks warm, 3 of 3 at 12 hours, the oldest age tested: a lower bound. The first night's harness recorded wall-clock ages only."
@@ -2360,6 +2366,7 @@
    "file": "results/own-clients-2026-11-23/DV14.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "grok-4-7",
    "base_model": "xai/grok-4.7",
    "note": "11 of 41 timed checks warm: every check warm at 2.5 minutes, last hit at 15 minutes, all three cold from 20 minutes through 2 hours. One 40-minute check made two model calls; it is check-invalid and not counted (41 usable of 42 planned). The first night's harness recorded wall-clock ages only."
@@ -2369,6 +2376,7 @@
    "file": "results/own-clients-2026-11-23/DV15.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "kimi-k3",
    "base_model": "moonshotai/kimi-k3"
   },
@@ -2377,6 +2385,7 @@
    "file": "results/own-clients-2026-11-24/CX1.jsonl",
    "route": "codex-subscription",
    "client": "codex-cli",
+   "client_version": "0.171.0",
    "model": "gpt-6.2-sol",
    "base_model": "openai/gpt-6.2-sol",
    "note": "27 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 0 of 3 at 75 minutes, 1 of 3 at 90 minutes, all three cold from 2 hours through 12 hours."
@@ -2386,6 +2395,7 @@
    "file": "results/own-clients-2026-11-24/CX3.jsonl",
    "route": "codex-subscription",
    "client": "codex-cli",
+   "client_version": "0.171.0",
    "model": "gpt-6.1-sol",
    "base_model": "openai/gpt-6.1-sol",
    "note": "11 of its 51 timed checks were late (past 1.1 times the age plus 90 seconds) and are not counted, though 10 of them read warm: 25 of 40 on-time checks warm, not 35 of 51. Only one on-time sample each at 2.5, 5 and 7.5 minutes, all warm. The 5-minute sample measured 323 seconds start to start, about 318 of them inside the priming turn, so its idle time was far shorter than 5 minutes. 2 of 3 warm at 4 hours, all three cold at 8 and 12 hours."
@@ -2395,6 +2405,7 @@
    "file": "results/own-clients-2026-11-24/CX6.jsonl",
    "route": "codex-subscription",
    "client": "codex-cli",
+   "client_version": "0.171.0",
    "model": "gpt-6-luna",
    "base_model": "openai/gpt-6-luna",
    "note": "22 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 2 of 3 at 5 minutes, last hits 2 of 3 at 50 minutes, all three cold from 60 minutes through 12 hours."
@@ -2404,6 +2415,7 @@
    "file": "results/own-clients-2026-11-24/DV1.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "claude-opus-5-5",
    "base_model": "anthropic/claude-opus-5-5"
   },
@@ -2412,6 +2424,7 @@
    "file": "results/own-clients-2026-11-24/DV2.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5"
   },
@@ -2420,6 +2433,7 @@
    "file": "results/own-clients-2026-11-24/DV3.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "claude-haiku-5-5",
    "base_model": "anthropic/claude-haiku-5-5"
   },
@@ -2428,6 +2442,7 @@
    "file": "results/own-clients-2026-11-24/DV9d.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "glm-5-3",
    "base_model": "zhipuai/glm-5.3",
    "options": {
@@ -2443,6 +2458,7 @@
    "file": "results/own-clients-2026-11-24/DV10.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "kimi-k3-1-pro",
    "base_model": "moonshotai/kimi-k3.1-pro",
    "note": "11 of 51 timed checks warm: 1 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, 3 of 3 at 30 minutes, 2 of 3 at 60 minutes, all three cold from 75 minutes through 12 hours: intermittent."
@@ -2452,6 +2468,7 @@
    "file": "results/own-clients-2026-11-24/DV13.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "gemini-4-argon",
    "base_model": "google/gemini-4-argon",
    "note": "Its first 30-second control was cold; the second, in a fresh session, was warm. Every check warm through 5 minutes, 0 of 3 at 7.5 minutes, then single hits at 10, 25 and 40 minutes, all three cold from 50 minutes through 2 hours."
@@ -2461,6 +2478,7 @@
    "file": "results/own-clients-2026-11-24/DV16.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "muse-wonder-1-0",
    "base_model": "meta/muse-wonder-1.0",
    "note": "Its first 30-second control was cold; the second, in a fresh session, was warm. 2 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, 3 of 3 at 40 minutes, last hit 1 of 3 at 90 minutes, all three cold at 2 hours: intermittent."
@@ -2470,6 +2488,7 @@
    "file": "results/own-clients-2026-11-24/DV18.jsonl",
    "route": "devin",
    "client": "devin-cli",
+   "client_version": "3000.14.30821",
    "model": "gemini-4-neon",
    "base_model": "google/gemini-4-neon",
    "note": "9 of 42 timed checks warm: 1 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, scattered hits through 60 minutes, all three cold from 75 minutes through 2 hours: intermittent."

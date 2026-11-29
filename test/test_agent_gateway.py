@@ -135,8 +135,8 @@ class Reader(unittest.TestCase):
 
     def test_the_tools_and_their_versions(self):
         e = self.build(run_rows([(150, 150.0, True, True)]))
-        self.assertEqual(e["tools"], {"probe": None, "pi": "1.6.0", "pi_provimux": "105.0.7", "provimux": "8.1.7-pmx.3",
-                                      "transport": "sse", "cache_warming": "off"})
+        self.assertEqual(e["tools"], {**bo.NO_TOOLS, "pi": "1.6.0", "pi_extension": "pi-provimux", "pi_provimux": "105.0.7",
+                                      "provimux": "8.1.7-pmx.3", "transport": "sse", "cache_warming": "off"})
 
     def test_a_start_line_without_versions_is_refused(self):
         with self.assertRaisesRegex(SystemExit, "versions of Pi, pi-provimux and Provimux"):
