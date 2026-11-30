@@ -43,6 +43,22 @@ from standin_upstream import StandInUpstream  # noqa: E402
 from test_parity import PLAN, StandInClient, StandInProvider, VirtualClock  # noqa: E402
 from test_parity_handoff import make_client_home  # noqa: E402
 
+# The owner dropped the measuring budgets on 2026-11-30 (OWNER_LIMITS is empty for the Codex and Claude plans). The
+# budget machinery stays for a budget given again; these tests run it with the budgets as they were.
+OWNER_LIMITS_NOW = {k: dict(v) for k, v in W.OWNER_LIMITS.items()}
+FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.0},
+                  "claude-subscription": {"week_points": 5.0}}
+
+
+def setUpModule():
+    W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
+
+
+def tearDownModule():
+    W.OWNER_LIMITS.clear()
+    W.OWNER_LIMITS.update(OWNER_LIMITS_NOW)
+
+
 OWNER = {"cacheWarming": "idle", "transport": "websocket-cached",
          "cacheKeeper": {"cacheRetention": "short", "keepWarmMinutes": 0}}
 
@@ -330,6 +346,19 @@ class TestMeter(Tmp):
         m.see({"x-codex-primary-used-percent": "42", "x-codex-primary-reset-after-seconds": "100"}, t)
         self.assertEqual(m.reset_at, t + 100)
 
+    def test_the_claude_plan_s_utilization_is_read_as_percent_with_its_reset(self):
+        t = 1796000000.0
+        m = W.Meter("claude-subscription", {"week_points": 5.0}, os.path.join(self.tmp, "meter.jsonl"), "w-c",
+                    header="anthropic-ratelimit-unified-7d-utilization")
+        self.assertEqual(m.read({"anthropic-ratelimit-unified-7d-utilization": "0.48",
+                                 "anthropic-ratelimit-unified-7d-reset": str(t + 3600),
+                                 "anthropic-ratelimit-unified-reset": "1"}, t), (48.0, t + 3600))
+        self.assertIsNone(m.see({"anthropic-ratelimit-unified-7d-utilization": "0.48"}, t))
+        self.assertIn("share of 5 points", m.see({"anthropic-ratelimit-unified-7d-utilization": "0.53"}, t))
+        # the Codex header keeps its units
+        c = W.Meter("codex-subscription", {}, None, "w", header="x-codex-primary-used-percent")
+        self.assertEqual(c.read({"x-codex-primary-used-percent": "42"}, t)[0], 42.0)
+
     def test_go_takes_a_fresh_reading_before_setup(self):
         g, _ = make_client_home(self.tmp)
         plan = self.plan_file(arms=["own", "pi"], reference="own", small_arms=[])
@@ -355,6 +384,7 @@ class TestMeter(Tmp):
 
     def test_claude_s_first_window_is_the_smoke_run_and_its_requests_are_recorded(self):
         pair = W.pair_plan(PLAN, "claude-subscription", "claude-opus-5-5", "1h")
+        pair["limits"]["header"] = None   # the plan names it since the smoke run of 2026-11-29; before it, none
         m = W.Meter("claude-subscription", pair["limits"], os.path.join(self.tmp, "meter.jsonl"), "w-smoke",
                     header=pair["limits"].get("header"))
         t0 = 1796000000.0 - 14 * 3600   # a night hour, Bucharest

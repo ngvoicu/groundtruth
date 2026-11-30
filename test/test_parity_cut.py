@@ -36,6 +36,22 @@ import parity as W  # noqa: E402
 from test_parity import PLAN, Base, LosingClient, StandInClient, StandInProvider, VirtualClock  # noqa: E402
 from test_parity_review import http_log  # noqa: E402
 
+# The owner dropped the measuring budgets on 2026-11-30 (OWNER_LIMITS is empty for the Codex and Claude plans). The
+# budget machinery stays for a budget given again; these tests run it with the budgets as they were.
+OWNER_LIMITS_NOW = {k: dict(v) for k, v in W.OWNER_LIMITS.items()}
+FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.0},
+                  "claude-subscription": {"week_points": 5.0}}
+
+
+def setUpModule():
+    W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
+
+
+def tearDownModule():
+    W.OWNER_LIMITS.clear()
+    W.OWNER_LIMITS.update(OWNER_LIMITS_NOW)
+
+
 
 def at(h, m=0, day=2):
     """An epoch moment at local h:m on Wednesday 2 December 2026 (Bucharest): far from the weekly night."""
@@ -118,7 +134,7 @@ class TestTheOwnersHours(Tmp):
         return W.pair_plan(W.load_plan(), "claude-subscription", "claude-opus-5-5", "1h")
 
     def test_no_hours_of_its_own_and_its_share_kept(self):
-        self.assertEqual(W.OWNER_LIMITS["claude-subscription"], {"week_points": 5.0})
+        self.assertEqual(OWNER_LIMITS_NOW["claude-subscription"], {})   # no budget since 2026-11-30
         plan = json.load(open(os.path.join(ROOT, "plan", "parity.json")))
         self.assertNotIn("night_hours", json.dumps(plan))
         lim = self.claude()["limits"]
@@ -146,7 +162,9 @@ class TestTheOwnersHours(Tmp):
                                   port=0, live_config=None, extension=None, cache_keeper=None, owner_settings=None)
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
                 self.assertRaisesRegex(SystemExit, "smoke run") as e:
-            W.go(self.claude(), args, say=lambda *a: None, clock=VirtualClock(at(10, 0)))
+            unknown = self.claude()          # before the smoke run named the header (2026-11-29)
+            unknown["limits"]["header"] = None
+            W.go(unknown, args, say=lambda *a: None, clock=VirtualClock(at(10, 0)))
         self.assertNotIn("08:00", str(e.exception))
         self.assertNotIn("do not meet", str(e.exception))
 
@@ -408,3 +426,36 @@ class TestUpstreamKept(Tmp):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRealSizePerRoute(unittest.TestCase):
+    """The realistic size is the plan's per route (the chief, 2026-11-30): the Claude plan at 32k, every other at 24k."""
+
+    def test_the_claude_plan_is_measured_at_32k_and_the_others_at_24k(self):
+        plan = W.load_plan()
+        claude = W.pair_plan(plan, "claude-subscription", "claude-opus-5-5", "1h")
+        self.assertEqual(claude["real_tokens"], 32000)
+        for route, model in (("codex-subscription", "gpt-6.2-sol"), ("devin", "swe-2-1")):
+            if route in plan["routes"] and model in plan["routes"][route]["models"]:
+                self.assertEqual(W.pair_plan(plan, route, model)["real_tokens"], W.REAL_TOKENS)
+        self.assertEqual(W.REAL_TOKENS, 24000)
+
+    def test_the_sizes_and_the_window_s_requests_follow_the_route_s_size(self):
+        plan = W.load_plan()
+        claude = W.pair_plan(plan, "claude-subscription", "claude-opus-5-5", "1h")
+        # Claude Code's baseline of 2026-11-30: F 24,000 is not below 75% of 32,000, so no floor window
+        s = W.sizes_of({"own": 21768, "pi": 2491}, True, real=claude["real_tokens"])
+        self.assertEqual((s["vendor_floor"], s["real"], s["floor_window"]), (24000, 32000, False))
+        self.assertEqual(set(W.window_requests(claude)), {32000})
+        sol = W.pair_plan(plan, "codex-subscription", "gpt-6.2-sol")
+        self.assertEqual(set(W.window_requests(sol)), {24000})
+        # the meter's rate stays priced per request of REAL_TOKENS: a 32k request costs 4/3 of one
+        self.assertAlmostEqual(W.price({32000: 3}, 0.03), 0.12)
+
+    def test_the_dry_run_names_the_route_s_size(self):
+        plan = W.load_plan()
+        claude = W.pair_plan(plan, "claude-subscription", "claude-opus-5-5", "1h")
+        lines = []
+        W.dry_run(claude, argparse.Namespace(rounds=12, small=False, tvs_lock="/nonexistent/real-run.lock"),
+                  say=lines.append)
+        self.assertTrue(any("real 32000 tokens" in l for l in lines), lines)
