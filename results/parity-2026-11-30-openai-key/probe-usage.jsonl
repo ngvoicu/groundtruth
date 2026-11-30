@@ -1,0 +1,2 @@
+{"run": "smoke-12h-sol-cloaked", "arm": "pi", "model": "gpt-6.2-sol", "status": "answered", "prompt_cache_options": {"ttl": "12h", "mode": "implicit"}, "usage": {"input": 1245, "cache_read": 0, "cache_write": 1242, "cache_write_30m": 0, "cache_write_12h": 1242, "output": 5}}
+{"run": "probe-nocloak-12h-sol", "arm": "gw", "model": "gpt-6.2-sol", "status": "answered", "prompt_cache_options": {"ttl": "12h", "mode": "implicit"}, "usage": {"input": 1145, "cache_read": 0, "cache_write": 1142, "cache_write_30m": 0, "cache_write_12h": 1142, "output": 5}}

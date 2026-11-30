@@ -86,5 +86,15 @@ Per window `openai-<model>.jsonl` (the runner's raw file, sample ids without the
 accounts as named or not), `openai-<model>-upstream-public.jsonl` (the public projection of 3.6) and
 `openai-<model>-summary.txt`. The smoke runs: `smoke-default-sol*`, `smoke-12h-sol-cloaked*` (the refusal), and
 `smoke-12h-{sol,astra,terra}*`. The gateways' request logs stay private in each window's scratch folder under `<G>`.
-The upstream projection's `usage` does not carry OpenAI's write counts (`parity_upstream.usage_of` reads none); the
-raw file's request rows do.
+
+**Rebuilt 2026-11-30 evening (after review).** The `*-upstream-public.jsonl` files first carried `cache_write: 0`
+on every row (`parity_upstream.usage_of` dropped an OpenAI key's writes). They are rebuilt from the same private
+gateway logs with `openai-key-parity` `64322cd`: every field but `usage` is unchanged (checked row by row), and
+`usage` now has `cache_write`, `cache_write_30m`, `cache_write_12h` and `output` (Sol 2,494,529 written over its 188
+gateway rows, Astra 2,194,765, Terra 2,172,320; the 12h smokes 1,161, 1,160 and 1,111, all 12 h).
+
+**The cost from the committed files.** The raw files' request rows give $10.14 Sol, $34.69 Astra, $4.32 Terra, and
+$0.08 for the smoke runs. Two answers are not in them with their writes: the cloaked smoke's `pi` baseline (it ran
+before the runner read OpenAI's writes, so its row says `cache_write: 0`) and the hand probe through a gateway with
+cloaking off (not a runner window: no raw file). Both are in `probe-usage.jsonl`, from their recorder files: $0.0063
+and $0.0058. Total $49.24.
