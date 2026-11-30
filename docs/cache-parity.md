@@ -584,17 +584,27 @@ it in the upstream record.
 
 Only the data. How it is shown is the frontend's (the site's redesign of the cache evaluations section and what follows it).
 
-A new top-level list `parity` in `observed.json`, beside `cache`. The site's import lets an unknown top-level key
-through today and ignores it, so publishing it breaks nothing before the site reads it.
+A window gives the site two different things, kept apart (rewritten 2026-11-30; this section said before that a
+parity run was never a `cache` run and fed no safe value, which no longer holds):
 
-**Amended 2026-11-30** (the chief, after the Claude windows of 2026-11-30): until the `parity` list exists, each arm
-of a window that is one client as it ships (`own`, `pi`, `gw`) is published as a `cache` run of its own, read by the
-counting rules like any other (`docs/counting-rules.md`; README, `parity_arm`). Pi direct is client `pi`, kind
-`direct`: on a login the vendor's own client still comes first, so it outranks Provimux only where no own-client run
-exists. The long-session arms stay out of `cache`. The text below was written when a parity run was never a `cache`
-run.
+1. **Lifetimes, in `cache`: what the safe value is read from.** Each arm of a window that is one client as it ships,
+   `own` (the vendor's client), `pi` (Pi straight to the provider) and `gw` (Pi through Provimux), is a `cache` run of
+   its own, with its client named, read by the counting rules like every other run (`docs/counting-rules.md`;
+   README, `parity_arm`). Its checks are the window's counted samples; its value is the counting rules', and it feeds
+   the entry's safe value by the usual order of kinds: on a login the vendor's own client first, then `direct` (Pi
+   direct is client `pi`, kind `direct`), then `proxy`. A window's ages are its pair's, around the documented
+   lifetime: the runner's dense-ladder refusal (`require_dense`) is not applied to a parity plan, and the builder
+   tests the runs from their youngest age instead of 2.5 minutes. The builder's jump mark (U2) reads them as any
+   run. The long-session arms (`session`, `session-keepwarm`) are not published in `cache`: their keep-warm
+   requests are no lifetime.
+2. **The comparison of clients, in `parity`: the verdict of section 4.** `same`, `different`, `undecided` per arm
+   and age, and the pair's `same`, `ours`, `backend` or `open`, say whether our clients get the cache the vendor's
+   client gets. They are not a safe value and change none: at 60 minutes Fable 5.2's 10 rounds of 10 warm in every
+   arm leave the rule undecided (12 rounds needed), while the counting rules count the age (two on-time checks).
+   This list is still to build (P11). The site's import lets an unknown top-level key through today and ignores it,
+   so publishing it breaks nothing before the site reads it.
 
-One entry per route, model, lifetime setting **and size**:
+One `parity` entry per route, model, lifetime setting **and size**:
 
 ```json
 {"id": "parity-2026-12-03/codex-sol",
@@ -643,8 +653,8 @@ What the frontend needs from it, per route and model:
    `cache` run of `agent_gateway.py`, from P12), so that a small-prompt evaluation such as S2 reads as one.
 8. `source` and `note`, for the folded part.
 
-Client ids: `own` arms keep their ids (`codex-cli`, `claude-code`, `devin-cli`); `gw` is `pi+cliproxyapi`; two new
-ids exist only inside `parity`: `pi` and `pi+cliproxyapi+session`.
+Client ids: `own` arms keep their ids (`codex-cli`, `claude-code`, `devin-cli`); `gw` is `pi+cliproxyapi`; `pi` is
+Pi direct, in `cache` too (kind `direct`); `pi+cliproxyapi+session` exists only inside `parity`.
 
 `scripts/build_observed.py` builds `parity` from `observed/manifest.json` (a `parity` list: id, files, route, model,
 options, size, reference, expected, and for `ours` the cause) and the raw files, with the rule of section 4 from one
