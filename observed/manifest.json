@@ -2562,6 +2562,90 @@
    "models_dev": null,
    "base_model": null,
    "note": "Served by the gateway as devin/swe-2-1, on the Devin login only; Devin's answers name devin/swe-2-1. Warm at random at 2.5 and 5 minutes (1 of 3 each), cold at every age from 10 minutes; 2 hours not checked because no 60-minute check was warm. Sent while the login's weekly quota was used up (other Devin models were refused): SWE-2.1 was answered. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers)."
+  },
+  {
+   "id": "parity-2026-11-29/opus-own",
+   "file": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-opus-5-5",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h"
+   },
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Claude Code asked for 1 hour (CLAUDE_CODE_PROMPT_CACHE_TTL=1h, set by the window); a miss at 65 minutes still read Claude Code's own shared prefix (about 19,000 to 21,000 tokens), below the rule's warm line; all 132 samples of the window counted; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55, 60 and 65 minutes (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-29/opus-pi",
+   "file": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-opus-5-5",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h"
+   },
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); all 132 samples of the window counted; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55, 60 and 65 minutes (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-29/opus-gw",
+   "file": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
+   "arm": "gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-opus-5-5",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h"
+   },
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); the gateway's upstream record shows cache_control.ttl 1h on every request; all 132 samples of the window counted; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55, 60 and 65 minutes (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-29/fable-own",
+   "file": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-fable-5-2",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h"
+   },
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Claude Code asked for 1 hour (CLAUDE_CODE_PROMPT_CACHE_TTL=1h, set by the window); a miss at 65 minutes still read Claude Code's own shared prefix (about 19,000 to 21,000 tokens), below the rule's warm line; stopped in round 7 on a rate limit of the plan (HTTP 429), so 107 of 132 samples counted and 60 and 65 minutes have fewer than 12 rounds; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55 minutes and not yet decided at 60 and 65 (no round differed)."
+  },
+  {
+   "id": "parity-2026-11-29/fable-pi",
+   "file": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-fable-5-2",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h"
+   },
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); stopped in round 7 on a rate limit of the plan (HTTP 429), so 107 of 132 samples counted and 60 and 65 minutes have fewer than 12 rounds; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55 minutes and not yet decided at 60 and 65 (no round differed)."
+  },
+  {
+   "id": "parity-2026-11-29/fable-gw",
+   "file": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
+   "arm": "gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-fable-5-2",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h"
+   },
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); the gateway's upstream record shows cache_control.ttl 1h on every request; stopped in round 7 on a rate limit of the plan (HTTP 429), so 107 of 132 samples counted and 60 and 65 minutes have fewer than 12 rounds; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55 minutes and not yet decided at 60 and 65 (no round differed)."
   }
  ],
  "excluded": [

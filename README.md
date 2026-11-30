@@ -290,6 +290,16 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   that answered the run's counted checks (`claude-login-1`: a label standing for the gateway's account marker, never
   the marker), and how many checks the run did not count (answered by another account, more than one model request,
   or no answer). `first_ages` says why such a run's ages do not start at 2.5 minutes.
+- `parity_arm` and `not_counted` (from 2026-11-30): a run that is one arm of a cache-parity window of
+  `harness/parity.py` ([`docs/cache-parity.md`](docs/cache-parity.md)). The manifest names the window's file and the
+  arm (`arm`); each of `own` (the vendor's client, `claude-code`), `pi` (Pi straight to the provider with the login's
+  credential, client `pi`, kind `direct`) and `gw` (Pi through a scratch Provimux, `pi+cliproxyapi`) is a cache run
+  of its own, read by the same rules as every other. A sample is a check only where the window counted it and its
+  priming and its check were each one model request answered by the requested model, with an account named, primed
+  within 3% of the window's size (`prompt_tokens`); `not_counted` is how many samples the window did not count
+  (stopped before them). The long-session arms are not published as cache runs (their keep-warm requests are no
+  lifetime). A window's ages are its pair's, around the documented lifetime (55, 60 and 65 minutes for 1 hour),
+  so its runs are tested from its youngest age, like a run with `first_ages`.
 - `tools` (from 2026-11-29, on every run): what sent the requests, with versions, the same keys on every run and
   `null` where none is recorded. `probe`: the TypeScript probe's version, from its run file. `client`: an own client's
   version, the number alone (`0.171.0`), from the manifest's `client_version`: a run file never carries the client's

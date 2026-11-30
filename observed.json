@@ -13,17 +13,19 @@
   "antigravity": "Google Antigravity login"
  },
  "clients": {
-  "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded",
+  "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November 2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session per sample, the versions not in its public file)",
+  "pi": "Pi straight to the provider with the login's own credential, a new session per sample: the pi arm of harness/parity.py (from 30 November 2026), the versions not in its public file",
   "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
   "direct": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests straight to the vendor",
   "codex-cli": "OpenAI's Codex CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
   "devin-cli": "the Devin CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
   "muse-code": "Meta's Muse Code CLI (harness/probe.py)",
-  "claude-code": "Anthropic's Claude Code (harness/probe.py)",
+  "claude-code": "Anthropic's Claude Code (harness/probe.py; from 30 November 2026 also the own arm of harness/parity.py, in the same isolation, harness/clients.py)",
   "antigravity-cli": "Google's Antigravity CLI (harness/probe.py)"
  },
  "client_kinds": {
   "direct": "direct",
+  "pi": "direct",
   "claude-code": "own_client",
   "codex-cli": "own_client",
   "devin-cli": "own_client",
@@ -1124,6 +1126,74 @@
    "latest": true
   },
   {
+   "id": "parity-2026-11-29/fable-own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-fable-5-2",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a48345239608",
+   "date": "2026-11-30",
+   "source": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 10,
+     "total": 10
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 7
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 7,
+   "parity_arm": "own",
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Claude Code asked for 1 hour (CLAUDE_CODE_PROMPT_CACHE_TTL=1h, set by the window); a miss at 65 minutes still read Claude Code's own shared prefix (about 19,000 to 21,000 tokens), below the rule's warm line; stopped in round 7 on a rate limit of the plan (HTTP 429), so 107 of 132 samples counted and 60 and 65 minutes have fewer than 12 rounds; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55 minutes and not yet decided at 60 and 65 (no round differed).",
+   "stands": true,
+   "latest": true
+  },
+  {
    "id": "logins-2026-11-17/LF1",
    "route": "claude-subscription",
    "client": "cliproxyapi",
@@ -1377,6 +1447,74 @@
    "latest": true
   },
   {
+   "id": "parity-2026-11-29/fable-pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-fable-5-2",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a48345239608",
+   "date": "2026-11-30",
+   "source": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 10,
+     "total": 10
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 7
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 7,
+   "parity_arm": "pi",
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); stopped in round 7 on a rate limit of the plan (HTTP 429), so 107 of 132 samples counted and 60 and 65 minutes have fewer than 12 rounds; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55 minutes and not yet decided at 60 and 65 (no round differed).",
+   "stands": true,
+   "latest": true
+  },
+  {
    "id": "agent-gateway-2026-11-27/F1",
    "route": "claude-subscription",
    "client": "pi+cliproxyapi",
@@ -1459,6 +1597,74 @@
     "ttl": "1h"
    },
    "first_ages": "4 and 6 minutes, then 30, 55 and 65: on both sides of the documented 5-minute and 1-hour lifetimes",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-11-29/fable-gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-fable-5-2",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a48345239608",
+   "date": "2026-11-30",
+   "source": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 10,
+     "total": 10
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 8
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 6,
+   "parity_arm": "gw",
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); the gateway's upstream record shows cache_control.ttl 1h on every request; stopped in round 7 on a rate limit of the plan (HTTP 429), so 107 of 132 samples counted and 60 and 65 minutes have fewer than 12 rounds; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55 minutes and not yet decided at 60 and 65 (no round differed).",
    "stands": true,
    "latest": true
   },
@@ -1716,6 +1922,74 @@
    "latest": true
   },
   {
+   "id": "parity-2026-11-29/opus-own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-opus-5-5",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a48345239608",
+   "date": "2026-11-30",
+   "source": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 0,
+   "parity_arm": "own",
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Claude Code asked for 1 hour (CLAUDE_CODE_PROMPT_CACHE_TTL=1h, set by the window); a miss at 65 minutes still read Claude Code's own shared prefix (about 19,000 to 21,000 tokens), below the rule's warm line; all 132 samples of the window counted; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55, 60 and 65 minutes (12 rounds).",
+   "stands": true,
+   "latest": true
+  },
+  {
    "id": "claude-login-2026-11-16/CS1",
    "route": "claude-subscription",
    "client": "cliproxyapi",
@@ -1965,6 +2239,142 @@
    },
    "prompt_tokens": null,
    "note": "one Claude login (login A of two), pinned by a temporary alias that no other login or API key serves",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-11-29/opus-pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-opus-5-5",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a48345239608",
+   "date": "2026-11-30",
+   "source": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); all 132 samples of the window counted; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55, 60 and 65 minutes (12 rounds).",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-11-29/opus-gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-opus-5-5",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a48345239608",
+   "date": "2026-11-30",
+   "source": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); the gateway's upstream record shows cache_control.ttl 1h on every request; all 132 samples of the window counted; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55, 60 and 65 minutes (12 rounds).",
    "stands": true,
    "latest": true
   },

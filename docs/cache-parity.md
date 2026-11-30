@@ -585,9 +585,14 @@ it in the upstream record.
 Only the data. How it is shown is the frontend's (the site's redesign of the cache evaluations section and what follows it).
 
 A new top-level list `parity` in `observed.json`, beside `cache`. The site's import lets an unknown top-level key
-through today and ignores it, so publishing it breaks nothing before the site reads it. **A parity run is never a
-`cache` run**: its samples feed no safe value, and Pi direct gets no client kind (as `direct` it would outrank
-Provimux on a login by the counting rule).
+through today and ignores it, so publishing it breaks nothing before the site reads it.
+
+**Amended 2026-11-30** (the chief, after the Claude windows of 2026-11-30): until the `parity` list exists, each arm
+of a window that is one client as it ships (`own`, `pi`, `gw`) is published as a `cache` run of its own, read by the
+counting rules like any other (`docs/counting-rules.md`; README, `parity_arm`). Pi direct is client `pi`, kind
+`direct`: on a login the vendor's own client still comes first, so it outranks Provimux only where no own-client run
+exists. The long-session arms stay out of `cache`. The text below was written when a parity run was never a `cache`
+run.
 
 One entry per route, model, lifetime setting **and size**:
 

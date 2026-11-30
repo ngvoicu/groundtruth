@@ -236,7 +236,9 @@ class OwnClients(unittest.TestCase):
                               "2026 harness/agent_gateway.py, which records the account that answered and the versions "
                               "of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi "
                               "with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through "
-                              "CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded",
+                              "CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November "
+                              "2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session "
+                              "per sample, the versions not in its public file)",
             "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests "
                            "through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
         }
@@ -463,6 +465,107 @@ class CountingRules(unittest.TestCase):
                                              "revive": True, "doc": "docs/counting-rules.md"})
 
 
+def parity_window(samples=None, controls=None, end=True, model="claude-opus-5-5"):
+    """A made window of harness/parity.py (the public projection's shape): arms own, pi and gw, one control each."""
+    start = {"kind": "start", "t": "2026-11-30T06:16:36+00:00", "tool": "parity", "route": "claude-subscription",
+             "model": model, "lifetime": "1h", "effort": "low", "arms": ["own", "pi", "gw", "session"],
+             "size": "real", "real_tokens": 32000,
+             "drivers": {"own": {"client": "claude-code"}, "pi": {"client": "pi"}, "gw": {"client": "pi+cliproxyapi"},
+                         "session": {"client": "pi+cliproxyapi+session"}}}
+    rows = [{"kind": "gateway"}, start]
+    usage = {"input": 32000, "cache_read": 30000, "cache_write": 1000, "cache_write_5m": 0, "cache_write_1h": 1000}
+    def request(arm, role, sample, **over):
+        return {"kind": "request", "arm": arm, "client": start["drivers"][arm]["client"], "role": role,
+                "sample": sample, "ok": True, "calls": 1, "usage": usage, "model_ok": True, "transport_ok": True,
+                "account_named": True, **over}
+    for arm in ("own", "pi", "gw", "session"):
+        rows.append(request(arm, "control", f"{arm}-c"))
+        rows.append({"kind": "control", "arm": arm, "warm": (controls or {}).get(arm, True), "age_s": 30.0})
+    for arm, age, warm, extra in samples or []:
+        name = f"{arm}-real-{age}s-r{len(rows)}"
+        rows.append(request(arm, "prime", name))
+        rows.append(request(arm, "check", name, **extra.get("check", {})))
+        rows.append({"kind": "sample", "sample": name, "arm": arm, "size": "real", "age_s": age,
+                     "outcome": extra.get("outcome", "counted"), "real_age_s": age + extra.get("late", 0),
+                     "priming_tokens": extra.get("priming", 31900), "warm": warm,
+                     "not_counted_because": [] if extra.get("outcome", "counted") == "counted" else ["stopped"]})
+    if end:
+        rows.append({"kind": "end", "reason": "done"})
+    return rows
+
+
+class ParityWindows(unittest.TestCase):
+    """A cache-parity window's arms own, pi and gw, each a cache run of its own (docs/cache-parity.md, section 7,
+    amended 2026-11-30)."""
+
+    def build(self, rows, arm="own", **run):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "results", "parity-x"))
+            with open(os.path.join(root, "results", "parity-x", "w.jsonl"), "w") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in rows))
+            bo.ROOT = root
+            client = {"own": "claude-code", "pi": "pi", "gw": "pi+cliproxyapi"}.get(arm, "pi+cliproxyapi")
+            entry = {"id": f"parity-x/{arm}", "file": "results/parity-x/w.jsonl", "arm": arm,
+                     "route": "claude-subscription", "client": client, "model": "claude-opus-5-5",
+                     "options": {"ttl": "1h"}, **run}
+            return bo.build_cache({"runs": [entry]})[0]
+
+    def ladder(self, arm, at_60=(True, True), at_65=(False, False)):
+        return ([(arm, 3300, True, {}), (arm, 3300, True, {})] + [(arm, 3600, w, {}) for w in at_60]
+                + [(arm, 3900, w, {}) for w in at_65])
+
+    def test_each_arm_is_a_run_with_its_client_and_the_rules_value(self):
+        for arm, client in (("own", "claude-code"), ("pi", "pi"), ("gw", "pi+cliproxyapi")):
+            e = self.build(parity_window(self.ladder(arm)), arm)
+            self.assertEqual((e["client"], e["parity_arm"], e["all_warm_through_s"], e["first_miss_s"],
+                              e["tested_from_s"], e["unchecked_between_s"], e["unchecked_documented_age_s"]),
+                             (client, arm, 3600, 3900, 3300, None, None), arm)
+            self.assertEqual((e["options"], e["written_ttl"], e["prompt_tokens"], e["not_counted"]),
+                             ({"ttl": "1h", "reasoning": "low"}, "1h", 32000, 0))
+
+    def test_pi_direct_is_a_direct_client(self):
+        self.assertEqual(bo.CLIENT_KINDS["pi"], "direct")
+
+    def test_one_check_at_60_is_thin_and_the_value_stays_55(self):
+        e = self.build(parity_window(self.ladder("own", at_60=(True,))))
+        self.assertEqual((e["all_warm_through_s"], e["thin_ages_s"], e["first_miss_s"]), (3300, [3600], 3900))
+
+    def test_samples_not_counted_and_late_ones_are_left_out(self):
+        rows = parity_window(self.ladder("pi") + [("pi", 3900, False, {"outcome": "not checked"}),
+                                                  ("pi", 3600, False, {"late": 400})])
+        e = self.build(rows, "pi")
+        self.assertEqual((e["not_counted"], e["late_excluded"], e["all_warm_through_s"]), (1, 1, 3600))
+
+    def test_a_missed_control_ends_the_arm(self):
+        e = self.build(parity_window(self.ladder("gw"), controls={"gw": False}), "gw")
+        self.assertEqual((e["all_warm_through_s"], e["first_miss_s"]), (0, 0))
+
+    def test_the_session_arms_and_a_missing_arm_are_refused(self):
+        with self.assertRaisesRegex(SystemExit, "not a published arm"):
+            self.build(parity_window(self.ladder("session")), "session")
+        with self.assertRaisesRegex(SystemExit, "published one arm at a time"):
+            self.build(parity_window(self.ladder("own")), None)
+
+    def test_a_counted_sample_must_be_one_answered_request_of_the_model(self):
+        for bad in ({"model_ok": False}, {"calls": 2}, {"account_named": False}, {"ok": False}):
+            with self.assertRaisesRegex(SystemExit, "contradicts its own count"):
+                self.build(parity_window(self.ladder("own") + [("own", 3300, True, {"check": bad})]))
+
+    def test_a_priming_outside_3_percent_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "outside 3%"):
+            self.build(parity_window(self.ladder("own") + [("own", 3300, True, {"priming": 30000})]))
+
+    def test_the_manifest_must_name_the_windows_model_and_client(self):
+        with self.assertRaisesRegex(SystemExit, "not the manifest's"):
+            self.build(parity_window(self.ladder("own"), model="claude-fable-5-2"))
+        with self.assertRaisesRegex(SystemExit, "raw file records"):
+            self.build(parity_window(self.ladder("own")), "own", client="pi")
+
+    def test_a_window_without_its_end_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "no end line"):
+            self.build(parity_window(self.ladder("own"), end=False))
+
+
 class PublishedFile(unittest.TestCase):
     """observed.json as committed: the seven runs of docs/counting-rules.md, section 3."""
 
@@ -525,6 +628,17 @@ class PublishedFile(unittest.TestCase):
         jump = sorted(c["id"] for c in self.observed["cache"] if c["stands"] and c["unchecked_between_s"])
         self.assertEqual(jump, ["ember-2026-11-10/E1", "harness-2026-11-07/H8", "meta-24h-2026-11-10/M3"])
         self.assertFalse([c["id"] for c in self.observed["cache"] if c["stands"] and c["thin_ages_s"]])
+
+
+    def test_the_claude_parity_windows_of_2026_11_30(self):
+        for model in ("opus", "fable"):
+            for arm, client in (("own", "claude-code"), ("pi", "pi"), ("gw", "pi+cliproxyapi")):
+                c = self.runs[f"parity-2026-11-29/{model}-{arm}"]
+                self.assertEqual((c["client"], c["all_warm_through_s"], c["first_miss_s"], c["tested_from_s"],
+                                  c["unchecked_documented_age_s"], c["unchecked_between_s"], c["stands"]),
+                                 (client, 3600, 3900, 3300, None, None, True), c["id"])
+        self.assertEqual(self.runs["parity-2026-11-29/fable-own"]["not_counted"], 7)
+        self.assertEqual(self.runs["parity-2026-11-29/opus-own"]["not_counted"], 0)
 
 
 if __name__ == "__main__":

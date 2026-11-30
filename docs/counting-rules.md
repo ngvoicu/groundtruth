@@ -285,7 +285,7 @@ Each task names its test. G1 to G3 are groundtruth's, S1 and S2 the site's, M1 t
 | M2 | Meta Spark with 24 h asked, on the standard ladder to 1 hour | `unchecked_between_s` is `null` on the run that stands; long is not below short, or a miss says why | G3 |
 | M3 | The other marked runs, as their own specs reach them (`F1`, `R1h`, `E1`) | No run that sets a value carries a mark | G3 |
 
-`harness/parity.py` does not call `require_dense`: a parity run's samples feed no safe value (`docs/cache-parity.md`), and 7 of its plan's 17 pairs would be refused (5 to 30 minutes, 5 to 20).
+`harness/parity.py` does not call `require_dense`: its ages are a pair's, around the documented lifetime, and 7 of its plan's 17 pairs would be refused (5 to 30 minutes, 5 to 20). From 2026-11-30 a window's `own`, `pi` and `gw` arms are published as cache runs (`docs/cache-parity.md`, section 7, amended): read by these rules like any run, tested from their youngest age, with the jump mark (U2) where it applies.
 
 G2 can land before S1. Between the two, the site still publishes its own walk, and its build raises one warning
 (`lifetime-differs` on `CX3`: its walk says 7.5 minutes, the file says none); no published value changes until S1.

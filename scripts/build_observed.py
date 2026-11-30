@@ -33,13 +33,14 @@ ROUTES = {
     "antigravity": "Google Antigravity login",
 }
 CLIENTS = {
-    "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded",
+    "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November 2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session per sample, the versions not in its public file)",
+    "pi": "Pi straight to the provider with the login's own credential, a new session per sample: the pi arm of harness/parity.py (from 30 November 2026), the versions not in its public file",
     "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
     "direct": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests straight to the vendor",
     "codex-cli": "OpenAI's Codex CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
     "devin-cli": "the Devin CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
     "muse-code": "Meta's Muse Code CLI (harness/probe.py)",
-    "claude-code": "Anthropic's Claude Code (harness/probe.py)",
+    "claude-code": "Anthropic's Claude Code (harness/probe.py; from 30 November 2026 also the own arm of harness/parity.py, in the same isolation, harness/clients.py)",
     "antigravity-cli": "Google's Antigravity CLI (harness/probe.py)",
 }
 HARNESS_CLIENT = {"pi": "pi+cliproxyapi", "codex": "codex-cli", "devin": "devin-cli", "muse": "muse-code",
@@ -47,7 +48,7 @@ HARNESS_CLIENT = {"pi": "pi+cliproxyapi", "codex": "codex-cli", "devin": "devin-
 # What each client and route is (docs/own-clients.md, section 3). providers.dev applies the rule: on an api_key route
 # only direct runs count; on a login, for one value, the first kind present in the order own_client, direct, proxy.
 CLIENT_KINDS = {
-    "direct": "direct",
+    "direct": "direct", "pi": "direct",
     "claude-code": "own_client", "codex-cli": "own_client", "devin-cli": "own_client", "muse-code": "own_client",
     "antigravity-cli": "own_client",
     "cliproxyapi": "proxy", "pi+cliproxyapi": "proxy",
@@ -392,6 +393,111 @@ def read_gateway(path):
     }
 
 
+# harness/parity.py: one window of a cache-parity pair, as published (the public projection: sample labels, accounts as
+# account_named, limit headers by name). Each arm that is one client as it ships is published as its own cache run
+# (the manifest names the arm): the vendor's client (`own`), Pi straight to the provider (`pi`) and Pi through
+# Provimux (`gw`). The long-session arms (`session`, `session-keepwarm`) are Pi with pi-cache-keeper, whose keep-warm
+# requests are no lifetime: they are not published here. The ages are the pair's (around the documented lifetime),
+# not the ladder from 2.5 minutes (docs/cache-parity.md, section 7).
+PARITY_ARMS = {"own", "pi", "gw"}
+
+
+def read_parity(path, arm):
+    """One arm of a harness/parity.py window. A sample is a check only when the run counted it (`outcome` counted)
+    and its priming and its check were each one model request, answered, by the requested model, with an account
+    named, over the intended transport; a sample the run did not count is in not_counted. On time by the gateway's
+    rule (counting_rules.late), as its controls."""
+    with open(os.path.join(ROOT, path)) as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    starts = [r for r in rows if r.get("kind") == "start" and r.get("tool") == "parity"]
+    if len(starts) != 1:
+        raise SystemExit(f"{path}: not one window of harness/parity.py")
+    start = starts[0]
+    if arm not in PARITY_ARMS or arm not in (start.get("arms") or []):
+        raise SystemExit(f"{path}: arm {arm!r} is not a published arm of this window (one of {sorted(PARITY_ARMS)} "
+                         "that the window ran)")
+    if not any(r.get("kind") == "end" for r in rows):
+        raise SystemExit(f"{path}: the window has no end line: not published")
+    client = (start.get("drivers") or {}).get(arm, {}).get("client")
+    requests = [r for r in rows if r.get("kind") == "request" and r.get("arm") == arm]
+    if any(r.get("client") != client for r in requests):
+        raise SystemExit(f"{path}: a request of arm {arm} names another client than {client}")
+    by_sample = {}
+    for r in requests:
+        by_sample.setdefault((r.get("sample"), r.get("role")), []).append(r)
+
+    def one_request(sample, role):
+        got = by_sample.get((sample, role)) or []
+        if len(got) != 1:
+            raise SystemExit(f"{path}: the counted sample {sample} of arm {arm} has {len(got)} {role} records, not 1")
+        q = got[0]
+        if not (q.get("ok") and q.get("calls") == 1 and q.get("model_ok") is True and q.get("account_named") is True
+                and q.get("transport_ok") is True):
+            raise SystemExit(f"{path}: the {role} of the counted sample {sample} of arm {arm} was not one model "
+                             "request answered by the requested model with an account named: the file contradicts "
+                             "its own count")
+        return q
+
+    target = start.get("real_tokens") if start.get("size") == "real" else None
+    if type(target) is not int or target <= 0:
+        raise SystemExit(f"{path}: only a window at the realistic size (size real, real_tokens) is published")
+    control, checks, late, not_counted = [], {}, 0, 0
+    controls = [r for r in rows if r.get("kind") == "control" and r.get("arm") == arm]
+    control_requests = [r for r in requests if r.get("role") == "control"]
+    if len(control_requests) != len(controls) or not all(
+            q.get("ok") and q.get("calls") == 1 and q.get("model_ok") is True for q in control_requests):
+        raise SystemExit(f"{path}: the controls of arm {arm} are not each one answered model request")
+    for r in controls:
+        if counting_rules.late(r["age_s"], 30):
+            late += 1
+        else:
+            control.append(bool(r["warm"]))
+    for s in rows:
+        if s.get("kind") != "sample" or s.get("arm") != arm:
+            continue
+        if s.get("outcome") != "counted":
+            not_counted += 1
+            continue
+        if s.get("size") != "real" or s.get("not_counted_because"):
+            raise SystemExit(f"{path}: the counted sample {s.get('sample')} is not at the realistic size, or says why "
+                             "it is not counted")
+        one_request(s["sample"], "prime")
+        one_request(s["sample"], "check")
+        size = s.get("priming_tokens")
+        if type(size) is not int or abs(size - target) > PROMPT_TOLERANCE * target:
+            raise SystemExit(f"{path}: the counted sample {s['sample']} was primed at {size} tokens, outside 3% of "
+                             f"the window's {target}")
+        if counting_rules.late(s["real_age_s"], s["age_s"]):
+            late += 1
+        else:
+            checks.setdefault(round(s["age_s"]), []).append(bool(s["warm"]))
+    ttls, cached = set(), False
+    for q in requests:
+        u = q.get("usage") or {}
+        cached = cached or (u.get("cache_read") or 0) > 0
+        for key, ttl in (("cache_write_1h", "1h"), ("cache_write_5m", "5m")):
+            if u.get(key):
+                ttls.add(ttl)
+    return {
+        "client": client,
+        "date": start["t"][:10],
+        "started": start["t"],
+        "control": control,
+        "checks": checks,
+        "late": late,
+        "effort": start.get("effort"),
+        "any_cached": cached,
+        "written_ttls": sorted(ttls),
+        "answered_models": [start["model"]],  # model_ok on every counted request: the requested model answered
+        "requested_model": start.get("model"),
+        "exact_model": True,
+        "route": start.get("route"),
+        "not_counted": not_counted,
+        "parity": True,
+        "prompt_tokens": target,
+    }
+
+
 def tools_of(run, client, data):
     """The tools of a run (NO_TOOLS): the raw file's, PROBE_PI for harness/probe.py's Pi, and an own client's version
     from the manifest, refused anywhere else and unless it is a version number alone."""
@@ -405,13 +511,22 @@ def tools_of(run, client, data):
     return {**tools, "client": version}
 
 
-def read_run(path):
-    """The raw file of a run, by its kind: the TypeScript probe (.json), harness/probe.py or harness/agent_gateway.py
-    (.jsonl)."""
+def read_run(path, arm=None):
+    """The raw file of a run, by its kind: the TypeScript probe (.json), harness/probe.py, harness/agent_gateway.py or
+    one arm of a harness/parity.py window (.jsonl; the manifest names the arm, and only there)."""
     if not path.endswith(".jsonl"):
+        if arm is not None:
+            raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
         return read_plain(path)
     with open(os.path.join(ROOT, path)) as f:
-        first = json.loads(f.readline())
+        head = [json.loads(line) for line, _ in zip(f, range(2))]
+    if any(r.get("tool") == "parity" for r in head):
+        if arm is None:
+            raise SystemExit(f"{path}: a window of harness/parity.py is published one arm at a time (arm)")
+        return read_parity(path, arm)
+    if arm is not None:
+        raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
+    first = head[0]
     return read_gateway(path) if first.get("tool") == "agent_gateway" else read_harness(path)
 
 
@@ -570,7 +685,9 @@ def check_own_run(run, client, data, options):
     if not data["any_cached"]:
         raise SystemExit(f"{run['id']}: no reply of this own-client run reported a cached token: it measured nothing, "
                          f"and goes in excluded, not in runs")
-    if data["date"] >= OWN_CLIENTS_SINCE and data.get("isolation") != ISOLATION:
+    # A parity window's own arm runs in harness/clients.py's isolation by construction (harness/parity.py, OwnDriver),
+    # which its public file does not repeat.
+    if data["date"] >= OWN_CLIENTS_SINCE and data.get("isolation") != ISOLATION and not data.get("parity"):
         raise SystemExit(f"{run['id']}: an own-client run from {OWN_CLIENTS_SINCE} on must record its dedicated state "
                          f"folder, throwaway HOME and temporary working folder (isolation {json.dumps(ISOLATION)})")
     return written
@@ -631,7 +748,10 @@ def build_cache(manifest):
     for run in manifest["runs"]:
         path = run["file"]
         night_of(run["id"], path)  # before the file is read: a link out of a night or into one is refused
-        data = read_run(path)
+        data = read_run(path, run.get("arm"))
+        if data.get("parity") and (data["route"] != run["route"] or data["requested_model"] != run["model"]):
+            raise SystemExit(f"{run['id']}: the window measured {data['route']} {data['requested_model']}, not the "
+                             f"manifest's {run['route']} {run['model']}")
         client = run.get("client") or data["client"]
         # The client is the raw file's: the manifest may name it again, never another one.
         if data.get("client") and run.get("client") and run["client"] != data["client"]:
@@ -711,6 +831,9 @@ def build_cache(manifest):
         if data.get("gateway"):
             entry["answered_by"] = data["answered_by"]
             entry["not_counted"] = data["not_counted"]
+        if data.get("parity"):
+            entry["not_counted"] = data["not_counted"]
+            entry["parity_arm"] = run["arm"]
         # From 14 November 2026 every evaluation starts the same way: a control (the prompt sent again at once), then
         # 2.5 minutes as its first age. A run that continues another one carries on from where that one stopped. A run
         # whose control missed has no ages by the method (it ends at the control), as cpa-8.0.53/D6 and O1 before that
@@ -719,7 +842,9 @@ def build_cache(manifest):
         control_missed = bool(data["control"]) and not any(data["control"]) and not data["checks"]
         # A run of harness/agent_gateway.py may instead give its ages by the documented lifetimes it brackets: the
         # manifest says so (first_ages), and the run's own youngest age is published as it is (tested from there).
-        planned = data.get("gateway") and run.get("first_ages")
+        # A parity window's ages are its pair's, around the documented lifetime (harness/parity.py, which the runners'
+        # ladder and jump refusals do not apply to): tested from its youngest age, as such a run.
+        planned = (data.get("gateway") and run.get("first_ages")) or data.get("parity")
         if run.get("first_ages") and not data.get("gateway"):
             raise SystemExit(f"{run['id']}: first_ages is only for runs of harness/agent_gateway.py")
         if entry["date"] >= LADDER_SINCE and not run.get("continues") and not control_missed and not planned:

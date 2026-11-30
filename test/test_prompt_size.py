@@ -352,7 +352,10 @@ class Published(unittest.TestCase):
         self.assertEqual(len(runs), 6)
         for e in runs:
             self.assertIsInstance(e["prompt_tokens"], int, e["id"])
-        others = [e for e in self.cache if e not in runs]
+        # A parity window's arms carry the window's size (from 2026-11-30); every other run none.
+        parity = [e for e in self.cache if e.get("parity_arm")]
+        self.assertTrue(parity and all(e["prompt_tokens"] == 32000 for e in parity))
+        others = [e for e in self.cache if e not in runs and e not in parity]
         self.assertTrue(all(e["prompt_tokens"] is None for e in others))
 
     def test_s2_reads_about_2850(self):
