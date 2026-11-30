@@ -74,3 +74,28 @@ by name only) and `claude-opus-smoke-upstream-public.jsonl` (the runner's public
 - **Upstream**: complete (3 rows for 3 gateway requests). The gateway replaces Pi's tools with renamed ones
   (`mcp__…`), replaces `system` and `messages`, and adds `context_management`, `diagnostics`, `metadata`.
 - No Keychain dialog; no `security` executed (the barrier).
+
+# Claude plan, first window: `claude-opus-5-5` · `1h` · `real` (24k): stopped at the controls
+
+Window `2026-11-30T0806-claude-subscription-claude-opus-5-5`, `harness/parity.py --go` at groundtruth `main`
+`a79dfa2` (smoke-run planning, the Claude meter header, no measuring budgets). Arms `own`, `pi`, `gw`, `session`,
+`session-keepwarm` (the two session arms in 4 of 12 rounds: the 24-process cap). Sent 08:06:37 to 08:10:31 local,
+22 requests. **Stopped by the rule of 3.4 before any round**: the reference arm `own` (Claude Code 2.1.332) has no
+observable cache, both controls cold. Files: `claude-opus-1h-w1.jsonl`, `claude-opus-1h-w1-upstream-public.jsonl`.
+
+| Arm | Baseline | Priming (control) | Control at 30 s: read / input | Written at the check (1 h) | Warm |
+|---|---|---|---|---|---|
+| `own` Claude Code | 21,768 | 24,026 / 23,979 | 22,214 / 24,049 and 22,167 / 24,002 | 1,831 and 1,831 | no, no |
+| `pi` | 2,491 | 23,843 | 23,839 / 23,865 | 22 | yes |
+| `gw` | 2,641 | 24,056 | 23,118 / 24,079 | 957 | yes |
+| `session` | 2,640 | 23,917 | 22,979 / 23,940 | 957 | yes |
+| `session-keepwarm` | 2,646 | 23,940 | 23,002 / 23,963 | 957 | yes |
+
+- **Why `own` is cold by the rule**: warm needs the read to cover the baseline and half the block. Claude Code's
+  baseline is 21,768, so at 24k its block is about 2,250 tokens; its check read stops a constant ~1,812 tokens short
+  of its priming (1,831 written again at the check in both controls, whatever the block's length). It is warm for
+  92% of its prompt, but below baseline + half the block. Through the gateway the check rewrites a constant 957.
+- F = 24,000 (21,768 + 1,700, rounded up): `real` stands for `floor`.
+- Every write was 1 h; no 5-minute write. Meter `anthropic-ratelimit-unified-7d-utilization`: 67% at the first answer
+  and at the last (48% at the smoke run the evening before; Team vs Solo ran in between). Upstream complete: 12 rows
+  for 12 gateway requests.
