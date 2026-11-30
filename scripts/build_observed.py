@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 from clients import same_model  # noqa: E402  (one rule for the probe's model_matches and for the manifest's model)
 import documented_ages  # noqa: E402  (the ages every run checks around a documented lifetime)
+import counting_rules  # noqa: E402  (when a run counts and what it gives: docs/counting-rules.md)
 MANIFEST = "observed/manifest.json"
 OUT = "observed.json"
 
@@ -44,7 +45,7 @@ CLIENTS = {
 HARNESS_CLIENT = {"pi": "pi+cliproxyapi", "codex": "codex-cli", "devin": "devin-cli", "muse": "muse-code",
                   "claude": "claude-code"}
 # What each client and route is (docs/own-clients.md, section 3). providers.dev applies the rule: on an api_key route
-# only direct runs count; on a login, for one value, the lowest kind present (direct, then own_client, then proxy).
+# only direct runs count; on a login, for one value, the first kind present in the order own_client, direct, proxy.
 CLIENT_KINDS = {
     "direct": "direct",
     "claude-code": "own_client", "codex-cli": "own_client", "devin-cli": "own_client", "muse-code": "own_client",
@@ -451,23 +452,33 @@ def marker_ttls(body):
     return sorted(found)
 
 
-def summarize(checks):
-    """all_warm_through_s: the largest age up to which every age tested was fully warm (the safe value).
-    last_warm_s: the largest age with any warm check. first_all_cold_s: the smallest age with none."""
+# The rules in force (harness/counting_rules.py), written at the top of observed.json so that a reader need not know
+# docs/counting-rules.md.
+COUNTING_RULES = {"version": counting_rules.RULES_VERSION, "control": counting_rules.CONTROL,
+                  "min_samples": counting_rules.MIN_SAMPLES, "sparse_ratio": counting_rules.SPARSE_RATIO,
+                  "revive": counting_rules.REVIVE, "doc": "docs/counting-rules.md"}
+# The fields counting_rules.read_run gives, in their place in every cache run, always present.
+READ_RUN_KEYS = ("counts", "all_warm_through_s", "first_miss_s", "tested_from_s", "why_not", "thin_ages_s",
+                 "unchecked_between_s")
+
+
+def raw_counts(checks):
+    """Raw counts, read by no rule: last_warm_s, the largest age with any warm check; first_all_cold_s, the smallest
+    age with none. The safe value and the rest are counting_rules.read_run's."""
     ages = sorted(checks)
-    through = None
-    for age in ages:
-        if all(checks[age]):
-            through = age
-        else:
-            break
     warm_ages = [a for a in ages if any(checks[a])]
     cold_ages = [a for a in ages if not any(checks[a])]
     return {
-        "all_warm_through_s": through,
         "last_warm_s": max(warm_ages) if warm_ages else None,
         "first_all_cold_s": min(cold_ages) if cold_ages else None,
     }
+
+
+def counted(entry):
+    """What the rules give for a run (counting_rules.read_run), over its control and checks as published (the whole
+    chain's)."""
+    got = counting_rules.read_run((entry["control"]["warm"], entry["control"]["total"]), entry["checks"])
+    return {k: got[k] for k in READ_RUN_KEYS}
 
 
 LADDER_SINCE = "2026-11-14"
@@ -668,6 +679,7 @@ def build_cache(manifest):
             "models_dev": run.get("models_dev"),
             "base_model": run.get("base_model"),
             "options": options,
+            "setting_id": counting_rules.setting_id(options, run.get("added_by_proxy")),
             "date": data["date"],
             "source": path,
             "control": {"warm": sum(data["control"]), "total": len(data["control"])},
@@ -676,7 +688,9 @@ def build_cache(manifest):
                 for age, v in sorted(data["checks"].items())
             ],
             "late_excluded": data["late"],
-            **summarize(data["checks"]),
+            **{k: None for k in READ_RUN_KEYS},  # set once the chain is merged (counted)
+            "unchecked_documented_age_s": None,
+            **raw_counts(data["checks"]),
             "tools": tools_of(run, client, data),
             "prompt_tokens": data.get("prompt_tokens"),
         }
@@ -733,7 +747,12 @@ def build_cache(manifest):
         e["_merged_control"] = base["_merged_control"] + e["_control"]
         e["control"] = {"warm": sum(e["_merged_control"]), "total": len(e["_merged_control"])}
         e["checks"] = [{"age": age_label(age), "age_s": age, "warm": sum(v), "total": len(v)} for age, v in sorted(merged.items())]
-        e.update(summarize(merged))
+        e.update(raw_counts(merged))
+
+    # When the run counts and what it gives (docs/counting-rules.md, section 2.5): the control first, two on-time
+    # checks an age, a jump marked. One walk, here; providers.dev reads the result.
+    for e in entries:
+        e.update(counted(e))
 
     # A run warm through an age below a documented lifetime of its route (or of the lifetime it asked), whose next
     # age checked is above it and not fully warm, never checked that lifetime: its safe value falls short of it only
@@ -743,21 +762,26 @@ def build_cache(manifest):
         lifetimes = documented_ages.documented_lifetimes(e["route"], e["model"], e["options"],
                                                          written_ttl=e.get("written_ttl"))
         gaps = documented_ages.unchecked_documented_ages(e["checks"], lifetimes)
-        if gaps:
-            e["unchecked_documented_age_s"] = gaps[0]
+        e["unchecked_documented_age_s"] = gaps[0] if gaps else None
 
     # "latest": the newest run of the same route, client, model and options, and the same fields a proxy added (a run
     # whose client asked for a lifetime is not replaced by one where the proxy did, nor the other way round).
     def same_setting(e):
         return (e["route"], e["client"], e["model"], json.dumps(e["options"], sort_keys=True),
                 json.dumps(e.get("added_by_proxy") or {}, sort_keys=True))
-    newest = {}
+    newest, groups = {}, {}
     for e in entries:
         key = same_setting(e)
+        groups.setdefault(key, []).append(e)
         if key not in newest or e["_started"] > newest[key]["_started"]:
             newest[key] = e
+    # "stands": the run that gives its setting's value, the newest that counts (counting_rules.standing): where the
+    # newest is held back, an older one that counts still stands (docs/counting-rules.md, I4).
+    standing = {key: counting_rules.standing([{"id": e["id"], "started": e["_started"], "counts": e["counts"]}
+                                              for e in runs]) for key, runs in groups.items()}
     for e in entries:
         key = same_setting(e)
+        e["stands"] = standing[key] == e["id"]
         e["latest"] = newest[key] is e
         del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"]
     entries.sort(key=lambda e: (e["route"], e["model"], e["client"], e["date"], e["id"]))
@@ -958,6 +982,7 @@ def build():
         "clients": CLIENTS,
         "client_kinds": CLIENT_KINDS,
         "route_kinds": ROUTE_KINDS,
+        "counting_rules": COUNTING_RULES,
         "cache": build_cache(manifest),
         "limits": build_limits(manifest),
         "known": build_known(manifest),

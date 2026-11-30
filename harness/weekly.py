@@ -1311,7 +1311,8 @@ def login_outcome(ev):
 
 
 def new_value(run, root=ROOT):
-    """The cache lifetime a run measured (all warm through, in seconds), as the builder will sum it; or why not."""
+    """The cache lifetime a run measured (all warm through, in seconds), as the builder will read it by the counting
+    rules (harness/counting_rules.py, the run's own control and checks); or why not."""
     if run.get("quantity") == "window":
         return {"refused as expected": "refused (see windows.jsonl)", "answered": "answered"}.get(run.get("outcome"),
                                                                                               "-")
@@ -1327,8 +1328,11 @@ def new_value(run, root=ROOT):
         data = bo.read_harness(path) if path.endswith(".jsonl") else bo.read_plain(path)
     except (SystemExit, Exception):  # noqa: BLE001 - the audit says why
         return "not readable as a measurement (the audit says why)"
-    s = bo.summarize(data["checks"])
-    return f"warm through {s['all_warm_through_s']} s" if s["all_warm_through_s"] is not None else "no age all warm"
+    s = bo.counting_rules.read_run((sum(data["control"]), len(data["control"])),
+                                   {age: (sum(v), len(v)) for age, v in data["checks"].items()})
+    if not s["counts"]:
+        return f"held back ({s['why_not']})"
+    return f"warm through {s['all_warm_through_s']} s"
 
 
 # --- Tuesday: the mechanical audit, the manifest, the status ---------------------------------------------------------

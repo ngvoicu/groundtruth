@@ -155,9 +155,13 @@ class Reader(unittest.TestCase):
             self.build(run_rows([(1500, 1500.0, True, True)]))
 
     def test_first_ages_publishes_the_ages_as_planned(self):
-        e = self.build(run_rows([(1500, 1500.0, True, True)]), first_ages="around the documented 30 minutes")
+        e = self.build(run_rows([(1500, 1500.0, True, True), (1500, 1500.0, True, True)]),
+                       first_ages="around the documented 30 minutes")
         self.assertEqual(e["first_ages"], "around the documented 30 minutes")
-        self.assertEqual(e["all_warm_through_s"], 1500)
+        self.assertEqual((e["all_warm_through_s"], e["tested_from_s"]), (1500, 1500))
+        # One on-time check is thin: the run is held back (harness/counting_rules.py, S4)
+        e = self.build(run_rows([(1500, 1500.0, True, True)]), first_ages="around the documented 30 minutes")
+        self.assertEqual((e["counts"], e["why_not"], e["all_warm_through_s"]), (False, "thin", None))
 
     def test_first_ages_still_needs_a_control(self):
         with self.assertRaisesRegex(SystemExit, "needs a control"):

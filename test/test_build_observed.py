@@ -1,5 +1,6 @@
 """scripts/build_observed.py: removed_by_proxy (a field the client sent that the proxy removes before the provider), the
-ladder rule of 14 November, and a chain's control (every run's own control, counted once).
+ladder rule of 14 November, a chain's control (every run's own control, counted once), and the counting rules
+(docs/counting-rules.md): the fields every cache run carries, on made runs and on the published file.
 
     python3 -m unittest discover -s test -p "test_*.py"
 """
@@ -132,7 +133,8 @@ class ChainControl(unittest.TestCase):
                         ("B", "2026-11-17T14:00:00.000Z", False, [], "A")])
         self.assertEqual(e["B"]["control"], {"warm": 1, "total": 2})
         self.assertEqual(e["B"]["checks"], [{"age": "2.5m", "age_s": 150, "warm": 1, "total": 2}])
-        self.assertIsNone(e["B"]["all_warm_through_s"])
+        # The chain's control missed once: it ends there, with 0 (docs/counting-rules.md, K2)
+        self.assertEqual((e["B"]["counts"], e["B"]["all_warm_through_s"], e["B"]["first_miss_s"]), (True, 0, 0))
         self.assertEqual(e["A"]["control"], {"warm": 1, "total": 1})  # the earlier run keeps its own
 
     def test_the_only_control_missed(self):
@@ -400,6 +402,129 @@ class Review(unittest.TestCase):
         self.addCleanup(setattr, bo, "OWN_CLIENT_LIMITS", saved)
         with self.assertRaisesRegex(SystemExit, "written by None, not by claude-code"):
             bo.build_limits({**manifest, "limits": [{**proxy, "client": "claude-code"}]})
+
+
+RULE_FIELDS = ("counts", "all_warm_through_s", "first_miss_s", "tested_from_s", "why_not", "thin_ages_s",
+               "unchecked_between_s", "unchecked_documented_age_s", "setting_id", "stands", "latest")
+
+
+class CountingRules(unittest.TestCase):
+    """Made runs: what build_cache writes by the counting rules (harness/counting_rules.py)."""
+
+    def build(self, runs):
+        # runs: [(label, started, control_warm, checks, options)]
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "results"))
+            manifest = []
+            for label, started, control, checks, options in runs:
+                f = {**run_file(None), "label": label, "startedAt": started, "checks": checks,
+                     "control": {"warm": control}}
+                with open(os.path.join(root, "results", f"{label}.json"), "w") as out:
+                    json.dump(f, out)
+                manifest.append({"id": f"x/{label}", "file": f"results/{label}.json", "route": "codex-subscription",
+                                 "client": "cliproxyapi", "model": "m", "options": options})
+            bo.ROOT = root
+            return {e["id"].split("/")[1]: e for e in bo.build_cache({"runs": manifest})}
+
+    def checks(self, *ages):
+        # ages: (age_s, warm, total)
+        return [check(a, i < w) for a, w, t in ages for i in range(t)]
+
+    def test_every_field_on_every_run(self):
+        e = self.build([("A", "2026-11-17T10:00:00.000Z", True, self.checks((150, 2, 2), (300, 2, 2), (450, 1, 2)), {}),
+                        ("B", "2026-11-17T11:00:00.000Z", False, self.checks((150, 2, 2)), {"reasoning": "low"})])
+        for run in e.values():
+            for key in RULE_FIELDS:
+                self.assertIn(key, run)
+        a = e["A"]
+        self.assertEqual({k: a[k] for k in RULE_FIELDS[:8]},
+                         {"counts": True, "all_warm_through_s": 300, "first_miss_s": 450, "tested_from_s": 150,
+                          "why_not": None, "thin_ages_s": [], "unchecked_between_s": None,
+                          "unchecked_documented_age_s": None})
+        self.assertEqual((a["last_warm_s"], a["first_all_cold_s"]), (450, None))  # raw counts, as before
+        self.assertEqual((e["B"]["all_warm_through_s"], e["B"]["first_miss_s"]), (0, 0))  # its control missed
+        self.assertNotEqual(a["setting_id"], e["B"]["setting_id"])
+        self.assertEqual(a["setting_id"], bo.counting_rules.setting_id({}, {}))
+
+    def test_a_held_back_newest_run_leaves_the_older_standing(self):
+        e = self.build([("OLD", "2026-11-07T10:00:00.000Z", True, self.checks((150, 3, 3), (300, 1, 3)), {}),
+                        ("NEW", "2026-11-24T10:00:00.000Z", True, self.checks((150, 1, 1), (300, 1, 3)), {})])
+        self.assertEqual((e["NEW"]["counts"], e["NEW"]["why_not"], e["NEW"]["all_warm_through_s"]), (False, "thin", None))
+        self.assertEqual(e["NEW"]["thin_ages_s"], [150])
+        self.assertEqual((e["NEW"]["latest"], e["NEW"]["stands"]), (True, False))
+        self.assertEqual((e["OLD"]["latest"], e["OLD"]["stands"]), (False, True))
+
+    def test_a_jump_is_marked_and_the_value_stays(self):
+        e = self.build([("J", "2026-11-17T10:00:00.000Z", True, self.checks((150, 2, 2), (300, 2, 2), (3600, 0, 2)), {})])
+        self.assertEqual((e["J"]["all_warm_through_s"], e["J"]["unchecked_between_s"]), (300, [300, 3600]))
+
+    def test_the_rules_in_force_are_at_the_top(self):
+        self.assertEqual(bo.COUNTING_RULES, {"version": 1, "control": "walk", "min_samples": 2, "sparse_ratio": 3,
+                                             "revive": True, "doc": "docs/counting-rules.md"})
+
+
+class PublishedFile(unittest.TestCase):
+    """observed.json as committed: the seven runs of docs/counting-rules.md, section 3."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(HERE, "..", "observed.json")) as f:
+            cls.observed = json.load(f)
+        cls.runs = {c["id"]: c for c in cls.observed["cache"]}
+
+    def test_the_rules_in_force(self):
+        self.assertEqual(self.observed["counting_rules"], bo.COUNTING_RULES)
+
+    def test_every_run_has_every_field(self):
+        for c in self.observed["cache"]:
+            for key in RULE_FIELDS:
+                self.assertIn(key, c, c["id"])
+            self.assertEqual(c["counts"], c["all_warm_through_s"] is not None, c["id"])
+            self.assertEqual(c["counts"], c["why_not"] is None, c["id"])
+            self.assertTrue(c["counts"] or not c["stands"], c["id"])
+
+    def test_a_missed_control_ends_the_run(self):
+        for run in ("agent-gateway-2026-11-27/A2", "own-clients-2026-11-24/DV13", "logins-long-2026-11-17/CL4",
+                    "own-clients-2026-11-24/DV16"):
+            c = self.runs[run]
+            self.assertEqual((c["counts"], c["all_warm_through_s"], c["first_miss_s"]), (True, 0, 0), run)
+
+    def test_cx3_is_held_back_and_h1_stands(self):
+        cx3, h1 = self.runs["own-clients-2026-11-24/CX3"], self.runs["harness-2026-11-07/H1"]
+        self.assertEqual((cx3["counts"], cx3["why_not"], cx3["thin_ages_s"], cx3["first_miss_s"]),
+                         (False, "thin", [150, 300, 450], 600))
+        self.assertEqual((cx3["latest"], cx3["stands"]), (True, False))
+        self.assertEqual((h1["latest"], h1["stands"], h1["all_warm_through_s"], h1["first_miss_s"]), (False, True, 300, 900))
+        self.assertEqual(cx3["setting_id"], h1["setting_id"])
+
+    def test_n1c_and_dv11_are_two_settings(self):
+        n1c, dv11 = self.runs["devin-cache-investigation-2026-11-09/N1c"], self.runs["own-clients-2026-11-23/DV11"]
+        self.assertNotEqual(n1c["setting_id"], dv11["setting_id"])
+        self.assertEqual((n1c["all_warm_through_s"], n1c["first_miss_s"], n1c["stands"]), (0, 0, True))
+        self.assertEqual((dv11["all_warm_through_s"], dv11["first_miss_s"], dv11["stands"]), (43200, None, True))
+
+    def test_m3_is_marked_and_lm2_is_not(self):
+        m3, lm2 = self.runs["meta-24h-2026-11-10/M3"], self.runs["logins-2026-11-17/LM2"]
+        self.assertEqual((m3["all_warm_through_s"], m3["unchecked_between_s"]), (300, [300, 3600]))
+        self.assertEqual((lm2["all_warm_through_s"], lm2["unchecked_between_s"]), (600, None))
+
+    def test_exactly_one_run_stands_for_every_setting_that_counts(self):
+        groups = {}
+        for c in self.observed["cache"]:
+            groups.setdefault((c["route"], c["client"], c["model"], c["setting_id"]), []).append(c)
+        for key, runs in groups.items():
+            standing = [c["id"] for c in runs if c["stands"]]
+            self.assertEqual(len(standing), 1 if any(c["counts"] for c in runs) else 0, key)
+            self.assertEqual(sum(c["latest"] for c in runs), 1, key)
+        # H1 is the only run that stands without being the latest, and every setting has a run that counts
+        self.assertEqual([c["id"] for c in self.observed["cache"] if c["stands"] and not c["latest"]],
+                         ["harness-2026-11-07/H1"])
+        self.assertTrue(all(any(c["counts"] for c in runs) for runs in groups.values()))
+
+    def test_the_marked_runs_that_stand(self):
+        jump = sorted(c["id"] for c in self.observed["cache"] if c["stands"] and c["unchecked_between_s"])
+        self.assertEqual(jump, ["ember-2026-11-10/E1", "harness-2026-11-07/H8", "meta-24h-2026-11-10/M3"])
+        self.assertFalse([c["id"] for c in self.observed["cache"] if c["stands"] and c["thin_ages_s"]])
 
 
 if __name__ == "__main__":

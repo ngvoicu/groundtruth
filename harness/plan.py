@@ -450,6 +450,8 @@ def measurements(observed):
     for c in observed.get("cache") or []:
         if c.get("route") in ROUTES and counting(observed, c["route"], c.get("client")) and \
                 short_profile(c.get("options")):
+            if c.get("counts") is False:
+                continue  # held back: it gives no value (harness/counting_rules.py)
             v = c.get("all_warm_through_s")
             out.setdefault((c["route"], c["model"], "cache"), []).append(
                 {"value": v if v is not None else 0, "date": c.get("date"), "id": c.get("id")})

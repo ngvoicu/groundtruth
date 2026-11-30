@@ -221,7 +221,7 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
 - **`client_kinds`** and **`route_kinds`**: what each client and route is. A client is `direct` (plain requests to
   the route's own address), `own_client` (a client the route's vendor ships) or `proxy` (anything through a proxy);
   a route is `api_key` or `login`. providers.dev applies the rule: on an `api_key` route only `direct` runs count; on
-  a login, for one value, the lowest kind present (`direct`, then `own_client`, then `proxy`). Every other run stays in
+  a login, for one value, the first kind present in the order `own_client`, `direct`, `proxy`. Every other run stays in
   the file and is shown as measured. An own client measures only its vendor's login (`claude-code` only
   `claude-subscription`, and so on); the build refuses anything else.
 - **`cache`**: one entry per run. `route` (whose account), `client` (what sent the requests), `model` (the id on that
@@ -242,22 +242,43 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   `claude-subscription` it refuses a run through Provimux whose options do not say `ttl: "1h"` (Provimux asks for it
   on every Claude login, see `known`). Runs with and without the key are different settings for `latest`. An own-client run in which no reply reported a cached token
   measured nothing: it goes in `excluded`, never in `cache`.
-- Three numbers summarise a run, all in seconds, `null` when there is none:
-  `all_warm_through_s` (every age up to here was fully warm: **the safe value**), `last_warm_s` (the oldest age with
-  any warm check) and `first_all_cold_s` (the youngest age with none). When `last_warm_s` is past
-  `first_all_cold_s`, the route misses at random rather than by age.
-- `unchecked_documented_age_s` (from 2026-11-29): a run warm at every age it checked below a documented lifetime of
+- **`counting_rules`** (from 2026-11-29): the rules every cache run below is read by, decided once here and applied
+  by no reader again ([`docs/counting-rules.md`](docs/counting-rules.md), `harness/counting_rules.py`):
+  `{"version": 1, "control": "walk", "min_samples": 2, "sparse_ratio": 3, "revive": true}`. The control is the first
+  step of the walk (a control that missed ends the run at once, with 0); an age says something only with at least
+  `min_samples` on-time checks, all warm (one cold check is always a miss); a value whose next age checked is more
+  than `sparse_ratio` times it is marked; and where the newest run of a setting gives no value, the newest that does
+  still stands (`revive`).
+- What the rules give, on every run, always present (`null`, `[]` or `false` where there is nothing), all ages in
+  seconds: `counts` (the run gives a value; a value can be 0); `all_warm_through_s` (**the safe value**: every check
+  hit from the control up to this age, each age with enough checks; a number exactly when `counts`, 0 when a control
+  or the youngest age missed); `first_miss_s` (the age of the first miss, 0 for a control); `tested_from_s` (the
+  youngest age with an on-time check); `why_not` (why a run gives no value: `thin`, its youngest ages had too few
+  on-time checks, so it is **held back**, or `no_timed_check`, a warm control and no age); `thin_ages_s` (ages above
+  the value and below the first miss with too few on-time checks, all warm; on a held-back run, the ages it was held
+  back for); `unchecked_between_s` (`[value, next age checked]` where nothing was checked between and the next age is
+  more than `sparse_ratio` times the value: the value stays, a true floor, and may be short only for that). Two raw
+  counts, read by no rule: `last_warm_s` (the oldest age with any warm check) and `first_all_cold_s` (the youngest age
+  with none). When `last_warm_s` is past `first_all_cold_s`, the route misses at random rather than by age.
+- `unchecked_documented_age_s` (from 2026-11-29, on every run, `null` where there is none): a run warm at every age
+  it checked below a documented lifetime of
   its route (or of the lifetime it asked, or wrote: `written_ttl`), not fully warm at the first age above it, that
   never checked that lifetime itself: its safe value falls short of the documented lifetime only because that age was
   not checked. The run's numbers stay as measured; the field names the age still to be checked (providers.dev can say
-  "60 min not yet checked"). `python3 scripts/documented_age_gaps.py` lists these runs from `observed.json`.
+  "60 min not yet checked"). `python3 scripts/documented_age_gaps.py` lists these runs from `observed.json`, and
+  the runs with thin ages or a jump too.
 - `control` is an immediate re-send, counted like a check (`warm` of `total`); `0/1` means that the re-send was not
   served from cache by the probe's rule (at least half of the prompt and 500 tokens), which shows no lifetime: a run
   with nothing else says nothing about how long a cache lives. `late_excluded` counts checks that ran too long after
   their age and were left out.
-- `latest` marks the newest run for the same route, client, model and options. Older runs stay in the file.
+- `setting_id` names the run's request setting: the first 12 hex digits of the SHA-256 of
+  `[options, added_by_proxy or {}]` as canonical JSON. One route, client, model and `setting_id` is one published
+  row; two settings of one client (reasoning medium and none) are two rows.
+- `latest` marks the newest run for the same route, client, model and setting. `stands` marks the run that gives
+  the setting's value: the newest of them that counts, so an older run stands where the newest is held back, and no
+  run stands where none counts. Older runs stay in the file.
 - `continues` names an earlier run that this one adds checks to: older ages, or more samples of an age (same route,
-  client, model and options). Its `checks`, its `control` and its three summary numbers then cover that run too, and
+  client, model and options). Its `checks`, its `control` and what the rules give then cover that run too, and
   any run that one continues: every run's own control counted once, outcomes kept as they are (a chain whose first
   control hit and whose second missed has `1/2`); `source` is the file with its own checks.
 - `removed_by_proxy` (from 2026-11-17): body fields the client sent (the run file records them) that are shown not

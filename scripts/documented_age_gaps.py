@@ -9,7 +9,10 @@
 
 A run is listed when every age it checked below a documented lifetime of its route (or of the lifetime it asked) was
 fully warm, the first age it checked above was not, and the lifetime itself was not checked. Its numbers stay as
-measured; observed.json marks it with `unchecked_documented_age_s`. Nothing is sent.
+measured; observed.json marks it with `unchecked_documented_age_s`. A second list holds the runs the counting rules
+mark (harness/counting_rules.py, docs/counting-rules.md): thin ages (`thin_ages_s`, too few on-time checks, a
+held-back run's included) and jumps (`unchecked_between_s`, nothing checked between the value and an age more than
+three times it), with the ages each run still needs (`unfinished`). Nothing is sent.
 """
 import argparse
 import json
@@ -18,6 +21,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "harness"))
+import counting_rules as R  # noqa: E402
 import documented_ages as D  # noqa: E402
 
 # observed.json's route -> providers.dev's provider id of that route.
@@ -30,7 +34,7 @@ def gaps(observed):
     """One row per published run with the gap, in observed.json's order."""
     out = []
     for c in observed.get("cache") or []:
-        lifetimes = D.documented_lifetimes(c["route"], c["model"], c.get("options"), written_ttl=c.get("written_ttl"))
+        lifetimes = lifetimes_of(c)
         found = D.unchecked_documented_ages(c["checks"], lifetimes)
         if not found:
             continue
@@ -44,6 +48,27 @@ def gaps(observed):
                         "last_warm_s": below, "first_miss_s": above,
                         "first_miss": f"{first['warm']}/{first['total']}", "documented_s": L,
                         "marked_s": c.get("unchecked_documented_age_s")})
+    return out
+
+
+def lifetimes_of(c):
+    return D.documented_lifetimes(c["route"], c["model"], c.get("options"), written_ttl=c.get("written_ttl"))
+
+
+def sparse(observed):
+    """One row per published run with thin ages or a jump, by the counting rules, in observed.json's order."""
+    out = []
+    for c in observed.get("cache") or []:
+        control = (c.get("control") or {}).get("warm", 0), (c.get("control") or {}).get("total", 0)
+        got = R.read_run(control, c["checks"])
+        if not got["thin_ages_s"] and not got["unchecked_between_s"]:
+            continue
+        out.append({"id": c["id"], "route": c["route"], "client": c["client"], "model": c["model"],
+                    "options": c.get("options") or {}, "latest": c.get("latest"), "stands": c.get("stands"),
+                    "counts": got["counts"], "value_s": got["all_warm_through_s"], "first_miss_s": got["first_miss_s"],
+                    "thin_ages_s": got["thin_ages_s"], "unchecked_between_s": got["unchecked_between_s"],
+                    "needs": R.unfinished(control, c["checks"], lifetimes_of(c)),
+                    "marked": {"thin_ages_s": c.get("thin_ages_s"), "unchecked_between_s": c.get("unchecked_between_s")}})
     return out
 
 
@@ -74,23 +99,30 @@ def main(argv=None):
     with open(a.observed) as f:
         observed = json.load(f)
     rows = gaps(observed)
+    thin = sparse(observed)
     if a.site_index:
         with open(a.site_index) as f:
             index = json.load(f)
         for r in rows:
             r["providers_dev"] = site_view(index, r)
     if a.check:
-        marked = {c["id"]: c["unchecked_documented_age_s"] for c in observed["cache"]
-                  if "unchecked_documented_age_s" in c}
+        marked = {c["id"]: c.get("unchecked_documented_age_s") for c in observed["cache"]
+                  if c.get("unchecked_documented_age_s") is not None}
         found = {}
         for r in rows:
             found.setdefault(r["id"], r["documented_s"])
         if marked != found:
             raise SystemExit(f"observed.json marks {marked}, the runs show {found}: rebuild it")
-        print(f"observed.json marks the {len(found)} runs with an unchecked documented age")
+        marked = {c["id"]: [c.get("thin_ages_s"), c.get("unchecked_between_s")] for c in observed["cache"]
+                  if c.get("thin_ages_s") or c.get("unchecked_between_s")}
+        found = {r["id"]: [r["thin_ages_s"], r["unchecked_between_s"]] for r in thin}
+        if marked != found:
+            raise SystemExit(f"observed.json marks thin ages and jumps on {marked}, the runs show {found}: rebuild it")
+        print(f"observed.json marks the {len(rows)} runs with an unchecked documented age, and the {len(thin)} with "
+              "thin ages or a jump")
         return 0
     if a.json:
-        print(json.dumps(rows, indent=1))
+        print(json.dumps({"documented": rows, "thin_or_jump": thin}, indent=1))
         return 0
     print("| Run | Route | Client | Model | Options | Last warm | First miss | Documented, not checked |"
           + (" providers.dev today |" if a.site_index else ""))
@@ -100,6 +132,17 @@ def main(argv=None):
         print(f"| {r['id']} | {r['route']} | {r['client']} | {r['model']} | {opts or '-'} | "
               f"{D.label(r['last_warm_s'])} | {D.label(r['first_miss_s'])} ({r['first_miss']}) | "
               f"{D.label(r['documented_s'])} |" + (f" {r['providers_dev']} |" if a.site_index else ""))
+    print()
+    print("| Run | Route | Client | Model | Value | First miss | Thin ages | Nothing checked between | Stands | Still needs |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    span = lambda v: "-" if v is None else D.label(v) if v else "0"  # noqa: E731
+    for r in thin:
+        value = span(r["value_s"]) if r["counts"] else "held back"
+        print(f"| {r['id']} | {r['route']} | {r['client']} | {r['model']} | {value} | {span(r['first_miss_s'])} | "
+              f"{', '.join(D.label(x) for x in r['thin_ages_s']) or '-'} | "
+              f"{' and '.join(D.label(x) for x in r['unchecked_between_s'] or []) or '-'} | "
+              f"{'yes' if r['stands'] else 'no'} | "
+              f"{', '.join(f'{D.label(x)} x{n}' for x, n in r['needs'].items()) or '-'} |")
     return 0
 
 
