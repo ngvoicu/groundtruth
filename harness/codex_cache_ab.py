@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Codex subscription cache, side by side (2026-11-29): Codex CLI against Pi, straight and through Provimux.
 
-One login (the Codex CLI login of the own-client nights, <client-home>/codex-cli), one model (gpt-6.2-sol, reasoning
-low), one prompt block (harness/probe.py's prime prompt, 3,000 random words), interleaved in one window:
+One login (the Codex CLI login of the own-client nights, <client-home>/codex-cli), one model (gpt-6.2-sol by default,
+or run's --model; reasoning low), one prompt block (harness/probe.py's prime prompt, 3,000 random words), interleaved in one window:
 
   a  Codex CLI (harness/clients.py's Codex driver, its state folder, throwaway HOME and sandbox)
   b  Pi straight to the Codex backend over SSE
@@ -660,6 +660,7 @@ def publish(a):
 
 
 def main():
+    global MODEL
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("setup")
@@ -680,6 +681,7 @@ def main():
     p.add_argument("--words-pi", type=int, default=WORDS, help="block words for Pi's arms (to match a's prompt size)")
     p.add_argument("--ages", default=str(CHECK_AGE), help="check ages in seconds, comma-separated (default 600)")
     p.add_argument("--outfile", required=True)
+    p.add_argument("--model", default=MODEL, help=f"the Codex plan's model (default {MODEL})")
     p.add_argument("--extension", default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))),
                                                        "pi-provimux"))
     p = sub.add_parser("keys")
@@ -692,6 +694,8 @@ def main():
     a = ap.parse_args()
     if getattr(a, "ages", None):
         a.ages = [int(x) for x in a.ages.split(",")]
+    if getattr(a, "model", None):
+        MODEL = a.model
     {"setup": setup, "gateway-up": gateway_up, "gateway-down": gateway_down, "run": run, "keys": keys,
      "publish": publish}[a.cmd](a)
 

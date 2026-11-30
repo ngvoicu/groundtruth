@@ -91,7 +91,9 @@ What the three rounds teach, and what this design keeps from each:
 6. **One login can serve every arm with no step by the owner**: the access token of the harness's own Codex CLI
    login, handed to Pi and to the scratch gateway without its refresh token, so only Codex CLI can ever refresh it.
 7. **The 12-hour lifetime is refused on the plan**: `prompt_cache_options: {"ttl": "12h"}` got HTTP 400,
-   `prompt_cache_options is not supported on this model` (11:58:38 UTC, Pi direct, `ttl-probe.jsonl`).
+   `prompt_cache_options is not supported on this model` (11:58:38 UTC, Pi direct, `ttl-probe.jsonl`). The same
+   request on `gpt-6.1-terra` and `gpt-6.2-astra` got the same refusal on 2026-11-30
+   (`results/codex-12h-2026-11-30/`).
 
 Not settled by it: whether Codex CLI's small block survives because its prompt is large or because 14k of it is a
 prefix every Codex CLI session shares and keeps hot; whether 8 of 10 at 8.4k differs from 6 of 6 at 24k at all
@@ -564,7 +566,8 @@ changed before one.
 | 8 | A conversation can move between accounts when `routing.session-affinity` is off (Provimux's default) | every login with two accounts | Provimux's default, or the owner's configuration. Not measurable with one credential (section 9) |
 
 **`prompt_cache_options` on the Codex plan: Provimux keeps removing it.** On the 12-hour probe's evidence the plan's backend
-refuses the field itself with HTTP 400 (2026-11-29, `gpt-6.2-sol`, `ttl: "12h"`). If Provimux passed it, every
+refuses the field itself with HTTP 400 (2026-11-29, `gpt-6.2-sol`, `ttl: "12h"`; 2026-11-30, `gpt-6.1-terra` and
+`gpt-6.2-astra`, `results/codex-12h-2026-11-30/`). If Provimux passed it, every
 request of a client that sets it would fail where it is answered today. Codex CLI sends none, so removing it is also
 what parity asks. Three things stay to do, none of them a code change:
 
