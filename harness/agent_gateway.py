@@ -61,6 +61,7 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clients import same_model  # noqa: E402  (the probe's rule for a reported model)
+import counting_rules as CR  # noqa: E402  (when a run counts; the ages a plan may not jump over)
 import documented_ages as DA  # noqa: E402  (the ages every run checks around a documented lifetime)
 
 TOOL = "agent_gateway"
@@ -83,14 +84,16 @@ SECRETISH = re.compile(r"(sk-[A-Za-z0-9_\-]{8,}|Bearer\s+\S+|[A-Za-z0-9_\-]{32,}
 
 def gateway_ages(ages_min, login, model, documented=None):
     """(ages in minutes, documented lifetimes in seconds) of a run: the ages asked, with each documented lifetime of
-    the login's route and the age after it (harness/documented_ages.py, the rule every kind of run keeps).
-    `documented`: more lifetimes, comma-separated durations (providers.dev's)."""
+    the login's route and the age after it (harness/documented_ages.py, the rule every kind of run keeps). A plan with
+    a jump (an age more than three times the one before it; the first age is free) is refused
+    (harness/counting_rules.py). `documented`: more lifetimes, comma-separated durations (providers.dev's)."""
     extra = [DA.seconds(x) for x in (documented or "").split(",") if x.strip()]
     if None in extra:
         raise SystemExit(f"--documented {documented}: durations such as 30m, 1h")
     route = DA.LOGIN_ROUTE.get(login)
     ages_s, lifetimes = DA.plan_ages([round(m * 60, 3) for m in ages_min], route, model, site_documented_s=extra)
     DA.require_documented(ages_s, lifetimes, f"{model} on the {login} login")
+    CR.require_dense(ages_s, f"{model} on the {login} login")
     minutes = [s / 60 for s in ages_s]
     return [int(m) if m == int(m) else m for m in minutes], lifetimes
 
@@ -104,6 +107,18 @@ def unfinished(results, lifetimes):
             w, t = by_age.get(r["target_age_s"], (0, 0))
             by_age[r["target_age_s"]] = (w + bool(r["warm"]), t + 1)
     return DA.unchecked_documented_ages(by_age, lifetimes)
+
+
+def still_needs(results, lifetimes, control=(1, 1)):
+    """The ages a run still needs a sample at, {age_s: samples missing}, by the counting rules
+    (harness/counting_rules.py, unfinished): its thin ages, the ages a dense plan has over a jump after its value, and
+    the documented lifetimes it has not finished with. A continuation of the run takes them."""
+    by_age = {}
+    for r in results:
+        if r.get("counted") and r.get("warm") is not None:
+            w, t = by_age.get(r["target_age_s"], (0, 0))
+            by_age[r["target_age_s"]] = (w + bool(r["warm"]), t + 1)
+    return CR.unfinished(control, by_age, lifetimes)
 
 
 def now_iso(t=None):
@@ -597,6 +612,7 @@ class Run:
             if self.stop_reason:
                 return self.end(self.stop_reason)
             if c["warm"]:
+                self.control = (1, cold + 1)  # every control checked, the warm one last (counting_rules: the walk)
                 break
             cold += 1
             if cold == 2:
@@ -650,11 +666,19 @@ class Run:
 
     def end(self, why):
         if why == "done":
-            for L in unfinished(getattr(self, "results", {}).values(), self.a.documented_s):
+            results = list(getattr(self, "results", {}).values())
+            for L in unfinished(results, self.a.documented_s):
                 self.log({"kind": "unfinished", "documented_age_s": L,
                           "reason": f"warm below the documented {DA.label(L)}, which no counted check reached: a "
                                     "continuation of this run must check it"})
                 print(f"{self.a.model}: not finished: the documented {DA.label(L)} is still to be checked", flush=True)
+            needs = still_needs(results, self.a.documented_s, getattr(self, "control", (1, 1)))
+            if needs:
+                self.log({"kind": "still-needs", "ages_s": {str(age): n for age, n in needs.items()},
+                          "reason": "thin ages, ages over a jump, or a documented lifetime not finished "
+                                    "(harness/counting_rules.py): a continuation of this run must check them"})
+                print(f"{self.a.model}: not finished: still needs "
+                      + ", ".join(f"{DA.label(age)} x{n}" for age, n in needs.items()), flush=True)
         self.log({"kind": "end", "t": now_iso(), "reason": why, "used": self.tokens,
                   "list_price_usd": round(self.cost, 4)})
         print(f"{self.a.model}: {why}", flush=True)
@@ -758,6 +782,8 @@ def parse_args(argv):
     a.ages = [float(x) if "." in x else int(x) for x in a.ages.split(",")]
     a.ages, a.documented_s = gateway_ages(a.ages, a.login, a.model, a.documented)
     a.extend = int(a.extend) if a.extend == int(a.extend) else a.extend
+    if a.extend:  # the extension is one more age of the plan: no jump to it either
+        CR.require_dense([round(m * 60, 3) for m in a.ages + [a.extend]], f"{a.model} on the {a.login} login")
     if a.words is None and a.prompt_tokens <= 0:
         ap.error("--prompt-tokens must be a positive number of tokens")
     return a

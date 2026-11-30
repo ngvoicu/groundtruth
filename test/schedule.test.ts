@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agesFor, documentedFor, formatDuration, nextAgeMs, parseDuration, planSamples, shouldStop, withDocumented } from "../src/schedule.ts";
+import { agesFor, documentedFor, formatDuration, jumps, nextAgeMs, parseDuration, planSamples, requireDense, shouldStop, withDocumented } from "../src/schedule.ts";
 
 test("durations", () => {
   assert.equal(parseDuration("90s"), 90_000);
@@ -40,6 +40,30 @@ test("documented lifetimes: a 1-hour run checks 60 minutes and the next age", ()
   assert.throws(() => documentedFor(undefined, undefined, "an hour"));
   // std on a 1-hour route: 65 minutes added between 60 and 75
   assert.deepEqual(withDocumented(agesFor("std", undefined), [3_600_000]).filter((a) => a >= 3_600_000 && a <= 4_500_000), [3_600_000, 3_900_000, 4_500_000]);
+});
+
+test("jumps: the same dense cases as harness/counting_rules.py", async () => {
+  const { readFileSync } = await import("node:fs");
+  const fixture = JSON.parse(readFileSync(new URL("./fixtures/counting-rules.json", import.meta.url), "utf8"));
+  const ms = (list: number[]) => list.map((s) => s * 1000);
+  for (const c of fixture.dense) {
+    assert.deepEqual(jumps(ms(c.ages)), c.jumps.map(ms), c.name);
+    if (c.jumps.length) assert.throws(() => requireDense(ms(c.ages)), /jump/, c.name);
+    else requireDense(ms(c.ages));
+  }
+  for (const name of ["std", "long", "quick"]) assert.deepEqual(jumps(agesFor(name, undefined)), [], name);
+  assert.throws(() => requireDense(agesFor("std", "5m,1h")), /7\.5m to 1h/);
+});
+
+test("the probe refuses a plan with a jump (dry run)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const cli = new URL("../src/cli.ts", import.meta.url).pathname;
+  const run = (ages: string) =>
+    spawnSync(process.execPath, [cli, "--base-url", "http://localhost/v1", "--model", "m", "--dry-run", "--ages", ages], { encoding: "utf8" });
+  const refused = run("5m,1h,4h,24h");
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /jump from 7\.5m to 1h, 1h to 4h, 4h to 24h/);
+  assert.equal(run("10m,20m").status, 0);
 });
 
 test("plan: one sample per age and replica, unique ids", () => {

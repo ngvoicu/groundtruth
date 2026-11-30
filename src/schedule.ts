@@ -60,6 +60,30 @@ export function withDocumented(ages: readonly number[], documentedMs: readonly n
   return [...out].sort((a, b) => a - b);
 }
 
+/**
+ * A jump (the rule of harness/counting_rules.py, docs/counting-rules.md U4; the `dense` cases of
+ * test/fixtures/counting-rules.json are tested on both sides): two neighbouring ages where the older is more than
+ * SPARSE_RATIO times the younger. A value there says nothing about the ages between, so a plan with one is refused.
+ * The first age is free: it is where the run is tested from.
+ */
+export const SPARSE_RATIO = 3;
+
+export function jumps(ages: readonly number[], sparseRatio = SPARSE_RATIO): [number, number][] {
+  const order = [...new Set(ages)].sort((a, b) => a - b);
+  const out: [number, number][] = [];
+  for (let i = 1; i < order.length; i++) if (order[i] > sparseRatio * order[i - 1]) out.push([order[i - 1], order[i]]);
+  return out;
+}
+
+/** Throws on a plan with a jump, naming each pair. */
+export function requireDense(ages: readonly number[], sparseRatio = SPARSE_RATIO): void {
+  const found = jumps(ages, sparseRatio);
+  if (found.length) {
+    const pairs = found.map(([a, b]) => `${formatDuration(a)} to ${formatDuration(b)}`).join(", ");
+    throw new Error(`the ages jump from ${pairs}: no age may be more than ${sparseRatio} times the one before it (harness/counting_rules.py)`);
+  }
+}
+
 const LIFETIME_UNIT_MS: Record<string, number> = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 };
 
 /** A lifetime such as "1h", "24h" or "1d" in milliseconds; undefined for anything else ("in_memory"). */

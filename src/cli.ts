@@ -8,7 +8,7 @@ import { buildRequest, type Format, FORMATS } from "./formats.ts";
 import { FILLERS, type Filler, makePrefix, newRunSalt } from "./prefix.ts";
 import { renderMarkdown } from "./report.ts";
 import { DEFAULT_REPLY_HEADERS, type Deps, describeRequest, PROBE_VERSION, type RunOptions, runProbe } from "./run.ts";
-import { agesFor, documentedFor, formatDuration, planSamples, withDocumented } from "./schedule.ts";
+import { agesFor, documentedFor, formatDuration, planSamples, requireDense, withDocumented } from "./schedule.ts";
 import { usageLogLine } from "./usagelog.ts";
 
 const HELP = `groundtruth ${PROBE_VERSION}
@@ -140,6 +140,7 @@ if (values.beta) extraHeaders["anthropic-beta"] = values.beta;
 let ages: number[];
 try {
   ages = withDocumented(agesFor(values.schedule, values.ages), documentedFor(values.ttl, bodyExtra, values.documented));
+  requireDense(ages);
 } catch (err) {
   fail((err as Error).message);
 }

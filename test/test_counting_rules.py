@@ -160,5 +160,40 @@ class Unfinished(unittest.TestCase):
         return tuple(c["control"]), c["checks"]
 
 
+class Runners(unittest.TestCase):
+    """Every runner that plans a cache run refuses a plan with a jump before it sends anything: 5m, 1h, 4h, 24h."""
+
+    def test_harness_probe_dry_run(self):
+        import probe
+        with self.assertRaisesRegex(SystemExit, "jump from 7.5m to 1h, 1h to 4h, 4h to 24h"):
+            probe.main(["--harness", "codex", "--model", "gpt-6.1-sol", "--label", "X", "--out", "-",
+                        "--ages", "5m,1h,4h,24h", "--dry-run"])
+        a = probe.parser().parse_args(["--harness", "codex", "--model", "gpt-6.1-sol", "--label", "X", "--out", "-",
+                                       "--schedule", "long"])
+        self.assertEqual(R.jumps(probe.planned_ages(a)[0]), [])
+
+    def test_agent_gateway(self):
+        import agent_gateway as ag
+        base = ["--model", "m", "--login", "codex", "--scratch", "s", "--extension", "e", "--outfile", "o",
+                "--budget", "1", "--price-in", "1", "--price-cached", "1", "--price-write", "1", "--price-out", "1"]
+        with self.assertRaisesRegex(SystemExit, "jump from 5m to 1h, 1h to 4h, 4h to 24h"):
+            ag.parse_args(base + ["--ages", "5,60,240,1440"])
+        self.assertEqual(ag.parse_args(base + ["--ages", "25,35,55,65,120"]).ages, [25, 35, 55, 65, 120])  # A2's
+
+    def test_agent_gateway_names_what_a_run_still_needs(self):
+        import agent_gateway as ag
+        rows = [{"target_age_s": 150, "counted": True, "warm": True}, {"target_age_s": 150, "counted": True, "warm": True},
+                {"target_age_s": 300, "counted": True, "warm": True}, {"target_age_s": 300, "counted": False, "warm": True},
+                {"target_age_s": 450, "counted": True, "warm": True},
+                {"target_age_s": 600, "counted": True, "warm": False}]
+        # 2.5 min holds; 5 and 7.5 min have one counted check each (the uncounted one is no check): thin
+        self.assertEqual(ag.still_needs(rows, []), {300: 1, 450: 1})
+        self.assertEqual(ag.still_needs(rows, [], control=(1, 2)), {})  # ended at its control
+
+    def test_the_typescript_probe_has_the_same_ratio(self):
+        with open(os.path.join(ROOT, "src", "schedule.ts")) as f:
+            self.assertIn(f"export const SPARSE_RATIO = {R.SPARSE_RATIO};", f.read())
+
+
 if __name__ == "__main__":
     unittest.main()

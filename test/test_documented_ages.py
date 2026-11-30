@@ -104,9 +104,12 @@ class EveryKindOfRun(unittest.TestCase):
         self.assertEqual(DA.documented_lifetimes("codex-subscription", "gpt-6.2-sol"), [])
 
     def test_agent_gateway(self):
-        ages, lifetimes = ag.gateway_ages([4, 6, 30, 55, 65], "claude", "claude-fable-5-2")
-        self.assertEqual(ages, [4, 5, 6, 30, 55, 60, 65])
+        ages, lifetimes = ag.gateway_ages([4, 6, 15, 30, 55, 65], "claude", "claude-fable-5-2")
+        self.assertEqual(ages, [4, 5, 6, 15, 30, 55, 60, 65])
         self.assertEqual(lifetimes, [300, 3600])
+        # F1's own plan jumps from 6 to 30 minutes: refused since the counting rules (harness/counting_rules.py)
+        with self.assertRaisesRegex(SystemExit, "jump from 6m to 30m"):
+            ag.gateway_ages([4, 6, 30, 55, 65], "claude", "claude-fable-5-2")
         ages, lifetimes = ag.gateway_ages([25, 35, 55, 65, 120], "codex", "gpt-6.2-astra")
         self.assertEqual((ages, lifetimes), ([25, 35, 55, 65, 120], []))      # no documented age on the Codex plan
         # Devin's GPT models neither; OpenAI's 30 minutes stays for the API and for OpenRouter's openai/*, which

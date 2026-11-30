@@ -44,6 +44,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clients as C  # noqa: E402
+import counting_rules as CR  # noqa: E402
 import documented_ages as DA  # noqa: E402
 
 OK_PROMPT = C.OK_PROMPT
@@ -86,13 +87,15 @@ def ages_of(schedule, extra):
 def planned_ages(a):
     """(ages, labels, documented lifetimes) of a run: its schedule (ages_of), with each documented lifetime of its
     route, or of the lifetime it asks (CLAUDE_CODE_PROMPT_CACHE_TTL), and the age after it (harness/documented_ages.py,
-    the rule every kind of run keeps). --documented adds lifetimes (providers.dev's, from harness/weekly.py)."""
+    the rule every kind of run keeps). --documented adds lifetimes (providers.dev's, from harness/weekly.py). A plan with
+a jump (an age more than three times the one before it) is refused (harness/counting_rules.py, require_dense)."""
     ages, labels = ages_of(a.schedule, a.ages)
     lifetimes = DA.documented_lifetimes(DA.HARNESS_ROUTE.get(a.harness), a.model, client_env=settings_of(a.client_env),
                                         site_documented_s=[parse_age(x) for x in (a.documented or "").split(",") if x.strip()])
     by_age = dict(zip(ages, labels))
     full = [float(x) for x in DA.with_documented(ages, lifetimes)]
     DA.require_documented(full, lifetimes, a.label)
+    CR.require_dense(full, a.label)
     return full, [by_age.get(x) or DA.label(x) for x in full], lifetimes
 
 
