@@ -43,6 +43,22 @@ from standin_upstream import StandInUpstream  # noqa: E402
 from test_parity import PLAN, StandInClient, StandInProvider, VirtualClock  # noqa: E402
 from test_parity_handoff import make_client_home  # noqa: E402
 
+# The owner dropped the measuring budgets on 2026-11-30 (OWNER_LIMITS is empty for the Codex and Claude plans). The
+# budget machinery stays for a budget given again; these tests run it with the budgets as they were.
+OWNER_LIMITS_NOW = {k: dict(v) for k, v in W.OWNER_LIMITS.items()}
+FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.0},
+                  "claude-subscription": {"week_points": 5.0}}
+
+
+def setUpModule():
+    W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
+
+
+def tearDownModule():
+    W.OWNER_LIMITS.clear()
+    W.OWNER_LIMITS.update(OWNER_LIMITS_NOW)
+
+
 OWNER = {"cacheWarming": "idle", "transport": "websocket-cached",
          "cacheKeeper": {"cacheRetention": "short", "keepWarmMinutes": 0}}
 

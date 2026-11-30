@@ -117,12 +117,15 @@ LOGIN_CLIENT = {"codex-subscription": "codex", "claude-subscription": "claude", 
 NIGHT_ROUTES = ("codex-subscription", "devin")   # the weekly night's logins
 
 # The owner's decision 2 (2026-11-29). The plan file may tighten these, never loosen them.
+# The owner's word of 2026-11-30 06:10: no measurement budgets any more ("we use everything"): the Codex plan's 10
+# points and 60% ceiling and the Claude plan's 5 points a week are dropped. The meters are still read and recorded,
+# and any limit, quota or wait sign still stops a window.
 OWNER_LIMITS = {
-    "codex-subscription": {"week_points": 10.0, "start_below": 60.0},
+    "codex-subscription": {},
     # The Claude plan has no hours of its own since the owner's word of 2026-11-29 ("measure anytime"): the day's
     # rule alone. A route's hours, should he give them again, are one key here: night_hours [from, to) local,
     # checked with the day's rule (allowed_hours).
-    "claude-subscription": {"week_points": 5.0},
+    "claude-subscription": {},
     "devin": {"windows": 1},
 }
 

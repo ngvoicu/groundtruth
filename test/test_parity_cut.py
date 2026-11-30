@@ -36,6 +36,22 @@ import parity as W  # noqa: E402
 from test_parity import PLAN, Base, LosingClient, StandInClient, StandInProvider, VirtualClock  # noqa: E402
 from test_parity_review import http_log  # noqa: E402
 
+# The owner dropped the measuring budgets on 2026-11-30 (OWNER_LIMITS is empty for the Codex and Claude plans). The
+# budget machinery stays for a budget given again; these tests run it with the budgets as they were.
+OWNER_LIMITS_NOW = {k: dict(v) for k, v in W.OWNER_LIMITS.items()}
+FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.0},
+                  "claude-subscription": {"week_points": 5.0}}
+
+
+def setUpModule():
+    W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
+
+
+def tearDownModule():
+    W.OWNER_LIMITS.clear()
+    W.OWNER_LIMITS.update(OWNER_LIMITS_NOW)
+
+
 
 def at(h, m=0, day=2):
     """An epoch moment at local h:m on Wednesday 2 December 2026 (Bucharest): far from the weekly night."""
@@ -118,7 +134,7 @@ class TestTheOwnersHours(Tmp):
         return W.pair_plan(W.load_plan(), "claude-subscription", "claude-opus-5-5", "1h")
 
     def test_no_hours_of_its_own_and_its_share_kept(self):
-        self.assertEqual(W.OWNER_LIMITS["claude-subscription"], {"week_points": 5.0})
+        self.assertEqual(OWNER_LIMITS_NOW["claude-subscription"], {})   # no budget since 2026-11-30
         plan = json.load(open(os.path.join(ROOT, "plan", "parity.json")))
         self.assertNotIn("night_hours", json.dumps(plan))
         lim = self.claude()["limits"]

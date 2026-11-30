@@ -19,7 +19,7 @@
     "default": {"ages_s": [300, 1800], "documented_s": [], "expected": null,
                 "note": "The ChatGPT plan documents no lifetime of its own (the chief, 2026-11-29): 30 minutes is a plain age, not a documented one, and the pair has no expected lifetime (so no `backend` verdict)."}
    },
-   "meter": {"header": "x-codex-primary-used-percent", "points_per_request": 0.018, "week_points": 10, "start_below": 60,
+   "meter": {"header": "x-codex-primary-used-percent", "points_per_request": 0.018,
              "usage_url": "https://chatgpt.com/backend-api/wham/usage"}
   },
   "claude-subscription": {
@@ -37,7 +37,7 @@
     "5m": {"ages_s": [240, 390], "documented_s": [300], "arms": ["own", "pi"],
            "expected": {"lifetime_s": 300, "source": "documented: Anthropic's 5 minutes, asked"}}
    },
-   "meter": {"header": "anthropic-ratelimit-unified-7d-utilization", "week_points": 5}
+   "meter": {"header": "anthropic-ratelimit-unified-7d-utilization"}
   },
   "devin": {
    "vendor_client": "devin-cli",
