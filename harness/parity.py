@@ -249,7 +249,34 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
             "small_arms": [a for a in r.get("small_arms", ["pi", "gw"]) if a in pair_arms],
             "small_models": r.get("small_models"), "small_once": bool(r.get("small_once")),
             "vendor_client": r.get("vendor_client"), "limits": limits_of(plan, route),
-            "rate": r.get("rate"), "settings": plan.get("gateway_settings", "default")}
+            "rate": r.get("rate"), "settings": plan.get("gateway_settings", "default"),
+            "gateway_add": r.get("gateway_add")}
+
+
+def gateway_add_yaml(add, copied_names=()):
+    """A route's own scratch-gateway settings (the plan's `gateway_add`: nested keys, scalar leaves), as YAML, and
+    their dotted names. Refused when a copied setting has the same top-level section (two YAML roots of one name).
+    The OpenAI key's: `upstream.codex.disable-codex-cloaking: true` (2026-11-30: with Codex's originator and User-Agent
+    OpenAI takes an API-key request for Codex BYOK and refuses it for an organisation with the API-credits benefit)."""
+    lines, names = [], []
+
+    def walk(d, depth, path):
+        for k, v in d.items():
+            if k == "note":
+                continue
+            if isinstance(v, dict):
+                lines.append("  " * depth + f"{k}:")
+                walk(v, depth + 1, path + [k])
+            else:
+                lines.append("  " * depth + f"{k}: {json.dumps(v)}")
+                names.append(".".join(path + [k]))
+    walk(add or {}, 0, [])
+    roots = {n.split(".")[0] for n in names}
+    clash = sorted(n for n in copied_names if n.split(".")[0] in roots)
+    if clash:
+        raise SystemExit(f"--go: the route's own gateway settings and the copied {', '.join(clash)} share a section: "
+                         "refused")
+    return ("\n".join(lines) + "\n") if lines else "", names
 
 
 def session_arms(arms):
@@ -1382,7 +1409,15 @@ def norm_usage(u):
         return None
     if "input_tokens_details" in u or "cached_tokens" in str(u.get("input_tokens_details", "")):
         det = u.get("input_tokens_details") or {}
-        return {"input": u.get("input_tokens") or 0, "cache_read": det.get("cached_tokens") or 0, "cache_write": 0}
+        # an OpenAI key reports its writes (cache_write_tokens, by lifetime); the ChatGPT plan reports none (0)
+        wd = det.get("cache_write_tokens_details") or {}
+        out = {"input": u.get("input_tokens") or 0, "cache_read": det.get("cached_tokens") or 0,
+               "cache_write": det.get("cache_write_tokens") or 0}
+        if wd:
+            out.update(cache_write_30m=wd.get("ttl_30m_tokens"), cache_write_12h=wd.get("ttl_12h_tokens"))
+        if isinstance(u.get("output_tokens"), int):
+            out["output"] = u["output_tokens"]
+        return out
     if "cache_read_input_tokens" in u or "cache_creation_input_tokens" in u:
         read, write = u.get("cache_read_input_tokens") or 0, u.get("cache_creation_input_tokens") or 0
         cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
@@ -2223,6 +2258,12 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             if pair["settings"] == "copy":
                 settings, names, digest = read_request_settings(args.live_config)
                 settings_rec = {"copied": names, "sha12": digest}
+            if pair.get("gateway_add"):
+                more, added = gateway_add_yaml(pair["gateway_add"], (settings_rec or {}).get("copied", ())
+                                               if isinstance(settings_rec, dict) else ())
+                settings = (settings or "") + more
+                settings_rec = {**(settings_rec if isinstance(settings_rec, dict) else {"copied": None}),
+                                "added": added}
             # assigned before it starts: whatever happens in up(), the finally below takes it down
             key_up = None
             if pair["route"] in KEY_UPSTREAM:

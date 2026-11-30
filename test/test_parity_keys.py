@@ -58,5 +58,33 @@ class TestKeyGateway(unittest.TestCase):
         self.assertTrue(any(a < 43200 for a in pair["ages_s"]) and any(a > 43200 for a in pair["ages_s"]))
 
 
+class TestRouteSettings(unittest.TestCase):
+    def test_the_openai_key_turns_codex_cloaking_off(self):
+        pair = W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol")
+        text, names = W.gateway_add_yaml(pair["gateway_add"], ["routing.session-affinity", "requests.payload"])
+        self.assertEqual(text, "upstream:\n  codex:\n    disable-codex-cloaking: true\n")
+        self.assertEqual(names, ["upstream.codex.disable-codex-cloaking"])
+
+    def test_a_copied_section_of_the_same_root_is_refused(self):
+        with self.assertRaises(SystemExit):
+            W.gateway_add_yaml({"upstream": {"codex": {"disable-codex-cloaking": True}}}, ["upstream.claude"])
+
+    def test_the_login_routes_add_nothing(self):
+        self.assertIsNone(W.pair_plan(W.load_plan(), "codex-subscription", "gpt-6.2-sol")["gateway_add"])
+
+
+class TestOpenAIUsage(unittest.TestCase):
+    def test_a_key_reports_its_writes_by_lifetime(self):
+        u = {"input_tokens": 1245, "output_tokens": 5, "input_tokens_details": {
+            "cached_tokens": 0, "cache_write_tokens": 1242,
+            "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 1242}}}
+        self.assertEqual(W.norm_usage(u), {"input": 1245, "cache_read": 0, "cache_write": 1242, "cache_write_30m": 0,
+                                           "cache_write_12h": 1242, "output": 5})
+
+    def test_the_plan_reports_none(self):
+        u = {"input_tokens": 100, "input_tokens_details": {"cached_tokens": 64}}
+        self.assertEqual(W.norm_usage(u), {"input": 100, "cache_read": 64, "cache_write": 0})
+
+
 if __name__ == "__main__":
     unittest.main()

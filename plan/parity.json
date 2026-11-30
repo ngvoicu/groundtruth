@@ -78,6 +78,8 @@
    "small_arms": ["pi", "gw"],
    "small_models": ["gpt-6.2-sol"],
    "small_once": true,
+   "gateway_add": {"upstream": {"codex": {"disable-codex-cloaking": true}},
+                   "note": "2026-11-30: with Provimux's Codex cloaking (its default, and the owner's settings) OpenAI refuses every request of this key, HTTP 400 codex_byok_restricted_by_api_credit_promo (the organisation has the API-credits benefit); with cloaking off it answers. The gateway arms run with it off, and say so."},
    "models": {
     "gpt-6.2-sol": {"effort": "low"},
     "gpt-6.2-astra": {"effort": "low"},
