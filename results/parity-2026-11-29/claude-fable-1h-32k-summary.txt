@@ -1,0 +1,53 @@
+window 2026-11-30T0954-claude-subscription-claude-fable-5-2 start 2026-11-30T07:54:06+00:00 real_tokens 32000
+baselines {'own': 23121, 'pi': 2490, 'gw': 2643, 'session': 2642, 'session-keepwarm': 2648} F 25000 real 32000
+
+controls:
+  own: read 30,124 / input 31,957, 1h 1829, 5m 0
+  pi: read 32,044 / input 32,070, 1h 22, 5m 0
+  gw: read 31,116 / input 32,077, 1h 957, 5m 0
+  session: read 31,067 / input 32,028, 1h 957, 5m 0
+  session-keepwarm: read 31,023 / input 31,984, 1h 957, 5m 0
+
+per arm and age (warm/counted; cache read min-median-max; priming tokens median):
+  own                55 min: 12/12  reads 30,191-30,254-30,351  priming ~32064  
+  own                60 min: 10/10  reads 30,242-30,300-30,347  priming ~32110  {'not checked': 2}
+  own                65 min: 0/7  reads 20,802-20,802-20,802  priming ~32101  {'not checked': 5}
+  pi                 55 min: 12/12  reads 31,987-32,078-32,325  priming ~32082  
+  pi                 60 min: 10/10  reads 31,870-32,050-32,305  priming ~32054  {'not checked': 2}
+  pi                 65 min: 0/7  reads 2,364-2,364-2,364  priming ~32131  {'not checked': 5}
+  gw                 55 min: 12/12  reads 30,914-31,068-31,284  priming ~32006  
+  gw                 60 min: 10/10  reads 30,752-31,075-31,201  priming ~32013  {'not checked': 2}
+  gw                 65 min: 0/8  reads 1,482-1,482-1,482  priming ~32037  {'not checked': 4}
+  session            55 min: 4/4  reads 31,047-31,121-31,209  priming ~32059  
+  session            60 min: 3/3  reads 31,148-31,315-31,340  priming ~32253  {'not checked': 1}
+  session            65 min: 0/3  reads 1,482-1,482-1,482  priming ~32149  {'not checked': 1}
+  session-keepwarm   55 min: 4/4  reads 30,973-31,117-31,270  priming ~32055  
+  session-keepwarm   60 min: 3/3  reads 30,952-31,110-31,261  priming ~32048  {'not checked': 1}
+  session-keepwarm   65 min: 0/2  reads 1,482-1,482-1,482  priming ~32199  {'not checked': 2}
+
+writes over the window: 1h 4,420,764 tokens, 5m 0 tokens
+requests 260 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('session', 'baseline'): 1, ('session-keepwarm', 'baseline'): 1, ('own', 'prime'): 38, ('own', 'control'): 1, ('pi', 'prime'): 38, ('pi', 'control'): 1, ('gw', 'prime'): 38, ('gw', 'control'): 1, ('session', 'prime'): 14, ('session', 'control'): 1, ('session-keepwarm', 'prime'): 14, ('session-keepwarm', 'control'): 1, ('own', 'check'): 29, ('pi', 'check'): 29, ('gw', 'check'): 30, ('session', 'check'): 10, ('session-keepwarm', 'check'): 10}
+
+rule:
+  pi|real|3300: same (n 12, b 0, c 0)
+  gw|real|3300: same (n 12, b 0, c 0)
+  session|real|3300: undecided (n 4, b 0, c 0)
+  session-keepwarm|real|3300: undecided (n 4, b 0, c 0)
+  pi|real|3600: undecided (n 10, b 0, c 0)
+  gw|real|3600: undecided (n 10, b 0, c 0)
+  session|real|3600: undecided (n 3, b 0, c 0)
+  session-keepwarm|real|3600: undecided (n 3, b 0, c 0)
+  pi|real|3900: undecided (n 7, b 0, c 0)
+  gw|real|3900: undecided (n 7, b 0, c 0)
+  session|real|3900: undecided (n 2, b 0, c 0)
+  session-keepwarm|real|3900: undecided (n 2, b 0, c 0)
+session_rounds {'session': {'rounds': 4, 'of': 12, 'why': 'no more than 24 long-session processes open at once'}, 'session-keepwarm': {'rounds': 4, 'of': 12, 'why': 'no more than 24 long-session processes open at once'}}
+
+upstream: rows 125 requests_made {'gw': 70, 'session': 26, 'session-keepwarm': 26} complete {'complete': True, 'why': None, 'not_split': None}
+  gw: keep_warm 0, asked ['1h'], prefix_same 0/31, retried 0
+  session: keep_warm 0, asked ['1h'], prefix_same 0/11, retried 0
+  session-keepwarm: keep_warm 0, asked ['1h'], prefix_same 0/14, retried 0
+
+meter readings: [('07:54', 75.0, 75.0), ('07:58', 75.0, 76.0), ('08:00', 75.0, 77.0), ('08:04', 75.0, 78.0), ('08:08', 75.0, 79.0), ('08:12', 75.0, 80.0), ('08:16', 75.0, 81.0), ('08:20', 75.0, 82.0), ('08:53', 75.0, 85.0), ('08:57', 75.0, 86.0), ('09:04', 75.0, 87.0), ('09:12', 75.0, 88.0)]
+ledger window row: {"route": "claude-subscription", "model": "claude-fable-5-2", "window": "2026-11-30T0954-claude-subscription-claude-fable-5-2", "week": "2026-W49", "first": 75.0, "last": 88.0, "after": null, "reset_inside": false, "spent": 13.0, "planned": null, "fresh": null, "requests": 260, "requests_sent": 260, "primed": true, "small": false, "smoke": false, "at": "2026-11-30T09:17:24+00:00"}
+result stopped session-keepwarm: a limit, quota or wait sign in an answer watcher {'tripped': False, 'killed': None}

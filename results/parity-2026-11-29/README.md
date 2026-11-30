@@ -124,3 +124,28 @@ warmer than `gw` in 4 of 4 at 65 min. Every write was 1 h (4.78 M tokens), none 
 132 gateway requests, 8 keep-warm). Meter `anthropic-ratelimit-unified-7d-utilization`: 68% at the first answer,
 74% at the last (6 points for 284 requests of about 32k); no reading after the window (the Claude plan has no usage
 endpoint; the last answer's stands).
+
+# Claude plan: `claude-fable-5-2` · `1h` · `real` at 32k (2026-11-30): stopped on a rate limit
+
+Window `2026-11-30T0954-claude-subscription-claude-fable-5-2`, `harness/parity.py --go` at `main` `de1daf5`. 09:54:06
+to 11:17:24 local, 260 requests. **Stopped at 11:17:07 on a limit sign**: the 65-minute check of `session-keepwarm`
+in round 7 was answered 429 `rate_limit_error` four times (Pi's retries), the plan's unified status `rejected`, with a
+wait of 452,572 s (to 2026-12-05 16:59 local). The 7-day meter read 88% at the last answer before. 107 of 132 samples
+counted, 25 not checked; nothing was sent after. Files: `claude-fable-1h-32k.jsonl`,
+`claude-fable-1h-32k-upstream-public.jsonl`, `claude-fable-1h-32k-summary.txt`.
+
+Baselines: Claude Code 23,121, Pi 2,490, gw 2,643, session 2,642, session-keepwarm 2,648; F 25,000, `real` 32,000.
+Controls warm in every arm (Claude Code 30,124 of 31,957).
+
+| Arm | 55 min | 60 min | 65 min |
+|---|---|---|---|
+| `own` Claude Code | 12 / 12 (read 30,191 - 30,351) | 10 / 10 (30,242 - 30,347) | 0 / 7 (20,802: its shared prefix) |
+| `pi` Pi direct | 12 / 12 (31,987 - 32,325) | 10 / 10 (31,870 - 32,305) | 0 / 7 (2,364) |
+| `gw` Pi + scratch Provimux | 12 / 12 (30,914 - 31,284) | 10 / 10 (30,752 - 31,201) | 0 / 8 (1,482) |
+| `session` | 4 / 4 | 3 / 3 | 0 / 3 |
+| `session-keepwarm` | 4 / 4 | 3 / 3 | 0 / 2 (no keep-warm request was sent) |
+
+The rule: `pi` and `gw` against `own` **same** at 55 min (n 12); undecided at 60 (n 10, below 11 counted) and 65 min
+(n 7), with no discordant round; the session arms undecided. All writes 1 h (4.42 M tokens). Upstream complete for
+the requests sent (125 rows for 122 gateway requests, the 429s included). Meter: 75% at the first answer, 88% at the
+last one that carried it (13 points for 260 requests).
