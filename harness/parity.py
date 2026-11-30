@@ -587,11 +587,13 @@ class Gateway:
     Provimux's defaults. `credential(folder)` writes the one credential file and returns its path."""
 
     def __init__(self, scratch, port, settings=None, credential=None, popen=None, binary="provimux", wait_s=60,
-                 ready=None):
+                 ready=None, upstream_key=None):
         self.scratch = os.path.abspath(scratch)
         self.port = check_port(port)
         self.dir = os.path.join(self.scratch, "pmx")
         self.settings, self.credential = settings, credential
+        # a key route's one credential (P9): (provider group, base url, key), written into the configuration only
+        self.upstream_key = upstream_key
         self.popen, self.binary, self.wait_s = popen or subprocess.Popen, binary, wait_s
         self.key = None
         self.proc = None
@@ -618,6 +620,11 @@ class Gateway:
                  "oauth:", f'  auth-dir: "{os.path.join(self.dir, "auths")}"', "observability:", "  logs:",
                  "    request-log: true", "    logging-to-file: true",
                  "management:", "  disable-control-panel: true", ""]
+        if self.upstream_key:
+            group, base, key = self.upstream_key
+            parts[-1:] = ["api-keys:", f"  {group}:", f"    - name: {json.dumps('parity-' + group)}",
+                          f"      base-url: {json.dumps(base)}", "      keys:", f"        - api-key: {json.dumps(key)}",
+                          ""]
         return "\n".join(parts) + (self.settings or "")
 
     def up(self):
@@ -2106,7 +2113,14 @@ def dry_run(pair, args, say=print):
     return 0
 
 
+# A key route's scratch gateway (P9): the key as one group of Provimux's `api-keys` (the provider group and its base
+# url). Built for the OpenAI key; the Anthropic and OpenRouter keys still wait for theirs.
+KEY_UPSTREAM = {"openai-api": ("codex", "https://api.openai.com/v1")}
+
+
 def not_built(route, arm):
+    if route in KEY_UPSTREAM:
+        return None
     if arm.startswith("session") and route not in LOGIN_CLIENT:
         return "the long session goes through the scratch gateway, whose key configuration comes with P9: refused by --go"
     if arm == "pi" and route == "devin":
@@ -2210,11 +2224,19 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 settings, names, digest = read_request_settings(args.live_config)
                 settings_rec = {"copied": names, "sha12": digest}
             # assigned before it starts: whatever happens in up(), the finally below takes it down
+            key_up = None
+            if pair["route"] in KEY_UPSTREAM:
+                key_up = KEY_UPSTREAM[pair["route"]] + (credential_env(pair["route"], g)["GT_KEY"],)
             gateway = Gateway(scratch, args.port or free_port(), settings,
-                              credential=lambda folder: H.gateway_credential(login, folder))
+                              credential=None if key_up else (lambda folder: H.gateway_credential(login, folder)),
+                              upstream_key=key_up)
+            key_up = None
             gateway.up()
         token = credential_env(pair["route"], g, login) if "pi" in pair["arms"] else {}
         lt = pair["lifetime"]
+        # a lifetime asked with prompt_cache_options.ttl (the OpenAI key's `12h`): the recorder adds the field to
+        # every request of Pi's arms (GT_CACHE_TTL); Provimux passes a caller's ttl on an API key (its 1554d56)
+        ttl_env = {"GT_CACHE_TTL": lt} if pair["route"] in KEY_UPSTREAM and lt else {}
         owner = None
         slots = None
         for arm in pair["arms"]:
@@ -2233,7 +2255,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                                          login_checked=True)
             else:
                 # Pi asks for 1 hour on Anthropic's formats with PI_CACHE_RETENTION=long; 5 minutes is its default
-                extra = {"PI_CACHE_RETENTION": "long"} if lt == "1h" else {}
+                extra = {"PI_CACHE_RETENTION": "long"} if lt == "1h" else dict(ttl_env)
                 drivers[arm] = PiDriver(arm, pair["route"], pair["model"], pair["effort"], scratch, token, gateway,
                                         args.extension, extra)
         raw = open(os.path.join(scratch, "raw.jsonl"), "a", buffering=1)

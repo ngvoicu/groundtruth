@@ -85,7 +85,10 @@
    },
    "lifetimes": {
     "default": {"ages_s": [300], "documented_s": [1800],
-                "expected": {"lifetime_s": 1800, "source": "documented: OpenAI's 30 minutes"}}
+                "expected": {"lifetime_s": 1800, "source": "documented: OpenAI's 30 minutes"}},
+    "12h": {"ages_s": [42300, 43200, 44100], "documented_s": [43200], "arms": ["pi", "gw"],
+            "expected": {"lifetime_s": 43200, "source": "documented: OpenAI's 12 hours, asked with prompt_cache_options.ttl (documented on GPT-6.2)"},
+            "note": "Asked by the recorder on Pi's arms (GT_CACHE_TTL); Provimux passes a caller's ttl on an API key since its 1554d56. 11h45, 12h and 12h15 from 08:00 are 19:45 to 20:15, inside the day, but the runner's planned end (the oldest age x 1.1 plus the rounds) does not fit the day: --go refuses the window until it is decided how it runs; --smoke runs (the ttl's upstream record)."}
    }
   },
   "openrouter": {
