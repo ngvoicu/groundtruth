@@ -602,7 +602,7 @@ class Run:
         # control: primed, checked at 30 s; a cold one gets one more, in a fresh session (as harness/probe.py). With a
         # target, a control primed outside 3% of it is not checked: it is primed once more, in a new session, at the
         # length its priming shows is right; one still outside 3% stops the run before any sample is primed.
-        k, cold, corrected = 0, 0, False
+        k, cold, invalid, corrected = 0, 0, 0, False
         self.controls = []  # every control checked, for the walk (control_tally: counted and on time only)
         while True:
             cid = f"gt-{tag}-c{k}"
@@ -628,11 +628,22 @@ class Run:
             self.controls.append(c)
             if self.stop_reason:
                 return self.end(self.stop_reason)
-            if c["warm"]:
+            # Only a control the builder will count (counted, answered, on time: on_time) lets the run go on: a late
+            # one is no control, and the samples primed after it would be refused with the file.
+            valid = next(iter(on_time([c]).values()), None)
+            if valid and valid[0]:
                 break
-            cold += 1
-            if cold == 2:
-                return self.end("no observable cache: both controls cold")
+            if valid:
+                cold += 1
+                if cold == 2:
+                    return self.end("no observable cache: both controls cold")
+                continue
+            invalid += 1
+            self.log({"kind": "not-counted-control", "sample": cid, "age_s": c.get("age_s"),
+                      "reason": "late" if c.get("counted") and c.get("warm") is not None else "not counted",
+                      "then": "primed again" if invalid < 2 else "the run stops"})
+            if invalid == 2:
+                return self.end("no valid control: two controls were late or not counted, so no sample is primed")
         self.log({"kind": "size", "sample": cid, "target": self.target, "baseline": self.baseline, "words": self.words,
                   "prime_tokens": size, "within": within_target(size, self.target) if self.target else None})
         # every sample primed once, up front (the extension's too, so no 2-hour wait after 65 minutes)

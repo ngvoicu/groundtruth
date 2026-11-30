@@ -113,6 +113,68 @@ class OnTime(unittest.TestCase):
         self.assertEqual(ag.still_needs(rows, [3600], control=(1, 2)), {})
 
 
+class ControlGate(unittest.TestCase):
+    """The runner goes on to its timed samples only after a control the builder will count (the second review's
+    replay: the runner's own control flow and the builder, offline, with in-memory replies and clock)."""
+
+    def run_with_controls(self, control_ages):
+        import io
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        runner = ag.Run.__new__(ag.Run)
+        runner.a = SimpleNamespace(model="m", login="codex", ages=[2.5], documented_s=[], extend=None,
+                                   lazy_extend=False, replicas=2, words=20, thinking="low", delay=0, gap=0, extension="")
+        runner.cost, runner.tokens, runner.stop_reason, runner.out = 0, {}, None, io.StringIO()
+        account = "a." + "1" * 20
+        runner.accounts = lambda: ([{"provider": "codex", "account": account, "kind": "oauth"}], [account])
+        ages = iter(control_ages)
+
+        def reply(role, sid, prompt):
+            size = 100 if role == "baseline" else 140
+            tokens = {"input": size, "cache_read": size, "cache_write": 0, "output": 1}
+            req = {"account": account, "answer_model": "m", "status": 200, "usage": tokens}
+            at = next(ages) if role == "control" else 150 if role == "check" else 0
+            return {"kind": "request", "role": role, "sample": sid, "calls": 1, "requests": [req], **req}, at
+        runner.invoke = reply
+        versions = [SimpleNamespace(stdout="1.2.3"), SimpleNamespace(stdout="Provimux Version: 8.1.7-pmx.3")]
+        with patch.object(ag.time, "sleep"), patch.object(ag, "package_version", return_value="1.2.3"), \
+                patch.object(ag.subprocess, "run", side_effect=versions), patch("sys.stdout", io.StringIO()):
+            runner.main()
+        raw = [json.loads(line) for line in runner.out.getvalue().splitlines()]
+        labels = ag.account_labels(raw)
+        return [ag.public_row(r, labels) for r in raw]
+
+    def published(self, rows):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "results"))
+            with open(os.path.join(root, "results", "R.jsonl"), "w") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in rows))
+            bo.ROOT = root
+            return bo.build_cache({"runs": [{"id": "x/R", "file": "results/R.jsonl", "route": "codex-subscription",
+                                             "client": ag.CLIENT_ID, "model": "m"}]})[0]
+
+    def checks(self, rows):
+        return sum(r.get("role") == "check" for r in rows)
+
+    def test_an_on_time_control_goes_on(self):  # 60 s: 30 s late, the limit
+        rows = self.run_with_controls([60])
+        self.assertEqual((self.checks(rows), rows[-1]["reason"]), (2, "done"))
+        self.assertEqual(self.published(rows)["all_warm_through_s"], 150)
+
+    def test_late_controls_stop_the_run_before_any_sample(self):  # 61 s, twice
+        rows = self.run_with_controls([61, 61])
+        self.assertEqual(self.checks(rows), 0)
+        self.assertFalse([r for r in rows if r.get("role") == "prime" and "-c" not in r.get("sample", "-c")])
+        self.assertTrue(rows[-1]["reason"].startswith("no valid control"))
+        self.assertEqual([r["then"] for r in rows if r["kind"] == "not-counted-control"], ["primed again", "the run stops"])
+
+    def test_a_late_control_is_retried(self):  # 61 s, then 30 s
+        rows = self.run_with_controls([61, 30])
+        self.assertEqual((self.checks(rows), rows[-1]["reason"]), (2, "done"))
+        e = self.published(rows)
+        self.assertEqual((e["control"], e["late_excluded"], e["all_warm_through_s"]), ({"warm": 1, "total": 1}, 1, 150))
+
+
 class Publish(unittest.TestCase):
     def test_markers_become_labels_and_answer_ids_go(self):
         rows = run_rows([(150, 150.0, True, True)])
