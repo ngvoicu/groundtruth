@@ -343,9 +343,18 @@ def usage_of(fmt, up):
         u = r.get("usage") if isinstance(r, dict) else None
         if isinstance(u, dict) and ("input_tokens" in u or "prompt_tokens" in u):
             det = u.get("input_tokens_details") or u.get("prompt_tokens_details") or {}
-            return {"input": u.get("input_tokens") or u.get("prompt_tokens") or 0,
-                    "cache_read": det.get("cached_tokens") or 0, "cache_write": 0,
-                    "cache_write_5m": None, "cache_write_1h": None}
+            # an OpenAI key reports its writes and their lifetime (cache_write_tokens, ttl_30m / ttl_12h); the
+            # ChatGPT plan reports none (0, as before; until 2026-11-30 the writes were dropped here)
+            wd = det.get("cache_write_tokens_details") if isinstance(det.get("cache_write_tokens_details"), dict) \
+                else {}
+            out = {"input": u.get("input_tokens") or u.get("prompt_tokens") or 0,
+                   "cache_read": det.get("cached_tokens") or 0, "cache_write": det.get("cache_write_tokens") or 0,
+                   "cache_write_5m": None, "cache_write_1h": None}
+            if wd:
+                out.update(cache_write_30m=wd.get("ttl_30m_tokens"), cache_write_12h=wd.get("ttl_12h_tokens"))
+            if isinstance(u.get("output_tokens"), int):
+                out["output"] = u["output_tokens"]
+            return out
     return None
 
 

@@ -29,6 +29,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -143,6 +144,7 @@ class Slots:
 class SessionDriver:
     """The `session` arm (or `session-keepwarm`): see the module's text. `pi` is the command (a stand-in in tests).
     `slots`: the window's Slots, shared by its session arms (default: one of MAX_OPEN_SESSIONS for this arm)."""
+    time_left = None        # set by the window before each call (parity.Window.call)
 
     def __init__(self, arm, route, model, effort, scratch, gateway, settings, changes, extensions, pi="pi",
                  sandbox=None, slots=None):
@@ -218,10 +220,18 @@ class SessionDriver:
             proc["p"].stdin.flush()
         except (BrokenPipeError, OSError):
             return False
+        # the wait is capped at the time the window has left in its day: past it the process is ended, so
+        # that no request is in flight after 20:30
+        until = time.time() + (WAIT_S if self.time_left is None else max(0.0, min(WAIT_S, self.time_left)))
         while proc["settled"] < want:
             try:
-                ev = proc["q"].get(timeout=WAIT_S)
+                ev = proc["q"].get(timeout=max(0.0, until - time.time()))
             except queue.Empty:
+                try:
+                    proc["p"].kill()
+                except OSError:
+                    pass
+                proc["ended"] = True
                 return False
             if ev is None:
                 proc["ended"] = True

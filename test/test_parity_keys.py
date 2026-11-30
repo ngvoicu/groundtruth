@@ -55,7 +55,17 @@ class TestKeyGateway(unittest.TestCase):
         self.assertEqual(pair["lifetime"], "12h")
         self.assertEqual(pair["arms"], ["pi", "gw"])
         self.assertIn(43200, pair["documented_s"])
-        self.assertTrue(any(a < 43200 for a in pair["ages_s"]) and any(a > 43200 for a in pair["ages_s"]))
+        self.assertEqual(pair["ages_s"], [42300, 43200, 43500])          # 11h45, 12h, 12h05
+
+    def test_11_rounds_fit_from_0800_and_12_do_not(self):
+        t0 = W.local(1796162400).replace(year=2026, month=12, day=1, hour=8, minute=0, second=0,
+                                          microsecond=0).timestamp()
+        for m in ("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"):
+            pair = W.pair_plan(W.load_plan(), "openai-api", m, "12h")
+            self.assertEqual(W.rounds_that_fit(pair["ages_s"], t0, W.day_end(t0)), 11)
+            self.assertEqual(W.local(t0 + W.planned_span_s(pair["ages_s"], 11)).strftime("%H:%M:%S"), "20:29:30")
+            self.assertIsNone(W.daytime_refusal(t0, t0 + W.planned_span_s(pair["ages_s"], 11)))
+            self.assertIn("20:31", W.daytime_refusal(t0, t0 + W.planned_span_s(pair["ages_s"], 12)))
 
 
 class TestRouteSettings(unittest.TestCase):
@@ -115,6 +125,89 @@ class TestPlannedEnd(unittest.TestCase):
         self.assertEqual(W.rounds_that_fit(self.AGES_12H, self.at(8, 30), W.day_end(self.at(8, 30))), 0)
 
 
+class TestNothingInFlightAfterTheDay(unittest.TestCase):
+    """Each request's timeout is the time left before 20:30, and nothing is sent with less than 5 s left."""
+
+    def test_the_timeout_is_capped(self):
+        d = W.Driver()
+        self.assertEqual(d.timeout_s(), W.REQUEST_TIMEOUT_S)
+        d.time_left = 60.0
+        self.assertEqual(d.timeout_s(), 60.0)
+        d.time_left = -3
+        self.assertEqual(d.timeout_s(), 0.0)
+
+    def window(self, t, delay):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_parity import VirtualClock
+        start = W.local(1796162400).replace(year=2026, month=12, day=1, hour=8, minute=0, second=0,
+                                             microsecond=0).timestamp()
+        c = VirtualClock(start)
+        end = W.day_end(start)
+        pair = W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol", "12h")
+
+        class D(W.Driver):
+            def __init__(self, arm):
+                self.arm = self.client = arm
+                self.seen = []
+
+            def res(self, n, read=0, span=1.0):
+                # a client that honours its timeout: a slow answer is cut at timeout_s() and fails
+                cut = span > self.timeout_s()
+                c.sleep(min(span, self.timeout_s()))
+                if cut:
+                    return {"ok": False, "calls": 1, "usage": None, "model_ok": False, "transport_ok": True,
+                            "account": None, "error_kind": "timeout"}
+                return {"ok": True, "calls": 1, "model_ok": True, "transport_ok": True,
+                        "account": "gw:x" if self.arm == "gw" else "login", "usage": {"input": n, "cache_read": read}}
+
+            def baseline(self, sid):
+                return self.res(1000, span=59)
+
+            def prime(self, sid, words):
+                return self.res(1000 + round(2.3 * words))
+
+            def check(self, sid, pr):
+                self.seen.append((sid, self.time_left))
+                slow = delay if sid.endswith("43500s-r10") and self.arm == "gw" else 1
+                return self.res(pr["usage"]["input"], pr["usage"]["input"], slow)
+        rows = []
+        drivers = {a: D(a) for a in pair["arms"]}
+        w = W.Window(pair, drivers, rows.append, clock=c, rounds=11, end_by=end, say=lambda *a: None,
+                     guards=[lambda: "day ended" if c.time() >= end else None])
+        w.run()
+        return c, end, drivers, rows
+
+    def test_a_slow_last_answer_ends_by_2030(self):
+        c, end, drivers, rows = self.window(None, 121)
+        self.assertLessEqual(c.time(), end)                        # it returned at 20:30:02 before
+        last = [s for s in rows if s["kind"] == "sample" and s["sample"].endswith("gw-real-43500s-r10")]
+        self.assertEqual(len(last), 1)
+        self.assertNotEqual(last[0]["outcome"], "counted")
+        sid, left = drivers["gw"].seen[-1]
+        self.assertLess(left, 121)                                 # the driver was told the time left
+
+    def test_a_normal_day_counts_every_sample(self):
+        c, end, drivers, rows = self.window(None, 1)
+        out = [s["outcome"] for s in rows if s["kind"] == "sample"]
+        self.assertEqual(len(out), 66)                             # 11 rounds x 3 ages x 2 arms
+        self.assertEqual(set(out), {"counted"})
+        self.assertLessEqual(c.time(), end)
+
+    def test_nothing_is_sent_in_the_last_seconds(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_parity import VirtualClock
+        start = W.local(1796162400).replace(year=2026, month=12, day=1, hour=20, minute=29, second=57,
+                                             microsecond=0).timestamp()
+        c = VirtualClock(start)
+        pair = W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol", "12h")
+        d = W.Driver()
+        d.arm = d.client = "pi"
+        w = W.Window(pair, {"pi": d, "gw": d}, lambda r: None, clock=c, end_by=W.day_end(start),
+                     say=lambda *a: None)
+        with self.assertRaises(W.Stop):
+            w.call("pi", "check", "gt-x-pi-real-43500s-r10", lambda: self.fail("sent with 3 s left"))
+
+
 class TestOpenAIUsage(unittest.TestCase):
     def test_a_key_reports_its_writes_by_lifetime(self):
         u = {"input_tokens": 1245, "output_tokens": 5, "input_tokens_details": {
@@ -122,6 +215,25 @@ class TestOpenAIUsage(unittest.TestCase):
             "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 1242}}}
         self.assertEqual(W.norm_usage(u), {"input": 1245, "cache_read": 0, "cache_write": 1242, "cache_write_30m": 0,
                                            "cache_write_12h": 1242, "output": 5})
+
+    def test_the_upstream_row_carries_the_writes(self):
+        # parity_upstream.usage_of wrote 0 for every Responses answer (Sol's 12h smoke: 1,161 written)
+        import parity_upstream as U
+        ev = {"type": "response.completed", "response": {"usage": {
+            "input_tokens": 1164, "output_tokens": 5, "input_tokens_details": {
+                "cached_tokens": 0, "cache_write_tokens": 1161,
+                "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 1161}}}}}
+        body = "event: response.completed\ndata: " + __import__("json").dumps(ev) + "\n\n"
+        u = U.usage_of("responses", {"response_body": body})
+        self.assertEqual(u["cache_write"], 1161)
+        self.assertEqual(u["cache_write_12h"], 1161)
+        self.assertEqual(u["cache_write_30m"], 0)
+        self.assertEqual(u["output"], 5)
+        plan = {"type": "response.completed", "response": {"usage": {"input_tokens": 100,
+                                                                    "input_tokens_details": {"cached_tokens": 64}}}}
+        u = U.usage_of("responses", {"response_body": "data: " + __import__("json").dumps(plan) + "\n\n"})
+        self.assertEqual((u["cache_read"], u["cache_write"]), (64, 0))
+        self.assertNotIn("cache_write_12h", u)
 
     def test_the_plan_reports_none(self):
         u = {"input_tokens": 100, "input_tokens_details": {"cached_tokens": 64}}

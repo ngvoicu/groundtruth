@@ -109,6 +109,8 @@ DAY_END = (20, 30)                      # ... and is planned to end by 20:30 (Te
 MAX_OPEN_SESSIONS = 24                  # long-session processes open at once in a window (the chief, 2026-11-29)
 CONTROL_AGE_S = 30
 ROUNDS = 12
+REQUEST_TIMEOUT_S = 600                 # one client invocation at most; capped by the time left in the day
+MIN_LEFT_S = 5                          # less than this before the day's end: nothing more is sent
 # The planned end of a window (planned_span_s): its last check, not the lateness bound of a check (age x 1.1 + 90 s,
 # which decides whether a check counts). Measured on 2026-11-30's three OpenAI-key windows (3 arms): the baselines and
 # controls took 106 to 122 s before the first round, a round's primings 17 to 38 s, and the last check ended 2 to 4 s
@@ -1345,6 +1347,13 @@ class Driver:
     error_kind; prime() also a `handle` the check resumes."""
     arm = None
     client = None
+    time_left = None        # seconds the window has left before its day's end, set by Window.call before each call
+
+    def timeout_s(self, most=None):
+        """The request's timeout: REQUEST_TIMEOUT_S, capped at the time left before the day's end (a slow
+        last answer must not be in flight after 20:30)."""
+        most = REQUEST_TIMEOUT_S if most is None else most
+        return most if self.time_left is None else max(0.0, min(most, self.time_left))
 
     def baseline(self, sid):
         raise NotImplementedError
@@ -1517,7 +1526,7 @@ class PiDriver(Driver):
             argv = ["sandbox-exec", "-p", sandbox_profile(self.s)] + argv
         try:
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
-                               timeout=600, stdin=subprocess.DEVNULL)
+                               timeout=self.timeout_s(), stdin=subprocess.DEVNULL)
             code, err = p.returncode, p.stderr
         except subprocess.TimeoutExpired:
             code, err = "timeout", ""
@@ -1614,6 +1623,13 @@ class Window:
         self.guard()
         self.rate.wait()
         t0 = self.clock.time()
+        if self.end_by is not None:
+            # nothing in flight after the day's end: the driver's timeout is the time left (Driver.timeout_s), and a
+            # request with less than MIN_LEFT_S left is not sent
+            left = self.end_by - t0
+            if left < MIN_LEFT_S:
+                raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
+            self.d[arm].time_left = left
         # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
         s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
                                        "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
