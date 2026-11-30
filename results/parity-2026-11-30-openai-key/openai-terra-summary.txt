@@ -1,0 +1,37 @@
+window 2026-11-30T1317-openai-api-gpt-6.1-terra start 2026-11-30T11:17:57+00:00 model gpt-6.1-terra lifetime default real_tokens 24000
+gateway settings {'copied': ['routing.session-affinity', 'requests.payload'], 'sha12': '52aecc9d301d', 'added': ['upstream.codex.disable-codex-cloaking']}
+baselines {'pi': 1194, 'gw': 1112, 'session': 1111} real 24000
+
+controls:
+  pi: read 23,858 / input 23,883
+  gw: read 24,685 / input 24,710
+  session: read 24,674 / input 24,699
+
+per arm, size and age (warm/counted; cache read of the check min-median-max; check input median):
+  pi       real     5.0 min: 12/12  reads 24,002-24,136-24,268  priming ~24139  
+  pi       real    30.0 min: 12/12  reads 24,016-24,160-24,270  priming ~24163  
+  pi       real    32.5 min: 0/12  reads 0-0-0  priming ~24144  
+  gw       real     5.0 min: 12/12  reads 23,950-24,056-24,192  priming ~24059  
+  gw       real    30.0 min: 12/12  reads 23,952-24,068-24,173  priming ~24071  
+  gw       real    32.5 min: 0/12  reads 0-0-0  priming ~24080  
+  session  real     5.0 min: 10/10  reads 24,018-24,061-24,231  priming ~24064  
+  session  real    30.0 min: 10/10  reads 24,021-24,064-24,238  priming ~24067  
+  session  real    32.5 min: 0/10  reads 0-0-0  priming ~24114  
+
+requests 214 {('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('session', 'baseline'): 1, ('pi', 'prime'): 38, ('pi', 'control'): 1, ('gw', 'prime'): 37, ('gw', 'control'): 1, ('session', 'prime'): 31, ('session', 'control'): 1, ('pi', 'check'): 36, ('gw', 'check'): 36, ('session', 'check'): 30}
+
+rule:
+  gw|real|300: same (n 12, b 0, c 0)
+  session|real|300: undecided (n 10, b 0, c 0)
+  gw|real|1800: same (n 12, b 0, c 0)
+  session|real|1800: undecided (n 10, b 0, c 0)
+  gw|real|1950: same (n 12, b 0, c 0)
+  session|real|1950: undecided (n 10, b 0, c 0)
+session_rounds {'session': {'rounds': 10, 'of': 12, 'why': 'no more than 24 long-session processes open at once'}}
+
+upstream: rows 138 requests_made {'gw': 75, 'session': 63} complete {'complete': True, 'why': None, 'not_split': None}
+  gw: keep_warm 0, asked ['None'], prefix_same 37/37, retried 0, changed ['added:instructions', 'removed:header:accept-language', 'removed:header:content-encoding', 'removed:header:openai-beta', 'removed:header:sec-fetch-mode']
+  session: keep_warm 0, asked ['None'], prefix_same 31/31, retried 0, changed ['added:instructions', 'removed:header:accept-language', 'removed:header:cache-control', 'removed:header:openai-beta', 'removed:header:pragma', 'removed:header:sec-fetch-mode', 'removed:header:sec-websocket-extensions', 'removed:header:sec-websocket-key', 'removed:header:sec-websocket-version', 'removed:header:upgrade', 'removed:previous_response_id', 'removed:type', 'replaced:input']
+
+cost at list price: $4.32 over 214 answers; tokens: input 5,093,998 (cache read 1,711,779, written 30m 3,381,577, written 12h 0, neither 642), output 1,070
+result done done watcher {'tripped': False, 'killed': None}
