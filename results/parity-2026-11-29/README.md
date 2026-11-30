@@ -99,3 +99,28 @@ observable cache, both controls cold. Files: `claude-opus-1h-w1.jsonl`, `claude-
 - Every write was 1 h; no 5-minute write. Meter `anthropic-ratelimit-unified-7d-utilization`: 67% at the first answer
   and at the last (48% at the smoke run the evening before; Team vs Solo ran in between). Upstream complete: 12 rows
   for 12 gateway requests.
+
+# Claude plan: `claude-opus-5-5` · `1h` · `real` at 32k (2026-11-30)
+
+Window `2026-11-30T0816-claude-subscription-claude-opus-5-5`, `harness/parity.py --go` at groundtruth `main`
+`de1daf5` (the Claude plan's realistic size 32,000, the chief's m-19433, after the stopped 24k window above). 08:16:36
+to 09:47:12 local, 284 requests, 132 samples, **all counted**. Files: `claude-opus-1h-32k.jsonl`,
+`claude-opus-1h-32k-upstream-public.jsonl`, `claude-opus-1h-32k-summary.txt`.
+
+Baselines: Claude Code 21,765, Pi 2,491, gw 2,645, session 2,644, session-keepwarm 2,650; F 24,000, `real` 32,000, no
+`floor` window (F is not below 75% of 32k). Controls warm in every arm (Claude Code 30,344 of 32,178).
+
+| Arm | 55 min | 60 min | 65 min |
+|---|---|---|---|
+| `own` Claude Code | 12 / 12 (read 29,924 - 30,146) | 12 / 12 (29,931 - 30,174) | 0 / 12 (19,444: its shared prefix) |
+| `pi` Pi direct | 12 / 12 (31,976 - 32,261) | 12 / 12 (31,995 - 32,305) | 0 / 12 (2,364) |
+| `gw` Pi + scratch Provimux | 12 / 12 (30,766 - 31,104) | 12 / 12 (30,932 - 31,187) | 0 / 12 (1,483) |
+| `session` (owner's settings) | 4 / 4 | 4 / 4 | 0 / 4 (1,483) |
+| `session-keepwarm` | 4 / 4 | 4 / 4 | 4 / 4 (30,894 - 31,150; 8 keep-warm requests) |
+
+The rule (4.1), one day: `pi` and `gw` against `own` **same** at 55, 60 and 65 min (n 12, no discordant round);
+`session` and `session-keepwarm` undecided (4 rounds each: the 24-process cap; 12 would take 3 windows), keep-warm
+warmer than `gw` in 4 of 4 at 65 min. Every write was 1 h (4.78 M tokens), none 5 min. Upstream complete (140 rows for
+132 gateway requests, 8 keep-warm). Meter `anthropic-ratelimit-unified-7d-utilization`: 68% at the first answer,
+74% at the last (6 points for 284 requests of about 32k); no reading after the window (the Claude plan has no usage
+endpoint; the last answer's stands).
