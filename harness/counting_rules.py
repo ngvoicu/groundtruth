@@ -38,6 +38,13 @@ WHY_NOT = ("thin", "no_timed_check")  # why a run gives no value; None on a run 
 LADDER_S = (150, 300, 450, 600, 900, 1200, 1500, 1800, 2400, 3000, 3600, 4500, 5400, 7200, 14400, 28800, 43200, 86400)
 
 
+def late(age_s, target_s):
+    """The lateness rule of harness/agent_gateway.py's checks and controls (the TypeScript probe's): more than 30
+    seconds or 10 % of the age after it. The runner gates and tallies by it, and scripts/build_observed.py reads a
+    published file by it (gateway_late): one definition, here, where nothing Unix-only is imported."""
+    return age_s - target_s > max(30, round(target_s * 0.1))
+
+
 def by_age(checks):
     """{age_s: (warm, total)} of the ages with at least one on-time check, from either form `read_run` takes (or a
     list of [age_s, warm, total], the fixture's)."""

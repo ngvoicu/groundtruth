@@ -160,6 +160,26 @@ class Unfinished(unittest.TestCase):
         return tuple(c["control"]), c["checks"]
 
 
+class Late(unittest.TestCase):
+    def test_the_gateways_rule(self):
+        self.assertFalse(R.late(60.0, 30))  # 30 seconds late: the limit
+        self.assertTrue(R.late(61.0, 30))
+        self.assertFalse(R.late(180.0, 150))
+        self.assertTrue(R.late(181.0, 150))
+        self.assertFalse(R.late(3960.0, 3600))  # 10 % of an hour
+        self.assertTrue(R.late(3961.0, 3600))
+
+    def test_the_builder_loads_without_fcntl(self):
+        # fcntl is Unix-only (harness/agent_gateway.py imports it): the builder must not need it.
+        import subprocess
+        code = ("import sys; sys.modules['fcntl'] = None; import importlib.util as u; "
+                "s = u.spec_from_file_location('bo', sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m); "
+                "print(m.gateway_late(61.0, 30), 'agent_gateway' in sys.modules)")
+        out = subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "scripts", "build_observed.py")],
+                             capture_output=True, text=True)
+        self.assertEqual((out.returncode, out.stdout.strip()), (0, "True False"), out.stderr)
+
+
 class Runners(unittest.TestCase):
     """Every runner that plans a cache run refuses a plan with a jump before it sends anything: 5m, 1h, 4h, 24h."""
 

@@ -322,8 +322,8 @@ def gateway_prompt_tokens(start, rows, path):
 
 
 # The TypeScript probe's rule, as harness/agent_gateway.py applies it to its own checks and controls: more than 30
-# seconds or 10 % of the age late is left out. One definition, the runner's.
-from agent_gateway import late as gateway_late  # noqa: E402
+# seconds or 10 % of the age late is left out. One definition, harness/counting_rules.py's, the runner's too.
+gateway_late = counting_rules.late
 
 
 def read_gateway(path):

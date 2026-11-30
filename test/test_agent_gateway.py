@@ -96,6 +96,7 @@ class OnTime(unittest.TestCase):
         self.assertEqual(ag.on_time(rows), {150: (1, 1)})
         self.assertEqual(ag.still_needs(rows, []), {150: 1})
         self.assertIs(bo.gateway_late, ag.late)  # the builder's rule is the runner's
+        self.assertIs(ag.late, ag.CR.late)  # one definition, harness/counting_rules.py's
 
     def test_the_controls_that_count(self):
         late_cold = {"target_age_s": 30, "age_s": 61.0, "counted": True, "warm": False}

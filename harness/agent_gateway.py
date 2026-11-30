@@ -62,6 +62,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clients import same_model  # noqa: E402  (the probe's rule for a reported model)
 import counting_rules as CR  # noqa: E402  (when a run counts; the ages a plan may not jump over)
+from counting_rules import late  # noqa: E402  (the one lateness rule of its checks and controls)
 import documented_ages as DA  # noqa: E402  (the ages every run checks around a documented lifetime)
 
 TOOL = "agent_gateway"
@@ -96,12 +97,6 @@ def gateway_ages(ages_min, login, model, documented=None):
     CR.require_dense(ages_s, f"{model} on the {login} login")
     minutes = [s / 60 for s in ages_s]
     return [int(m) if m == int(m) else m for m in minutes], lifetimes
-
-
-def late(age_s, target_s):
-    """The one lateness rule of this runner's checks and controls (the TypeScript probe's): more than 30 seconds or
-    10 % of the age after it. scripts/build_observed.py reads a published file by it too (gateway_late)."""
-    return age_s - target_s > max(30, round(target_s * 0.1))
 
 
 def on_time(rows):
