@@ -1,0 +1,53 @@
+window 2026-11-30T0816-claude-subscription-claude-opus-5-5 start 2026-11-30T06:16:36+00:00 real_tokens 32000
+baselines {'own': 21765, 'pi': 2491, 'gw': 2645, 'session': 2644, 'session-keepwarm': 2650} F 24000 real 32000
+
+controls:
+  own: read 30,344 / input 32,178, 1h 1830, 5m 0
+  pi: read 31,765 / input 31,791, 1h 22, 5m 0
+  gw: read 31,003 / input 31,964, 1h 957, 5m 0
+  session: read 31,184 / input 32,145, 1h 957, 5m 0
+  session-keepwarm: read 31,264 / input 32,225, 1h 957, 5m 0
+
+per arm and age (warm/counted; cache read min-median-max; priming tokens median):
+  own                55 min: 12/12  reads 29,924-30,045-30,146  priming ~31856  
+  own                60 min: 12/12  reads 29,931-30,064-30,174  priming ~31875  
+  own                65 min: 0/12  reads 19,444-19,444-19,444  priming ~31848  
+  pi                 55 min: 12/12  reads 31,976-32,106-32,261  priming ~32110  
+  pi                 60 min: 12/12  reads 31,995-32,166-32,305  priming ~32170  
+  pi                 65 min: 0/12  reads 2,364-2,364-2,364  priming ~32145  
+  gw                 55 min: 12/12  reads 30,766-31,034-31,104  priming ~31972  
+  gw                 60 min: 12/12  reads 30,932-31,073-31,187  priming ~32011  
+  gw                 65 min: 0/12  reads 1,483-1,483-1,483  priming ~32033  
+  session            55 min: 4/4  reads 30,981-31,046-31,121  priming ~31984  
+  session            60 min: 4/4  reads 31,051-31,074-31,077  priming ~32012  
+  session            65 min: 0/4  reads 1,483-1,483-1,483  priming ~31951  
+  session-keepwarm   55 min: 4/4  reads 30,898-31,011-31,073  priming ~31949  
+  session-keepwarm   60 min: 4/4  reads 31,010-31,042-31,078  priming ~31980  
+  session-keepwarm   65 min: 4/4  reads 30,894-30,950-31,150  priming ~31888  
+
+writes over the window: 1h 4,781,960 tokens, 5m 0 tokens
+requests 284 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('session', 'baseline'): 1, ('session-keepwarm', 'baseline'): 1, ('own', 'prime'): 38, ('own', 'control'): 1, ('pi', 'prime'): 38, ('pi', 'control'): 1, ('gw', 'prime'): 38, ('gw', 'control'): 1, ('session', 'prime'): 14, ('session', 'control'): 1, ('session-keepwarm', 'prime'): 14, ('session-keepwarm', 'control'): 1, ('own', 'check'): 36, ('pi', 'check'): 36, ('gw', 'check'): 36, ('session', 'check'): 12, ('session-keepwarm', 'check'): 12}
+
+rule:
+  pi|real|3300: same (n 12, b 0, c 0)
+  gw|real|3300: same (n 12, b 0, c 0)
+  session|real|3300: undecided (n 4, b 0, c 0)
+  session-keepwarm|real|3300: undecided (n 4, b 0, c 0)
+  pi|real|3600: same (n 12, b 0, c 0)
+  gw|real|3600: same (n 12, b 0, c 0)
+  session|real|3600: undecided (n 4, b 0, c 0)
+  session-keepwarm|real|3600: undecided (n 4, b 0, c 0)
+  pi|real|3900: same (n 12, b 0, c 0)
+  gw|real|3900: same (n 12, b 0, c 0)
+  session|real|3900: undecided (n 4, b 0, c 0)
+  session-keepwarm|real|3900: undecided (n 4, b 0, c 4)
+session_rounds {'session': {'rounds': 4, 'of': 12, 'why': 'no more than 24 long-session processes open at once'}, 'session-keepwarm': {'rounds': 4, 'of': 12, 'why': 'no more than 24 long-session processes open at once'}}
+
+upstream: rows 140 requests_made {'gw': 76, 'session': 28, 'session-keepwarm': 28} complete {'complete': True, 'why': None, 'not_split': None}
+  gw: keep_warm 0, asked ['1h'], prefix_same 0/37, retried 0
+  session: keep_warm 0, asked ['1h'], prefix_same 0/13, retried 0
+  session-keepwarm: keep_warm 8, asked ['1h'], prefix_same 8/21, retried 0
+
+meter readings: [('06:16', 68.0, 68.0), ('06:22', 68.0, 69.0), ('06:32', 68.0, 70.0), ('06:42', 68.0, 71.0), ('07:15', 68.0, 72.0), ('07:21', 68.0, 73.0), ('07:40', 68.0, 74.0)]
+ledger window row: {"route": "claude-subscription", "model": "claude-opus-5-5", "window": "2026-11-30T0816-claude-subscription-claude-opus-5-5", "week": "2026-W49", "first": 68.0, "last": 74.0, "after": null, "reset_inside": false, "spent": 6.0, "planned": null, "fresh": null, "requests": 284, "requests_sent": 284, "primed": true, "small": false, "smoke": false, "at": "2026-11-30T07:47:12+00:00"}
+result done done watcher {'tripped': False, 'killed': None}
