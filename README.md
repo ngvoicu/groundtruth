@@ -334,7 +334,16 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   (for example Provimux asking Anthropic for the 1-hour cache on Claude logins). Each has `ttl_s`, a `basis` in
   words and a `source`; `model` is `*` when it holds for every model of the route, and `when` narrows it to a
   setting.
-- **`excluded`**: runs left out, and why.
+- **`excluded`**: runs left out, and why. An own-client run in which no reply reported a cached token (decision 1 of
+  the client-parity spec, 2026-11-22) is marked `no_cached_tokens: true` and carries its `route`, `client`, `model`,
+  `date`, raw file (`source`) and `mark`, in words ("the Devin CLI reported no cached tokens"): the Devin CLI on
+  Devin's GPT models, where Pi through Provimux reads cache hits on the same account. `build_observed.py` reads the
+  raw file and refuses the mark where a reply reported a cached token, where it records no reply, or where its client
+  or model is another.
+- **`served`**: the one cache lifetime a provider serves a model with, from its published runs (`runs`, ids of
+  `cache` of the same route and model), with its words in `text` ("Devin serves the 5-minute cache", on Devin's Claude
+  models). Refused unless every run hit at some age, none hit after `ttl_s`, each has an age at which every check
+  missed, and none wrote a longer cache.
 
 Small samples (2 to 5 per age), one account per route, dated: treat them as observations, not guarantees.
 
