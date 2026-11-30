@@ -120,11 +120,11 @@ class EveryKindOfRun(unittest.TestCase):
         self.assertEqual(DA.documented_lifetimes("devin", "claude-fable-5-2"), [300, 3600])
 
     def test_agent_gateway_says_a_run_is_not_finished(self):
-        rows = [{"target_age_s": 3300, "counted": True, "warm": True}] * 3 + \
-               [{"target_age_s": 3600, "counted": False, "warm": True}] * 3 + \
-               [{"target_age_s": 3900, "counted": True, "warm": False}] * 3
+        rows = [{"target_age_s": 3300, "age_s": 3300, "counted": True, "warm": True}] * 3 + \
+               [{"target_age_s": 3600, "age_s": 3600, "counted": False, "warm": True}] * 3 + \
+               [{"target_age_s": 3900, "age_s": 3900, "counted": True, "warm": False}] * 3
         self.assertEqual(ag.unfinished(rows, [3600]), [3600])
-        rows[3] = {"target_age_s": 3600, "counted": True, "warm": True}
+        rows[3] = {"target_age_s": 3600, "age_s": 3600, "counted": True, "warm": True}
         self.assertEqual(ag.unfinished(rows, [3600]), [])
 
     def test_weekly_night(self):

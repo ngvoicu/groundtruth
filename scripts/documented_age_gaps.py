@@ -34,6 +34,8 @@ def gaps(observed):
     """One row per published run with the gap, in observed.json's order."""
     out = []
     for c in observed.get("cache") or []:
+        if R.control_missed(control_of(c)):
+            continue  # it ended at its control: checking the age would not change it
         lifetimes = lifetimes_of(c)
         found = D.unchecked_documented_ages(c["checks"], lifetimes)
         if not found:
@@ -51,6 +53,11 @@ def gaps(observed):
     return out
 
 
+def control_of(c):
+    control = c.get("control") or {}
+    return control.get("warm", 0), control.get("total", 0)
+
+
 def lifetimes_of(c):
     return D.documented_lifetimes(c["route"], c["model"], c.get("options"), written_ttl=c.get("written_ttl"))
 
@@ -59,7 +66,7 @@ def sparse(observed):
     """One row per published run with thin ages or a jump, by the counting rules, in observed.json's order."""
     out = []
     for c in observed.get("cache") or []:
-        control = (c.get("control") or {}).get("warm", 0), (c.get("control") or {}).get("total", 0)
+        control = control_of(c)
         got = R.read_run(control, c["checks"])
         if not got["thin_ages_s"] and not got["unchecked_between_s"]:
             continue

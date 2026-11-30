@@ -86,6 +86,33 @@ def run_rows(checks, control=(True,), marker=M1, model="m", start_extra=None):
     return rows
 
 
+class OnTime(unittest.TestCase):
+    """The runner counts what the builder will count: one lateness rule before every tally (late)."""
+
+    def test_a_late_check_is_no_sample(self):
+        rows = [{"target_age_s": 150, "age_s": 150.0, "counted": True, "warm": True},
+                {"target_age_s": 150, "age_s": 181.0, "counted": True, "warm": True}]  # late: 31 s after
+        self.assertTrue(ag.late(181.0, 150))
+        self.assertEqual(ag.on_time(rows), {150: (1, 1)})
+        self.assertEqual(ag.still_needs(rows, []), {150: 1})
+        self.assertIs(bo.gateway_late, ag.late)  # the builder's rule is the runner's
+
+    def test_the_controls_that_count(self):
+        late_cold = {"target_age_s": 30, "age_s": 61.0, "counted": True, "warm": False}
+        cold = {**late_cold, "age_s": 30.0}
+        warm = {"target_age_s": 30, "age_s": 31.0, "counted": True, "warm": True}
+        self.assertEqual(ag.control_tally([late_cold, warm]), (1, 1))
+        self.assertEqual(ag.control_tally([cold, warm]), (1, 2))
+        self.assertEqual(ag.control_tally([]), (0, 0))
+
+    def test_a_run_its_control_ended_needs_nothing(self):
+        rows = [{"target_age_s": a, "age_s": a, "counted": True, "warm": w}
+                for a, w in ((3300, True), (3300, True), (3900, False), (3900, False))]
+        self.assertEqual(ag.unfinished(rows, [3600]), [3600])
+        self.assertEqual(ag.unfinished(rows, [3600], control=(1, 2)), [])
+        self.assertEqual(ag.still_needs(rows, [3600], control=(1, 2)), {})
+
+
 class Publish(unittest.TestCase):
     def test_markers_become_labels_and_answer_ids_go(self):
         rows = run_rows([(150, 150.0, True, True)])
@@ -162,6 +189,36 @@ class Reader(unittest.TestCase):
         # One on-time check is thin: the run is held back (harness/counting_rules.py, S4)
         e = self.build(run_rows([(1500, 1500.0, True, True)]), first_ages="around the documented 30 minutes")
         self.assertEqual((e["counts"], e["why_not"], e["all_warm_through_s"]), (False, "thin", None))
+
+    # The review's reproduction (late controls, and a mark on a run its control ended): Claude's documented hour,
+    # warm at 55 minutes, cold at 65, 60 not checked.
+    HOUR = [(3300, 3300.0, True, True), (3300, 3301.0, True, True), (3900, 3900.0, False, True),
+            (3900, 3901.0, False, True)]
+
+    def build_hour(self, rows):
+        return self.build(rows, route="claude-subscription", options={"ttl": "1h"}, first_ages="around the hour")
+
+    def test_a_late_control_is_no_control(self):
+        alone = self.build_hour(run_rows(self.HOUR, control=(True,)))
+        rows = run_rows(self.HOUR, control=(False, True))
+        rows[1]["age_s"] = 61.0  # the cold 30-second control, taken at 61 seconds: late
+        self.assertTrue(bo.gateway_late(61.0, 30))
+        e = self.build_hour(rows)
+        self.assertEqual((e["control"], e["late_excluded"]), ({"warm": 1, "total": 1}, 1))
+        self.assertEqual((e["all_warm_through_s"], e["first_miss_s"], e["unchecked_documented_age_s"]),
+                         (3300, 3900, 3600))
+        self.assertEqual({k: e[k] for k in ("counts", "all_warm_through_s", "first_miss_s", "stands")},
+                         {k: alone[k] for k in ("counts", "all_warm_through_s", "first_miss_s", "stands")})
+
+    def test_a_run_its_control_ended_has_no_documented_mark(self):
+        e = self.build_hour(run_rows(self.HOUR, control=(False, True)))  # the cold control on time
+        self.assertEqual((e["control"], e["late_excluded"]), ({"warm": 1, "total": 2}, 0))
+        self.assertEqual((e["all_warm_through_s"], e["first_miss_s"]), (0, 0))
+        self.assertIsNone(e["unchecked_documented_age_s"])  # checking 60 minutes cannot change it
+        g = importlib.util.spec_from_file_location("gaps", os.path.join(HERE, "..", "scripts", "documented_age_gaps.py"))
+        gaps = importlib.util.module_from_spec(g)
+        g.loader.exec_module(gaps)
+        self.assertEqual(gaps.gaps({"cache": [e]}), [])
 
     def test_first_ages_still_needs_a_control(self):
         with self.assertRaisesRegex(SystemExit, "needs a control"):

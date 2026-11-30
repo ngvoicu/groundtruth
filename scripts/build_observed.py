@@ -310,9 +310,9 @@ def gateway_prompt_tokens(start, rows, path):
     return int(statistics.median(sizes) + 0.5) if sizes else None
 
 
-def gateway_late(age_s, target_s):
-    """The TypeScript probe's rule: a check more than 30 seconds or 10 % of its age late is left out."""
-    return age_s - target_s > max(30, round(target_s * 0.1))
+# The TypeScript probe's rule, as harness/agent_gateway.py applies it to its own checks and controls: more than 30
+# seconds or 10 % of the age late is left out. One definition, the runner's.
+from agent_gateway import late as gateway_late  # noqa: E402
 
 
 def read_gateway(path):
@@ -353,10 +353,11 @@ def read_gateway(path):
                              "by a login: the file contradicts its own count")
         answered.add(r.get("answer_model") or start["model"])
         accounts.add(r["account"])
-        if r["role"] == "control":
-            control.append(bool(r["warm"]))
-        elif gateway_late(r["age_s"], r["target_age_s"]):
+        if gateway_late(r["age_s"], r["target_age_s"]):
+            # A late control is no control, as a late check is no check: one filter before both counts.
             late += 1
+        elif r["role"] == "control":
+            control.append(bool(r["warm"]))
         else:
             checks.setdefault(round(r["target_age_s"]), []).append(bool(r["warm"]))
     return {
@@ -762,7 +763,8 @@ def build_cache(manifest):
         lifetimes = documented_ages.documented_lifetimes(e["route"], e["model"], e["options"],
                                                          written_ttl=e.get("written_ttl"))
         gaps = documented_ages.unchecked_documented_ages(e["checks"], lifetimes)
-        e["unchecked_documented_age_s"] = gaps[0] if gaps else None
+        # A run that ended at its control (first miss 0) is not changed by checking that age: no mark.
+        e["unchecked_documented_age_s"] = gaps[0] if gaps and e["first_miss_s"] != 0 else None
 
     # "latest": the newest run of the same route, client, model and options, and the same fields a proxy added (a run
     # whose client asked for a lifetime is not replaced by one where the proxy did, nor the other way round).

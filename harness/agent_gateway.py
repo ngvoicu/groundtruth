@@ -98,27 +98,42 @@ def gateway_ages(ages_min, login, model, documented=None):
     return [int(m) if m == int(m) else m for m in minutes], lifetimes
 
 
-def unfinished(results, lifetimes):
-    """The documented lifetimes a run warm just below them never checked (a lost or late check), from its counted
-    checks: the run is not finished, a continuation must check them (harness/documented_ages.py)."""
+def late(age_s, target_s):
+    """The one lateness rule of this runner's checks and controls (the TypeScript probe's): more than 30 seconds or
+    10 % of the age after it. scripts/build_observed.py reads a published file by it too (gateway_late)."""
+    return age_s - target_s > max(30, round(target_s * 0.1))
+
+
+def on_time(rows):
+    """{target_age_s: (warm, total)} of the counted, answered and on-time rows: the one tally of what a run checked,
+    as the builder will count it."""
     by_age = {}
-    for r in results:
-        if r.get("counted") and r.get("warm") is not None:
+    for r in rows:
+        if r.get("counted") and r.get("warm") is not None and not late(r["age_s"], r["target_age_s"]):
             w, t = by_age.get(r["target_age_s"], (0, 0))
             by_age[r["target_age_s"]] = (w + bool(r["warm"]), t + 1)
-    return DA.unchecked_documented_ages(by_age, lifetimes)
+    return by_age
+
+
+def control_tally(controls):
+    """(warm, total) of a run's controls that count (counted and on time), for the walk."""
+    return next(iter(on_time(controls).values()), (0, 0)) if controls else (0, 0)
+
+
+def unfinished(results, lifetimes, control=(1, 1)):
+    """The documented lifetimes a run warm just below them never checked (a lost or late check), from its on-time
+    counted checks: the run is not finished, a continuation must check them (harness/documented_ages.py). None for a
+    run that ended at its control: checking them would not change it."""
+    if CR.control_missed(control):
+        return []
+    return DA.unchecked_documented_ages(on_time(results), lifetimes)
 
 
 def still_needs(results, lifetimes, control=(1, 1)):
     """The ages a run still needs a sample at, {age_s: samples missing}, by the counting rules
     (harness/counting_rules.py, unfinished): its thin ages, the ages a dense plan has over a jump after its value, and
     the documented lifetimes it has not finished with. A continuation of the run takes them."""
-    by_age = {}
-    for r in results:
-        if r.get("counted") and r.get("warm") is not None:
-            w, t = by_age.get(r["target_age_s"], (0, 0))
-            by_age[r["target_age_s"]] = (w + bool(r["warm"]), t + 1)
-    return CR.unfinished(control, by_age, lifetimes)
+    return CR.unfinished(control, on_time(results), lifetimes)
 
 
 def now_iso(t=None):
@@ -588,6 +603,7 @@ class Run:
         # target, a control primed outside 3% of it is not checked: it is primed once more, in a new session, at the
         # length its priming shows is right; one still outside 3% stops the run before any sample is primed.
         k, cold, corrected = 0, 0, False
+        self.controls = []  # every control checked, for the walk (control_tally: counted and on time only)
         while True:
             cid = f"gt-{tag}-c{k}"
             k += 1
@@ -609,10 +625,10 @@ class Run:
                 continue
             time.sleep(max(0, ct0 + 30 - time.time()))
             c = check(cid, cp, ct0, 30, role="control")
+            self.controls.append(c)
             if self.stop_reason:
                 return self.end(self.stop_reason)
             if c["warm"]:
-                self.control = (1, cold + 1)  # every control checked, the warm one last (counting_rules: the walk)
                 break
             cold += 1
             if cold == 2:
@@ -667,12 +683,13 @@ class Run:
     def end(self, why):
         if why == "done":
             results = list(getattr(self, "results", {}).values())
-            for L in unfinished(results, self.a.documented_s):
+            control = control_tally(getattr(self, "controls", []))
+            for L in unfinished(results, self.a.documented_s, control):
                 self.log({"kind": "unfinished", "documented_age_s": L,
                           "reason": f"warm below the documented {DA.label(L)}, which no counted check reached: a "
                                     "continuation of this run must check it"})
                 print(f"{self.a.model}: not finished: the documented {DA.label(L)} is still to be checked", flush=True)
-            needs = still_needs(results, self.a.documented_s, getattr(self, "control", (1, 1)))
+            needs = still_needs(results, self.a.documented_s, control)
             if needs:
                 self.log({"kind": "still-needs", "ages_s": {str(age): n for age, n in needs.items()},
                           "reason": "thin ages, ages over a jump, or a documented lifetime not finished "

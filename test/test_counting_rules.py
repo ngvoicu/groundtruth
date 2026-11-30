@@ -182,10 +182,10 @@ class Runners(unittest.TestCase):
 
     def test_agent_gateway_names_what_a_run_still_needs(self):
         import agent_gateway as ag
-        rows = [{"target_age_s": 150, "counted": True, "warm": True}, {"target_age_s": 150, "counted": True, "warm": True},
-                {"target_age_s": 300, "counted": True, "warm": True}, {"target_age_s": 300, "counted": False, "warm": True},
-                {"target_age_s": 450, "counted": True, "warm": True},
-                {"target_age_s": 600, "counted": True, "warm": False}]
+        rows = [{"target_age_s": 150, "age_s": 150, "counted": True, "warm": True}, {"target_age_s": 150, "age_s": 150, "counted": True, "warm": True},
+                {"target_age_s": 300, "age_s": 300, "counted": True, "warm": True}, {"target_age_s": 300, "age_s": 300, "counted": False, "warm": True},
+                {"target_age_s": 450, "age_s": 450, "counted": True, "warm": True},
+                {"target_age_s": 600, "age_s": 600, "counted": True, "warm": False}]
         # 2.5 min holds; 5 and 7.5 min have one counted check each (the uncounted one is no check): thin
         self.assertEqual(ag.still_needs(rows, []), {300: 1, 450: 1})
         self.assertEqual(ag.still_needs(rows, [], control=(1, 2)), {})  # ended at its control
