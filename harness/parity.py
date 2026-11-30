@@ -94,7 +94,8 @@ except Exception:  # noqa: BLE001 - no tz database: the Mac's local time (the ow
 PLAN = os.path.join(ROOT, "plan", "parity.json")
 FORBIDDEN_PORTS = (8317, 8787)          # the owner's live gateway, and a reserved one: never
 PORT_RANGE = (18500, 18599)             # the scratch gateway's ports
-REAL_TOKENS = 24000                     # the owner's decision 3
+REAL_TOKENS = 24000                     # the owner's decision 3; a route may set its own (`real_tokens` in the plan)
+                                        # and REAL_TOKENS stays the unit the meter's rate is priced in
 SMALL_TOKENS = (2900, 8400)             # Pi's own prompt plus 700 and 3,000 words (S2's and AB1's sizes)
 MIN_BLOCK_TOKENS = 1700                 # a 700-word block: the smallest the harness has used
 FLOOR_SHARE = 0.75                      # a floor row is measured apart only when F is below 3/4 of real
@@ -239,7 +240,10 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
         raise SystemExit(f"{route}: the reference arm {r['reference']} must be in the window")
     if size not in ("real", "floor"):
         raise SystemExit("--size: real or floor (the small sizes ride in the first window: --small)")
-    return {"route": route, "model": model, "lifetime": asked, "effort": m.get("effort", "low"),
+    # The route's realistic size: REAL_TOKENS unless the plan gives one (the Claude plan: 32,000 since 2026-11-30,
+    # where Claude Code's 21.8k baseline left a 2.2k block at 24k and its check's constant ~1.8k rewrite made it cold)
+    real = int(r.get("real_tokens", REAL_TOKENS))
+    return {"real_tokens": real, "route": route, "model": model, "lifetime": asked, "effort": m.get("effort", "low"),
             "arms": pair_arms, "reference": r["reference"], "ages_s": ages, "documented_s": documented,
             "expected": m.get("expected") or lt.get("expected") or r.get("expected"), "size": size,
             "small_arms": [a for a in r.get("small_arms", ["pi", "gw"]) if a in pair_arms],
@@ -277,12 +281,13 @@ def fit_sessions(rounds, ages_s, n_session_arms, gap=ROUND_GAP_S, cap=MAX_OPEN_S
     return []
 
 
-def window_requests(pair, rounds=ROUNDS, small=False, target=REAL_TOKENS, controls=True, gap=ROUND_GAP_S):
+def window_requests(pair, rounds=ROUNDS, small=False, target=None, controls=True, gap=ROUND_GAP_S):
     """The requests of one window by size, {tokens: n}: 3 per arm before the rounds (baseline, control priming and
     check, all priced at the target as a bound), then 2 per sample (a long-session arm only in the rounds that fit
     the cap of open sessions, fit_sessions), and the small sizes for Pi's arms at the oldest age. The one count the
     dry run, the live projection and the meter use."""
     out = {}
+    target = target or pair.get("real_tokens", REAL_TOKENS)
 
     def add(t, n):
         if n:
@@ -311,7 +316,7 @@ def requests_estimate(pair, rounds=ROUNDS, small=False):
     return sum(window_requests(pair, rounds, small).values())
 
 
-def points_estimate(pair, rounds=ROUNDS, small=False, target=REAL_TOKENS):
+def points_estimate(pair, rounds=ROUNDS, small=False, target=None):
     """The window's projected points of the plan's weekly meter, where the plan file gives a rate: price() of
     window_requests(). None without a rate."""
     ppr = pair["limits"].get("points_per_request")
@@ -1618,7 +1623,8 @@ class Window:
                 raise Stop(f"{arm}: no baseline")
             self.baseline[arm] = b
         own = [a for a in self.arms if a == "own"]
-        self.sizes = sizes_of({a: self.baseline[a] for a in self.arms}, bool(own))
+        self.sizes = sizes_of({a: self.baseline[a] for a in self.arms}, bool(own),
+                              real=self.p.get("real_tokens", REAL_TOKENS))
         if self.p["size"] == "floor":
             if not self.sizes["floor_window"]:
                 raise Stop(f"no floor window: F is {self.sizes['vendor_floor']}, not below three quarters of real "
@@ -1922,6 +1928,7 @@ class Window:
         self.write({"kind": "start", "t": now_iso(self.clock.time()), "tool": "parity", "tag": self.tag,
                     **{k: self.p[k] for k in ("route", "model", "lifetime", "effort", "arms", "reference", "ages_s",
                                               "documented_s", "expected", "size")},
+                    "real_tokens": self.p.get("real_tokens", REAL_TOKENS),
                     "rounds": self.rounds, "small": self.small, "round_gap_s": self.gap, "extend": self.extend,
                     "drivers": {a: self.d[a].shown() for a in self.arms}})
         reason = "done"
@@ -2042,7 +2049,7 @@ def dry_run(pair, args, say=print):
         f"{', '.join(pair['small_arms']) or 'none'}{'' if args.small else ' (not in this window: --small)'}")
     say(f"  ages: {', '.join(f'{a}s' for a in pair['ages_s'])} (documented lifetimes "
         f"{', '.join(f'{a}s' for a in pair['documented_s']) or 'none'}: each checked exactly, and the next age)")
-    say(f"  sizes: real {REAL_TOKENS} tokens or the vendor client's floor F (its largest baseline + {MIN_BLOCK_TOKENS}, "
+    say(f"  sizes: real {pair.get('real_tokens', REAL_TOKENS)} tokens or the vendor client's floor F (its largest baseline + {MIN_BLOCK_TOKENS}, "
         f"to 1,000), whichever is larger; a floor window of its own when F is below {int(FLOOR_SHARE * 100)}% of real; "
         f"small {', '.join(map(str, SMALL_TOKENS))}; every priming within {int(SIZE_TOLERANCE * 100)}%")
     say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window; a comparison "

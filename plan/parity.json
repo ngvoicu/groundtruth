@@ -24,6 +24,8 @@
   },
   "claude-subscription": {
    "vendor_client": "claude-code",
+   "real_tokens": 32000,
+   "real_tokens_note": "The chief, 2026-11-30 (m-19433): at 24k Claude Code's 21.8k baseline left a ~2.2k block and its check rewrites a constant ~1.8k, so its controls were cold by 3.4; 32k gives a ~10k block. Every other route keeps 24k.",
    "reference": "own",
    "arms": ["own", "pi", "gw", "session", "session-keepwarm"],
    "small_arms": ["pi", "gw"],

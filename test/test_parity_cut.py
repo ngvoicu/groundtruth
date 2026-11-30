@@ -426,3 +426,36 @@ class TestUpstreamKept(Tmp):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRealSizePerRoute(unittest.TestCase):
+    """The realistic size is the plan's per route (the chief, 2026-11-30): the Claude plan at 32k, every other at 24k."""
+
+    def test_the_claude_plan_is_measured_at_32k_and_the_others_at_24k(self):
+        plan = W.load_plan()
+        claude = W.pair_plan(plan, "claude-subscription", "claude-opus-5-5", "1h")
+        self.assertEqual(claude["real_tokens"], 32000)
+        for route, model in (("codex-subscription", "gpt-6.2-sol"), ("devin", "swe-2-1")):
+            if route in plan["routes"] and model in plan["routes"][route]["models"]:
+                self.assertEqual(W.pair_plan(plan, route, model)["real_tokens"], W.REAL_TOKENS)
+        self.assertEqual(W.REAL_TOKENS, 24000)
+
+    def test_the_sizes_and_the_window_s_requests_follow_the_route_s_size(self):
+        plan = W.load_plan()
+        claude = W.pair_plan(plan, "claude-subscription", "claude-opus-5-5", "1h")
+        # Claude Code's baseline of 2026-11-30: F 24,000 is not below 75% of 32,000, so no floor window
+        s = W.sizes_of({"own": 21768, "pi": 2491}, True, real=claude["real_tokens"])
+        self.assertEqual((s["vendor_floor"], s["real"], s["floor_window"]), (24000, 32000, False))
+        self.assertEqual(set(W.window_requests(claude)), {32000})
+        sol = W.pair_plan(plan, "codex-subscription", "gpt-6.2-sol")
+        self.assertEqual(set(W.window_requests(sol)), {24000})
+        # the meter's rate stays priced per request of REAL_TOKENS: a 32k request costs 4/3 of one
+        self.assertAlmostEqual(W.price({32000: 3}, 0.03), 0.12)
+
+    def test_the_dry_run_names_the_route_s_size(self):
+        plan = W.load_plan()
+        claude = W.pair_plan(plan, "claude-subscription", "claude-opus-5-5", "1h")
+        lines = []
+        W.dry_run(claude, argparse.Namespace(rounds=12, small=False, tvs_lock="/nonexistent/real-run.lock"),
+                  say=lines.append)
+        self.assertTrue(any("real 32000 tokens" in l for l in lines), lines)
