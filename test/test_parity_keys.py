@@ -59,9 +59,13 @@ class TestKeyGateway(unittest.TestCase):
 
 
 class TestRouteSettings(unittest.TestCase):
-    def test_the_openai_key_turns_codex_cloaking_off(self):
-        pair = W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol")
-        text, names = W.gateway_add_yaml(pair["gateway_add"], ["routing.session-affinity", "requests.payload"])
+    def test_the_openai_key_runs_provimux_as_shipped(self):
+        # Provimux v8.1.8-pmx.2 cloaks no API key; the plan adds no setting of its own any more
+        self.assertIsNone(W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol")["gateway_add"])
+
+    def test_a_route_setting_is_rendered_as_yaml(self):
+        text, names = W.gateway_add_yaml({"upstream": {"codex": {"disable-codex-cloaking": True}}, "note": "x"},
+                                         ["routing.session-affinity", "requests.payload"])
         self.assertEqual(text, "upstream:\n  codex:\n    disable-codex-cloaking: true\n")
         self.assertEqual(names, ["upstream.codex.disable-codex-cloaking"])
 
@@ -71,6 +75,44 @@ class TestRouteSettings(unittest.TestCase):
 
     def test_the_login_routes_add_nothing(self):
         self.assertIsNone(W.pair_plan(W.load_plan(), "codex-subscription", "gpt-6.2-sol")["gateway_add"])
+
+
+class TestPlannedEnd(unittest.TestCase):
+    """A window is planned to end at its last check (plus its rounds), not at the oldest age x 1.1, which
+    made --go refuse every 12-hour plan of the day."""
+    AGES_12H = [42300, 43200, 44100]
+
+    def at(self, hh, mm):
+        return W.local(1764633600).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()   # 2025-12-02
+
+    def test_the_span_is_the_last_check(self):
+        self.assertEqual(W.planned_span_s([300, 1800, 1950], 12),
+                         W.SETUP_S + 11 * W.ROUND_GAP_S + W.ROUND_SPREAD_S + 1950 + W.END_SLACK_S)
+        import inspect
+        for fn in (W.go, W.dry_run, W.Window.run_rounds):
+            self.assertNotIn("* 1.1", inspect.getsource(fn), fn.__name__)
+
+    def test_the_measured_windows_end_inside_their_plan(self):
+        # 2026-11-30: the last check was 3,379 to 3,405 s after the start of 12 rounds at 5, 30 and 32.5 min
+        self.assertGreaterEqual(W.planned_span_s([300, 1800, 1950], 12), 3405)
+
+    def test_a_12h_window_from_0800_is_accepted_with_the_rounds_that_fit(self):
+        t0 = self.at(8, 0)
+        end_by = W.day_end(t0)
+        n = W.rounds_that_fit(self.AGES_12H, t0, end_by)
+        self.assertEqual(n, 6)
+        self.assertIsNone(W.daytime_refusal(t0, t0 + W.planned_span_s(self.AGES_12H, n)))
+        self.assertLessEqual(t0 + W.planned_span_s(self.AGES_12H, n), end_by)
+        self.assertGreater(t0 + W.planned_span_s(self.AGES_12H, n + 1), end_by)
+        self.assertIsNotNone(W.daytime_refusal(t0, t0 + W.planned_span_s(self.AGES_12H, 12)))
+
+    def test_the_old_plan_refused_it(self):
+        t0 = self.at(8, 0)
+        old = t0 + 300 + 6 * W.ROUND_GAP_S + max(self.AGES_12H) * 1.1 + 600
+        self.assertIsNotNone(W.daytime_refusal(t0, old))
+
+    def test_no_round_fits_a_late_start(self):
+        self.assertEqual(W.rounds_that_fit(self.AGES_12H, self.at(8, 30), W.day_end(self.at(8, 30))), 0)
 
 
 class TestOpenAIUsage(unittest.TestCase):

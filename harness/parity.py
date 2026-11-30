@@ -109,6 +109,13 @@ DAY_END = (20, 30)                      # ... and is planned to end by 20:30 (Te
 MAX_OPEN_SESSIONS = 24                  # long-session processes open at once in a window (the chief, 2026-11-29)
 CONTROL_AGE_S = 30
 ROUNDS = 12
+# The planned end of a window (planned_span_s): its last check, not the lateness bound of a check (age x 1.1 + 90 s,
+# which decides whether a check counts). Measured on 2026-11-30's three OpenAI-key windows (3 arms): the baselines and
+# controls took 106 to 122 s before the first round, a round's primings 17 to 38 s, and the last check ended 2 to 4 s
+# after it was due.
+SETUP_S = 180                           # the baselines and the controls, before the first round
+ROUND_SPREAD_S = 60                     # a round's primings, back to back
+END_SLACK_S = 30                        # the last check's answer
 CHECK = "Reply with OK only. Do not use any tools."
 ARMS = ("own", "pi", "gw", "session", "session-keepwarm")   # the last: decision 6, Claude models only
 GATEWAY_ARMS = ("gw", "session", "session-keepwarm")       # the arms through the scratch gateway
@@ -330,6 +337,20 @@ def window_requests(pair, rounds=ROUNDS, small=False, target=None, controls=True
         for t in SMALL_TOKENS:
             add(t, len(pair["small_arms"]) * rounds * 2)
     return out
+
+
+def planned_span_s(ages_s, rounds, gap=ROUND_GAP_S, setup=SETUP_S):
+    """Seconds from a window's start to its planned end: the setup, the rounds `gap` apart, the last round's primings,
+    its oldest age, and the last answer. The one plan of the dry run, --go's daytime refusal and the extension."""
+    return setup + max(rounds - 1, 0) * gap + ROUND_SPREAD_S + max(ages_s) + END_SLACK_S
+
+
+def rounds_that_fit(ages_s, t0, end_by, gap=ROUND_GAP_S, most=ROUNDS):
+    """The most rounds (up to `most`) a window started at t0 can run with its last check by end_by; 0 when none."""
+    n = 0
+    while n < most and t0 + planned_span_s(ages_s, n + 1, gap) <= end_by:
+        n += 1
+    return n
 
 
 def price(requests_by_tokens, per_request):
@@ -1812,7 +1833,7 @@ class Window:
         if nxt is None:
             return
         plan = self.plan_rounds(start=self.planned, count=nxt - self.planned)
-        ends = self.clock.time() + (nxt - self.planned) * self.gap + max(self.p["ages_s"]) * 1.1 + 90
+        ends = self.clock.time() + planned_span_s(self.p["ages_s"], nxt - self.planned, self.gap, setup=self.gap)
         if self.end_by is not None and ends > self.end_by:
             why = f"the rounds would end at {local(ends):%H:%M}, after {local(self.end_by):%H:%M} local"
             self.write({"kind": "extend", "refused": why, "short": short})
@@ -2124,8 +2145,24 @@ def dry_run(pair, args, say=print):
     lock = tvs_lock_path()
     say(f"  Team vs Solo lock: {'held now: --go would be refused' if lock and os.path.lexists(lock) else ('free' if lock else 'not found: --go would be refused')}"
         f"; looked for every {WATCH_S:g} s during the window, which then kills every child and ends")
-    plan_s = 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
+    plan_s = planned_span_s(pair["ages_s"], args.rounds)
     win = allowed_hours(pair["limits"])
+    if getattr(args, "at", None):
+        # a plan for a start at --at (today's date; only the time of day matters to the day's rule)
+        hh, mm = (int(x) for x in args.at.split(":"))
+        t0 = local(time.time()).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+        end_by = day_end(t0, pair["limits"])
+        fit = rounds_that_fit(pair["ages_s"], t0, end_by)
+        first_check = t0 + SETUP_S + min(pair["ages_s"])
+        why = daytime_refusal(t0, t0 + plan_s, pair["limits"])
+        say(f"  at {args.at}: {args.rounds} rounds, the first round primed from about "
+            f"{local(t0 + SETUP_S):%H:%M:%S}, the last round's from {local(t0 + plan_s - END_SLACK_S - max(pair['ages_s']) - ROUND_SPREAD_S):%H:%M:%S}; "
+            f"first check about {local(first_check):%H:%M:%S}, last check due by {local(t0 + plan_s - END_SLACK_S):%H:%M:%S}, "
+            f"planned end {local(t0 + plan_s):%H:%M:%S}; the day ends {local(end_by):%H:%M}; "
+            f"rounds that fit: {fit}; --go {'refused: ' + why if why else 'accepted'}")
+        say(f"  processes: the runner, {'one scratch gateway, ' if any(a in GATEWAY_ARMS for a in pair['arms']) else ''}"
+            f"one Pi process at a time (`pi -p`, ended after each request); long-session processes: "
+            f"{len(session_arms(pair['arms']))} arm(s), at most {MAX_OPEN_SESSIONS} open")
     if win is None:
         lo, hi = pair["limits"]["night_hours"]
         say(f"  the day: the owner's hours for this route ({lo:02d}:00 to {hi:02d}:00) and the day (08:00 to 20:30) "
@@ -2151,6 +2188,25 @@ def dry_run(pair, args, say=print):
 # A key route's scratch gateway (P9): the key as one group of Provimux's `api-keys` (the provider group and its base
 # url). Built for the OpenAI key; the Anthropic and OpenRouter keys still wait for theirs.
 KEY_UPSTREAM = {"openai-api": ("codex", "https://api.openai.com/v1")}
+
+
+def provimux_version(binary):
+    """The scratch gateway's Provimux, as its binary names itself (`-version` prints the version line, then refuses
+    the flag): {"version", "commit"}, or None when it says neither."""
+    try:
+        p = subprocess.run([binary, "-version"], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"Provimux Version: (\S+).*?Commit: ([0-9a-f]+)", p.stdout + p.stderr)
+    return {"version": m.group(1), "commit": m.group(2)} if m else None
+
+
+def keep_awake():
+    """macOS: the computer stays awake while this process lives (`caffeinate -i -w <pid>`, which ends with it): a
+    12-hour window must not lose its checks to sleep."""
+    if sys.platform == "darwin" and shutil.which("caffeinate"):
+        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def not_built(route, arm):
@@ -2204,7 +2260,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     if args.smoke:
         t1 = t0 + 300 + 600     # the smoke run: setup and the baselines only, then it ends (run(smoke=True))
     else:
-        t1 = t0 + 300 + args.rounds * ROUND_GAP_S + max(pair["ages_s"]) * 1.1 + 600
+        t1 = t0 + planned_span_s(pair["ages_s"], args.rounds)
     why = daytime_refusal(t0, t1, pair["limits"])
     if why:
         raise SystemExit(f"--go: {why}: refused")
@@ -2246,6 +2302,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             if why:
                 raise SystemExit(f"--go: {why}: refused")
         os.makedirs(scratch, mode=0o700, exist_ok=False)
+        keep_awake()
         if night:
             record_window_lock(scratch, night)
         # the watcher, before any child exists: it looks for the Team vs Solo lock every watch_s seconds, whatever
@@ -2270,7 +2327,9 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 key_up = KEY_UPSTREAM[pair["route"]] + (credential_env(pair["route"], g)["GT_KEY"],)
             gateway = Gateway(scratch, args.port or free_port(), settings,
                               credential=None if key_up else (lambda folder: H.gateway_credential(login, folder)),
-                              upstream_key=key_up)
+                              upstream_key=key_up, binary=getattr(args, "provimux", None) or "provimux")
+            settings_rec = {**(settings_rec if isinstance(settings_rec, dict) else {"copied": None}),
+                            "provimux": provimux_version(gateway.binary)}
             key_up = None
             gateway.up()
         token = credential_env(pair["route"], g, login) if "pi" in pair["arms"] else {}
@@ -2525,6 +2584,9 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--tvs-lock", help="the Team vs Solo round's lock folder (found next to groundtruth by default)")
     ap.add_argument("--live-config", default="/opt/homebrew/etc/provimux.conf")
+    ap.add_argument("--provimux", default="provimux", help="the scratch gateway's Provimux binary (default: the one on "
+                    "PATH); its version is recorded")
+    ap.add_argument("--at", help="dry run: plan the window for a start at HH:MM local (the rounds that fit the day)")
     ap.add_argument("--extension", default=os.path.join(workspace() or os.path.dirname(ROOT), "pi-provimux"))
     ap.add_argument("--cache-keeper", default=os.path.join(workspace() or os.path.dirname(ROOT), "pi-cache-keeper"))
     ap.add_argument("--owner-settings", default=os.path.join(os.path.expanduser("~"), ".pi", "agent", "settings.json"),

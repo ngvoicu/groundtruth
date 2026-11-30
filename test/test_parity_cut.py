@@ -106,8 +106,9 @@ class TestTheDay(Tmp):
     def test_go_refuses_outside_the_day_before_anything(self):
         self.assertIn("from 08:00 to 20:00", self.go_at(at(21, 0)))
         self.assertIn("from 08:00 to 20:00", self.go_at(at(6, 30)))
-        # the Codex plan's window of 12 rounds at 5 and 30 minutes takes about 72 minutes: not from 19:30
-        self.assertIn("after 20:30", self.go_at(at(19, 30)))
+        # the Codex plan's window of 12 rounds at 5 and 30 minutes is planned to its last check, about 57 minutes
+        # (planned_span_s; it was 72 with the oldest age x 1.1): not from 19:40
+        self.assertIn("after 20:30", self.go_at(at(19, 40)))
 
     def test_the_dry_run_says_so(self):
         out = io.StringIO()
