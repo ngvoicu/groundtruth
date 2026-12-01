@@ -1,0 +1,29 @@
+window 2026-12-01T0800-openai-api-gpt-6.1-terra start 2026-12-01T06:00:01+00:00 model gpt-6.1-terra lifetime 12h real_tokens 24000
+gateway settings {'copied': ['routing.session-affinity', 'requests.payload'], 'sha12': '52aecc9d301d', 'provimux': {'version': '8.1.8-pmx.2', 'commit': '048bf6d24'}}
+baselines {'pi': 1196, 'gw': 1114} real 24000
+
+controls:
+  pi: read 24,709 / input 24,734
+  gw: read 23,987 / input 24,012
+
+per arm, size and age (warm/counted; cache read of the check min-median-max; check input median):
+  pi       real   705.0 min: 11/11  reads 23,951-24,055-24,203  priming ~24058  
+  pi       real   720.0 min: 11/11  reads 23,868-24,035-24,086  priming ~24038  
+  pi       real   725.0 min: 0/11  reads 0-0-0  priming ~23989  
+  gw       real   705.0 min: 5/5  reads 23,962-24,042-24,118  priming ~24011  {'not counted': 6}
+  gw       real   720.0 min: 11/11  reads 23,890-24,022-24,128  priming ~24025  
+  gw       real   725.0 min: 0/11  reads 0-0-0  priming ~24019  
+
+requests 139 {('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('pi', 'prime'): 34, ('pi', 'control'): 1, ('gw', 'prime'): 35, ('gw', 'control'): 1, ('pi', 'check'): 33, ('gw', 'check'): 33}
+
+rule:
+  gw|real|42300: undecided (n 5, b 0, c 0)
+  gw|real|43200: same (n 11, b 0, c 0)
+  gw|real|43500: same (n 11, b 0, c 0)
+session_rounds None
+
+upstream: rows 64 requests_made {'gw': 64} complete {'complete': True, 'why': None, 'not_split': None}
+  gw: keep_warm 0, asked ['12h'], prefix_same 28/28, retried 0, changed ['added:instructions', 'removed:header:accept-language', 'removed:header:content-encoding', 'removed:header:openai-beta', 'removed:header:sec-fetch-mode']
+
+cost at list price: $5.53 over 133 answers; tokens: input 3,152,505 (cache read 961,932, written 30m 0, written 12h 2,190,174, neither 399), output 665
+result done done watcher {'tripped': False, 'killed': None}

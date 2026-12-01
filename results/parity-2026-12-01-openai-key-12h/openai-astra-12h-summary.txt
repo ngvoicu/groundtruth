@@ -1,0 +1,29 @@
+window 2026-12-01T0800-openai-api-gpt-6.2-astra start 2026-12-01T06:00:01+00:00 model gpt-6.2-astra lifetime 12h real_tokens 24000
+gateway settings {'copied': ['routing.session-affinity', 'requests.payload'], 'sha12': '52aecc9d301d', 'provimux': {'version': '8.1.8-pmx.2', 'commit': '048bf6d24'}}
+baselines {'pi': 1245, 'gw': 1163} real 24000
+
+controls:
+  pi: read 23,849 / input 23,874
+  gw: read 24,676 / input 24,701
+
+per arm, size and age (warm/counted; cache read of the check min-median-max; check input median):
+  pi       real   705.0 min: 11/11  reads 23,875-24,026-24,240  priming ~24029  
+  pi       real   720.0 min: 11/11  reads 23,865-23,984-24,112  priming ~23987  
+  pi       real   725.0 min: 0/11  reads 0-0-0  priming ~24036  
+  gw       real   705.0 min: 5/5  reads 24,005-24,033-24,062  priming ~24046  {'not counted': 6}
+  gw       real   720.0 min: 11/11  reads 23,971-24,055-24,139  priming ~24058  
+  gw       real   725.0 min: 0/11  reads 0-0-0  priming ~24041  
+
+requests 139 {('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('pi', 'prime'): 35, ('pi', 'control'): 1, ('gw', 'prime'): 34, ('gw', 'control'): 1, ('pi', 'check'): 33, ('gw', 'check'): 33}
+
+rule:
+  gw|real|42300: undecided (n 5, b 0, c 0)
+  gw|real|43200: same (n 11, b 0, c 0)
+  gw|real|43500: same (n 11, b 0, c 0)
+session_rounds None
+
+upstream: rows 63 requests_made {'gw': 63} complete {'complete': True, 'why': None, 'not_split': None}
+  gw: keep_warm 0, asked ['12h'], prefix_same 28/28, retried 0, changed ['added:instructions', 'removed:header:accept-language', 'removed:header:content-encoding', 'removed:header:openai-beta', 'removed:header:sec-fetch-mode']
+
+cost at list price: $44.26 over 133 answers; tokens: input 3,154,590 (cache read 961,671, written 30m 0, written 12h 2,192,520, neither 399), output 665
+result done done watcher {'tripped': False, 'killed': None}
