@@ -1,4 +1,4 @@
-"""The Keychain barrier (T-919, 2026-11-29): Claude Code on macOS stores a login into the Keychain first, and under the
+"""The Keychain barrier (2026-11-29): Claude Code on macOS stores a login into the Keychain first, and under the
 harness's throwaway HOME macOS then shows "Keychain Not Found" with "Reset To Defaults". So on macOS no Claude Code
 process starts unless its sandbox profile forbids executing `security` and a probe has shown that it does, and none
 starts unconfined. Its login is the owner's setup-token token (test_parity_handoff.TestLoginClaude): `night.py login

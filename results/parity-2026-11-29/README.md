@@ -49,7 +49,7 @@ The rule, 12 rounds, one day:
 Window `2026-11-29T1926-claude-subscription-claude-opus-5-5`, `harness/parity.py --go --smoke` at `d230e69` (branch
 `parity-smoke-end`: a smoke run is planned as setup and baselines, not as a whole window). Sent 19:26:44 to 19:27:05
 local, 5 requests, one baseline per arm. **Run as an exception to section 5.3's six hours before a Team vs Solo round
-on the same login** (round at 22:00), by the chief's decision (m-18855).
+on the same login** (round at 22:00), by the chief's decision.
 
 Files: `claude-opus-smoke.jsonl` (the window's records, sample labels cut, accounts as `account_named`, limit headers
 by name only) and `claude-opus-smoke-upstream-public.jsonl` (the runner's public upstream projection, section 3.6).
@@ -103,7 +103,7 @@ observable cache, both controls cold. Files: `claude-opus-1h-w1.jsonl`, `claude-
 # Claude plan: `claude-opus-5-5` · `1h` · `real` at 32k (2026-11-30)
 
 Window `2026-11-30T0816-claude-subscription-claude-opus-5-5`, `harness/parity.py --go` at groundtruth `main`
-`de1daf5` (the Claude plan's realistic size 32,000, the chief's m-19433, after the stopped 24k window above). 08:16:36
+`de1daf5` (the Claude plan's realistic size 32,000, the chief's decision, after the stopped 24k window above). 08:16:36
 to 09:47:12 local, 284 requests, 132 samples, **all counted**. Files: `claude-opus-1h-32k.jsonl`,
 `claude-opus-1h-32k-upstream-public.jsonl`, `claude-opus-1h-32k-summary.txt`.
 
