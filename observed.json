@@ -1136,7 +1136,7 @@
     "ttl": "1h",
     "reasoning": "low"
    },
-   "setting_id": "a48345239608",
+   "setting_id": "a840d756bc6e",
    "date": "2026-11-30",
    "source": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
    "control": {
@@ -1457,7 +1457,7 @@
     "ttl": "1h",
     "reasoning": "low"
    },
-   "setting_id": "a48345239608",
+   "setting_id": "a840d756bc6e",
    "date": "2026-11-30",
    "source": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
    "control": {
@@ -1525,7 +1525,7 @@
     "ttl": "1h",
     "reasoning": "low"
    },
-   "setting_id": "b59ee55666e5",
+   "setting_id": "a4ae22058542",
    "date": "2026-11-27",
    "source": "results/agent-gateway-2026-11-27/F1.jsonl",
    "control": {
@@ -1611,7 +1611,7 @@
     "ttl": "1h",
     "reasoning": "low"
    },
-   "setting_id": "a48345239608",
+   "setting_id": "a840d756bc6e",
    "date": "2026-11-30",
    "source": "results/parity-2026-11-29/claude-fable-1h-32k.jsonl",
    "control": {
@@ -1932,7 +1932,7 @@
     "ttl": "1h",
     "reasoning": "low"
    },
-   "setting_id": "a48345239608",
+   "setting_id": "a840d756bc6e",
    "date": "2026-11-30",
    "source": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
    "control": {
@@ -2253,7 +2253,7 @@
     "ttl": "1h",
     "reasoning": "low"
    },
-   "setting_id": "a48345239608",
+   "setting_id": "a840d756bc6e",
    "date": "2026-11-30",
    "source": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
    "control": {
@@ -2321,7 +2321,7 @@
     "ttl": "1h",
     "reasoning": "low"
    },
-   "setting_id": "a48345239608",
+   "setting_id": "a840d756bc6e",
    "date": "2026-11-30",
    "source": "results/parity-2026-11-29/claude-opus-1h-32k.jsonl",
    "control": {
@@ -2901,7 +2901,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/CX5.jsonl",
    "control": {
@@ -3034,7 +3034,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 22811,
    "note": "38 of 51 timed checks warm: every check warm through 5 minutes, first mixed age 7.5 minutes, 3 of 3 at 4 hours, all three cold at 8 and 12 hours. The first night's harness recorded wall-clock ages only.",
    "stands": true,
    "latest": true
@@ -3049,7 +3049,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-11",
    "source": "results/gpt6-2026-11-11/G1.jsonl",
    "control": {
@@ -3110,7 +3110,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 11631,
    "stands": true,
    "latest": true
   },
@@ -3360,7 +3360,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/CX6.jsonl",
    "control": {
@@ -3493,7 +3493,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 22199,
    "note": "22 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 2 of 3 at 5 minutes, last hits 2 of 3 at 50 minutes, all three cold from 60 minutes through 12 hours.",
    "stands": true,
    "latest": true
@@ -3508,7 +3508,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-11",
    "source": "results/gpt6-2026-11-11/G2.jsonl",
    "control": {
@@ -3569,7 +3569,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 11651,
    "stands": true,
    "latest": true
   },
@@ -4092,7 +4092,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H1.jsonl",
    "control": {
@@ -4183,7 +4183,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 29005,
    "stands": true,
    "latest": false
   },
@@ -4197,7 +4197,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/CX3.jsonl",
    "control": {
@@ -4334,7 +4334,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 22883,
    "note": "11 of its 51 timed checks were late (past 1.1 times the age plus 90 seconds) and are not counted, though 10 of them read warm: 25 of 40 on-time checks warm, not 35 of 51. Only one on-time sample each at 2.5, 5 and 7.5 minutes, all warm. The 5-minute sample measured 323 seconds start to start, about 318 of them inside the priming turn, so its idle time was far shorter than 5 minutes. 2 of 3 warm at 4 hours, all three cold at 8 and 12 hours.",
    "stands": false,
    "latest": true
@@ -4349,7 +4349,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H2.jsonl",
    "control": {
@@ -4440,7 +4440,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 11929,
    "stands": true,
    "latest": true
   },
@@ -4729,7 +4729,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H3.jsonl",
    "control": {
@@ -4820,7 +4820,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 28936,
    "stands": false,
    "latest": false
   },
@@ -4834,7 +4834,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/CX4.jsonl",
    "control": {
@@ -4967,7 +4967,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 22802,
    "note": "38 of 51 timed checks warm: every check warm through 25 minutes, first mixed age 30 minutes, one hit at 2 hours, all three cold at 4, 8 and 12 hours. The first night's harness recorded wall-clock ages only.",
    "stands": true,
    "latest": true
@@ -4982,7 +4982,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H4.jsonl",
    "control": {
@@ -5073,7 +5073,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 11935,
    "stands": true,
    "latest": true
   },
@@ -5209,7 +5209,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/CX2.jsonl",
    "control": {
@@ -5342,7 +5342,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 24248,
    "note": "37 of 51 timed checks warm: every check warm through 20 minutes, 2 of 3 at 25 minutes, 3 of 3 at 2 hours, all three cold at 4, 8 and 12 hours. The first night's harness recorded wall-clock ages only.",
    "stands": true,
    "latest": true
@@ -5357,7 +5357,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7b4908b4d0bf",
    "date": "2026-11-27",
    "source": "results/agent-gateway-2026-11-27/A1.jsonl",
    "control": {
@@ -5406,7 +5406,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7b4908b4d0bf",
    "date": "2026-11-27",
    "source": "results/agent-gateway-2026-11-27/A2.jsonl",
    "control": {
@@ -5549,7 +5549,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/CX1.jsonl",
    "control": {
@@ -5682,7 +5682,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 24314,
    "note": "27 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 0 of 3 at 75 minutes, 1 of 3 at 90 minutes, all three cold from 2 hours through 12 hours.",
    "stands": true,
    "latest": true
@@ -5697,7 +5697,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7b4908b4d0bf",
    "date": "2026-11-27",
    "source": "results/agent-gateway-2026-11-27/S1.jsonl",
    "control": {
@@ -5772,7 +5772,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7b4908b4d0bf",
    "date": "2026-11-27",
    "source": "results/agent-gateway-2026-11-27/S2.jsonl",
    "control": {
@@ -5871,7 +5871,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D1c.jsonl",
    "control": {
@@ -5932,7 +5932,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 34512,
    "stands": false,
    "latest": false
   },
@@ -5946,7 +5946,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV3.jsonl",
    "control": {
@@ -6061,7 +6061,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 30255,
    "stands": true,
    "latest": true
   },
@@ -6075,7 +6075,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D1p.jsonl",
    "control": {
@@ -6136,7 +6136,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 17158,
    "stands": true,
    "latest": true
   },
@@ -6150,7 +6150,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H7.jsonl",
    "control": {
@@ -6226,7 +6226,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 34418,
    "stands": false,
    "latest": false
   },
@@ -6240,7 +6240,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV1.jsonl",
    "control": {
@@ -6355,7 +6355,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 30221,
    "stands": true,
    "latest": true
   },
@@ -6369,7 +6369,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H8.jsonl",
    "control": {
@@ -6445,7 +6445,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 17178,
    "stands": true,
    "latest": true
   },
@@ -6459,7 +6459,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D2c.jsonl",
    "control": {
@@ -6520,7 +6520,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 34515,
    "stands": false,
    "latest": false
   },
@@ -6534,7 +6534,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV2.jsonl",
    "control": {
@@ -6649,7 +6649,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 30218,
    "stands": true,
    "latest": true
   },
@@ -6663,7 +6663,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D2p.jsonl",
    "control": {
@@ -6724,7 +6724,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 17184,
    "stands": true,
    "latest": true
   },
@@ -6738,7 +6738,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D8c.jsonl",
    "control": {
@@ -6799,7 +6799,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 24189,
    "stands": false,
    "latest": false
   },
@@ -6813,7 +6813,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/DV8.jsonl",
    "control": {
@@ -6946,7 +6946,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 21297,
    "note": "27 of 51 timed checks warm, mixed from 2.5 minutes (1 of 3), none at 7.5 minutes, 2 of 3 at 4 hours, all three cold at 8 and 12 hours: intermittent, the samples do not support a single expiry time. The first night's harness recorded wall-clock ages only.",
    "stands": true,
    "latest": true
@@ -6961,7 +6961,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D8p.jsonl",
    "control": {
@@ -7022,7 +7022,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13612,
    "stands": false,
    "latest": false
   },
@@ -7036,7 +7036,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-10",
    "source": "results/devin-repeat-2026-11-10/D8r.jsonl",
    "control": {
@@ -7097,7 +7097,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13627,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "stands": true,
    "latest": true
@@ -7266,7 +7266,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D6c.jsonl",
    "control": {
@@ -7327,7 +7327,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 23193,
    "stands": false,
    "latest": false
   },
@@ -7341,7 +7341,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV13.jsonl",
    "control": {
@@ -7456,7 +7456,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 20683,
    "note": "Its first 30-second control was cold; the second, in a fresh session, was warm. Every check warm through 5 minutes, 0 of 3 at 7.5 minutes, then single hits at 10, 25 and 40 minutes, all three cold from 50 minutes through 2 hours.",
    "stands": true,
    "latest": true
@@ -7471,7 +7471,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D6p.jsonl",
    "control": {
@@ -7532,7 +7532,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 12754,
    "stands": false,
    "latest": false
   },
@@ -7546,7 +7546,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-10",
    "source": "results/devin-repeat-2026-11-10/D6r.jsonl",
    "control": {
@@ -7607,7 +7607,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 12736,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "stands": true,
    "latest": true
@@ -7622,7 +7622,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV18.jsonl",
    "control": {
@@ -7737,7 +7737,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 20309,
    "note": "9 of 42 timed checks warm: 1 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, scattered hits through 60 minutes, all three cold from 75 minutes through 2 hours: intermittent.",
    "stands": true,
    "latest": true
@@ -7861,7 +7861,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D9c.jsonl",
    "control": {
@@ -7922,7 +7922,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 23700,
    "stands": false,
    "latest": false
   },
@@ -7936,7 +7936,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/DV9.jsonl",
    "control": {
@@ -8051,7 +8051,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 20842,
    "note": "Devin CLI in-process (--process-model in-process) with its cache keepalive off (DEVIN_CACHE_KEEPALIVE_MAX_PINGS=0), like every Devin run of both nights except DV9d. Every check warm to 2 hours, the end of its configured ladder: a lower bound, not an expiry. 41 of 41 timed checks warm as recorded; five of them followed a retried priming that already read warm (the first night's harness retried an empty-response priming in a new session with the same text), and without those five 36 of 36 fresh timed checks were warm, 2 of 2 at 2 hours. One of 42 planned samples was lost. The first night's harness recorded wall-clock ages only.",
    "stands": true,
    "latest": true
@@ -8070,7 +8070,7 @@
     },
     "reasoning": "low"
    },
-   "setting_id": "25a36521e590",
+   "setting_id": "b7c6cbd4c203",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV9d.jsonl",
    "control": {
@@ -8185,7 +8185,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 20842,
    "note": "Devin CLI with its own defaults: no --process-model (the client's background daemon) and its cache keepalive as the client sets it. Every other Devin run of both nights, DV9 included, ran in-process with the keepalive off, so this run is a separate setting of the same model; it also differs from DV9 in date, so the difference between the two cannot be put on the daemon alone. Every check warm through 10 minutes, mixed at 15 minutes, 3 of 3 at 50 minutes, all three cold from 60 minutes through 2 hours. Two 5-minute primings returned an empty response and were primed again with fresh prefixes; every timed priming started below its warm threshold.",
    "stands": true,
    "latest": true
@@ -8200,7 +8200,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D9p.jsonl",
    "control": {
@@ -8261,7 +8261,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13301,
    "stands": false,
    "latest": false
   },
@@ -8275,7 +8275,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-10",
    "source": "results/devin-repeat-2026-11-10/D9r.jsonl",
    "control": {
@@ -8336,7 +8336,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13325,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "stands": true,
    "latest": true
@@ -8685,7 +8685,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-11",
    "source": "results/gpt6-2026-11-11/G3.jsonl",
    "control": {
@@ -8746,7 +8746,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 11644,
    "stands": true,
    "latest": true
   },
@@ -8760,7 +8760,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-11",
    "source": "results/gpt6-2026-11-11/G4.jsonl",
    "control": {
@@ -8821,7 +8821,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 11646,
    "stands": true,
    "latest": true
   },
@@ -8914,7 +8914,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D10c.jsonl",
    "control": {
@@ -8975,7 +8975,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 24779,
    "stands": false,
    "latest": false
   },
@@ -8989,7 +8989,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/DV14.jsonl",
    "control": {
@@ -9104,7 +9104,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 21887,
    "note": "11 of 41 timed checks warm: every check warm at 2.5 minutes, last hit at 15 minutes, all three cold from 20 minutes through 2 hours. One 40-minute check made two model calls; it is check-invalid and not counted (41 usable of 42 planned). The first night's harness recorded wall-clock ages only.",
    "stands": true,
    "latest": true
@@ -9119,7 +9119,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D10p.jsonl",
    "control": {
@@ -9180,7 +9180,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 14193,
    "stands": false,
    "latest": false
   },
@@ -9194,7 +9194,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-10",
    "source": "results/devin-repeat-2026-11-10/D10r.jsonl",
    "control": {
@@ -9255,7 +9255,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 14168,
    "note": "5 samples per age, primed and checked within seconds of each other, so they are not independent",
    "stands": true,
    "latest": true
@@ -9312,7 +9312,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/DV15.jsonl",
    "control": {
@@ -9427,7 +9427,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 20452,
    "stands": true,
    "latest": true
   },
@@ -9441,7 +9441,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D13c.jsonl",
    "control": {
@@ -9502,7 +9502,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 23228,
    "stands": false,
    "latest": false
   },
@@ -9516,7 +9516,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV10.jsonl",
    "control": {
@@ -9649,7 +9649,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 20430,
    "note": "11 of 51 timed checks warm: 1 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, 3 of 3 at 30 minutes, 2 of 3 at 60 minutes, all three cold from 75 minutes through 12 hours: intermittent.",
    "stands": true,
    "latest": true
@@ -9664,7 +9664,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-24",
    "source": "results/own-clients-2026-11-24/DV16.jsonl",
    "control": {
@@ -9779,7 +9779,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 20537,
    "note": "Its first 30-second control was cold; the second, in a fresh session, was warm. 2 of 3 at 2.5 minutes, 0 of 3 at 5 minutes, 3 of 3 at 40 minutes, last hit 1 of 3 at 90 minutes, all three cold at 2 hours: intermittent.",
    "stands": true,
    "latest": true
@@ -9794,7 +9794,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D7p.jsonl",
    "control": {
@@ -9855,7 +9855,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13025,
    "stands": true,
    "latest": true
   },
@@ -9869,7 +9869,7 @@
    "options": {
     "reasoning": "none"
    },
-   "setting_id": "6548167706e3",
+   "setting_id": "8ad84038eaf0",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D11c.jsonl",
    "control": {
@@ -9930,7 +9930,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 24695,
    "stands": false,
    "latest": false
   },
@@ -9944,7 +9944,7 @@
    "options": {
     "reasoning": "medium"
    },
-   "setting_id": "39ebcab23035",
+   "setting_id": "330a7bf6c849",
    "date": "2026-11-09",
    "source": "results/devin-cache-investigation-2026-11-09/N1c.jsonl",
    "control": {
@@ -9981,7 +9981,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 24523,
    "stands": true,
    "latest": true
   },
@@ -9995,7 +9995,7 @@
    "options": {
     "reasoning": "none"
    },
-   "setting_id": "6548167706e3",
+   "setting_id": "8ad84038eaf0",
    "date": "2026-11-23",
    "source": "results/own-clients-2026-11-23/DV11.jsonl",
    "control": {
@@ -10128,7 +10128,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 21937,
    "note": "51 of 51 timed checks warm, 3 of 3 at 12 hours, the oldest age tested: a lower bound. The first night's harness recorded wall-clock ages only.",
    "stands": true,
    "latest": true
@@ -10143,7 +10143,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D11p.jsonl",
    "control": {
@@ -10204,7 +10204,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13985,
    "note": "with reasoning on, this model resumes only from an earlier cache checkpoint",
    "stands": true,
    "latest": true
@@ -10219,7 +10219,7 @@
    "options": {
     "reasoning": "none"
    },
-   "setting_id": "6548167706e3",
+   "setting_id": "df841efb090c",
    "date": "2026-11-09",
    "source": "results/devin-cache-investigation-2026-11-09/N1p.jsonl",
    "control": {
@@ -10256,7 +10256,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13667,
    "stands": true,
    "latest": true
   },
@@ -10312,7 +10312,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D12c.jsonl",
    "control": {
@@ -10373,7 +10373,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 23347,
    "stands": true,
    "latest": true
   },
@@ -10387,7 +10387,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-08",
    "source": "results/devin-harness-2026-11-08/D12p.jsonl",
    "control": {
@@ -10448,7 +10448,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13108,
    "stands": true,
    "latest": true
   },
@@ -10462,7 +10462,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7b4908b4d0bf",
    "date": "2026-11-27",
    "source": "results/devin-swe-2-1-2026-11-27/W1.jsonl",
    "control": {
@@ -10821,7 +10821,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-10",
    "source": "results/ember-2026-11-10/E1.jsonl",
    "control": {
@@ -10879,7 +10879,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13375,
    "stands": true,
    "latest": true
   },
@@ -10894,7 +10894,7 @@
     "prompt_cache_retention": "24h",
     "reasoning": "low"
    },
-   "setting_id": "74b7c20450a7",
+   "setting_id": "0d31cc68aacb",
    "date": "2026-11-10",
    "source": "results/ember-2026-11-10/E2.jsonl",
    "control": {
@@ -10955,7 +10955,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13370,
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -10974,7 +10974,7 @@
     "prompt_cache_retention": "24h",
     "reasoning": "low"
    },
-   "setting_id": "74b7c20450a7",
+   "setting_id": "0d31cc68aacb",
    "date": "2026-11-10",
    "source": "results/meta-24h-2026-11-10/M1.jsonl",
    "control": {
@@ -11053,7 +11053,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13386,
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "continues": "ember-2026-11-10/E2",
    "added_by_proxy": {
@@ -11279,7 +11279,7 @@
     "prompt_cache_retention": "24h",
     "reasoning": "low"
    },
-   "setting_id": "74b7c20450a7",
+   "setting_id": "0d31cc68aacb",
    "date": "2026-11-10",
    "source": "results/meta-24h-2026-11-10/M3.jsonl",
    "control": {
@@ -11337,7 +11337,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13407,
    "note": "prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
@@ -11846,7 +11846,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "7eead084a0a2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H5.jsonl",
    "control": {
@@ -11919,7 +11919,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 36491,
    "note": "Muse Code caches its own system prompt but never the conversation",
    "stands": true,
    "latest": true
@@ -11934,7 +11934,7 @@
    "options": {
     "reasoning": "low"
    },
-   "setting_id": "0addadbd356d",
+   "setting_id": "9536ad471ff2",
    "date": "2026-11-07",
    "source": "results/harness-2026-11-07/H6.jsonl",
    "control": {
@@ -12007,7 +12007,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13395,
    "stands": true,
    "latest": true
   },
@@ -12022,7 +12022,7 @@
     "prompt_cache_retention": "24h",
     "reasoning": "low"
    },
-   "setting_id": "74b7c20450a7",
+   "setting_id": "0d31cc68aacb",
    "date": "2026-11-10",
    "source": "results/meta-24h-2026-11-10/M2.jsonl",
    "control": {
@@ -12071,7 +12071,7 @@
     "transport": null,
     "cache_warming": null
    },
-   "prompt_tokens": null,
+   "prompt_tokens": 13370,
    "note": "No age under 4 h was tested in this run; prompt_cache_retention \"24h\" added to every request by a CLIProxyAPI configuration rule, not by the coding agent; Meta's prompt caching page documents this setting for the Responses API of its Model API, and its Muse Code subscription page does not mention it",
    "added_by_proxy": {
     "prompt_cache_retention": "24h"

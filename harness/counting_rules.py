@@ -111,22 +111,48 @@ def read_run(control, checks, control_rule=CONTROL, min_samples=MIN_SAMPLES, spa
     return {**out, "all_warm_through_s": value, "thin_ages_s": thin, "unchecked_between_s": jump}
 
 
-def setting_id(options, added_by_proxy=None):
+# The prompt size is part of the setting (the chief's decision of 2026-12-01, D3): the size decides on several
+# backends, so a 2.9k run and a 24k run are two settings, never one replacing the other. Bands, by the whole prompt
+# the provider counted at priming (`prompt_tokens`): [from, label). A run whose size is not known has no band.
+SIZE_BANDS = ((0, "<6k"), (6000, "6k-16k"), (16000, "16k-48k"), (48000, "48k+"))
+
+
+def size_band(prompt_tokens):
+    """The size band of a run's whole prompt (SIZE_BANDS); None when the size is not known."""
+    if type(prompt_tokens) is not int or prompt_tokens <= 0:
+        return None
+    return [label for low, label in SIZE_BANDS if prompt_tokens >= low][-1]
+
+
+def setting_id(options, added_by_proxy=None, band=None):
     """The id of a request setting: the first 12 hex digits of the SHA-256 of
-    json.dumps([options, added_by_proxy or {}], sort_keys=True, separators=(",", ":"), ensure_ascii=False).
+    json.dumps([options, added_by_proxy or {}], sort_keys=True, separators=(",", ":"), ensure_ascii=False),
+    with the size band as a third element where it is known ([options, added_by_proxy or {}, band]).
     Two runs of one route, client and model are one published item exactly when their ids are equal."""
-    text = json.dumps([options or {}, added_by_proxy or {}], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    parts = [options or {}, added_by_proxy or {}] + ([band] if band is not None else [])
+    text = json.dumps(parts, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
 def standing(runs, revive=REVIVE):
     """The run of one setting that gives its value. `runs`: the runs of one route, client, model and setting, each a
-    dict with `id`, `started` and `counts`. Returns the id of the newest run that counts; None when none counts. With
-    `revive` False: the id of the newest run when it counts, else None."""
+    dict with `id`, `started` and `counts`, and optionally `parity` (an arm of a side-by-side window) and `ages` (its
+    ages with an on-time check). Returns the id of the newest run that counts; None when none counts. With `revive`
+    False: the id of the newest run when it counts, else None.
+
+    A side-by-side window gives a comparison, not a ladder (the chief's decision of 2026-12-01, D3): its arm never
+    stands over a run of the same setting that counts, is no parity arm and checked more ages. There the newest such
+    run stands."""
     newest_first = sorted(runs, key=lambda r: r["started"], reverse=True)
     if not revive:
         newest_first = newest_first[:1]
-    return next((r["id"] for r in newest_first if r["counts"]), None)
+    pick = next((r for r in newest_first if r["counts"]), None)
+    if pick is not None and pick.get("parity"):
+        denser = [r for r in sorted(runs, key=lambda r: r["started"], reverse=True)
+                  if r["counts"] and not r.get("parity") and (r.get("ages") or 0) > (pick.get("ages") or 0)]
+        if denser:
+            pick = denser[0]
+    return pick["id"] if pick else None
 
 
 def jumps(ages_s, sparse_ratio=SPARSE_RATIO):

@@ -272,11 +272,14 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   with nothing else says nothing about how long a cache lives. `late_excluded` counts checks that ran too long after
   their age and were left out.
 - `setting_id` names the run's request setting: the first 12 hex digits of the SHA-256 of
-  `[options, added_by_proxy or {}]` as canonical JSON. One route, client, model and `setting_id` is one published
-  row; two settings of one client (reasoning medium and none) are two rows.
+  `[options, added_by_proxy or {}, size band]` as canonical JSON, the size band (`<6k`, `6k-16k`, `16k-48k`,
+  `48k+`, from `prompt_tokens`) left out where the size is not known. One route, client, model and `setting_id` is
+  one published row; two settings of one client (reasoning medium and none, or 2.9k and 24k) are two rows.
 - `latest` marks the newest run for the same route, client, model and setting. `stands` marks the run that gives
   the setting's value: the newest of them that counts, so an older run stands where the newest is held back, and no
-  run stands where none counts. Older runs stay in the file.
+  run stands where none counts; an arm of a side-by-side window never stands over a denser run of its setting that
+  counts (docs/counting-rules.md, I5). A run whose size is not known is replaced by a newer run of the same options
+  at any size. Older runs stay in the file.
 - `continues` names an earlier run that this one adds checks to: older ages, or more samples of an age (same route,
   client, model and options). Its `checks`, its `control` and what the rules give then cover that run too, and
   any run that one continues: every run's own control counted once, outcomes kept as they are (a chain whose first
@@ -310,8 +313,10 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   extension pi-provimux was forked from) and `cliproxyapi` `8.0.53` (the proxy before it became Provimux), with no
   version of Pi or of the extension recorded. The own-client runs before the night of 23 November 2026 record none.
 - `prompt_tokens` (from 2026-11-29, on every run): the whole prompt at priming (the client's own prompt and tools
-  plus the block), in tokens as the provider counted them, for a run of `harness/agent_gateway.py`; `null` for every
-  other run. A run that records its target in its start line carries that target, and the build refuses one whose
+  plus the block), in tokens as the provider counted them, for a run of `harness/agent_gateway.py` and each arm of a
+  parity window; for a run of `harness/probe.py` (from 2026-12-01) the median of its primings' usage totals, `null`
+  where its client reported less than 1,000 tokens (the Devin CLI on GPT models); `null` for the TypeScript probe's
+  runs. A run that records its target in its start line carries that target, and the build refuses one whose
   counted checks were primed outside 3% of it. The runs of 27 November 2026, which record none, carry the median of
   their own primings (S2: 2,879 tokens, a small prompt beside the 24,000 of a working session).
 - `requires` / `lacks` name a CLIProxyAPI change the run had or did not have yet (for OpenRouter, the cache markers

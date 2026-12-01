@@ -355,8 +355,13 @@ class Published(unittest.TestCase):
         # A parity window's arms carry the window's size (from 2026-11-30); every other run none.
         parity = [e for e in self.cache if e.get("parity_arm")]
         self.assertTrue(parity and all(e["prompt_tokens"] == 32000 for e in parity))
+        # A run of harness/probe.py: the median of its primings as the provider counted them (from 2026-12-01, where
+        # the client reported a count of 1,000 tokens or more); the TypeScript probe's runs none.
         others = [e for e in self.cache if e not in runs and e not in parity]
-        self.assertTrue(all(e["prompt_tokens"] is None for e in others))
+        self.assertTrue(all(e["prompt_tokens"] is None for e in others if e["source"].endswith(".json")))
+        cx1 = next(e for e in self.cache if e["id"] == "own-clients-2026-11-24/CX1")
+        self.assertEqual(cx1["prompt_tokens"], 24314)
+        self.assertIsNone(next(e for e in self.cache if e["id"] == "harness-2026-11-07/H10")["prompt_tokens"])
 
     def test_s2_reads_about_2850(self):
         s2 = next(e for e in self.cache if e["id"] == "agent-gateway-2026-11-27/S2")

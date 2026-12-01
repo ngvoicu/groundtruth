@@ -615,8 +615,19 @@ class PublishedFile(unittest.TestCase):
         groups = {}
         for c in self.observed["cache"]:
             groups.setdefault((c["route"], c["client"], c["model"], c["setting_id"]), []).append(c)
+        def replaced_by_a_sized_run(runs):
+            # runs of unknown size, all older than a run of the same options whose size is known (D3 of 2026-12-01)
+            newest = max(runs, key=lambda c: c["date"])
+            return newest["prompt_tokens"] is None and any(
+                o["prompt_tokens"] is not None and o["date"] >= newest["date"]
+                and (o["route"], o["client"], o["model"], o["options"]) == (newest["route"], newest["client"],
+                                                                         newest["model"], newest["options"])
+                for o in self.observed["cache"])
         for key, runs in groups.items():
             standing = [c["id"] for c in runs if c["stands"]]
+            if replaced_by_a_sized_run(runs):
+                self.assertFalse(standing or any(c["latest"] for c in runs), key)
+                continue
             self.assertEqual(len(standing), 1 if any(c["counts"] for c in runs) else 0, key)
             self.assertEqual(sum(c["latest"] for c in runs), 1, key)
         # H1 is the only run that stands without being the latest, and every setting has a run that counts

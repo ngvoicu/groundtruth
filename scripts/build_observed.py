@@ -258,7 +258,24 @@ def read_harness(path):
         "model_scans": [r for r in rows if r["event"] == "model-scan"],
         "harness": start.get("harness"),
         "own_since": bool(start["at"][:10] >= OWN_CLIENTS_SINCE and start.get("isolation")),
+        "prompt_tokens": harness_prompt_tokens(rows),
     }
+
+
+def harness_prompt_tokens(rows):
+    """The whole prompt at priming of a harness/probe.py run, as the provider counted it: the median of its primings'
+    usage totals (each one model request, where the file counts them); None when no priming records one, or when the
+    client's count is below MIN_PROMPT_TOKENS (the Devin CLI reports a few tokens on GPT models, I-18: no size). The
+    probe writes no target of its own, so this is how a ladder's size joins its setting (counting_rules.size_band)."""
+    sizes = sorted(r["usage"]["total"] for r in rows
+                   if r.get("event") == "prime" and isinstance(r.get("usage"), dict)
+                   and type(r["usage"].get("total")) is int and r["usage"]["total"] > 0
+                   and r["usage"].get("calls", 1) == 1)
+    size = sizes[len(sizes) // 2] if sizes else None
+    return size if size is not None and size >= MIN_PROMPT_TOKENS else None
+
+
+MIN_PROMPT_TOKENS = 1000  # below this a client's priming count is no prompt size (no backend caches so little)
 
 
 def reply_usages(rows):
@@ -811,7 +828,8 @@ def build_cache(manifest):
             "models_dev": run.get("models_dev"),
             "base_model": run.get("base_model"),
             "options": options,
-            "setting_id": counting_rules.setting_id(options, run.get("added_by_proxy")),
+            "setting_id": counting_rules.setting_id(options, run.get("added_by_proxy"),
+                                                     counting_rules.size_band(data.get("prompt_tokens"))),
             "date": data["date"],
             "source": path,
             "control": {"warm": sum(data["control"]), "total": len(data["control"])},
@@ -902,11 +920,11 @@ def build_cache(manifest):
         # A run that ended at its control (first miss 0) is not changed by checking that age: no mark.
         e["unchecked_documented_age_s"] = gaps[0] if gaps and e["first_miss_s"] != 0 else None
 
-    # "latest": the newest run of the same route, client, model and options, and the same fields a proxy added (a run
-    # whose client asked for a lifetime is not replaced by one where the proxy did, nor the other way round).
+    # "latest": the newest run of the same route, client, model and setting: options, the fields a proxy added (a run
+    # whose client asked for a lifetime is not replaced by one where the proxy did, nor the other way round) and the
+    # prompt's size band (a 2.9k run never replaces a 24k one): one setting_id.
     def same_setting(e):
-        return (e["route"], e["client"], e["model"], json.dumps(e["options"], sort_keys=True),
-                json.dumps(e.get("added_by_proxy") or {}, sort_keys=True))
+        return (e["route"], e["client"], e["model"], e["setting_id"])
     newest, groups = {}, {}
     for e in entries:
         key = same_setting(e)
@@ -914,13 +932,29 @@ def build_cache(manifest):
         if key not in newest or e["_started"] > newest[key]["_started"]:
             newest[key] = e
     # "stands": the run that gives its setting's value, the newest that counts (counting_rules.standing): where the
-    # newest is held back, an older one that counts still stands (docs/counting-rules.md, I4).
-    standing = {key: counting_rules.standing([{"id": e["id"], "started": e["_started"], "counts": e["counts"]}
+    # newest is held back, an older one that counts still stands (docs/counting-rules.md, I4); an arm of a side-by-side
+    # window never stands over a denser run of its setting that counts (D3 of 2026-12-01).
+    standing = {key: counting_rules.standing([{"id": e["id"], "started": e["_started"], "counts": e["counts"],
+                                               "parity": bool(e.get("parity_arm")),
+                                               "ages": sum(1 for c in e["checks"] if c["total"])}
                                               for e in runs]) for key, runs in groups.items()}
+    # A run whose size is not known (no band) cannot say it measured another size than a newer run of its options: a
+    # newer run of the same options at any size replaces it, as before the size joined the setting (latest), and so
+    # does one that counts (stands).
+    unsized = {}
+    for e in entries:
+        unsized.setdefault(same_setting(e)[:3] + (counting_rules.setting_id(e["options"], e.get("added_by_proxy")),),
+                           []).append(e)
     for e in entries:
         key = same_setting(e)
         e["stands"] = standing[key] == e["id"]
         e["latest"] = newest[key] is e
+        if e.get("prompt_tokens") is None or counting_rules.size_band(e["prompt_tokens"]) is None:
+            later = [o for o in unsized[key[:3] + (counting_rules.setting_id(e["options"], e.get("added_by_proxy")),)]
+                     if o is not e and o["_started"] > e["_started"]]
+            e["latest"] = e["latest"] and not later
+            e["stands"] = e["stands"] and not any(o["counts"] for o in later)
+    for e in entries:
         del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"]
     entries.sort(key=lambda e: (e["route"], e["model"], e["client"], e["date"], e["id"]))
     return entries

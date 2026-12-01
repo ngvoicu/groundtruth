@@ -121,6 +121,16 @@ are held back and two entries lose their only value (section 7).
   stands and both are published: the older with its value and its date, the newer with why it gives none. Where no
   run of the setting counts, none stands and the row has no value.
 
+- **I5. The size and the kind of run** (the chief's decision of 2026-12-01, D3). The prompt's size band is part of
+  the setting: `<6k`, `6k-16k`, `16k-48k`, `48k+`, by the whole prompt the provider counted at priming
+  (`prompt_tokens`: a parity window's target, harness/agent_gateway.py's, or the median of a harness/probe.py run's
+  primings). A 2.9k run and a 24k run are two settings, so two rows, and neither replaces the other. A run whose
+  size is not known keeps its old `setting_id`, and a newer run of the same options at any size still replaces it
+  (`latest`, and `stands` where that run counts). An arm of a side-by-side window (`parity_arm`) gives a comparison,
+  not a ladder: it never stands over a run of its setting that counts, is no parity arm and checked more ages; that
+  run stands, and the arm stays published as the newest run (`latest`). Test: `test/test_parity_ladder.py`, the
+  Codex plan's own arm at 24k against CX1.
+
 A value of 0 counts, so a newer run that ended at its control does replace an older value.
 
 ### 2.4 Ages not checked (U)
