@@ -168,6 +168,10 @@ class Point2Logs(Owner):
         repo = os.path.join(self.tmp, "tree")
         shutil.copytree(os.path.join(ROOT, "harness"), os.path.join(repo, "harness"),
                         ignore=shutil.ignore_patterns("__pycache__"))
+        # the launched probe keeps the day rule (harness/day.py, 2026-12-01); this case is about its console log at any
+        # hour, so the copy's rule refuses nothing
+        with open(os.path.join(repo, "harness", "day.py"), "a") as f:
+            f.write("\n\ndef refusal(t0, t1=None, who='the run'):\n    return None\n")
         night.make_night_dir(DATE)
         for p in (night.everyday_path(DATE), night.reviewed_path(DATE)):
             write(p, "fixture")

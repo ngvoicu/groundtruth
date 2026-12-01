@@ -1,5 +1,10 @@
 # The weekly Monday night
 
+**Open since 2026-12-01: the night against the day rule.** The owner's rule is to measure from 08:00 to 20:30 only,
+and from 2026-12-02 `harness/probe.py`, `harness/limits.py` and `harness/codex_cache_ab.py run` refuse a run outside
+it (`harness/day.py`). A night launched as described below is therefore refused at its first run. The night is not
+installed (`launchctl`); it is to be retired or re-timed, which is not decided.
+
 Every Monday at 23:00 Europe/Bucharest the owner's Mac measures, unattended, what is new: cache lifetimes through
 the vendors' own clients (Codex CLI, Devin CLI) on the two logins, and cache lifetimes and input windows straight with
 API keys (OpenRouter, OpenAI, Anthropic). On Tuesday a reviewer audits the raw results, and only then are they

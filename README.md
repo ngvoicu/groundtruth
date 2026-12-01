@@ -151,6 +151,13 @@ its throwaway home and its temporary folder. An age's samples are primed in thre
 least five minutes apart; the Devin CLI runs in-process with its cache keepalive
 off; Claude Code's own retries are switched off. Every new session's first line names the measurement.
 
+From 2026-12-02 a run takes 4 samples per age (`--replicas`) and 6 at the expected edge (`--edge` with
+`--edge-replicas`; by default each documented lifetime of the run and the age after it). The probe, `harness/limits.py`
+and `harness/codex_cache_ab.py run` keep the day rule of `harness/day.py`, as `harness/parity.py` does: a run starts
+from 08:00 to 20:00 Bucharest time and is planned to end by 20:30, nothing is sent with less than 5 seconds left, and
+each request's timeout is capped at the time left. `harness/limits.py` needs `--base-url` and refuses ports 8317 and
+8787.
+
 `harness/client_limits.py` walks an input size through the same clients. It is **not yet trusted**: no own-client
 input limit is published, and a login's input limits stay the proxy's. `harness/night.py` holds the run plan of
 [`docs/own-clients.md`](docs/own-clients.md), section 4, as commands; `--dry-run` prints each one with its tool's own

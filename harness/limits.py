@@ -5,8 +5,16 @@
     python3 harness/limits.py --base-url https://api.openai.com/v1 --model gpt-6.1-sol --format responses \
         --lo 900000 --hi 930000 --out results/<folder>/limits.jsonl --dry-run
 
---base-url defaults to a local CLIProxyAPI (http://127.0.0.1:8317/v1); there, with no key in the environment, the
-key is read from pi's CLIProxyAPI key file.
+--base-url is required: a provider's API or a scratch gateway (127.0.0.1, ports 18500 to 18599). Ports 8317 and
+8787 (the owner's live gateway, and a reserved one) are refused, whatever the host.
+
+The day rule (harness/day.py): a walk starts from 08:00 to 20:00 Bucharest time, sends nothing with less than 5 s
+left before 20:30, and each request's timeout is capped at the time left.
+
+--check-lo sends N = --lo first: refused, the walk ends there (exit 3) and nothing else is sent, so that a search
+around a guess never reports a size it did not see accepted (the Codex windows of 2026-12-02: 921,000 first, then
+either 921,000 to 923,000 or a wide search). --tag KEY=VALUE (repeatable) goes into the file's first row, with the
+model, the format and the base URL's host and port (the client and the Provimux version, for publishing).
 
 Context: prompts of " hello" x N (one token each on the tested tokenizers), binary search on N between --lo and --hi
 until the accepted and rejected sizes are within --tol tokens. A rejection that names the limit ("... > 1000000
@@ -17,9 +25,13 @@ Output: one request with a huge max_tokens; the error usually names the maximum.
 Every request is appended to --out as JSON lines. Usage tokens come from the response, so the reported window is the
 provider's own count (prompt tokens incl. the small wrapper), not N.
 """
-import argparse, json, os, re, sys, time, urllib.request, urllib.error
+import argparse, json, os, re, sys, time, urllib.parse, urllib.request, urllib.error
 
-LOCAL = "http://127.0.0.1:8317/v1"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import day as DAY  # noqa: E402
+
+LOCAL = "http://127.0.0.1:8317/v1"   # the scripts under results/ that import this module only; main() refuses it
+FORBIDDEN_PORTS = (8317, 8787)
 LOCAL_KEY_FILE = "~/.pi/agent/cliproxyapi.json"
 BASE = LOCAL
 KEY = None
@@ -36,7 +48,28 @@ def load_key(env="CACHE_PROBE_KEY"):
     return KEY
 
 
-def post(path, body, timeout=600):
+TIMEOUT_S = 600
+THE_DAY = None   # main(): the walk's day (harness/day.py); None for the scripts that import this module
+
+
+class DayOver(Exception):
+    pass
+
+
+def check_base(url):
+    """The base URL: never port 8317 or 8787."""
+    port = urllib.parse.urlsplit(url).port
+    if port in FORBIDDEN_PORTS:
+        raise SystemExit(f"--base-url: port {port} is refused (the owner's live gateway, or reserved)")
+    return url
+
+
+def post(path, body, timeout=TIMEOUT_S):
+    check_base(BASE)  # whoever set BASE (the scripts under results/ import this module): never 8317 or 8787
+    if THE_DAY is not None:
+        if not THE_DAY.may_send():
+            raise DayOver()
+        timeout = THE_DAY.timeout(timeout)
     # The scripts kept under results/ import this module and pass paths with /v1 in front: keep them working.
     if path.startswith("/v1/") and BASE.endswith("/v1"):
         path = path[3:]
@@ -112,21 +145,60 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--no-output", action="store_true", help="skip the output-limit check")
     ap.add_argument("--no-confirm", action="store_true", help="when the error names the limit, don't send an accepted request")
-    ap.add_argument("--base-url", default=LOCAL, help=f"API base URL including /v1 (default: a local CLIProxyAPI, {LOCAL})")
+    ap.add_argument("--base-url", required=True, help="API base URL including /v1; never port 8317 or 8787")
     ap.add_argument("--key-env", default="CACHE_PROBE_KEY", help="environment variable holding the key (default: CACHE_PROBE_KEY)")
+    ap.add_argument("--check-lo", action="store_true", help="send N = --lo first; refused, the walk ends (exit 3)")
+    ap.add_argument("--tag", action="append", default=[], metavar="KEY=VALUE", help="recorded in the file's first row")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and one request body, send nothing")
+    ap.add_argument("--at", help="with --dry-run: the local start time (HH:MM, today) the day rule is checked for")
     a = ap.parse_args()
-    global BASE
-    BASE = a.base_url.rstrip("/")
+    global BASE, THE_DAY
+    BASE = check_base(a.base_url.rstrip("/"))
+    tags = {}
+    for t in a.tag:
+        if "=" not in t:
+            raise SystemExit(f"--tag {t}: KEY=VALUE")
+        k, v = t.split("=", 1)
+        tags[k] = v
+    t0 = time.time()
+    if a.at:
+        if not a.dry_run:
+            raise SystemExit("--at is for --dry-run only")
+        hh, mm = (int(x) for x in a.at.split(":"))
+        t0 = DAY.local(t0).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+    why = DAY.refusal(t0, None, f"limits {a.model}")
     if a.dry_run:
+        print(f"limits {a.model}: from {DAY.local(t0):%H:%M}: " + (f"REFUSED: {why}" if why else
+              "inside the day (08:00 to 20:30); nothing sent after 20:30"))
+        if a.check_lo:
+            print(f"after the output request, N = {a.lo:,} first (--check-lo): refused, the walk ends there")
         path, body = build(a.format, a.model, 3)
         print(f"POST {BASE}{path}: {'one request with a 10,000,000-token output cap, then ' if not a.no_output else ''}"
               f"a request of N = {a.hi:,} \" hello\" (expected refused), then halving between N = {a.lo:,} and {a.hi:,} "
               f"until {a.tol:,} apart; every request appended to {a.out}. Only accepted requests cost quota.")
         print(json.dumps(body, indent=2).replace("hello hello hello", "hello × N"))
         return
+    if why:
+        raise SystemExit(why)
+    THE_DAY = DAY.Day(t0)
     load_key(a.key_env)
     log = open(a.out, "a")
+    u = urllib.parse.urlsplit(BASE)
+    log.write(json.dumps({"kind": "start", "model": a.model, "format": a.format, "base": f"{u.hostname}:{u.port or ''}",
+                          "lo": a.lo, "hi": a.hi, "tol": a.tol, **({"tags": tags} if tags else {}),
+                          "at": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+    log.flush()
+    try:
+        walk(a, log)
+    except DayOver:
+        log.write(json.dumps({"kind": "stop", "model": a.model, "reason": "day-end",
+                              "at": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+        log.flush()
+        print("the day's end (20:30): nothing more is sent", flush=True)
+        sys.exit(4)
+
+
+def walk(a, log):
 
     def rec(kind, n, code, data, secs, extra=None):
         row = {"kind": kind, "model": a.model, "n": n, "status": code, "seconds": round(secs, 1),
@@ -147,6 +219,13 @@ def main():
 
     lo, hi = a.lo, a.hi
     lo_tokens = None
+    if a.check_lo:
+        code, data, secs = request(a.format, a.model, lo)
+        r = rec("context", lo, code, data, secs, {"check_lo": True})
+        if code != 200:
+            print(f"LO REFUSED: N={lo} was not accepted; nothing else sent (search lower)", flush=True)
+            sys.exit(3)
+        lo_tokens = r["promptTokens"]
     # Make sure hi is rejected; the rejection may name the window.
     code, data, secs = request(a.format, a.model, hi)
     r = rec("context", hi, code, data, secs)

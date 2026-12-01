@@ -29,6 +29,11 @@ outside --scratch (the scratch gateway's credential file, removed by `gateway-do
     python3 harness/codex_cache_ab.py keys --scratch S --raw S/raw.jsonl      # equal / not equal, from the gateway's log
     python3 harness/codex_cache_ab.py gateway-down --scratch S
     python3 harness/codex_cache_ab.py publish --out results/<folder> S/raw.jsonl
+
+The scratch gateway's port is one of 18500 to 18599, never 8317 or 8787; `gateway-up` records Provimux's version in
+<scratch>/pmx/version (for the results that pass through it). `run` keeps the day rule (harness/day.py): it starts
+from 08:00 to 20:00 Bucharest time, sends nothing with less than 5 s left before 20:30, and caps each invocation's
+timeout at the time left.
 """
 import argparse
 import base64
@@ -51,6 +56,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clients as C  # noqa: E402
+import day as DAY  # noqa: E402
 import probe as P  # noqa: E402
 from agent_gateway import LIMIT_WORDS, answered_by_model, sandbox_profile  # noqa: E402
 
@@ -61,6 +67,9 @@ CHECK_AGE = 600
 CONTROL_AGE = 30
 ARMS = "abcdef"
 FORBIDDEN_PORTS = (8317, 8787)
+PORT_RANGE = (18500, 18599)             # the scratch gateways' ports
+THE_DAY = None                          # run(): its day (harness/day.py)
+INVOKE_TIMEOUT_S = 600
 RECORDER = os.path.join(HERE, "codex_cache_ab_recorder.ts")
 ARM_DOC = {"a": "codex-cli (WebSocket)", "b": "pi direct, SSE", "c": "pi direct, WebSocket",
            "d": "pi + scratch provimux, SSE", "e": "pi direct, SSE, + thread-id",
@@ -96,6 +105,12 @@ def h12(s):
 def check_port(port):
     if port in FORBIDDEN_PORTS:
         raise SystemExit(f"port {port} is refused (the owner's live gateway, or reserved)")
+    if not PORT_RANGE[0] <= port <= PORT_RANGE[1]:
+        raise SystemExit(f"port {port} is refused: the scratch gateway uses {PORT_RANGE[0]} to {PORT_RANGE[1]}")
+
+
+def invoke_timeout():
+    return THE_DAY.timeout(INVOKE_TIMEOUT_S) if THE_DAY is not None else INVOKE_TIMEOUT_S
 
 
 # --- setup ----------------------------------------------------------------------------------------------------------
@@ -182,6 +197,11 @@ def gateway_up(a):
         json.dump(cred, f)
     env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
     env.update(HOME=os.path.join(s, "home"), TMPDIR=os.path.join(s, "tmp"), WRITABLE_PATH=os.path.join(pmx, "writable"))
+    version = subprocess.run(["provimux", "-v"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    vline = next((x for x in (version.stdout + version.stderr).splitlines() if "Version" in x), "")[:120]
+    with open(os.path.join(pmx, "version"), "w") as f:
+        f.write(vline + "\n")
+    print(f"gateway: {vline or 'provimux -v named no version'}")
     argv = ["provimux", "-config", conf, "-local-model"]
     if sys.platform == "darwin":
         argv = ["sandbox-exec", "-p", sandbox_profile(s)] + argv
@@ -287,6 +307,8 @@ class Arms:
 
     def run_codex(self, role, sample, text, resume=None):
         sess = self.codex_session()
+        if THE_DAY is not None:
+            sess.timeout = THE_DAY.timeout(900)  # clients.Session's own 900 s, capped at the day's end
         t0 = time.time()
         try:
             if resume:
@@ -338,7 +360,7 @@ class Arms:
         t0 = time.time()
         try:
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
-                               timeout=600, stdin=subprocess.DEVNULL)
+                               timeout=invoke_timeout(), stdin=subprocess.DEVNULL)
             code, err = p.returncode, p.stderr
         except subprocess.TimeoutExpired:
             code, err = "timeout", ""
@@ -418,6 +440,11 @@ class Arms:
 # --- the run --------------------------------------------------------------------------------------------------------
 
 def run(a):
+    global THE_DAY
+    why = DAY.refusal(time.time(), None, "codex_cache_ab run")
+    if why:
+        raise SystemExit(why)
+    THE_DAY = DAY.Day()
     arms = [x for x in a.arms if x in ARMS]
     if "d" in arms:
         check_port(a.port)
@@ -440,6 +467,8 @@ def run(a):
         return a.words_a if arm == "a" else a.words_pi
 
     def call(arm, role, sample, text, prime=None, resume=None):
+        if not THE_DAY.may_send():
+            raise Stop("day-end: nothing is sent at 20:30 or later")
         r = A.invoke(arm, role, sample, text, resume=resume)
         u = cum = None
         if r.get("ok"):

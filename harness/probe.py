@@ -34,9 +34,16 @@ Six rules for every client (docs/own-clients.md, section 1):
 Also: ages count from the start of the priming request; a check more than age x 1.1 + 90 s after it is `late`; a run
 whose replies change the lifetime they write (Claude Code in overage) ends (`stop`, `tier-changed`).
 
+The day rule (harness/day.py, the chief's decision of 2026-12-01): a run starts from 08:00 to 20:00 Bucharest time and
+is planned to end by 20:30 (`planned_end`, refused before anything is sent); no request is sent with less than 5 s
+left before 20:30 (the run ends, `stop`, `day-end`), and each client invocation's timeout is capped at the time left.
+
+Samples (the chief's decision of 2026-12-01, the plan's G1): 4 checks per age (--replicas), 6 at the expected edge
+(--edge-replicas at the ages of --edge; by default each documented lifetime of the run and the age after it).
+
 Usage:
-  harness/probe.py --harness claude|codex|devin|muse --model ID [--schedule std|long | --ages 30m,1h] --replicas 3 \
-      --label H1 --out DIR [--filler random|list] [--dry-run]
+  harness/probe.py --harness claude|codex|devin|muse --model ID [--schedule std|long | --ages 30m,1h] [--replicas 4] \
+      [--edge 2.5m,5m,7.5m --edge-replicas 6] --label H1 --out DIR [--filler random|list] [--dry-run [--at HH:MM]]
 """
 import argparse, heapq, json, os, random, re, shutil, sys, tempfile, time
 sys.dont_write_bytecode = True  # a dry run writes nothing, not even the interpreter's cache
@@ -45,6 +52,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clients as C  # noqa: E402
 import counting_rules as CR  # noqa: E402
+import day as DAY  # noqa: E402
 import documented_ages as DA  # noqa: E402
 
 OK_PROMPT = C.OK_PROMPT
@@ -64,6 +72,10 @@ RATE_LIMITED_STOP, RATE_WAIT_CAP, RATE_JITTER = 3, 300.0, (1.0, 5.0)
 FAILING_STOP = 5  # rule 4: failed requests in a row, of any kind, that end the run (`stop`, `failing`)
 CLOCK_SKEW = 5.0  # rule 6: seconds the wall and the monotonic clock may disagree on a check's age
 CONTROLS = 2  # rule 3: a cold control gets one more, in a fresh session
+REPLICAS, EDGE_REPLICAS = 4, 6  # checks per age, and at the expected edge (G1 of the plan of 2026-12-01)
+# The planned end (planned_end): the baseline and the controls, then every priming one after the other, then the
+# oldest age and its answer. An upper bound: the oldest ages are primed first in each wave.
+SETUP_S, PRIME_EST_S, END_SLACK_S = 180, 30, 60
 
 
 def parse_age(s):
@@ -97,6 +109,35 @@ a jump (an age more than three times the one before it) is refused (harness/coun
     DA.require_documented(full, lifetimes, a.label)
     CR.require_dense(full, a.label)
     return full, [by_age.get(x) or DA.label(x) for x in full], lifetimes
+
+
+def edge_ages(a, ages, labels, lifetimes):
+    """The ages of the expected edge, as labels: --edge's (each must be one of the run's ages), or by default each
+    documented lifetime of the run and its next age (harness/documented_ages.py)."""
+    if a.edge:
+        wanted = {parse_age(x) for x in a.edge.split(",") if x.strip()}
+        unknown = sorted(wanted - set(ages))
+        if unknown:
+            raise SystemExit(f"--edge: {', '.join(DA.label(x) for x in unknown)} is not an age of the run")
+        return [l for x, l in zip(ages, labels) if x in wanted]
+    edge = set()
+    for L in lifetimes:
+        edge.add(float(L))
+        after = [x for x in ages if L < x <= DA.next_age_s(L)]
+        edge.update(after[:1])
+    return [l for x, l in zip(ages, labels) if x in edge]
+
+
+def replicas_of(a, labels, edge):
+    """{label: samples}: --replicas at every age, --edge-replicas at the edge's."""
+    return {l: (a.edge_replicas if l in edge else a.replicas) for l in labels}
+
+
+def planned_end(t0, ages, reps, delay=0.0):
+    """When a run started at t0 is planned to end (an upper bound): SETUP_S, every priming one after the other
+    (PRIME_EST_S each), then the oldest age and END_SLACK_S."""
+    n = sum(reps.values()) if isinstance(reps, dict) else reps * len(ages)
+    return t0 + delay + SETUP_S + n * PRIME_EST_S + (max(ages) if ages else 0) + END_SLACK_S
 
 
 def unique_block(salt, words):
@@ -242,12 +283,13 @@ def late_after(age):
 
 
 def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler="random", cumulative=None,
-              waves=WAVES, wave_gap=WAVE_GAP, detail=None, rng=None):
+              waves=WAVES, wave_gap=WAVE_GAP, detail=None, rng=None, may_send=None):
     """The loop. `h` has start(prompt) -> (handle, usage dict) and resume(handle, prompt) -> usage dict and raises
     clients.Refused / another exception; `log` takes one event (public); `detail` takes a failure's text (the console
     log only: a public event carries only its kind, one of clients.ERROR_KINDS); `clock` has now() and sleep(), and
-    mono() (a monotonic clock) when it can; `rng` draws the jitter of a rate limit's wait. Returns the stop reason or
-    None."""
+    mono() (a monotonic clock) when it can; `rng` draws the jitter of a rate limit's wait. `replicas`: samples per
+    age, a number or {label: number}. `may_send()`: False once the day is over (the run ends, `stop`, `day-end`),
+    asked before every request. Returns the stop reason or None."""
     clock = clock or Clock()
     detail = detail or (lambda text: None)
     rng = rng or random.Random()
@@ -291,11 +333,16 @@ def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler
             raise Stop("tier-changed", f"a reply wrote {t} after {seen_ttl[0]}")
         seen_ttl[0] = seen_ttl[0] or t
 
+    def day_gate():
+        if may_send is not None and not may_send():
+            raise Stop("day-end", "the day's end (20:30): nothing more is sent")
+
     def attempt(prompt, name, i):
         """One try (`i`, from 0) of a priming, in a new session: ("ok", handle, usage, wall start, monotonic start),
         ("again", seconds to wait) or ("lost",). A rate-limited refusal waits for the reset Devin named (at most
         RATE_WAIT_CAP) plus RATE_JITTER seconds, an error RETRY_WAIT seconds; another refusal loses the sample. A
         priming that was not one explicit model request (Muse's `calls: 0`, or no count) is no priming: tried again."""
+        day_gate()
         t0, m0 = clock.now(), mono()
         last = i + 1 >= PRIME_TRIES
         try:
@@ -386,6 +433,7 @@ def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler
                                        f"{round(m_real)} s) after its priming")
         base = {"age": name, "ageSec": age, "realAgeSec": round(real), "monoAgeSec": round(m_real),
                 "session": number(handle), "rep": rep}
+        day_gate()
         try:
             r = h.resume(handle, OK_PROMPT)
         except C.Refused as e:
@@ -458,9 +506,10 @@ def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler
         # apart, whatever a slow priming did to the wave (M-3 of the parity design). Within a wave, long ages first,
         # so the short checks do not wait behind a long queue of primings; a check that falls due is made before the
         # next priming, and before a priming tried again (its wait is the queue's, never a sleep that holds a check).
-        waves = max(1, min(waves, replicas or 1))
-        samples = sorted([(x, ag, r, r % waves, 0, None) for r in range(replicas) for x, ag in zip(labels, ages)],
-                         key=lambda s: (s[3], -s[1]))
+        reps = replicas if isinstance(replicas, dict) else {x: replicas for x in labels}
+        waves = max(1, min(waves, max(reps.values(), default=0) or 1))
+        samples = sorted([(x, ag, r, r % waves, 0, None) for x, ag in zip(labels, ages) for r in range(reps.get(x, 0))],
+                         key=lambda s: (s[3], -s[1], s[2]))
         queue, due, n, wave_start, age_primed = list(samples), [], 0, {}, {}
         while queue or due:
             now = clock.now()
@@ -508,14 +557,22 @@ def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler
 class Harness:
     """start/resume as run_probe calls them, over a client of harness/clients.py."""
 
-    def __init__(s, session):
-        s.session, s.cumulative = session, session.client.cumulative
+    def __init__(s, session, day=None):
+        s.session, s.cumulative, s.day = session, session.client.cumulative, day
+        s.most = session.timeout
+
+    def cap(s):
+        # each invocation's timeout is the time left before the day's end (harness/day.py)
+        if s.day is not None:
+            s.session.timeout = s.day.timeout(s.most)
 
     def start(s, prompt):
+        s.cap()
         handle, u = s.session.start(prompt)
         return handle, u.record()
 
     def resume(s, handle, prompt):
+        s.cap()
         return s.session.resume(handle, prompt).record()
 
     def other_models(s, handle):
@@ -535,7 +592,11 @@ def parser():
     ap.add_argument("--ages", help="more ages instead of --schedule, e.g. 30m,1h; 2.5m, 5m and 7.5m are always added")
     ap.add_argument("--documented", help="more documented lifetimes (e.g. 30m, providers.dev's); the route's own and the "
                                            "lifetime asked are always added, each with the age after it")
-    ap.add_argument("--replicas", type=int, default=3)
+    ap.add_argument("--replicas", type=int, default=REPLICAS, help=f"samples per age (default {REPLICAS})")
+    ap.add_argument("--edge", help="the ages of the expected edge, e.g. 2.5m,5m,7.5m (default: each documented "
+                                   "lifetime of the run and the age after it)")
+    ap.add_argument("--edge-replicas", type=int, default=EDGE_REPLICAS,
+                    help=f"samples at each age of the edge (default {EDGE_REPLICAS})")
     ap.add_argument("--label", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--words", type=int, default=3000, help="unique block size in words (~2 tokens each)")
@@ -559,6 +620,7 @@ def parser():
                     help="seconds to wait before the run's checks and first request (harness/night.py staggers starts)")
     ap.add_argument("--launch-id", help="harness/night.py's mark of the launch this run belongs to (process identity)")
     ap.add_argument("--dry-run", action="store_true", help="print the run's start event and plan; run nothing, send nothing")
+    ap.add_argument("--at", help="with --dry-run: the local start time (HH:MM, today) the day rule is checked for")
     return ap
 
 
@@ -707,7 +769,11 @@ def stay_awake_and_stoppable(launched):
 
 def _main(argv=None):
     a = parser().parse_args(argv)
+    if a.at and not a.dry_run:
+        raise SystemExit("--at is for --dry-run only")
     ages, labels, lifetimes = planned_ages(a)
+    edge = edge_ages(a, ages, labels, lifetimes)
+    reps = replicas_of(a, labels, edge)
     settings = settings_of(a.client_env)
     client = HARNESSES[a.harness](a.model, a.effort, settings=settings)
     if a.devin_daemon:
@@ -728,7 +794,9 @@ def _main(argv=None):
     if client.isolated:
         start["isolation"] = dict(ISOLATION)
         start["confinement"] = CONFINEMENT if C.CONFINED else "none (not macOS): the environment's isolation only"
-    start["waves"] = {"waves": max(1, min(a.waves, a.replicas or 1)), "gap_s": a.wave_gap}
+    if edge:
+        start["edge"] = {"ages": ",".join(edge), "replicas": a.edge_replicas}
+    start["waves"] = {"waves": max(1, min(a.waves, max(reps.values(), default=0) or 1)), "gap_s": a.wave_gap}
     if client.run_info():
         start[a.harness] = client.run_info()
     # The commands as the plan has them (no folder of this machine): the start record is complete before any client
@@ -738,12 +806,23 @@ def _main(argv=None):
     frozen = json.dumps(start)  # the plan, before any client is invoked
     if a.dry_run:
         env = client.environment("<client-home>/" + client.client_id, base={k: "<" + k + ">" for k in C.ALLOW})
-        requests = 1 + 2 * CONTROLS + 2 * a.replicas * len(ages)
+        n = sum(reps.values())
+        requests = 1 + 2 * CONTROLS + 2 * n
         print(json.dumps(start))
         print(f"{a.label}: {a.harness} {a.model}: baseline, control (checked at 30 s; a second one in a fresh session "
-              f"if it is cold), then {a.replicas} x {len(ages)} samples ({', '.join(labels)}): at most {requests} "
+              f"if it is cold), then {n} samples, {a.replicas} per age"
+              + (f" and {a.edge_replicas} at {', '.join(edge)}" if edge else "")
+              + f" ({', '.join(labels)}): at most {requests} "
               f"requests ({requests - 2} with a warm first control), and up to {PRIME_TRIES - 1} more tries of a "
               "priming, each in a new session.")
+        t0 = time.time()
+        if a.at:
+            hh, mm = (int(x) for x in a.at.split(":"))
+            t0 = DAY.local(t0).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+        t1 = planned_end(t0, ages, reps, a.delay)
+        why = DAY.refusal(t0 + a.delay, t1, a.label)
+        print(f"{a.label}: from {DAY.local(t0 + a.delay):%H:%M}, planned to end by {DAY.local(t1):%H:%M} (an upper "
+              f"bound): " + (f"REFUSED: {why}" if why else "inside the day (08:00 to 20:30)"))
         if a.delay:
             print(f"{a.label}: starts {a.delay:g} s after its launch.")
         if client.isolated:
@@ -752,6 +831,10 @@ def _main(argv=None):
         else:
             print(f"{a.label}: the caller's environment (a proxy client). Dry run: nothing run, nothing sent.")
         return
+    # The day rule, before anything is run: the start, and the planned end by 20:30 (harness/day.py).
+    why = DAY.refusal(time.time() + a.delay, planned_end(time.time(), ages, reps, a.delay), a.label)
+    if why:
+        raise SystemExit(why)
     stay_awake_and_stoppable(bool(a.launch_id))
     night = NightStop(a.client_home, a.launch_id, a.label, a.harness) if a.launch_id else None
     if night:
@@ -760,6 +843,7 @@ def _main(argv=None):
     if a.delay > 0:
         # A staggered start (harness/night.py): waits first, so that the checks below are made just before the run.
         time.sleep(a.delay)
+    day = DAY.Day()
     keep = private_capture_folder(a.keep_raw, a.client_home, ROOT) if a.keep_raw else None
     home = None
     if client.isolated:
@@ -810,8 +894,8 @@ def _main(argv=None):
                 print(line, flush=True)
 
         log({"event": "start"})
-        run_probe(Harness(session), ages=ages, labels=labels, replicas=a.replicas, words=a.words, salt=salt, log=log,
-                  filler=a.filler, waves=a.waves, wave_gap=a.wave_gap, detail=note)
+        run_probe(Harness(session, day), ages=ages, labels=labels, replicas=reps, words=a.words, salt=salt, log=log,
+                  filler=a.filler, waves=a.waves, wave_gap=a.wave_gap, detail=note, may_send=day.may_send)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
