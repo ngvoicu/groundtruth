@@ -815,3 +815,21 @@ The first real window (the Codex plan, `gpt-6.1-terra`, `real` at 24k; results o
   against `gw` included. Sends nothing. Replayed, the first window's 30 session samples all count; over rounds 0 to 11,
   `session` against `gw` is same at 5 minutes (n 12, b 0, c 0) and undecided at 30 minutes (n 12: the session check
   read 0 tokens twice where `gw` was warm).
+
+## 12. The OpenAI key (2026-11-30)
+
+- **The key routes' scratch gateway** (P9), built for the OpenAI key: the key from `<G>/keys.env` goes into the
+  scratch configuration only, as one `api-keys.codex` group on `https://api.openai.com/v1` (removed with the
+  configuration at `gateway-down`). `gw` and `session` run there; the Anthropic and OpenRouter keys still wait.
+- **Codex cloaking.** Provimux up to `v8.1.8-pmx.1` sent an API-key request with Codex's `originator` and
+  `User-Agent`, and OpenAI refused every one for an organisation with the API-credits benefit (HTTP 400
+  `codex_byok_restricted_by_api_credit_promo`). `v8.1.8-pmx.2` cloaks no API key unless its entry opts in; the
+  scratch gateway runs it as shipped (`--provimux <binary>`; its version and commit are in the window's `gateway`
+  line). A route may still add settings of its own (`gateway_add` in the plan); none does.
+- **12 hours** are asked by the recorder (`GT_CACHE_TTL`, `prompt_cache_options.ttl`) on `pi` and `gw`; OpenAI
+  answers `ttl: "12h"` and writes 12 hours on GPT-6.2 Sol, GPT-6.2 Astra and GPT-6.1 Terra.
+- **The planned end is the last check** (`planned_span_s`): the setup (180 s), the rounds 120 s apart, the last
+  round's primings (60 s), the oldest age and the last answer (30 s). It was the oldest age x 1.1 plus 15 minutes,
+  which refused any 12-hour window of the day. The lateness rule of a check (age x 1.1 + 90 s) is unchanged: it says
+  whether a check counts, not when the window ends. `--dry-run --at HH:MM` says how many rounds fit the day
+  (`rounds_that_fit`). A window keeps the computer awake (`caffeinate -i -w`).

@@ -1,0 +1,244 @@
+"""Cache parity on a key route (P9, for the OpenAI key): the scratch gateway holds the route's key as one group
+of Provimux's `api-keys`, `gw` and `session` are no longer refused there, and a lifetime asked with
+`prompt_cache_options.ttl` (`12h`) goes to Pi's arms as GT_CACHE_TTL (the recorder adds the field).
+
+No network, no model, no provider.
+"""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "harness"))
+import parity as W  # noqa: E402
+
+
+class TestKeyGateway(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gt-parity-keys-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_the_key_is_one_codex_group_on_the_api(self):
+        g = W.Gateway(self.tmp, 18555, settings="requests:\n  payload: {}\n",
+                      upstream_key=W.KEY_UPSTREAM["openai-api"] + ("sk-test-123",))
+        g.key = "client"
+        text = g.config_text()
+        self.assertIn('api-keys:\n  codex:\n    - name: "parity-codex"\n      base-url: "https://api.openai.com/v1"\n'
+                      '      keys:\n        - api-key: "sk-test-123"\n', text)
+        self.assertTrue(text.endswith("requests:\n  payload: {}\n"))   # the copied settings stay last
+        self.assertEqual(text.count("api-keys:"), 2)                    # access.api-keys and the provider root
+
+    def test_a_login_gateway_has_no_key_group(self):
+        g = W.Gateway(self.tmp, 18555)
+        g.key = "client"
+        self.assertNotIn("\napi-keys:", g.config_text())
+
+    def test_the_config_and_its_key_are_removed_by_gateway_down(self):
+        g = W.Gateway(self.tmp, 18555, upstream_key=W.KEY_UPSTREAM["openai-api"] + ("sk-test-123",))
+        g.key = "client"
+        os.makedirs(os.path.join(self.tmp, "pmx"), mode=0o700)
+        W._private_write(os.path.join(self.tmp, "pmx", "config.yaml"), g.config_text())
+        W.gateway_down(self.tmp)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "pmx", "config.yaml")))
+
+    def test_the_openai_key_arms_are_built_and_the_other_keys_still_wait(self):
+        for arm in ("pi", "gw", "session"):
+            self.assertIsNone(W.not_built("openai-api", arm), arm)
+        for route in ("anthropic-api", "openrouter"):
+            self.assertIn("P9", W.not_built(route, "gw"))
+            self.assertIn("P9", W.not_built(route, "session"))
+
+    def test_the_12h_pair_of_the_plan(self):
+        plan = W.load_plan()
+        pair = W.pair_plan(plan, "openai-api", "gpt-6.2-sol", "12h")
+        self.assertEqual(pair["lifetime"], "12h")
+        self.assertEqual(pair["arms"], ["pi", "gw"])
+        self.assertIn(43200, pair["documented_s"])
+        self.assertEqual(pair["ages_s"], [42300, 43200, 43500])          # 11h45, 12h, 12h05
+
+    def test_11_rounds_fit_from_0800_and_12_do_not(self):
+        t0 = W.local(1796162400).replace(year=2026, month=12, day=1, hour=8, minute=0, second=0,
+                                          microsecond=0).timestamp()
+        for m in ("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"):
+            pair = W.pair_plan(W.load_plan(), "openai-api", m, "12h")
+            self.assertEqual(W.rounds_that_fit(pair["ages_s"], t0, W.day_end(t0)), 11)
+            self.assertEqual(W.local(t0 + W.planned_span_s(pair["ages_s"], 11)).strftime("%H:%M:%S"), "20:29:30")
+            self.assertIsNone(W.daytime_refusal(t0, t0 + W.planned_span_s(pair["ages_s"], 11)))
+            self.assertIn("20:31", W.daytime_refusal(t0, t0 + W.planned_span_s(pair["ages_s"], 12)))
+
+
+class TestRouteSettings(unittest.TestCase):
+    def test_the_openai_key_runs_provimux_as_shipped(self):
+        # Provimux v8.1.8-pmx.2 cloaks no API key; the plan adds no setting of its own any more
+        self.assertIsNone(W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol")["gateway_add"])
+
+    def test_a_route_setting_is_rendered_as_yaml(self):
+        text, names = W.gateway_add_yaml({"upstream": {"codex": {"disable-codex-cloaking": True}}, "note": "x"},
+                                         ["routing.session-affinity", "requests.payload"])
+        self.assertEqual(text, "upstream:\n  codex:\n    disable-codex-cloaking: true\n")
+        self.assertEqual(names, ["upstream.codex.disable-codex-cloaking"])
+
+    def test_a_copied_section_of_the_same_root_is_refused(self):
+        with self.assertRaises(SystemExit):
+            W.gateway_add_yaml({"upstream": {"codex": {"disable-codex-cloaking": True}}}, ["upstream.claude"])
+
+    def test_the_login_routes_add_nothing(self):
+        self.assertIsNone(W.pair_plan(W.load_plan(), "codex-subscription", "gpt-6.2-sol")["gateway_add"])
+
+
+class TestPlannedEnd(unittest.TestCase):
+    """A window is planned to end at its last check (plus its rounds), not at the oldest age x 1.1, which
+    made --go refuse every 12-hour plan of the day."""
+    AGES_12H = [42300, 43200, 44100]
+
+    def at(self, hh, mm):
+        return W.local(1764633600).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()   # 2025-12-02
+
+    def test_the_span_is_the_last_check(self):
+        self.assertEqual(W.planned_span_s([300, 1800, 1950], 12),
+                         W.SETUP_S + 11 * W.ROUND_GAP_S + W.ROUND_SPREAD_S + 1950 + W.END_SLACK_S)
+        import inspect
+        for fn in (W.go, W.dry_run, W.Window.run_rounds):
+            self.assertNotIn("* 1.1", inspect.getsource(fn), fn.__name__)
+
+    def test_the_measured_windows_end_inside_their_plan(self):
+        # 2026-11-30: the last check was 3,379 to 3,405 s after the start of 12 rounds at 5, 30 and 32.5 min
+        self.assertGreaterEqual(W.planned_span_s([300, 1800, 1950], 12), 3405)
+
+    def test_a_12h_window_from_0800_is_accepted_with_the_rounds_that_fit(self):
+        t0 = self.at(8, 0)
+        end_by = W.day_end(t0)
+        n = W.rounds_that_fit(self.AGES_12H, t0, end_by)
+        self.assertEqual(n, 6)
+        self.assertIsNone(W.daytime_refusal(t0, t0 + W.planned_span_s(self.AGES_12H, n)))
+        self.assertLessEqual(t0 + W.planned_span_s(self.AGES_12H, n), end_by)
+        self.assertGreater(t0 + W.planned_span_s(self.AGES_12H, n + 1), end_by)
+        self.assertIsNotNone(W.daytime_refusal(t0, t0 + W.planned_span_s(self.AGES_12H, 12)))
+
+    def test_the_old_plan_refused_it(self):
+        t0 = self.at(8, 0)
+        old = t0 + 300 + 6 * W.ROUND_GAP_S + max(self.AGES_12H) * 1.1 + 600
+        self.assertIsNotNone(W.daytime_refusal(t0, old))
+
+    def test_no_round_fits_a_late_start(self):
+        self.assertEqual(W.rounds_that_fit(self.AGES_12H, self.at(8, 30), W.day_end(self.at(8, 30))), 0)
+
+
+class TestNothingInFlightAfterTheDay(unittest.TestCase):
+    """Each request's timeout is the time left before 20:30, and nothing is sent with less than 5 s left."""
+
+    def test_the_timeout_is_capped(self):
+        d = W.Driver()
+        self.assertEqual(d.timeout_s(), W.REQUEST_TIMEOUT_S)
+        d.time_left = 60.0
+        self.assertEqual(d.timeout_s(), 60.0)
+        d.time_left = -3
+        self.assertEqual(d.timeout_s(), 0.0)
+
+    def window(self, t, delay):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_parity import VirtualClock
+        start = W.local(1796162400).replace(year=2026, month=12, day=1, hour=8, minute=0, second=0,
+                                             microsecond=0).timestamp()
+        c = VirtualClock(start)
+        end = W.day_end(start)
+        pair = W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol", "12h")
+
+        class D(W.Driver):
+            def __init__(self, arm):
+                self.arm = self.client = arm
+                self.seen = []
+
+            def res(self, n, read=0, span=1.0):
+                # a client that honours its timeout: a slow answer is cut at timeout_s() and fails
+                cut = span > self.timeout_s()
+                c.sleep(min(span, self.timeout_s()))
+                if cut:
+                    return {"ok": False, "calls": 1, "usage": None, "model_ok": False, "transport_ok": True,
+                            "account": None, "error_kind": "timeout"}
+                return {"ok": True, "calls": 1, "model_ok": True, "transport_ok": True,
+                        "account": "gw:x" if self.arm == "gw" else "login", "usage": {"input": n, "cache_read": read}}
+
+            def baseline(self, sid):
+                return self.res(1000, span=59)
+
+            def prime(self, sid, words):
+                return self.res(1000 + round(2.3 * words))
+
+            def check(self, sid, pr):
+                self.seen.append((sid, self.time_left))
+                slow = delay if sid.endswith("43500s-r10") and self.arm == "gw" else 1
+                return self.res(pr["usage"]["input"], pr["usage"]["input"], slow)
+        rows = []
+        drivers = {a: D(a) for a in pair["arms"]}
+        w = W.Window(pair, drivers, rows.append, clock=c, rounds=11, end_by=end, say=lambda *a: None,
+                     guards=[lambda: "day ended" if c.time() >= end else None])
+        w.run()
+        return c, end, drivers, rows
+
+    def test_a_slow_last_answer_ends_by_2030(self):
+        c, end, drivers, rows = self.window(None, 121)
+        self.assertLessEqual(c.time(), end)                        # it returned at 20:30:02 before
+        last = [s for s in rows if s["kind"] == "sample" and s["sample"].endswith("gw-real-43500s-r10")]
+        self.assertEqual(len(last), 1)
+        self.assertNotEqual(last[0]["outcome"], "counted")
+        sid, left = drivers["gw"].seen[-1]
+        self.assertLess(left, 121)                                 # the driver was told the time left
+
+    def test_a_normal_day_counts_every_sample(self):
+        c, end, drivers, rows = self.window(None, 1)
+        out = [s["outcome"] for s in rows if s["kind"] == "sample"]
+        self.assertEqual(len(out), 66)                             # 11 rounds x 3 ages x 2 arms
+        self.assertEqual(set(out), {"counted"})
+        self.assertLessEqual(c.time(), end)
+
+    def test_nothing_is_sent_in_the_last_seconds(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_parity import VirtualClock
+        start = W.local(1796162400).replace(year=2026, month=12, day=1, hour=20, minute=29, second=57,
+                                             microsecond=0).timestamp()
+        c = VirtualClock(start)
+        pair = W.pair_plan(W.load_plan(), "openai-api", "gpt-6.2-sol", "12h")
+        d = W.Driver()
+        d.arm = d.client = "pi"
+        w = W.Window(pair, {"pi": d, "gw": d}, lambda r: None, clock=c, end_by=W.day_end(start),
+                     say=lambda *a: None)
+        with self.assertRaises(W.Stop):
+            w.call("pi", "check", "gt-x-pi-real-43500s-r10", lambda: self.fail("sent with 3 s left"))
+
+
+class TestOpenAIUsage(unittest.TestCase):
+    def test_a_key_reports_its_writes_by_lifetime(self):
+        u = {"input_tokens": 1245, "output_tokens": 5, "input_tokens_details": {
+            "cached_tokens": 0, "cache_write_tokens": 1242,
+            "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 1242}}}
+        self.assertEqual(W.norm_usage(u), {"input": 1245, "cache_read": 0, "cache_write": 1242, "cache_write_30m": 0,
+                                           "cache_write_12h": 1242, "output": 5})
+
+    def test_the_upstream_row_carries_the_writes(self):
+        # parity_upstream.usage_of wrote 0 for every Responses answer (Sol's 12h smoke: 1,161 written)
+        import parity_upstream as U
+        ev = {"type": "response.completed", "response": {"usage": {
+            "input_tokens": 1164, "output_tokens": 5, "input_tokens_details": {
+                "cached_tokens": 0, "cache_write_tokens": 1161,
+                "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 1161}}}}}
+        body = "event: response.completed\ndata: " + __import__("json").dumps(ev) + "\n\n"
+        u = U.usage_of("responses", {"response_body": body})
+        self.assertEqual(u["cache_write"], 1161)
+        self.assertEqual(u["cache_write_12h"], 1161)
+        self.assertEqual(u["cache_write_30m"], 0)
+        self.assertEqual(u["output"], 5)
+        plan = {"type": "response.completed", "response": {"usage": {"input_tokens": 100,
+                                                                    "input_tokens_details": {"cached_tokens": 64}}}}
+        u = U.usage_of("responses", {"response_body": "data: " + __import__("json").dumps(plan) + "\n\n"})
+        self.assertEqual((u["cache_read"], u["cache_write"]), (64, 0))
+        self.assertNotIn("cache_write_12h", u)
+
+    def test_the_plan_reports_none(self):
+        u = {"input_tokens": 100, "input_tokens_details": {"cached_tokens": 64}}
+        self.assertEqual(W.norm_usage(u), {"input": 100, "cache_read": 64, "cache_write": 0})
+
+
+if __name__ == "__main__":
+    unittest.main()
