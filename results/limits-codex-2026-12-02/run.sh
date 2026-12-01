@@ -33,19 +33,10 @@ fi
 
 G="${GROUNDTRUTH_CLIENT_HOME:?the clients folder (GROUNDTRUTH_CLIENT_HOME)}"
 S="$G/limits-codex-2026-12-02"
-# The login's access token must outlive the walk (2026-11-30: an expired one answered 401). Hours left, no value shown.
-left=$(python3 - "$G" <<'PY'
-import base64, json, os, sys, time
-t = json.load(open(os.path.join(sys.argv[1], "codex-cli", "auth.json")))["tokens"]["access_token"]
-p = t.split(".")[1]; p += "=" * (-len(p) % 4)
-print(int((json.loads(base64.urlsafe_b64decode(p))["exp"] - time.time()) // 3600))
-PY
-)
 $T setup --scratch "$S"
-if [ "$left" -lt 2 ]; then
-  echo "the Codex CLI login's token has ${left} h left: one Codex CLI request in its own state folder refreshes it"
-  $T run --scratch "$S" --arms a --smoke --model "${MODELS[0]}" --outfile "$S/refresh-codex-cli.jsonl"
-fi
+# One Codex CLI request in its own state folder first: it refreshes the login, whose access token can be refused
+# (401) before its own expiry (2026-11-30, results/codex-12h-2026-11-30).
+$T run --scratch "$S" --arms a --smoke --model "${MODELS[0]}" --outfile "$S/refresh-codex-cli.jsonl"
 trap '$T gateway-down --scratch "$S"' EXIT
 $T gateway-up --scratch "$S" --port "$PORT"
 GT_SCRATCH_KEY="$(cat "$S/pmx/client.key")"
@@ -62,5 +53,5 @@ for m in "${MODELS[@]}"; do
     rc=$?
   fi
   set -e
-  [ $rc -eq 0 ] || echo "$m: limits.py ended with $rc (3: the lower bound refused; 4: the day's end)"
+  [ $rc -eq 0 ] || echo "$m: limits.py ended with $rc (3: the lower bound refused; 4: the day's end; 5: an answer that is no size, 401, 429 or 5xx)"
 done

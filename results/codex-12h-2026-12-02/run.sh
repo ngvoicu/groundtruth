@@ -16,16 +16,9 @@ if [ -n "${DRY:-}" ]; then
 fi
 G="${GROUNDTRUTH_CLIENT_HOME:?the clients folder (GROUNDTRUTH_CLIENT_HOME)}"
 S="$G/codex-12h-2026-12-02"
-left=$(python3 - "$G" <<'PY'
-import base64, json, os, sys, time
-t = json.load(open(os.path.join(sys.argv[1], "codex-cli", "auth.json")))["tokens"]["access_token"]
-p = t.split(".")[1]; p += "=" * (-len(p) % 4)
-print(int((json.loads(base64.urlsafe_b64decode(p))["exp"] - time.time()) // 3600))
-PY
-)
 $T setup --scratch "$S"
-if [ "$left" -lt 1 ]; then
-  $T run --scratch "$S" --arms a --smoke --model gpt-6-luna --outfile "$S/refresh-codex-cli.jsonl"
-fi
+# One Codex CLI request in its own state folder first: it refreshes the login, whose access token can be refused
+# (401) before its own expiry (2026-11-30, results/codex-12h-2026-11-30).
+$T run --scratch "$S" --arms a --smoke --model gpt-6-luna --outfile "$S/refresh-codex-cli.jsonl"
 $T run --scratch "$S" --arms f --smoke --model gpt-6-luna --outfile "$S/ttl-probe-gpt-6-luna.jsonl"
 $T publish --out "$O" "$S/ttl-probe-gpt-6-luna.jsonl"

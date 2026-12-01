@@ -11,6 +11,8 @@
 The day rule (harness/day.py): a walk starts from 08:00 to 20:00 Bucharest time, sends nothing with less than 5 s
 left before 20:30, and each request's timeout is capped at the time left.
 
+An answer 401, 403, 407, 429 or 5xx ends the walk (exit 5): it says nothing about the size.
+
 --check-lo sends N = --lo first: refused, the walk ends there (exit 3) and nothing else is sent, so that a search
 around a guess never reports a size it did not see accepted (the Codex windows of 2026-12-02: 921,000 first, then
 either 921,000 to 923,000 or a wide search). --tag KEY=VALUE (repeatable) goes into the file's first row, with the
@@ -49,6 +51,7 @@ def load_key(env="CACHE_PROBE_KEY"):
 
 
 TIMEOUT_S = 600
+NOT_A_SIZE = (401, 403, 407, 429)   # answers that end a walk (exit 5): no size is read from them
 THE_DAY = None   # main(): the walk's day (harness/day.py); None for the scripts that import this module
 
 
@@ -208,6 +211,10 @@ def walk(a, log):
             row.update(extra)
         log.write(json.dumps(row) + "\n"); log.flush()
         print(json.dumps(row)[:400], flush=True)
+        if code in NOT_A_SIZE or (isinstance(code, int) and code >= 500):
+            # an expired login, a rate limit or a server error says nothing about the size: the walk ends (exit 5)
+            print(f"HTTP {code}: not an answer about the size; the walk ends here", flush=True)
+            sys.exit(5)
         return row
 
     if not a.no_output:
