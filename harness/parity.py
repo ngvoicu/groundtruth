@@ -136,7 +136,9 @@ OWNER_LIMITS = {
     # rule alone. A route's hours, should he give them again, are one key here: night_hours [from, to) local,
     # checked with the day's rule (allowed_hours).
     "claude-subscription": {},
-    "devin": {"windows": 1},
+    # Devin: no cap on its windows since the chief's decision of 2026-12-01 (D1, the owner's "no budgets"); its rate
+    # (the plan's `rate`) and every limit, quota or wait sign still hold.
+    "devin": {},
 }
 
 
@@ -209,6 +211,15 @@ def load_plan(path=PLAN):
                 raise SystemExit(f"plan: {route}: unknown arm {arm}")
         if r["reference"] not in r["arms"]:
             raise SystemExit(f"plan: {route}: the reference {r['reference']} is not one of its arms")
+        for model, m in r["models"].items():
+            # A model may have its own lifetimes and reference arm (Devin serves Anthropic's, OpenAI's and Google's
+            # models; its CLI reports no cached tokens on GPT models, so their reference is the gateway's arm).
+            if m.get("reference") and m["reference"] not in r["arms"]:
+                raise SystemExit(f"plan: {route} {model}: the reference {m['reference']} is not one of its arms")
+            for key, lt in (m.get("lifetimes") or {}).items():
+                for arm in lt.get("arms") or ():
+                    if arm not in r["arms"]:
+                        raise SystemExit(f"plan: {route} {model} {key}: arm {arm} is not one of the route's")
     return plan
 
 
@@ -235,25 +246,30 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
     r = plan["routes"][route]
     if model not in r["models"]:
         raise SystemExit(f"plan: {route} has no model {model} ({', '.join(r['models'])})")
-    lifetimes = r.get("lifetimes") or {"default": {}}
+    m = r["models"][model]
+    lifetimes = m.get("lifetimes") or r.get("lifetimes") or {"default": {}}
     key = lifetime or next(iter(lifetimes))
     if key not in lifetimes:
-        raise SystemExit(f"plan: {route} has no lifetime setting {key} ({', '.join(lifetimes)})")
+        raise SystemExit(f"plan: {route} {model} has no lifetime setting {key} ({', '.join(lifetimes)})")
     lt = lifetimes[key]
     asked = None if key == "default" else key
-    m = r["models"][model]
+    reference = m.get("reference") or r["reference"]
     documented = list(lt.get("documented_s", r.get("documented_s", ())))
     ages, documented = pair_ages(route, model, lt.get("ages_s", r.get("ages_s")), asked, documented)
-    pair_arms = [a for a in (lt.get("arms") or r["arms"]) if not arms or a in arms]
-    if r["reference"] not in pair_arms:
-        raise SystemExit(f"{route}: the reference arm {r['reference']} must be in the window")
+    # The lifetime's arms; without --arms, its default_arms where it has them (the Claude plan's meter-bound windows
+    # leave the long-session arms out since 2026-12-01: they run only in a window that names them, --arms)
+    lt_arms = lt.get("arms") or r["arms"]
+    default = lt.get("default_arms") or lt_arms
+    pair_arms = [a for a in lt_arms if (a in arms if arms else a in default)]
+    if reference not in pair_arms:
+        raise SystemExit(f"{route}: the reference arm {reference} must be in the window")
     if size not in ("real", "floor"):
         raise SystemExit("--size: real or floor (the small sizes ride in the first window: --small)")
     # The route's realistic size: REAL_TOKENS unless the plan gives one (the Claude plan: 32,000 since 2026-11-30,
     # where Claude Code's 21.8k baseline left a 2.2k block at 24k and its check's constant ~1.8k rewrite made it cold)
     real = int(r.get("real_tokens", REAL_TOKENS))
     return {"real_tokens": real, "route": route, "model": model, "lifetime": asked, "effort": m.get("effort", "low"),
-            "arms": pair_arms, "reference": r["reference"], "ages_s": ages, "documented_s": documented,
+            "arms": pair_arms, "reference": reference, "ages_s": ages, "documented_s": documented,
             "expected": m.get("expected") or lt.get("expected") or r.get("expected"), "size": size,
             "small_arms": [a for a in r.get("small_arms", ["pi", "gw"]) if a in pair_arms],
             "small_models": r.get("small_models"), "small_once": bool(r.get("small_once")),

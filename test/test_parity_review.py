@@ -254,7 +254,8 @@ class TestSessionCap(unittest.TestCase):
         self.assertEqual(W.fit_sessions(12, [300] * 30, 1), [])          # a round of 30: none fits
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h", "--dry-run"])
+            W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h", "--dry-run",
+                    "--arms", "own,pi,gw,session,session-keepwarm"])   # B5: the session arms named (2026-12-01)
         self.assertIn("session, session-keepwarm in 4 of 12 rounds", out.getvalue())
         self.assertIn("their 12 rounds take 3 windows", out.getvalue())
 

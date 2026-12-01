@@ -53,8 +53,11 @@ DOCUMENTED = (
      "basis": "Anthropic's two lifetimes; the client chooses: Claude Code asks for 1 hour inside the plan's included "
               "usage and 5 minutes in overage; Provimux (CLIProxyAPI) asks for 1 hour on Claude logins.",
      "source": (ANTHROPIC_DOC, CLAUDE_CODE_DOC, CLIPROXYAPI_SRC)},
-    {"route": "devin", "model": "claude-*", "lifetimes_s": (300, 3600),
-     "basis": "Devin documents no lifetime; Anthropic's two lifetimes of the model it serves.",
+    {"route": "devin", "model": "claude-*", "lifetimes_s": (300,),
+     "basis": "Devin documents no lifetime and its requests ask for none: Anthropic's default 5 minutes of the model it "
+              "serves (1 hour only when a request asks, as on Anthropic's API). Measured: Devin serves the 5-minute "
+              "cache (observed.json `served`: Opus, Sonnet and Haiku 5.5). From 2026-12-01 (the plan's Devin ages "
+              "240, 300 and 390 s); 1 hour before.",
      "source": ANTHROPIC_DOC},
     {"route": "openrouter", "model": "anthropic/claude-*", "lifetimes_s": (300,),
      "basis": "Anthropic's default 5 minutes through OpenRouter's cache_control; 1 hour only when the request asks.",
