@@ -472,6 +472,10 @@ def read_parity(path, arm):
     for s in rows:
         if s.get("kind") != "sample" or s.get("arm") != arm:
             continue
+        if str(s.get("size") or "").startswith("small"):
+            # the window's small rows (--small: Pi's arms at 2.9k and 8.4k, harness/parity.py) are another size, so
+            # another setting (counting_rules.size_band): not this run, counted or not
+            continue
         if s.get("outcome") != "counted":
             not_counted += 1
             continue

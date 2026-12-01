@@ -2646,6 +2646,78 @@
     "ttl": "1h"
    },
    "note": "A cache-parity window (docs/cache-parity.md): Claude Code, Pi direct and Pi through a scratch Provimux side by side in the same rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (the ages around Anthropic's documented 1 hour); every write 1 hour, none 5 minutes; Pi asked for 1 hour (PI_CACHE_RETENTION=long); the gateway's upstream record shows cache_control.ttl 1h on every request; stopped in round 7 on a rate limit of the plan (HTTP 429), so 107 of 132 samples counted and 60 and 65 minutes have fewer than 12 rounds; by the parity rule Pi and Pi through Provimux are the same as Claude Code at 55 minutes and not yet decided at 60 and 65 (no round differed)."
+  },
+  {
+   "id": "parity-2026-11-30-openai-key/sol-pi",
+   "file": "results/parity-2026-11-30-openai-key/openai-sol.jsonl",
+   "arm": "pi",
+   "route": "openai-api",
+   "client": "pi",
+   "model": "gpt-6.2-sol",
+   "models_dev": "openai/gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {},
+   "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample at 24,000 tokens counted (the window's small rows, at 2.9k and 8.4k, are not this run); by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-30-openai-key/sol-gw",
+   "file": "results/parity-2026-11-30-openai-key/openai-sol.jsonl",
+   "arm": "gw",
+   "route": "openai-api",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6.2-sol",
+   "models_dev": "openai/gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {},
+   "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample at 24,000 tokens counted (the window's small rows, at 2.9k and 8.4k, are not this run); by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-30-openai-key/astra-pi",
+   "file": "results/parity-2026-11-30-openai-key/openai-astra.jsonl",
+   "arm": "pi",
+   "route": "openai-api",
+   "client": "pi",
+   "model": "gpt-6.2-astra",
+   "models_dev": "openai/gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "options": {},
+   "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample of the window counted; by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-30-openai-key/astra-gw",
+   "file": "results/parity-2026-11-30-openai-key/openai-astra.jsonl",
+   "arm": "gw",
+   "route": "openai-api",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6.2-astra",
+   "models_dev": "openai/gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "options": {},
+   "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample of the window counted; by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-30-openai-key/terra-pi",
+   "file": "results/parity-2026-11-30-openai-key/openai-terra.jsonl",
+   "arm": "pi",
+   "route": "openai-api",
+   "client": "pi",
+   "model": "gpt-6.1-terra",
+   "models_dev": "openai/gpt-6.1-terra",
+   "base_model": "openai/gpt-6.1-terra",
+   "options": {},
+   "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample of the window counted; by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds)."
+  },
+  {
+   "id": "parity-2026-11-30-openai-key/terra-gw",
+   "file": "results/parity-2026-11-30-openai-key/openai-terra.jsonl",
+   "arm": "gw",
+   "route": "openai-api",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6.1-terra",
+   "models_dev": "openai/gpt-6.1-terra",
+   "base_model": "openai/gpt-6.1-terra",
+   "options": {},
+   "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample of the window counted; by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds)."
   }
  ],
  "excluded": [

@@ -122,6 +122,38 @@ class DenserLadderStands(unittest.TestCase):
         self.assertTrue(s2["latest"] and gw["latest"])
 
 
+class SmallRows(unittest.TestCase):
+    def test_a_windows_small_rows_are_not_its_realistic_size_run(self):
+        rows = codex_window()
+        start = next(r for r in rows if r.get("kind") == "start")
+        start["small"] = True
+        for size, tokens in (("small-2900", 2900), ("small-8400", 8400)):
+            for r in range(12):
+                name = f"gw-{size}-1800s-r{r}"
+                rows.insert(-1, {"kind": "sample", "sample": name, "arm": "gw", "size": size, "age_s": 1950,
+                                 "outcome": "counted" if r else "not counted", "real_age_s": 1950,
+                                 "priming_tokens": tokens, "warm": False,
+                                 "not_counted_because": [] if r else ["priming outside 3%"]})
+        e = DenserLadderStands().build([arm("gw")], window=rows)[arm("gw")["id"]]
+        self.assertEqual((e["prompt_tokens"], e["not_counted"]), (24000, 0))
+        self.assertEqual([(c["age_s"], c["warm"], c["total"]) for c in e["checks"]], [(300, 12, 12), (1800, 12, 12)])
+
+
+class PublishedOpenAIKey(unittest.TestCase):
+    """The OpenAI key's windows of 2026-11-30, published arm by arm: 30 minutes, cold at 32.5, at 24k."""
+
+    def test_the_six_arms(self):
+        with open(os.path.join(REPO, "observed.json")) as f:
+            cache = {e["id"]: e for e in json.load(f)["cache"]}
+        for model in ("sol", "astra", "terra"):
+            for a, client in (("pi", "pi"), ("gw", "pi+cliproxyapi")):
+                e = cache[f"parity-2026-11-30-openai-key/{model}-{a}"]
+                self.assertEqual((e["client"], e["route"], e["prompt_tokens"], e["all_warm_through_s"],
+                                  e["first_miss_s"], e["stands"], e["not_counted"], e["parity_arm"]),
+                                 (client, "openai-api", 24000, 1800, 1950, True, 0, a), e["id"])
+                self.assertEqual([c["total"] for c in e["checks"]], [12, 12, 12])
+
+
 class SettingId(unittest.TestCase):
     def test_an_unknown_size_keeps_the_old_id(self):
         self.assertEqual(R.setting_id({"reasoning": "low"}), "0addadbd356d")
