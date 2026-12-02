@@ -72,8 +72,9 @@ class EveryRunner(unittest.TestCase):
             limits.post("/responses", {})   # no default base: the module is wired to no gateway
 
     def test_agent_gateway_has_no_gateway_but_the_one_given(self):
-        self.assertIsNone(agent_gateway.GATEWAY)
-        with self.assertRaisesRegex(SystemExit, "--gateway-port"):
+        with open(agent_gateway.__file__) as f:
+            self.assertIn("\nGATEWAY = None\n", f.read())   # as loaded: no default (other tests' parse_args set it)
+        with mock.patch.object(agent_gateway, "GATEWAY", None), self.assertRaisesRegex(SystemExit, "--gateway-port"):
             agent_gateway.gateway()
         for port in FORBIDDEN:
             with self.assertRaisesRegex(SystemExit, "refused"):
