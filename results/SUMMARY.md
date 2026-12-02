@@ -240,6 +240,9 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   login. Control warm, 1 of 3 at 2.5 and at 5 minutes, cold at 10, 30 and 60: no dependable lifetime. Input window: no
   edge; a request above the listed 262,144 tokens was accepted, and both ends of a 282,338-token input were read. See
   the folder's README.
+- `limits-codex-2026-12-02/`: input windows on the Codex login through a scratch Provimux 8.1.8-pmx.3, `harness/limits.py`.
+  GPT-6.2 Sol and GPT-6.2 Astra: 921,511 accepted, 921,636 refused; GPT-6 Sol: 921,761 accepted, 921,886 refused
+  (documented 922,000). A 10,000,000-token output cap was accepted, so no output limit. See the folder's README.
 
 ## The limits rows of observed.json (2026-11-17)
 

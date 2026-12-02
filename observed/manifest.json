@@ -3717,6 +3717,75 @@
    ]
   },
   {
+   "route": "codex-subscription",
+   "client": "cliproxyapi",
+   "model": "gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "input_accepted": 921511,
+   "input_refused": 921636,
+   "note": "The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,625 filler words, which at 1 token per word plus 11 is 921,636 tokens (the accepted requests of this walk: 921,011 and 921,511 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit",
+   "file": "results/limits-codex-2026-12-02/gpt-6.2-sol.jsonl",
+   "evidence": [
+    {
+     "row_model": "gpt-6.2-sol",
+     "accepted": 921511
+    },
+    {
+     "row_model": "gpt-6.2-sol",
+     "refused_n": 921625,
+     "per_n": 1,
+     "overhead": 11,
+     "refused_tokens": 921636
+    }
+   ]
+  },
+  {
+   "route": "codex-subscription",
+   "client": "cliproxyapi",
+   "model": "gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "input_accepted": 921511,
+   "input_refused": 921636,
+   "note": "The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,625 filler words, which at 1 token per word plus 11 is 921,636 tokens (the accepted requests of this walk: 921,011 and 921,511 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit",
+   "file": "results/limits-codex-2026-12-02/gpt-6.2-astra.jsonl",
+   "evidence": [
+    {
+     "row_model": "gpt-6.2-astra",
+     "accepted": 921511
+    },
+    {
+     "row_model": "gpt-6.2-astra",
+     "refused_n": 921625,
+     "per_n": 1,
+     "overhead": 11,
+     "refused_tokens": 921636
+    }
+   ]
+  },
+  {
+   "route": "codex-subscription",
+   "client": "cliproxyapi",
+   "model": "gpt-6-sol",
+   "base_model": "openai/gpt-6-sol",
+   "input_accepted": 921761,
+   "input_refused": 921886,
+   "note": "The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,875 filler words, which at 1 token per word plus 11 is 921,886 tokens (the accepted requests of this walk: 921,011, 921,511 and 921,761 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit",
+   "file": "results/limits-codex-2026-12-02/gpt-6-sol.jsonl",
+   "evidence": [
+    {
+     "row_model": "gpt-6-sol",
+     "accepted": 921761
+    },
+    {
+     "row_model": "gpt-6-sol",
+     "refused_n": 921875,
+     "per_n": 1,
+     "overhead": 11,
+     "refused_tokens": 921886
+    }
+   ]
+  },
+  {
    "route": "devin",
    "client": "cliproxyapi",
    "model": "swe-2",
