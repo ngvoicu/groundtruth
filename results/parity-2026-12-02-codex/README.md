@@ -56,7 +56,7 @@ measuring machine**:
   not counted.
 
 None of these is dropped from the record or kept without this mark; the window is not published either way. The load
-does not explain the window: 33 of its other samples were already late from 19:03, before the load began.
+does not explain the window: the other 44 of its 54 late samples were primed from 19:03:38 to 20:09, before the load began.
 
 ## Cost
 
