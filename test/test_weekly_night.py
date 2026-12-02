@@ -540,7 +540,7 @@ class Night(NightCase):
         self.assertIn("| 4 | openrouter | `a/dear` | cache | std | $2.35 |", text)  # no cap: it runs
         self.assertIn("Estimate: API keys $2.38 at most for 4 values", text)
         self.assertIn("Nothing was sent", text)
-        self.assertIn("as dv-m-1-low: starts +0:00 after the go, ends 2 h 11 after it", text)
+        self.assertIn("as dv-m-1-low: starts +0:00 after the go, ends 3 h 17 after it", text)   # 4 an age, 6 at the edge
         self.assertIn("requests to devin with every first control cold", text)
         self.assertIn("(limit 36)", text)
 
