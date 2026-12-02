@@ -320,7 +320,10 @@ login, so that the builder can say which gateway capped it.
 `harness/agent_gateway.py` takes its gateway the same way (`--gateway-port`, 18500 to 18599): it is no longer wired
 to the live gateway (8317). `harness/ports.py` holds the two forbidden ports and the scratch range, and
 `test/test_ports.py` checks that every runner refuses 8317 and 8787 (discovery alone reads the owner's Provimux's
-model lists: docs/discovery.md).
+model lists: docs/discovery.md), `codex_cache_ab.py setup --dry-base-url` among them, and that no code in any folder
+names them as an address in any spelling of this Mac (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`) or sets them as a
+port. The historical scripts under `results/` that sent to 8317 stay as the record of what was sent, and each refuses
+before it does anything (its first statement).
 
 ### 3.6 The upstream record
 

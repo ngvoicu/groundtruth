@@ -256,8 +256,10 @@ class Schedule(unittest.TestCase):
         # every first control cold: 2 more a run; DV1-DV3 (Claude) no longer check 65 minutes: Devin's Anthropic
         # models document Anthropic's default 5 minutes, which Devin serves (harness/documented_ages.py, 2026-12-01);
         # DV4-DV7 (GPT) neither: Devin documents no lifetime for its GPT models (the chief, 2026-11-29); 4 samples an
-        # age and 6 at the edge since 2026-12-02 (the plan's G1), 3 an age before (16 * 89 + 3 * 101 + 3 * 6)
-        self.assertEqual(p["requests"], 16 * 117 + 3 * 141)
+        # age and 6 at the edge since 2026-12-02 (the plan's G1), 3 an age before (16 * 89 + 3 * 101 + 3 * 6). The
+        # planner counts the edge's samples as the probe schedules them since 2026-12-02 (T-1338): DV1-DV3 (the
+        # documented 5 minutes and 7.5 after it) take 8 requests more each; the GPT runs have no edge
+        self.assertEqual(p["requests"], 16 * 117 + 3 * 141 + 3 * 8)
 
     def test_the_limits_are_configurable_and_the_go_refuses_a_schedule_over_them(self):
         with mock.patch.dict(night.LIMITS, {"devin": {60: 30, 900: 200}}):
@@ -278,10 +280,11 @@ class Schedule(unittest.TestCase):
     def test_the_plan_is_the_real_loop(self):
         run = night.sim_runs([night.ALL_STEPS["DV1"]])[0]
         times, end = NP.profile(run, 4.0)
-        # 115 and the second control's two (the plan's first control is cold): 4 samples an age, 6 at 5 and 7.5 minutes
-        # (the edge: the documented 5 minutes and the age after it; 3 an age until 2026-12-02, 89 requests); no 65
+        # 123 and the second control's two (the plan's first control is cold): 4 samples an age, 6 at 5 and 7.5 minutes
+        # (the edge: the documented 5 minutes and the age after it; 3 an age until 2026-12-02, 89 requests), 60
+        # samples as the probe schedules them (until T-1338 the planner counted 4 at the edge too: 117); no 65
         # minutes since 2026-12-01 (Devin's Anthropic models document 5 minutes, harness/documented_ages.py)
-        self.assertEqual(len(times), 117)
+        self.assertEqual(len(times), 125)
         self.assertTrue(3 * 3600 < end < 3.5 * 3600)
 
     def test_the_dry_run_reports_the_schedule_and_its_maxima(self):
@@ -291,7 +294,7 @@ class Schedule(unittest.TestCase):
         self.assertIn("(limit 36)", text)
         self.assertIn("(limit 270)", text)
         self.assertIn("DV3 +", text)
-        self.assertEqual(planned["devin"]["requests"], 3 * 117)  # no 65 minutes since 2026-12-01; 4 an age, 6 at the edge
+        self.assertEqual(planned["devin"]["requests"], 3 * 125)  # no 65 minutes since 2026-12-01; 4 an age, 6 at the edge
 
 # --- 3. the control's second chance -------------------------------------------------------------------------------
 

@@ -119,7 +119,9 @@ class TheBar(unittest.TestCase):
         gw = run("gw", client="pi+cliproxyapi")
         self.assertIn("size_not_recorded", codes(proofs(run("pi", prompt_tokens=None), gw)["pi"]))
         self.assertIn("size_below_realistic", codes(proofs(run("pi", prompt_tokens=2870), gw)["pi"]))
+        self.assertIn("size_above_realistic", codes(proofs(run("pi", prompt_tokens=30221), gw)["pi"]))
         self.assertTrue(proofs(run("pi", prompt_tokens=23300), gw)["pi"]["met"])   # within 3% of 24,000
+        self.assertTrue(proofs(run("pi", prompt_tokens=24700), gw)["pi"]["met"])
 
     def test_the_counting_rules(self):
         gw = run("gw", client="pi+cliproxyapi")
@@ -164,6 +166,9 @@ class Limits(unittest.TestCase):
         self.assertIn("old_gateway", codes(self.proof(self.rows(), tag=None)))
         self.assertIn("before_2026-11-24", codes(self.proof(self.rows(date="2026-11-17"))))
         self.assertIn("no_refusal", codes(self.proof(self.rows(input_refused=None))))
+        # only a refusal for the context window bounds it (a rate limit does not)
+        self.assertTrue(self.proof(self.rows(_refusals=[(400, "Your input exceeds the context window")]))["met"])
+        self.assertIn("no_window_refusal", codes(self.proof(self.rows(_refusals=[(429, "Too many requests")]))))
         self.assertIn("not_through_provimux", codes(self.proof(self.rows(client="direct", route="openai-api"))))
 
 
@@ -272,7 +277,13 @@ class ParityVersions(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "records no version of pi, pi_provimux, provimux"):
                     bo.read_parity(path, "gw")
                 shutil.rmtree(os.path.join(root, "results"))
+                # the window's arms run pi-cache-keeper too (its long session): without its version it is refused
                 path = self.window(root, {"pi": "1.7.0", "pi_provimux": "105.0.13", "provimux": "8.1.8-pmx.4"})
+                with self.assertRaisesRegex(SystemExit, "records no version of pi_cache_keeper"):
+                    bo.read_parity(path, "gw")
+                shutil.rmtree(os.path.join(root, "results"))
+                path = self.window(root, {"pi": "1.7.0", "pi_provimux": "105.0.13", "provimux": "8.1.8-pmx.4",
+                                          "pi_cache_keeper": "0.12.1"})
                 gw = bo.read_parity(path, "gw")
                 self.assertEqual((gw["tools"]["pi_provimux"], gw["tools"]["provimux"], gw["tools_missing"]),
                                  ("105.0.13", "8.1.8-pmx.4", {}))

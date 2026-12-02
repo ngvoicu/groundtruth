@@ -9,6 +9,9 @@ supervisor then ends the other runs of the same login (processes it started itse
 goes to a login after it refused one. Its own log is logs/supervise-<group>.log, with every process id it started.
 The client key is read by the caller into CACHE_PROBE_KEY (run-lifetimes.sh) and never written anywhere.
 """
+# Historical (test/test_ports.py, HISTORICAL): it ran once, through the owner's live gateway on port 8317; it is kept
+# as the record of what was sent and never runs again.
+raise SystemExit("refused: a historical record, kept as it ran; it sent to port 8317, the owner's live gateway, which nothing in groundtruth sends to now (harness/ports.py)")
 import os, signal, subprocess, sys, time
 
 R = "results/logins-2026-11-17"

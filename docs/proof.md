@@ -23,7 +23,7 @@ A published value is a proof when all five hold (the owner's bar, `.specs/reliab
 | P1 | It is **measured**. A `known` lifetime (it follows from how requests are built) is not | `not_measured` |
 | P2 | Each client people use on the route has a run of the value that meets P3 to P5, **each by itself**. On a login: the vendor's client (Claude Code, Codex CLI, Devin CLI, Muse Code, the Antigravity CLI), Pi direct where Pi has a provider for the login (the Claude and Codex logins), and Pi through Provimux. On a key: Pi direct and Pi through Provimux. groundtruth's own probe (`direct`, `cliproxyapi`) is measured, and is no such client | `not_a_client_people_use`, `client_missing` |
 | P3 | **Recent and current**: measured on or after 2026-11-24, through Provimux 8.1.8 or later where it went through a gateway, with the versions of what sent it recorded (`tools`; `tools_missing` names any that is not) | `before_2026-11-24`, `old_gateway`, `versions_not_recorded` |
-| P4 | At the **realistic size**: 24,000 tokens (32,000 on the Claude plan), within 3%, with the size recorded (`prompt_tokens`) | `size_not_recorded`, `size_below_realistic` |
+| P4 | At the **realistic size**: 24,000 tokens (32,000 on the Claude plan), within 3% either way (23,280 to 24,720; 31,040 to 32,960), with the size recorded (`prompt_tokens`). A run that records sizes but not the one its samples were primed at (the TypeScript probe records its control's priming and its checks' prompts, not a sample's priming; a Pi run of `harness/probe.py` whose primings report 3 tokens) is `size_not_established`, its reason naming what it records and what is missing; `size_not_recorded` only where it records none | `size_not_recorded`, `size_not_established`, `size_below_realistic`, `size_above_realistic` |
 | P5 | **By the counting rules** (`docs/counting-rules.md`): the run counts and stands (a stale run a newer one retired does not, I6), no thin ages, no jump, and each documented lifetime checked exactly with the age after it, where a check there could change the value (below the run's first miss) | `counting_rules`, `not_standing`, `stale`, `thin_ages`, `ages_jump`, `documented_age_unchecked`, `documented_ages_missing` |
 
 **A value** is a route, a model and the lifetime the request asked (`options`: `ttl`, `prompt_cache_retention`,
@@ -43,10 +43,13 @@ read by.
 ## Windows and output limits
 
 A `limits` row's proof is about the input window it bounds: measured since 2026-11-24 on the path that could cap
-it, Pi through Provimux 8.1.8 or later, with a refusal that names or bounds the window. A walk of `harness/limits.py`
-through a scratch Provimux (`parity.py limits`, client `cliproxyapi`) is that path's request and stands for it; its
-first row's tags name the gateway's version. Codes: `not_through_provimux`, `before_2026-11-24`, `old_gateway`,
-`no_refusal`. The output limit is published beside it and is not part of the row's proof.
+it, Pi through Provimux 8.1.8 or later, with a refusal that names or bounds the window. Only a refusal that says the
+input passes the context window bounds it ("Your input exceeds the context window", "prompt is too long: N tokens >
+M maximum", "maximum context length is N tokens"): a rate limit (429), a server error or a refusal of the request for
+another reason bounds nothing (`no_window_refusal`). A walk of `harness/limits.py` through a scratch Provimux
+(`parity.py limits`, client `cliproxyapi`) is that path's request and stands for it; its first row's tags name the
+gateway's version, joined by the walk's own model id (its evidence's `row_model`, `devin/swe-2-1` for the public
+`swe-2-1`). Codes: `not_through_provimux`, `before_2026-11-24`, `old_gateway`, `no_refusal`, `no_window_refusal`. The output limit is published beside it and is not part of the row's proof.
 
 ## Client versions
 
@@ -56,7 +59,11 @@ version through a gateway). A version not recorded is null, and `tools_missing` 
 
 A parity window records them itself from 2026-12-03 (`harness/parity.py`, its `versions` line: Pi, pi-provimux,
 pi-cache-keeper, Provimux and the vendor's client, the numbers alone; a window that cannot name one sends nothing),
-and the builder refuses a window of that date or later without them. The windows before it take their versions from
+and the builder refuses a window of that date or later without them: every version the window's arms run (Pi for
+Pi's arms and the long session, pi-provimux and Provimux for the arms through the scratch gateway, pi-cache-keeper for
+the long session, the vendor's client for `own`), wherever the runner put its `start` line. An unknown or empty
+version (`"unknown"`, `""`) is a missing one. A version is the number alone (`1.7.0`, `8.1.8-pmx.4`, Muse Code's
+`1.4.25-R9361.1`). The windows before it take their versions from
 their run logs (`observed/parity-versions.json`: the window's private folder under `GROUNDTRUTH_CLIENT_HOME`, its
 start line, each with where it was read); a version found nowhere is null with its reason.
 

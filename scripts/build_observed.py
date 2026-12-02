@@ -259,7 +259,33 @@ def read_harness(path):
         "harness": start.get("harness"),
         "own_since": bool(start["at"][:10] >= OWN_CLIENTS_SINCE and start.get("isolation")),
         "prompt_tokens": harness_prompt_tokens(rows),
+        "size_evidence": harness_size_evidence(rows),
     }
+
+
+def tokens_range(sizes):
+    """'4,257 to 4,365 tokens' (or '4,328 tokens' when they are one number)."""
+    lo, hi = min(sizes), max(sizes)
+    return f"{lo:,} tokens" if lo == hi else f"{lo:,} to {hi:,} tokens"
+
+
+def too_few(size):
+    return f"{size:,} tokens, below {MIN_PROMPT_TOKENS:,}: the client's count is no prompt size"
+
+
+def harness_size_evidence(rows):
+    """What a harness/probe.py file records of its prompt's size when its primings give none (harness_prompt_tokens
+    None): {"recorded": [phrases], "missing": phrase} (docs/proof.md, P4)."""
+    def totals(event):
+        return [r["usage"]["total"] for r in rows if r.get("event") == event and isinstance(r.get("usage"), dict)
+                and type(r["usage"].get("total")) is int and r["usage"]["total"] > 0]
+    primes, checks, recorded = totals("prime"), totals("check"), []
+    if primes:
+        recorded.append("its primings at " + (too_few(max(primes)) if max(primes) < MIN_PROMPT_TOKENS
+                                               else tokens_range(primes)))
+    if checks:
+        recorded.append(f"its checks at {tokens_range(checks)}")
+    return {"recorded": recorded, "missing": "a count of the whole prompt at a priming"}
 
 
 def harness_prompt_tokens(rows):
@@ -453,8 +479,32 @@ def parity_backfill():
     return data.get("windows", {})
 
 
-VERSION_TEXT = re.compile(r"^\d+(\.\d+)+(-[a-z]+\.\d+)?$")
+# A version number alone, as harness/parity.py's version_number gives it: 1.7.0, 8.1.8-pmx.4, and Muse Code's
+# 1.4.25-R9361.1 (its release number). Anything else ("unknown", a client's own text) is no version: a missing one.
+VERSION_TEXT = re.compile(r"^\d+(\.\d+)+(-[A-Za-z]+\.\d+|-R\d+(\.\d+)*)?$")
 PARITY_VERSIONS_SINCE = "2026-12-03"
+
+
+def is_version(value):
+    return isinstance(value, str) and bool(VERSION_TEXT.match(value))
+
+
+def window_needs(start):
+    """The version keys a window must name (harness/parity.py, window_versions): Pi's for Pi's arms and the long
+    session, the vendor's client's for `own`, pi-provimux's and Provimux's for the arms through the scratch gateway,
+    pi-cache-keeper's for the long session."""
+    arms = start.get("arms") or []
+    need = set()
+    if any(a in ("pi", "gw") or a.startswith("session") for a in arms):
+        need.add("pi")
+    if "own" in arms:
+        own = ((start.get("drivers") or {}).get("own") or {}).get("client")
+        need.add(OWN_VERSION_KEY.get(own, "client"))
+    if any(a == "gw" or a.startswith("session") for a in arms):
+        need.update(("pi_provimux", "provimux"))
+    if any(a.startswith("session") for a in arms):
+        need.add("pi_cache_keeper")
+    return need
 
 
 def parity_tools(path, start, rows, arm, client):
@@ -463,10 +513,16 @@ def parity_tools(path, start, rows, arm, client):
     (PARITY_NEEDS) that none of them gives is null, with why."""
     own = next((r.get("versions") for r in rows if r.get("kind") == "versions"), None) or {}
     gateway = next((r for r in rows if r.get("kind") == "gateway"), {})
-    pmx = ((gateway.get("settings") or {}).get("provimux") or {}).get("version")
+    # a window without a scratch gateway records its settings as the text "default settings" (harness/parity.py)
+    settings = gateway.get("settings") if isinstance(gateway.get("settings"), dict) else {}
+    pmx = settings.get("provimux") if isinstance(settings.get("provimux"), dict) else {}
+    pmx = pmx.get("version") if is_version(pmx.get("version")) else None
     back = parity_backfill().get(path, {})
+    # an unknown or empty version in the `versions` line is a missing version, never a value
+    not_numbers = {k: f"the window's `versions` line gives {v!r}, not a version number" for k, v in own.items()
+                   if not is_version(v)}
     found = {**(back.get("versions") or {}), **({"provimux": pmx} if pmx else {}),
-             **{k: v for k, v in own.items() if isinstance(v, str) and v}}
+             **{k: v for k, v in own.items() if is_version(v)}}
     if client in OWN_VERSION_KEY and found.get(OWN_VERSION_KEY[client]):
         found["client"] = found[OWN_VERSION_KEY[client]]
     tools = dict(NO_TOOLS)
@@ -476,11 +532,18 @@ def parity_tools(path, start, rows, arm, client):
         tools.update(PARITY_PI_SETTINGS)
     if arm == "gw":
         tools["pi_extension"] = "pi-provimux"
-    missing = {k: (back.get("not_recorded") or {}).get(k) or "recorded neither in the window's file nor in its run logs"
+    missing = {k: (back.get("not_recorded") or {}).get(k) or not_numbers.get(k)
+               or "recorded neither in the window's file nor in its run logs"
                for k in PARITY_NEEDS[arm] if not tools.get(k)}
-    if missing and start["t"][:10] >= PARITY_VERSIONS_SINCE:
-        raise SystemExit(f"{path}: arm {arm} records no version of {', '.join(sorted(missing))}: from "
-                         f"{PARITY_VERSIONS_SINCE} a window names every client's version (its `versions` line)")
+    if start["t"][:10] >= PARITY_VERSIONS_SINCE:
+        if missing:
+            raise SystemExit(f"{path}: arm {arm} records no version of {', '.join(sorted(missing))}: from "
+                             f"{PARITY_VERSIONS_SINCE} a window names every client's version (its `versions` line)")
+        absent = sorted(k for k in window_needs(start) if not is_version(found.get(k)))
+        if absent:
+            raise SystemExit(f"{path}: the window records no version of {', '.join(absent)}: from "
+                             f"{PARITY_VERSIONS_SINCE} a window names the version of every client its arms run (its "
+                             "`versions` line, or observed/parity-versions.json with where each was read)")
     return tools, missing
 
 
@@ -606,14 +669,16 @@ def read_run(path, arm=None):
             raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
         return read_plain(path)
     with open(os.path.join(ROOT, path)) as f:
-        head = [json.loads(line) for line, _ in zip(f, range(2))]
-    if any(r.get("tool") == "parity" for r in head):
+        rows = [json.loads(line) for line in f if line.strip()]
+    # A window of harness/parity.py is known by its start line, wherever the runner put it (from 2026-12-03 it writes
+    # `gateway`, `versions`, then `start`).
+    if any(r.get("kind") == "start" and r.get("tool") == "parity" for r in rows):
         if arm is None:
             raise SystemExit(f"{path}: a window of harness/parity.py is published one arm at a time (arm)")
         return read_parity(path, arm)
     if arm is not None:
         raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
-    first = head[0]
+    first = rows[0]
     return read_gateway(path) if first.get("tool") == "agent_gateway" else read_harness(path)
 
 
@@ -632,6 +697,18 @@ def read_plain(path):
         checks.setdefault(round(target / 1000), []).append(bool(c["warm"]))
     control = [bool(j["control"]["warm"])] if j.get("control") else []
     request = j.get("request") or {}
+    # What the file records of its prompt's size: the control's priming and every check's prompt, as the provider
+    # counted them. A sample's priming is not recorded (src/run.ts writes no usage for it): the size each sample was
+    # primed at is not, so the run's prompt_tokens stays null and the proof says which evidence is missing.
+    recorded = []
+    prime = (((j.get("control") or {}).get("prime")) or {}).get("promptTokens")
+    if type(prime) is int and prime > 0:
+        recorded.append("its control's priming at " + (too_few(prime) if prime < MIN_PROMPT_TOKENS
+                                                        else f"{prime:,} tokens"))
+    sizes = [c["promptTokens"] for c in j.get("checks", []) if not c.get("error")
+             and type(c.get("promptTokens")) is int and c["promptTokens"] > 0]
+    if sizes:
+        recorded.append(f"its checks' prompts at {tokens_range(sizes)}")
     return {
         "date": j["startedAt"][:10],
         "started": j["startedAt"],
@@ -644,6 +721,8 @@ def read_plain(path):
         "body_extra": request.get("bodyExtra"),
         # From probe 0.3.0 the run file records the request body: the ttls of its cache markers. None before.
         "sent_ttls": marker_ttls(request["body"]) if isinstance(request.get("body"), dict) else None,
+        "size_evidence": {"recorded": recorded,
+                          "missing": "its samples' primings (the TypeScript probe writes no usage for them)"},
     }
 
 
@@ -950,10 +1029,17 @@ def cache_reasons(e):
     if e.get("tools_missing"):
         out.append(f"versions_not_recorded: {', '.join(sorted(e['tools_missing']))}")
     target = PROOF_TOKENS.get(e["route"], PROOF_TOKENS_DEFAULT)
-    if e.get("prompt_tokens") is None:
+    evidence = e.get("_size_evidence") or {}
+    if e.get("prompt_tokens") is None and evidence.get("recorded"):
+        # the run records sizes, but not the one its samples were primed at (P4 needs the whole run's)
+        out.append(f"size_not_established: the run records {'; '.join(evidence['recorded'])}; not "
+                   f"{evidence['missing']}, so the size its samples were primed at is not established")
+    elif e.get("prompt_tokens") is None:
         out.append("size_not_recorded: the run records no prompt size")
     elif e["prompt_tokens"] < target * (1 - PROMPT_TOLERANCE):
-        out.append(f"size_below_realistic: {e['prompt_tokens']:,} tokens, the bar is {target:,}")
+        out.append(f"size_below_realistic: {e['prompt_tokens']:,} tokens, the bar is {target:,} within 3%")
+    elif e["prompt_tokens"] > target * (1 + PROMPT_TOLERANCE):
+        out.append(f"size_above_realistic: {e['prompt_tokens']:,} tokens, the bar is {target:,} within 3%")
     if not e["counts"]:
         out.append(f"counting_rules: held back ({e['why_not']})")
     if e["thin_ages_s"]:
@@ -1007,8 +1093,31 @@ def cache_proofs(entries):
 LIMITS_CLIENT = "pi+cliproxyapi"
 
 
+# A refusal that bounds the window: the provider says the input passes the model's context window ("Your input exceeds
+# the context window", "prompt is too long: N tokens > M maximum", "maximum context length is N tokens"). A rate
+# limit (429), a server error or a refusal of the request for another reason bounds nothing.
+CONTEXT_REFUSAL = re.compile(r"context window|context length|prompt is too long|input is too long|too many input tokens",
+                             re.I)
+
+
+def window_refusal(status, message):
+    return status in (400, 413) and bool(CONTEXT_REFUSAL.search(message or ""))
+
+
+def refusal_of(row):
+    """(status, message) of a raw limits row's refusal: its own, or its context step's (ctx: [status, message])."""
+    if refused(row):
+        return row.get("status"), row.get("message") or ""
+    ctx = row.get("ctx")
+    if isinstance(ctx, list) and len(ctx) >= 2 and ctx[0] != 200:
+        return ctx[0], str(ctx[1])
+    return None
+
+
 def limits_proofs(rows, starts):
-    """`proof` on every limits row. `starts`: {(source, model): the walk's first row} (its tags name the gateway)."""
+    """`proof` on every limits row. `starts`: {(source, model): the walk's first row} (its tags name the gateway),
+    joined by the raw model id of the row's evidence (`_row_models`; the walk's own, `devin/swe-2-1`), else by its
+    public one. `_refusals`, where given: the (status, message) of each refusal its window rests on."""
     own = {}
     for i, r in enumerate(rows):
         out = []
@@ -1018,13 +1127,19 @@ def limits_proofs(rows, starts):
         if (r.get("date") or "") < PROOF_SINCE:
             out.append(f"before_{PROOF_SINCE}: measured on {r.get('date')}")
         if r["client"] in GATEWAY_CLIENTS:
-            tags = (starts.get((r["source"], r["model"])) or {}).get("tags") or {}
+            start = next((starts[(r["source"], m)] for m in [*(r.get("_row_models") or []), r["model"]]
+                          if (r["source"], m) in starts), {})
+            tags = start.get("tags") or {}
             m = re.match(r"(?:Provimux Version: )?(\S+)", tags.get("provimux") or "")
             why = gateway_problem({"provimux": m.group(1) if m else None}, r.get("date"))
             if why:
                 out.append(f"old_gateway: {why}")
         if r.get("input_refused") is None and r.get("context") is None:
             out.append("no_refusal: nothing refused bounds the window (input_accepted is a floor)")
+        elif "_refusals" in r and not any(window_refusal(*x) for x in r["_refusals"]):
+            got = "; ".join(sorted({f"HTTP {s}: {(m or '')[:80]}" for s, m in r["_refusals"]})) or "none"
+            out.append(f"no_window_refusal: the refusal the window rests on does not say the input passes the "
+                       f"context window ({got}); only such a refusal bounds it")
         own[i] = out
     present = {}
     for i, r in enumerate(rows):
@@ -1124,6 +1239,7 @@ def build_cache(manifest):
             **raw_counts(data["checks"]),
             "tools": tools_of(run, client, data),
             "prompt_tokens": data.get("prompt_tokens"),
+            "_size_evidence": data.get("size_evidence"),
         }
         missing = tools_missing(entry["tools"], client, data.get("tools_missing"))
         if missing:
@@ -1210,31 +1326,20 @@ def build_cache(manifest):
     def same_setting(e):
         return (e["route"], e["client"], e["model"], e["setting_id"])
     # A stale run (from before STALE_BEFORE, or through a gateway older than Provimux STALE_GATEWAY) no longer stands
-    # once a newer run of its request setting exists that is not stale itself and counts by the current rules, at any
-    # size (docs/counting-rules.md, I6): a run that gives no value never retires one that does. It stays in the file
-    # as history: `stale` says why, `retired_by` names the newest such run.
+    # once a newer run of its request setting exists, at any size, that is not stale itself, counts by the current
+    # rules and itself stands in the end (docs/counting-rules.md, I6): a run that gives no value never retires one that
+    # does, nor does one that another run of its setting stands over. It stays in the file as history: `stale` says
+    # why, `retired_by` names the newest such run.
     current = {}
     for e in entries:
         e["stale"] = stale_reason(e)
         if not e["stale"] and e["counts"]:
             current.setdefault(request_setting(e), []).append(e)
-    for e in entries:
-        newer = [o for o in current.get(request_setting(e), []) if o["_started"] > e["_started"]]
-        e["retired_by"] = max(newer, key=lambda o: o["_started"])["id"] if e["stale"] and newer else None
-    newest, groups = {}, {}
+    newest = {}
     for e in entries:
         key = same_setting(e)
-        if not e["retired_by"]:
-            groups.setdefault(key, []).append(e)
         if key not in newest or e["_started"] > newest[key]["_started"]:
             newest[key] = e
-    # "stands": the run that gives its setting's value, the newest that counts (counting_rules.standing): where the
-    # newest is held back, an older one that counts still stands (docs/counting-rules.md, I4); an arm of a side-by-side
-    # window never stands over a denser run of its setting that counts (D3 of 2026-12-01).
-    standing = {key: counting_rules.standing([{"id": e["id"], "started": e["_started"], "counts": e["counts"],
-                                               "parity": bool(e.get("parity_arm")),
-                                               "ages": sum(1 for c in e["checks"] if c["total"])}
-                                              for e in runs]) for key, runs in groups.items()}
     # A run whose size is not known (no band) cannot say it measured another size than a newer run of its options: a
     # newer run of the same options at any size replaces it, as before the size joined the setting (latest), and so
     # does one that counts (stands).
@@ -1242,15 +1347,48 @@ def build_cache(manifest):
     for e in entries:
         unsized.setdefault(same_setting(e)[:3] + (counting_rules.setting_id(e["options"], e.get("added_by_proxy")),),
                            []).append(e)
+
+    def resolve_stands(retired):
+        """Set `stands` and `latest` of every run, the runs in `retired` set aside."""
+        groups = {}
+        for e in entries:
+            if e["id"] not in retired:
+                groups.setdefault(same_setting(e), []).append(e)
+        # "stands": the run that gives its setting's value, the newest that counts (counting_rules.standing): where the
+        # newest is held back, an older one that counts still stands (docs/counting-rules.md, I4); an arm of a
+        # side-by-side window never stands over a denser run of its setting that counts (D3 of 2026-12-01).
+        standing = {key: counting_rules.standing([{"id": e["id"], "started": e["_started"], "counts": e["counts"],
+                                                   "parity": bool(e.get("parity_arm")),
+                                                   "ages": sum(1 for c in e["checks"] if c["total"])}
+                                                  for e in runs]) for key, runs in groups.items()}
+        for e in entries:
+            key = same_setting(e)
+            e["stands"] = standing.get(key) == e["id"]
+            e["latest"] = newest[key] is e
+            if e.get("prompt_tokens") is None or counting_rules.size_band(e["prompt_tokens"]) is None:
+                later = [o for o in unsized[key[:3] + (counting_rules.setting_id(e["options"],
+                                                                                 e.get("added_by_proxy")),)]
+                         if o is not e and o["_started"] > e["_started"]]
+                e["latest"] = e["latest"] and not later
+                e["stands"] = e["stands"] and not any(o["counts"] for o in later)
+
+    def newer_current(e):
+        return [o for o in current.get(request_setting(e), []) if o["_started"] > e["_started"]] if e["stale"] else []
+
+    # Every stale run with a newer current run that counts is set aside first; then, until nothing changes, one whose
+    # newer current runs all fail to stand comes back (it may then stand over them). Only ever fewer are set aside, so
+    # this ends, and at its end every run set aside has a replacement that stands.
+    retired = {e["id"] for e in entries if newer_current(e)}
+    while True:
+        resolve_stands(retired)
+        back = {e["id"] for e in entries if e["id"] in retired and not any(o["stands"] for o in newer_current(e))}
+        if not back:
+            break
+        retired -= back
     for e in entries:
-        key = same_setting(e)
-        e["stands"] = standing.get(key) == e["id"]
-        e["latest"] = newest[key] is e
-        if e.get("prompt_tokens") is None or counting_rules.size_band(e["prompt_tokens"]) is None:
-            later = [o for o in unsized[key[:3] + (counting_rules.setting_id(e["options"], e.get("added_by_proxy")),)]
-                     if o is not e and o["_started"] > e["_started"]]
-            e["latest"] = e["latest"] and not later
-            e["stands"] = e["stands"] and not any(o["counts"] for o in later)
+        standing_newer = [o for o in newer_current(e) if o["stands"]]
+        e["retired_by"] = (max(standing_newer, key=lambda o: o["_started"])["id"]
+                           if e["id"] in retired and standing_newer else None)
     for e in entries:
         del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"]
         if not e["stale"]:
@@ -1258,6 +1396,8 @@ def build_cache(manifest):
         elif not e["retired_by"]:
             del e["retired_by"]
     cache_proofs(entries)
+    for e in entries:
+        del e["_size_evidence"]
     entries.sort(key=lambda e: (e["route"], e["model"], e["client"], e["date"], e["id"]))
     return entries
 
@@ -1426,12 +1566,36 @@ def build_limits(manifest):
         entry = {"models_dev": None, **{k: v for k, v in item.items() if k not in ("evidence", "file")}, "date": date}
         entry = {k: entry[k] for k in LIMIT_KEYS if k in entry}
         entry["source"] = path
+        # for the proof: the walk's raw model ids, and the refusals its window rests on (those of the evidence that
+        # bounds the input: a refusal at a size, or a message naming the window)
+        entry["_row_models"] = sorted({ev["row_model"] for ev in item["evidence"]})
+        entry["_refusals"] = window_refusals(files[path], item, name)
         out.append(entry)
     out.sort(key=lambda e: (e["route"], e["model"], e["client"]))
     # the first row of each walk (harness/limits.py): its tags name the client and the gateway's version
     starts = {(path, r.get("model")): r for path, rows in files.items() for r in rows if r.get("kind") == "start"}
     limits_proofs(out, starts)
+    for e in out:
+        del e["_row_models"], e["_refusals"]
     return out
+
+
+WINDOW_EVIDENCE = ("refused_tokens", "refused_stated", "refused_n", "refused_kind", "message_has", "ctx_message_has")
+
+
+def window_refusals(rows, item, name):
+    """(status, message) of every refused raw row that backs a piece of the item's evidence of the input's bound (not
+    its output's: a message about max_tokens bounds the output)."""
+    got = []
+    for ev in item["evidence"]:
+        if not any(k in ev for k in WINDOW_EVIDENCE):
+            continue
+        text = ev.get("message_has") or ev.get("ctx_message_has") or ""
+        if text and "max_tokens" in text:
+            continue
+        used, _ = check_evidence(rows, {"evidence": [ev]}, name)
+        got.extend(x for x in map(refusal_of, used) if x)
+    return got
 
 
 def build_known(manifest):

@@ -1,5 +1,8 @@
 #!/bin/bash
 # Launch the Measurement Matrix through the local CPA. One detached probe process per row.
+# Historical (test/test_ports.py, HISTORICAL): it ran once, through the owner's live gateway on port 8317; it is kept
+# as the record of what was sent and never runs again.
+echo "refused: a historical record, kept as it ran; it sent to port 8317, the owner's live gateway, which nothing in groundtruth sends to now (harness/ports.py)" >&2; exit 1
 cd "$(dirname "$0")/../.."
 export CACHE_PROBE_KEY=$(python3 -c "import json;print(json.load(open('$HOME/.pi/agent/cliproxyapi.json'))['apiKey'])")
 OUT=results/cpa-8.0.53

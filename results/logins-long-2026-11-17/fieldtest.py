@@ -14,6 +14,9 @@ Ran on 2026-11-17 18:23 - 18:25 local (build ngvoicu-local-c52243ab), from this 
 
 path: /v1/responses or /v1/messages. Prints status, X-CPA-AUTH-KIND, usage and the start of an error. No key printed.
 """
+# Historical (test/test_ports.py, HISTORICAL): it ran once, through the owner's live gateway on port 8317; it is kept
+# as the record of what was sent and never runs again.
+raise SystemExit("refused: a historical record, kept as it ran; it sent to port 8317, the owner's live gateway, which nothing in groundtruth sends to now (harness/ports.py)")
 import json, sys, time, urllib.request, urllib.error
 import os
 

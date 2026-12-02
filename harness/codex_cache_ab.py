@@ -119,7 +119,22 @@ def pi_agent_dir(scratch, arm):
     return os.path.join(scratch, f"agent-{arm}")
 
 
+def check_base_url(url):
+    """A base URL an arm sends to: never on port 8317 or 8787, whatever the host (localhost, 127.0.0.1, [::1],
+    0.0.0.0 or a name). Returns it."""
+    import urllib.parse
+    try:
+        port = urllib.parse.urlsplit(url).port
+    except ValueError:
+        raise SystemExit(f"--dry-base-url {url!r} is not a URL") from None
+    if port in FORBIDDEN_PORTS:
+        raise SystemExit(f"--dry-base-url: port {port} is refused (the owner's live gateway, or reserved)")
+    return url
+
+
 def setup(a):
+    if a.dry_base_url:
+        check_base_url(a.dry_base_url)   # before anything is written: no arm is ever pointed at 8317 or 8787
     s = os.path.abspath(a.scratch)
     if not C.inside(s, client_home()):
         raise SystemExit("--scratch must lie under <client-home>")

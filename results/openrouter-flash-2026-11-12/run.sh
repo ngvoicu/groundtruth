@@ -5,6 +5,9 @@
 # F1: GLM, the default ~2,500-token prompt: stopped at the control (1,280 of 2,661 tokens cached, under half).
 # F2: GLM, ~6,000-token prompt.  F3: DeepSeek, ~6,000-token prompt.
 # F4, F5: the 2.5-minute age again with 10 samples (GLM, DeepSeek).  F6: the 5-minute age, 10 samples (DeepSeek).
+# Historical (test/test_ports.py, HISTORICAL): it ran once, through the owner's live gateway on port 8317; it is kept
+# as the record of what was sent and never runs again.
+echo "refused: a historical record, kept as it ran; it sent to port 8317, the owner's live gateway, which nothing in groundtruth sends to now (harness/ports.py)" >&2; exit 1
 cd "$(dirname "$0")/../.."
 OUT=results/openrouter-flash-2026-11-12
 AGES=2.5m,5m,7.5m,10m,15m,30m,40m,1h

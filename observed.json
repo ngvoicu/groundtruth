@@ -187,7 +187,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,328 tokens; its checks' prompts at 4,257 to 4,365 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -272,7 +272,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,346 tokens; its checks' prompts at 4,289 to 4,334 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -413,7 +413,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,412 tokens; its checks' prompts at 4,359 to 4,466 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -499,7 +499,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,419 tokens; its checks' prompts at 4,388 to 4,449 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -585,7 +585,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,356 tokens; its checks' prompts at 4,289 to 4,345 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -670,7 +670,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,308 tokens; its checks' prompts at 4,245 to 4,368 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_age_unchecked: 1h",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -811,7 +811,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,329 tokens; its checks' prompts at 4,279 to 4,367 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -896,7 +896,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,292 tokens; its checks' prompts at 4,278 to 4,359 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -1036,7 +1036,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,340 tokens; its checks' prompts at 4,261 to 4,368 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -1121,7 +1121,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on anthropic-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,304 tokens; its checks' prompts at 4,285 to 4,363 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -1224,7 +1224,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,605 tokens; its checks' prompts at 4,641 to 4,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through antigravity-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -1333,7 +1333,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,686 tokens; its checks' prompts at 4,582 to 4,736 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through antigravity-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -1561,7 +1561,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size"
+     "size_not_established: the run records its control's priming at 4,429 tokens; its checks' prompts at 4,397 to 4,490 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established"
     ]
    }
   },
@@ -1706,7 +1706,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size"
+     "size_not_established: the run records its control's priming at 4,393 tokens; its checks' prompts at 4,403 to 4,481 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established"
     ]
    }
   },
@@ -1884,7 +1884,7 @@
     "clients_missing": [],
     "reasons": [
      "old_gateway: through Provimux 8.1.7-pmx.3, older than 8.1.8",
-     "size_below_realistic: 7,062 tokens, the bar is 32,000",
+     "size_below_realistic: 7,062 tokens, the bar is 32,000 within 3%",
      "documented_age_unchecked: 1h"
     ]
    }
@@ -2111,7 +2111,7 @@
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,534 tokens; its checks' prompts at 4,493 to 4,584 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through claude-code meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -2259,7 +2259,7 @@
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,527 tokens; its checks' prompts at 4,491 to 4,590 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through claude-code meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -2488,7 +2488,7 @@
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size"
+     "size_not_established: the run records its control's priming at 4,462 tokens; its checks' prompts at 4,381 to 4,488 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established"
     ]
    }
   },
@@ -2633,7 +2633,7 @@
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size"
+     "size_not_established: the run records its control's priming at 4,470 tokens; its checks' prompts at 4,373 to 4,494 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established"
     ]
    }
   },
@@ -2937,7 +2937,7 @@
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,460 tokens; its checks' prompts at 4,397 to 4,497 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through claude-code meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -3085,7 +3085,7 @@
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,407 tokens; its checks' prompts at 4,379 to 4,490 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through claude-code meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -3237,7 +3237,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,711 tokens; its checks' prompts at 2,649 to 2,719 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -3392,7 +3392,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,714 tokens; its checks' prompts at 2,625 to 2,746 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -3557,7 +3557,7 @@
     ],
     "reasons": [
      "before_2026-11-24: measured on 2026-11-23",
-     "size_below_realistic: 22,811 tokens, the bar is 24,000",
+     "size_below_realistic: 22,811 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -3655,7 +3655,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 11,631 tokens, the bar is 24,000",
+     "size_below_realistic: 11,631 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -3796,7 +3796,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,712 tokens; its checks' prompts at 2,638 to 2,729 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar"
     ]
    }
@@ -3938,7 +3938,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,659 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar"
     ]
    }
@@ -4100,7 +4100,7 @@
      "codex-cli"
     ],
     "reasons": [
-     "size_below_realistic: 22,199 tokens, the bar is 24,000",
+     "size_below_realistic: 22,199 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar"
     ]
    }
@@ -4329,9 +4329,9 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-11, before 2026-11-24",
-   "retired_by": "parity-2026-12-02-codex/luna-gw",
    "stands": false,
    "latest": true,
+   "retired_by": "parity-2026-12-02-codex/luna-gw",
    "proof": {
     "met": false,
     "clients_present": [
@@ -4346,7 +4346,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 11,651 tokens, the bar is 24,000",
+     "size_below_realistic: 11,651 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar"
     ]
    }
@@ -4581,7 +4581,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,670 tokens; its checks' prompts at 2,646 to 2,723 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -4714,7 +4714,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,672 tokens; its checks' prompts at 2,646 to 2,730 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -4866,7 +4866,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,642 tokens; its checks' prompts at 2,645 to 2,718 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5021,7 +5021,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,707 tokens; its checks' prompts at 2,649 to 2,746 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5147,6 +5147,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-07",
      "versions_not_recorded: client",
+     "size_above_realistic: 29,005 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5314,7 +5315,7 @@
     ],
     "reasons": [
      "not_standing: held back (thin)",
-     "size_below_realistic: 22,883 tokens, the bar is 24,000",
+     "size_below_realistic: 22,883 tokens, the bar is 24,000 within 3%",
      "counting_rules: held back (thin)",
      "thin_ages: 2.5m, 5m, 7.5m checked fewer than 2 times",
      "client_missing: no run through codex-cli meets the bar",
@@ -5444,7 +5445,7 @@
      "before_2026-11-24: measured on 2026-11-07",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 11,929 tokens, the bar is 24,000",
+     "size_below_realistic: 11,929 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5523,7 +5524,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,657 tokens; its checks' prompts at 2,681 to 2,709 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5627,7 +5628,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,674 tokens; its checks' prompts at 2,659 to 2,727 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5713,7 +5714,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,729 tokens; its checks' prompts at 2,655 to 2,718 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5814,7 +5815,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,682 tokens; its checks' prompts at 2,654 to 2,717 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -5941,6 +5942,7 @@
      "not_standing: another run of its setting gives the value",
      "before_2026-11-24: measured on 2026-11-07",
      "versions_not_recorded: client",
+     "size_above_realistic: 28,936 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -6105,7 +6107,7 @@
     ],
     "reasons": [
      "before_2026-11-24: measured on 2026-11-23",
-     "size_below_realistic: 22,802 tokens, the bar is 24,000",
+     "size_below_realistic: 22,802 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -6233,7 +6235,7 @@
      "before_2026-11-24: measured on 2026-11-07",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 11,935 tokens, the bar is 24,000",
+     "size_below_realistic: 11,935 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -6378,7 +6380,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,750 tokens; its checks' prompts at 2,653 to 2,725 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -6609,7 +6611,7 @@
     "reasons": [
      "not_standing: another run of its setting gives the value",
      "old_gateway: through Provimux 8.1.7-pmx.3, older than 8.1.8",
-     "size_below_realistic: 2,880 tokens, the bar is 24,000",
+     "size_below_realistic: 2,880 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -6707,7 +6709,7 @@
     ],
     "reasons": [
      "old_gateway: through Provimux 8.1.7-pmx.3, older than 8.1.8",
-     "size_below_realistic: 2,870 tokens, the bar is 24,000",
+     "size_below_realistic: 2,870 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -6793,7 +6795,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,694 tokens; its checks' prompts at 2,655 to 2,702 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -7193,7 +7195,7 @@
     "reasons": [
      "not_standing: another run of its setting gives the value",
      "old_gateway: through Provimux 8.1.7-pmx.3, older than 8.1.8",
-     "size_below_realistic: 2,882 tokens, the bar is 24,000",
+     "size_below_realistic: 2,882 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -7308,7 +7310,7 @@
     ],
     "reasons": [
      "old_gateway: through Provimux 8.1.7-pmx.3, older than 8.1.8",
-     "size_below_realistic: 2,879 tokens, the bar is 24,000",
+     "size_below_realistic: 2,879 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -7467,21 +7469,24 @@
     "client": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "retired_by": "own-clients-2026-11-24/DV3",
    "stands": false,
    "latest": false,
+   "retired_by": "own-clients-2026-11-24/DV3",
    "proof": {
     "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
+    "clients_missing": [
+     "devin-cli"
+    ],
     "reasons": [
      "stale: measured on 2026-11-08, before 2026-11-24; own-clients-2026-11-24/DV3 replaces it",
      "before_2026-11-24: measured on 2026-11-08",
      "versions_not_recorded: client",
-     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)"
+     "size_above_realistic: 34,512 tokens, the bar is 24,000 within 3%",
+     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)",
+     "client_missing: no run through devin-cli meets the bar"
     ]
    }
   },
@@ -7614,13 +7619,17 @@
    "stands": true,
    "latest": true,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
-    "reasons": []
+    "clients_missing": [
+     "devin-cli"
+    ],
+    "reasons": [
+     "size_above_realistic: 30,255 tokens, the bar is 24,000 within 3%",
+     "client_missing: no run through devin-cli meets the bar"
+    ]
    }
   },
   {
@@ -7700,23 +7709,25 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "retired_by": "parity-2026-12-02-devin/haiku-gw",
    "stands": false,
    "latest": false,
+   "retired_by": "parity-2026-12-02-devin/haiku-gw",
    "proof": {
     "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
+    "clients_missing": [
+     "devin-cli"
+    ],
     "reasons": [
      "stale: measured on 2026-11-08, before 2026-11-24; parity-2026-12-02-devin/haiku-gw replaces it",
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 17,158 tokens, the bar is 24,000",
-     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)"
+     "size_below_realistic: 17,158 tokens, the bar is 24,000 within 3%",
+     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)",
+     "client_missing: no run through devin-cli meets the bar"
     ]
    }
   },
@@ -7786,13 +7797,16 @@
    "stands": true,
    "latest": true,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
-    "reasons": []
+    "clients_missing": [
+     "devin-cli"
+    ],
+    "reasons": [
+     "client_missing: no run through devin-cli meets the bar"
+    ]
    }
   },
   {
@@ -7886,22 +7900,25 @@
     "client": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-07, before 2026-11-24",
-   "retired_by": "own-clients-2026-11-24/DV1",
    "stands": false,
    "latest": false,
+   "retired_by": "own-clients-2026-11-24/DV1",
    "proof": {
     "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
+    "clients_missing": [
+     "devin-cli"
+    ],
     "reasons": [
      "stale: measured on 2026-11-07, before 2026-11-24; own-clients-2026-11-24/DV1 replaces it",
      "before_2026-11-24: measured on 2026-11-07",
      "versions_not_recorded: client",
+     "size_above_realistic: 34,418 tokens, the bar is 24,000 within 3%",
      "ages_jump: nothing checked from 5m to 30m",
-     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)"
+     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)",
+     "client_missing: no run through devin-cli meets the bar"
     ]
    }
   },
@@ -8034,13 +8051,17 @@
    "stands": true,
    "latest": true,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
-    "reasons": []
+    "clients_missing": [
+     "devin-cli"
+    ],
+    "reasons": [
+     "size_above_realistic: 30,221 tokens, the bar is 24,000 within 3%",
+     "client_missing: no run through devin-cli meets the bar"
+    ]
    }
   },
   {
@@ -8135,24 +8156,26 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-07, before 2026-11-24",
-   "retired_by": "parity-2026-12-02-devin/opus-gw",
    "stands": false,
    "latest": false,
+   "retired_by": "parity-2026-12-02-devin/opus-gw",
    "proof": {
     "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
+    "clients_missing": [
+     "devin-cli"
+    ],
     "reasons": [
      "stale: measured on 2026-11-07, before 2026-11-24; parity-2026-12-02-devin/opus-gw replaces it",
      "before_2026-11-24: measured on 2026-11-07",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 17,178 tokens, the bar is 24,000",
+     "size_below_realistic: 17,178 tokens, the bar is 24,000 within 3%",
      "ages_jump: nothing checked from 5m to 30m",
-     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)"
+     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)",
+     "client_missing: no run through devin-cli meets the bar"
     ]
    }
   },
@@ -8222,13 +8245,16 @@
    "stands": true,
    "latest": true,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
-    "reasons": []
+    "clients_missing": [
+     "devin-cli"
+    ],
+    "reasons": [
+     "client_missing: no run through devin-cli meets the bar"
+    ]
    }
   },
   {
@@ -8307,21 +8333,24 @@
     "client": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "retired_by": "own-clients-2026-11-24/DV2",
    "stands": false,
    "latest": false,
+   "retired_by": "own-clients-2026-11-24/DV2",
    "proof": {
     "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
+    "clients_missing": [
+     "devin-cli"
+    ],
     "reasons": [
      "stale: measured on 2026-11-08, before 2026-11-24; own-clients-2026-11-24/DV2 replaces it",
      "before_2026-11-24: measured on 2026-11-08",
      "versions_not_recorded: client",
-     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)"
+     "size_above_realistic: 34,515 tokens, the bar is 24,000 within 3%",
+     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)",
+     "client_missing: no run through devin-cli meets the bar"
     ]
    }
   },
@@ -8454,13 +8483,17 @@
    "stands": true,
    "latest": true,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
-    "reasons": []
+    "clients_missing": [
+     "devin-cli"
+    ],
+    "reasons": [
+     "size_above_realistic: 30,218 tokens, the bar is 24,000 within 3%",
+     "client_missing: no run through devin-cli meets the bar"
+    ]
    }
   },
   {
@@ -8540,23 +8573,25 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "retired_by": "parity-2026-12-02-devin/sonnet-gw",
    "stands": false,
    "latest": false,
+   "retired_by": "parity-2026-12-02-devin/sonnet-gw",
    "proof": {
     "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
+    "clients_missing": [
+     "devin-cli"
+    ],
     "reasons": [
      "stale: measured on 2026-11-08, before 2026-11-24; parity-2026-12-02-devin/sonnet-gw replaces it",
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 17,184 tokens, the bar is 24,000",
-     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)"
+     "size_below_realistic: 17,184 tokens, the bar is 24,000 within 3%",
+     "documented_ages_missing: not checked at 7.5m (each documented lifetime and the age after it)",
+     "client_missing: no run through devin-cli meets the bar"
     ]
    }
   },
@@ -8626,13 +8661,16 @@
    "stands": true,
    "latest": true,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
-     "devin-cli",
      "pi+cliproxyapi"
     ],
-    "clients_missing": [],
-    "reasons": []
+    "clients_missing": [
+     "devin-cli"
+    ],
+    "reasons": [
+     "client_missing: no run through devin-cli meets the bar"
+    ]
    }
   },
   {
@@ -8886,7 +8924,7 @@
     ],
     "reasons": [
      "before_2026-11-24: measured on 2026-11-23",
-     "size_below_realistic: 21,297 tokens, the bar is 24,000",
+     "size_below_realistic: 21,297 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -8983,7 +9021,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,612 tokens, the bar is 24,000",
+     "size_below_realistic: 13,612 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9080,7 +9118,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,627 tokens, the bar is 24,000",
+     "size_below_realistic: 13,627 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9174,7 +9212,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,946 tokens; its checks' prompts at 2,923 to 3,010 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9276,7 +9314,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 5,068 tokens; its checks' prompts at 5,019 to 5,090 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9358,9 +9396,9 @@
     "client": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "retired_by": "own-clients-2026-11-24/DV13",
    "stands": false,
    "latest": false,
+   "retired_by": "own-clients-2026-11-24/DV13",
    "proof": {
     "met": false,
     "clients_present": [],
@@ -9372,7 +9410,7 @@
      "stale: measured on 2026-11-08, before 2026-11-24; own-clients-2026-11-24/DV13 replaces it",
      "before_2026-11-24: measured on 2026-11-08",
      "versions_not_recorded: client",
-     "size_below_realistic: 23,193 tokens, the bar is 24,000",
+     "size_below_realistic: 23,193 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9515,7 +9553,7 @@
      "pi+cliproxyapi"
     ],
     "reasons": [
-     "size_below_realistic: 20,683 tokens, the bar is 24,000",
+     "size_below_realistic: 20,683 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9612,7 +9650,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 12,754 tokens, the bar is 24,000",
+     "size_below_realistic: 12,754 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9709,7 +9747,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 12,736 tokens, the bar is 24,000",
+     "size_below_realistic: 12,736 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9852,7 +9890,7 @@
      "pi+cliproxyapi"
     ],
     "reasons": [
-     "size_below_realistic: 20,309 tokens, the bar is 24,000",
+     "size_below_realistic: 20,309 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -9982,7 +10020,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,015 tokens; its checks' prompts at 2,992 to 3,092 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -10221,7 +10259,7 @@
     ],
     "reasons": [
      "before_2026-11-24: measured on 2026-11-23",
-     "size_below_realistic: 20,842 tokens, the bar is 24,000",
+     "size_below_realistic: 20,842 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -10368,7 +10406,7 @@
      "pi+cliproxyapi"
     ],
     "reasons": [
-     "size_below_realistic: 20,842 tokens, the bar is 24,000",
+     "size_below_realistic: 20,842 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -10465,7 +10503,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,301 tokens, the bar is 24,000",
+     "size_below_realistic: 13,301 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -10562,7 +10600,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,325 tokens, the bar is 24,000",
+     "size_below_realistic: 13,325 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -10685,7 +10723,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3 tokens, below 1,000: the client's count is no prompt size; its checks' prompts at 3 to 2,813 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ],
     "not_applicable": {
@@ -10782,7 +10820,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its primings at 3 tokens, below 1,000: the client's count is no prompt size; its checks at 3 to 11,699 tokens; not a count of the whole prompt at a priming, so the size its samples were primed at is not established",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ],
     "not_applicable": {
@@ -10885,7 +10923,7 @@
      "before_2026-11-24: measured on 2026-11-07",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its primings at 3 tokens, below 1,000: the client's count is no prompt size; its checks at 3 to 11,698 tokens; not a count of the whole prompt at a priming, so the size its samples were primed at is not established",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ],
     "not_applicable": {
@@ -10983,7 +11021,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its primings at 3 tokens, below 1,000: the client's count is no prompt size; its checks at 3 to 11,700 tokens; not a count of the whole prompt at a priming, so the size its samples were primed at is not established",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ],
     "not_applicable": {
@@ -11080,7 +11118,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 11,644 tokens, the bar is 24,000",
+     "size_below_realistic: 11,644 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ],
     "not_applicable": {
@@ -11177,7 +11215,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 11,646 tokens, the bar is 24,000",
+     "size_below_realistic: 11,646 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ],
     "not_applicable": {
@@ -11279,7 +11317,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,869 tokens; its checks' prompts at 3,848 to 3,916 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -11374,6 +11412,7 @@
      "not_standing: another run of its setting gives the value",
      "before_2026-11-24: measured on 2026-11-08",
      "versions_not_recorded: client",
+     "size_above_realistic: 24,779 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -11518,7 +11557,7 @@
     ],
     "reasons": [
      "before_2026-11-24: measured on 2026-11-23",
-     "size_below_realistic: 21,887 tokens, the bar is 24,000",
+     "size_below_realistic: 21,887 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -11615,7 +11654,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 14,193 tokens, the bar is 24,000",
+     "size_below_realistic: 14,193 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -11712,7 +11751,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 14,168 tokens, the bar is 24,000",
+     "size_below_realistic: 14,168 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -11775,7 +11814,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,026 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -11919,7 +11958,7 @@
     ],
     "reasons": [
      "before_2026-11-24: measured on 2026-11-23",
-     "size_below_realistic: 20,452 tokens, the bar is 24,000",
+     "size_below_realistic: 20,452 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12001,9 +12040,9 @@
     "client": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "retired_by": "own-clients-2026-11-24/DV10",
    "stands": false,
    "latest": false,
+   "retired_by": "own-clients-2026-11-24/DV10",
    "proof": {
     "met": false,
     "clients_present": [],
@@ -12015,7 +12054,7 @@
      "stale: measured on 2026-11-08, before 2026-11-24; own-clients-2026-11-24/DV10 replaces it",
      "before_2026-11-24: measured on 2026-11-08",
      "versions_not_recorded: client",
-     "size_below_realistic: 23,228 tokens, the bar is 24,000",
+     "size_below_realistic: 23,228 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12176,7 +12215,7 @@
      "pi+cliproxyapi"
     ],
     "reasons": [
-     "size_below_realistic: 20,430 tokens, the bar is 24,000",
+     "size_below_realistic: 20,430 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12319,7 +12358,7 @@
      "pi+cliproxyapi"
     ],
     "reasons": [
-     "size_below_realistic: 20,537 tokens, the bar is 24,000",
+     "size_below_realistic: 20,537 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12415,7 +12454,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,025 tokens, the bar is 24,000",
+     "size_below_realistic: 13,025 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12741,7 +12780,7 @@
     ],
     "reasons": [
      "before_2026-11-24: measured on 2026-11-23",
-     "size_below_realistic: 21,937 tokens, the bar is 24,000",
+     "size_below_realistic: 21,937 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12838,7 +12877,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,985 tokens, the bar is 24,000",
+     "size_below_realistic: 13,985 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12910,7 +12949,7 @@
      "before_2026-11-24: measured on 2026-11-09",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,667 tokens, the bar is 24,000",
+     "size_below_realistic: 13,667 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12973,7 +13012,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,032 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -13162,7 +13201,7 @@
      "before_2026-11-24: measured on 2026-11-08",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,108 tokens, the bar is 24,000",
+     "size_below_realistic: 13,108 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -13257,7 +13296,7 @@
     ],
     "reasons": [
      "old_gateway: through Provimux 8.1.7-pmx.4, older than 8.1.8",
-     "size_below_realistic: 3,425 tokens, the bar is 24,000",
+     "size_below_realistic: 3,425 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -13412,7 +13451,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,628 tokens; its checks' prompts at 2,585 to 2,681 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 24h, 26h (each documented lifetime and the age after it)",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -13580,7 +13619,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,649 tokens; its checks' prompts at 2,600 to 2,667 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -13673,7 +13712,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,375 tokens, the bar is 24,000",
+     "size_below_realistic: 13,375 tokens, the bar is 24,000 within 3%",
      "ages_jump: nothing checked from 5m to 30m",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -13776,7 +13815,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,370 tokens, the bar is 24,000",
+     "size_below_realistic: 13,370 tokens, the bar is 24,000 within 3%",
      "documented_ages_missing: not checked at 24h, 26h (each documented lifetime and the age after it)",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -13897,7 +13936,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,386 tokens, the bar is 24,000",
+     "size_below_realistic: 13,386 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -14021,7 +14060,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,627 tokens; its checks' prompts at 2,594 to 2,676 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -14145,7 +14184,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,657 tokens; its checks' prompts at 2,598 to 2,671 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -14243,7 +14282,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,407 tokens, the bar is 24,000",
+     "size_below_realistic: 13,407 tokens, the bar is 24,000 within 3%",
      "ages_jump: nothing checked from 5m to 1h",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -14393,7 +14432,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,642 tokens; its checks' prompts at 2,598 to 2,672 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -14499,7 +14538,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,604 tokens; its checks' prompts at 2,594 to 2,671 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -14654,7 +14693,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,590 tokens; its checks' prompts at 2,581 to 2,674 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 24h, 26h (each documented lifetime and the age after it)",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -14822,7 +14861,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,618 tokens; its checks' prompts at 2,596 to 2,692 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -14929,6 +14968,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-07",
      "versions_not_recorded: client",
+     "size_above_realistic: 36,491 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -15036,7 +15076,7 @@
      "before_2026-11-24: measured on 2026-11-07",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,395 tokens, the bar is 24,000",
+     "size_below_realistic: 13,395 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -15125,7 +15165,7 @@
      "before_2026-11-24: measured on 2026-11-10",
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
-     "size_below_realistic: 13,370 tokens, the bar is 24,000",
+     "size_below_realistic: 13,370 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -15268,7 +15308,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,378 tokens; its checks' prompts at 2,341 to 2,436 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -15362,7 +15402,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,732 tokens; its checks' prompts at 2,696 to 2,762 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -15482,7 +15522,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,371 tokens; its checks' prompts at 2,350 to 2,432 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -15577,7 +15617,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,761 tokens; its checks' prompts at 2,688 to 2,776 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -15697,7 +15737,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,425 tokens; its checks' prompts at 2,359 to 2,429 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -15817,7 +15857,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,374 tokens; its checks' prompts at 2,358 to 2,427 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -15912,7 +15952,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,729 tokens; its checks' prompts at 2,702 to 2,761 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -16085,7 +16125,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-15",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,397 tokens; its checks' prompts at 2,356 to 2,445 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 13h (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -16205,7 +16245,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-15",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,420 tokens; its checks' prompts at 2,340 to 2,432 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -16325,7 +16365,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,380 tokens; its checks' prompts at 2,347 to 2,457 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)"
     ]
    }
@@ -16759,7 +16799,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,359 tokens; its checks' prompts at 2,353 to 2,434 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)"
     ]
    }
@@ -17193,7 +17233,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openai-api (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-17",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,422 tokens; its checks' prompts at 2,362 to 2,421 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)"
     ]
    }
@@ -17645,7 +17685,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,632 tokens; its checks' prompts at 2,601 to 2,680 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -17782,7 +17822,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,670 tokens; its checks' prompts at 2,617 to 2,712 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -17870,7 +17910,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,284 tokens; its checks' prompts at 4,263 to 4,353 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -17962,7 +18002,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,338 tokens; its checks' prompts at 4,295 to 4,356 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18049,7 +18089,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,326 tokens; its checks' prompts at 4,273 to 4,338 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_age_unchecked: 1h",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -18136,7 +18176,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-06",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,304 tokens; its checks' prompts at 4,257 to 4,340 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18201,7 +18241,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,341 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18282,7 +18322,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,284 tokens; its checks' prompts at 4,273 to 4,348 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_age_unchecked: 1h",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -18371,7 +18411,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,275 tokens; its checks' prompts at 4,292 to 4,353 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18514,7 +18554,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,647 tokens; its checks' prompts at 2,593 to 2,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18645,7 +18685,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,512 tokens; its checks' prompts at 2,485 to 2,584 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18807,7 +18847,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,565 tokens; its checks' prompts at 2,458 to 2,627 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18950,7 +18990,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,515 tokens; its checks' prompts at 2,445 to 2,611 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19059,7 +19099,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,509 tokens; its checks' prompts at 2,501 to 2,586 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19174,7 +19214,7 @@
      "before_2026-11-24: measured on 2026-11-12",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 5,972 tokens; its checks' prompts at 5,937 to 6,069 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19290,7 +19330,7 @@
      "before_2026-11-24: measured on 2026-11-12",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 5,970 tokens; its checks' prompts at 5,930 to 6,015 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19405,7 +19445,7 @@
      "before_2026-11-24: measured on 2026-11-12",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 5,929 tokens; its checks' prompts at 5,934 to 6,075 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19507,7 +19547,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,548 tokens; its checks' prompts at 2,496 to 2,584 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19584,7 +19624,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,898 tokens; its checks' prompts at 2,897 to 2,936 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19703,7 +19743,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,715 tokens; its checks' prompts at 2,647 to 2,727 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19770,7 +19810,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,652 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19841,7 +19881,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,665 tokens; its checks' prompts at 4,642 to 4,682 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -19939,7 +19979,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,663 tokens; its checks' prompts at 4,656 to 4,719 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20031,7 +20071,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 7,461 tokens; its checks' prompts at 7,453 to 7,517 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20114,7 +20154,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 4,704 tokens; its checks' prompts at 4,650 to 4,722 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20188,7 +20228,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 7,528 tokens; its checks' prompts at 7,483 to 7,548 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20274,7 +20314,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 7,515 tokens; its checks' prompts at 7,463 to 8,078 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20357,7 +20397,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,819 tokens; its checks' prompts at 2,760 to 2,810 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20428,7 +20468,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,783 tokens; its checks' prompts at 2,733 to 2,823 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20559,7 +20599,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,776 tokens; its checks' prompts at 2,722 to 2,829 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20705,7 +20745,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,547 tokens; its checks' prompts at 9,481 to 9,657 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20845,7 +20885,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,015 tokens; its checks' prompts at 8,875 to 9,076 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20919,7 +20959,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,033 tokens; its checks' prompts at 8,924 to 9,025 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21063,7 +21103,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,600 tokens; its checks' prompts at 2,585 to 2,666 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21171,7 +21211,7 @@
      "before_2026-11-24: measured on 2026-11-12",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,640 tokens; its checks' prompts at 2,602 to 2,677 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21296,7 +21336,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,745 tokens; its checks' prompts at 2,710 to 2,795 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21386,7 +21426,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,622 tokens; its checks' prompts at 2,599 to 2,656 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21499,7 +21539,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,616 tokens; its checks' prompts at 2,586 to 2,680 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21600,7 +21640,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,473 tokens; its checks' prompts at 2,437 to 2,518 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21684,7 +21724,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,741 tokens; its checks' prompts at 2,738 to 2,804 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21779,7 +21819,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,756 tokens; its checks' prompts at 2,730 to 2,810 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21856,7 +21896,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,669 tokens; its checks' prompts at 2,603 to 2,703 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21927,7 +21967,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,616 tokens; its checks' prompts at 2,636 to 2,727 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22006,7 +22046,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,699 tokens; its checks' prompts at 2,646 to 2,710 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22096,7 +22136,7 @@
      "before_2026-11-24: measured on 2026-11-06",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,676 tokens; its checks' prompts at 2,659 to 2,725 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22227,7 +22267,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,685 tokens; its checks' prompts at 2,639 to 2,728 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22370,7 +22410,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,196 tokens; its checks' prompts at 2,158 to 2,227 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22513,7 +22553,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,880 tokens; its checks' prompts at 2,848 to 2,945 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22584,7 +22624,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,920 tokens; its checks' prompts at 2,871 to 2,951 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22727,7 +22767,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,652 tokens; its checks' prompts at 2,608 to 2,717 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22871,7 +22911,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,836 tokens; its checks' prompts at 2,788 to 2,900 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -23017,7 +23057,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,163 tokens; its checks' prompts at 9,122 to 9,278 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -23113,7 +23153,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,360 tokens; its checks' prompts at 2,342 to 2,415 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -23210,7 +23250,7 @@
      "before_2026-11-24: measured on 2026-11-11",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,412 tokens; its checks' prompts at 2,361 to 2,415 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -23331,7 +23371,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 8,849 tokens; its checks' prompts at 8,649 to 8,937 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -23451,7 +23491,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,357 tokens; its checks' prompts at 2,348 to 2,437 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -23572,7 +23612,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 8,739 tokens; its checks' prompts at 8,691 to 8,914 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -23699,7 +23739,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,396 tokens; its checks' prompts at 2,351 to 2,420 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -23819,7 +23859,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,392 tokens; its checks' prompts at 2,360 to 2,431 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -23940,7 +23980,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 8,878 tokens; its checks' prompts at 8,676 to 8,973 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -24067,7 +24107,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,404 tokens; its checks' prompts at 2,362 to 2,455 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -24187,7 +24227,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,388 tokens; its checks' prompts at 2,341 to 2,427 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -24308,7 +24348,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 8,821 tokens; its checks' prompts at 8,675 to 8,934 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 32.5m (each documented lifetime and the age after it)",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
@@ -24428,7 +24468,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,405 tokens; its checks' prompts at 2,352 to 2,419 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24542,7 +24582,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,421 tokens; its checks' prompts at 2,347 to 2,424 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24662,7 +24702,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,056 tokens; its checks' prompts at 8,906 to 9,175 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24763,7 +24803,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,590 tokens; its checks' prompts at 2,555 to 2,636 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24847,7 +24887,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,553 tokens; its checks' prompts at 2,539 to 2,616 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24906,7 +24946,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,874 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24967,7 +25007,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,385 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25059,7 +25099,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,265 tokens; its checks' prompts at 9,352 to 9,483 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25133,7 +25173,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,329 tokens; its checks' prompts at 9,348 to 9,449 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25270,7 +25310,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,938 tokens; its checks' prompts at 2,881 to 2,980 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25389,7 +25429,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,949 tokens; its checks' prompts at 2,855 to 2,993 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25508,7 +25548,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,944 tokens; its checks' prompts at 2,885 to 2,991 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25585,7 +25625,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,902 tokens; its checks' prompts at 2,888 to 2,954 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25704,7 +25744,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,918 tokens; its checks' prompts at 2,871 to 2,969 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25836,7 +25876,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,233 tokens; its checks' prompts at 2,167 to 2,250 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25980,7 +26020,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,876 tokens; its checks' prompts at 2,806 to 2,882 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26123,7 +26163,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,673 tokens; its checks' prompts at 2,625 to 2,708 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26182,7 +26222,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,093 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26243,7 +26283,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 9,670 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26362,7 +26402,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,538 tokens; its checks' prompts at 2,488 to 2,585 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26505,7 +26545,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,642 tokens; its checks' prompts at 2,632 to 2,734 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26594,7 +26634,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,693 tokens; its checks' prompts at 2,643 to 2,716 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26738,7 +26778,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,656 tokens; its checks' prompts at 2,643 to 2,732 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26809,7 +26849,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,158 tokens; its checks' prompts at 3,213 to 3,250 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26952,7 +26992,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,668 tokens; its checks' prompts at 2,514 to 2,753 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27089,7 +27129,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,661 tokens; its checks' prompts at 2,650 to 2,744 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27208,7 +27248,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,661 tokens; its checks' prompts at 2,652 to 2,734 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27279,7 +27319,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,666 tokens; its checks' prompts at 2,622 to 2,672 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27381,7 +27421,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,474 tokens; its checks' prompts at 3,491 to 3,549 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27476,7 +27516,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 3,468 tokens; its checks' prompts at 3,488 to 3,537 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27620,7 +27660,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,808 tokens; its checks' prompts at 2,740 to 2,870 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27763,7 +27803,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,775 tokens; its checks' prompts at 2,760 to 2,849 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27906,7 +27946,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,804 tokens; its checks' prompts at 2,746 to 2,856 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28056,7 +28096,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,611 tokens; its checks' prompts at 2,611 to 2,697 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28199,7 +28239,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,645 tokens; its checks' prompts at 2,599 to 2,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28314,7 +28354,7 @@
      "before_2026-11-24: measured on 2026-11-12",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 6,305 tokens; its checks' prompts at 6,272 to 6,449 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28429,7 +28469,7 @@
      "before_2026-11-24: measured on 2026-11-12",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 6,364 tokens; its checks' prompts at 6,298 to 6,402 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28554,7 +28594,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,646 tokens; its checks' prompts at 2,610 to 2,722 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28697,7 +28737,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,634 tokens; its checks' prompts at 2,611 to 2,699 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28840,7 +28880,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,678 tokens; its checks' prompts at 2,618 to 2,708 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28986,7 +29026,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 7,972 tokens; its checks' prompts at 7,865 to 8,016 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29058,7 +29098,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,487 tokens; its checks' prompts at 2,466 to 2,544 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29172,7 +29212,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,418 tokens; its checks' prompts at 2,348 to 2,441 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29292,7 +29332,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,385 tokens; its checks' prompts at 2,335 to 2,437 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29412,7 +29452,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,392 tokens; its checks' prompts at 2,354 to 2,428 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29532,7 +29572,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,396 tokens; its checks' prompts at 2,348 to 2,423 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29670,7 +29710,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,675 tokens; its checks' prompts at 2,664 to 2,725 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29802,7 +29842,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,663 tokens; its checks' prompts at 2,624 to 2,689 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29898,7 +29938,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_recorded: the run records no prompt size",
+     "size_not_established: the run records its control's priming at 2,632 tokens; its checks' prompts at 2,625 to 2,685 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -30207,6 +30247,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30231,6 +30272,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30255,6 +30297,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30279,6 +30322,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30303,6 +30347,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30327,6 +30372,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30351,6 +30397,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30375,6 +30422,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30399,6 +30447,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30423,6 +30472,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30447,6 +30497,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
+     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }

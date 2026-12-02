@@ -1059,8 +1059,11 @@ def sim_runs(steps):
     runs = []
     for s in steps:
         a = PR.parser().parse_args([*s["args"], "--out", "-"])
-        ages, labels, _ = PR.planned_ages(a)  # with the documented lifetimes, as the run will check them
-        runs.append({"id": s["id"], "ages": ages, "labels": labels, "replicas": a.replicas, "waves": a.waves,
+        ages, labels, lifetimes = PR.planned_ages(a)  # with the documented lifetimes, as the run will check them
+        # the samples of each age as the run takes them (harness/probe.py, _main): --replicas, --edge-replicas at the
+        # expected edge
+        reps = PR.replicas_of(a, labels, PR.edge_ages(a, ages, labels, lifetimes))
+        runs.append({"id": s["id"], "ages": ages, "labels": labels, "replicas": reps, "waves": a.waves,
                      "wave_gap": a.wave_gap})
     return runs
 
