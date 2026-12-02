@@ -158,5 +158,8 @@
     "pi_provimux": "the day's pinned copy of the npm package (<G>/pi-extensions-2026-12-02/pi-provimux, package.json \"version\": \"105.0.12\"), as the window's README records it"
    }
   }
+ },
+ "pending": {
+  "results/muse-2026-12-03/": "Thursday 3 December 2026's Muse windows (meta-subscription) were run by the muse-measure branch's runner, which writes no `versions` line. When they are published, each window's versions (Pi, pi-provimux, pi-cache-keeper, Provimux, Muse Code) are added here from that run's own record, results/muse-2026-12-03/versions.json (the day's V entry, written before its first window), with `from` naming that file; without them the builder refuses a window of that date. Not added yet: the run has not been published."
  }
 }

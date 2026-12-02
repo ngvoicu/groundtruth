@@ -5134,8 +5134,7 @@
     "client": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-07, before 2026-11-24",
-   "retired_by": "own-clients-2026-11-24/CX3",
-   "stands": false,
+   "stands": true,
    "latest": false,
    "proof": {
     "met": false,
@@ -5146,7 +5145,6 @@
      "pi+cliproxyapi"
     ],
     "reasons": [
-     "stale: measured on 2026-11-07, before 2026-11-24; own-clients-2026-11-24/CX3 replaces it",
      "before_2026-11-24: measured on 2026-11-07",
      "versions_not_recorded: client",
      "client_missing: no run through codex-cli meets the bar",

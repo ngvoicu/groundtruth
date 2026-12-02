@@ -593,15 +593,16 @@ class PublishedFile(unittest.TestCase):
             c = self.runs[run]
             self.assertEqual((c["counts"], c["all_warm_through_s"], c["first_miss_s"]), (True, 0, 0), run)
 
-    def test_cx3_is_held_back_and_h1_is_stale(self):
-        # H1 (2026-11-07) stood while CX3 was held back, until the stale-run rule (docs/counting-rules.md, I6): a run
-        # from before 2026-11-24 no longer stands once a newer run of its setting exists, here CX3, held back or not
+    def test_cx3_is_held_back_and_h1_stands_stale(self):
+        # H1 (2026-11-07) is stale (docs/counting-rules.md, I6), and CX3, newer, is held back: a run that gives no value
+        # retires nothing, so H1 still stands, marked stale, with no retired_by
         cx3, h1 = self.runs["own-clients-2026-11-24/CX3"], self.runs["harness-2026-11-07/H1"]
         self.assertEqual((cx3["counts"], cx3["why_not"], cx3["thin_ages_s"], cx3["first_miss_s"]),
                          (False, "thin", [150, 300, 450], 600))
         self.assertEqual((cx3["latest"], cx3["stands"]), (True, False))
-        self.assertEqual((h1["latest"], h1["stands"], h1["all_warm_through_s"], h1["first_miss_s"]), (False, False, 300, 900))
-        self.assertEqual((h1["stale"], h1["retired_by"]), ("measured on 2026-11-07, before 2026-11-24", cx3["id"]))
+        self.assertEqual((h1["latest"], h1["stands"], h1["all_warm_through_s"], h1["first_miss_s"]), (False, True, 300, 900))
+        self.assertEqual(h1["stale"], "measured on 2026-11-07, before 2026-11-24")
+        self.assertNotIn("retired_by", h1)
         self.assertNotIn("stale", cx3)
         self.assertEqual(cx3["setting_id"], h1["setting_id"])
 
@@ -636,13 +637,13 @@ class PublishedFile(unittest.TestCase):
             # a stale run a newer run retired (I6) stands no more: a setting whose only runs that count are such has none
             self.assertEqual(len(standing), 1 if any(c["counts"] and not c.get("retired_by") for c in runs) else 0, key)
             self.assertEqual(sum(c["latest"] for c in runs), 1, key)
-        # the denser runs a side-by-side window's arm never stands over (docs/counting-rules.md, I5) stand without being
-        # the latest: the Codex CLI ladders CX1 and CX6 over the windows of 2026-12-02. Devin's D1p, D2p and H8 (CLIProxyAPI
-        # 8.0.53) and H1 (2026-11-07) did until the stale-run rule (I6); every setting has a run that counts
+        # H1 stands without being the latest (CX3, newer, is held back and retires nothing, I6), and so do the denser
+        # runs a side-by-side window's arm never stands over (I5): the Codex CLI ladders CX1 and CX6 over the windows of
+        # 2026-12-02. Devin's D1p, D2p and H8 did until the stale-run rule (I6): the Pi-through-Provimux arms of that day
+        # count and retire them; every setting has a run that counts
         self.assertEqual(sorted(c["id"] for c in self.observed["cache"] if c["stands"] and not c["latest"]),
-                         ["own-clients-2026-11-24/CX1", "own-clients-2026-11-24/CX6"])
-        for rid in ("devin-harness-2026-11-08/D1p", "devin-harness-2026-11-08/D2p", "harness-2026-11-07/H1",
-                    "harness-2026-11-07/H8"):
+                         ["harness-2026-11-07/H1", "own-clients-2026-11-24/CX1", "own-clients-2026-11-24/CX6"])
+        for rid in ("devin-harness-2026-11-08/D1p", "devin-harness-2026-11-08/D2p", "harness-2026-11-07/H8"):
             self.assertTrue(self.runs[rid]["retired_by"] and not self.runs[rid]["stands"], rid)
         self.assertTrue(all(any(c["counts"] for c in runs) for runs in groups.values()))
 

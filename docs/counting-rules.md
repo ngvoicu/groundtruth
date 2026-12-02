@@ -133,13 +133,13 @@ are held back and two entries lose their only value (section 7).
 - **I6. Stale runs** (the chief's brief of 2026-12-02, the plan's G5). A run is **stale** when it was measured before
   2026-11-24, or went through a gateway older than Provimux 8.1.8 (CLIProxyAPI 8.0.53, Provimux 8.1.7, or a
   gateway whose version the run does not record). A stale run **no longer stands once a newer run of its setting
-  exists that is not stale itself**, at any size (the size band set aside: a current 24k run retires a stale 11k
-  one), and whether that newer run counts or not: where it is held back, the setting has no value until a current
-  run gives one, rather than the stale one's. I4's revival and I5's denser run apply only among the runs that are
-  not retired. The stale run stays in the file as history: `stale` says why it is stale, `retired_by` names the
+  exists that is not stale itself and counts by the current rules** (the chief, 2026-12-02), at any size (the size
+  band set aside: a current 24k run retires a stale 11k one). A newer run that is held back retires nothing: no
+  published value goes to unknown because a run that gives none came after one that does (Codex GPT-6.1 Sol through
+  the Codex CLI: H1 stands while CX3 is held back). I4's revival and I5's denser run apply only among the runs that
+  are not retired. The stale run stays in the file as history: `stale` says why it is stale, `retired_by` names the
   newest current run of its setting, and `stands` is false. A stale run with no newer current run of its setting
-  still stands, marked `stale`. Test: `test/test_proof.py` (`StaleRuns`); in the file of 2026-12-02 it retires H1,
-  H8, D1p, D2p, G2 and five more.
+  still stands, marked `stale`. Test: `test/test_proof.py` (`StaleRuns`).
 
 A value of 0 counts, so a newer run that ended at its control does replace an older value.
 

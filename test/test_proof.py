@@ -191,14 +191,23 @@ class StaleRuns(unittest.TestCase):
 
     LADDER = [(150, True), (150, True), (300, True), (300, True), (450, False), (450, False)]
 
-    def test_a_newer_current_run_retires_a_stale_one_even_held_back(self):
+    def test_a_newer_current_run_that_counts_retires_a_stale_one(self):
         got = self.build([("old", "2026-11-17T10:00:00Z", self.LADDER),
-                          ("new", "2026-11-25T10:00:00Z", [(150, True)])])     # thin: held back
-        self.assertEqual((got["new"]["counts"], got["new"]["stands"]), (False, False))
+                          ("new", "2026-11-25T10:00:00Z", [(150, True), (150, False)])])   # counts: 0
+        self.assertEqual((got["new"]["counts"], got["new"]["stands"]), (True, True))
         self.assertEqual((got["old"]["counts"], got["old"]["stands"]), (True, False))
         self.assertEqual(got["old"]["stale"], "measured on 2026-11-17, before 2026-11-24")
         self.assertEqual(got["old"]["retired_by"], "new")
         self.assertIn("stale", bo.cache_reasons(got["old"])[1])
+
+    def test_a_newer_run_held_back_retires_nothing(self):
+        # no published value goes to unknown because a run that gives none retired one that does (H1 and CX3)
+        got = self.build([("old", "2026-11-17T10:00:00Z", self.LADDER),
+                          ("new", "2026-11-25T10:00:00Z", [(150, True)])])     # thin: held back
+        self.assertEqual((got["new"]["counts"], got["new"]["stands"]), (False, False))
+        self.assertTrue(got["old"]["stands"])
+        self.assertEqual(got["old"]["stale"], "measured on 2026-11-17, before 2026-11-24")
+        self.assertNotIn("retired_by", got["old"])
 
     def test_a_stale_run_alone_still_stands_marked(self):
         got = self.build([("old", "2026-11-17T10:00:00Z", self.LADDER)])

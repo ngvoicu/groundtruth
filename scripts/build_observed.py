@@ -1210,12 +1210,13 @@ def build_cache(manifest):
     def same_setting(e):
         return (e["route"], e["client"], e["model"], e["setting_id"])
     # A stale run (from before STALE_BEFORE, or through a gateway older than Provimux STALE_GATEWAY) no longer stands
-    # once a newer run of its request setting exists that is not stale itself, at any size (docs/counting-rules.md,
-    # I6). It stays in the file as history: `stale` says why, `retired_by` names the newest such run.
+    # once a newer run of its request setting exists that is not stale itself and counts by the current rules, at any
+    # size (docs/counting-rules.md, I6): a run that gives no value never retires one that does. It stays in the file
+    # as history: `stale` says why, `retired_by` names the newest such run.
     current = {}
     for e in entries:
         e["stale"] = stale_reason(e)
-        if not e["stale"]:
+        if not e["stale"] and e["counts"]:
             current.setdefault(request_setting(e), []).append(e)
     for e in entries:
         newer = [o for o in current.get(request_setting(e), []) if o["_started"] > e["_started"]]
