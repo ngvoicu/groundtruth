@@ -1,0 +1,20 @@
+window codex-subscription gpt-6-luna start 2026-12-02T10:05:02+00:00 arms ['own', 'pi', 'gw', 'session'] reference own ages [300, 1800] real_tokens 24000 rounds 12
+extensions {'pi-provimux': '105.0.12', 'pi-cache-keeper': '0.12.1'}
+control own: warm False
+control own: warm True
+control pi: warm True
+control gw: warm True
+control session: warm True
+per arm, size and age (warm/counted, not counted):
+  gw       real             5.0 min: 11/12  not counted 0 reads 0-23936-24064
+  gw       real            30.0 min: 12/12  not counted 0 reads 23808-23936-24064
+  own      real             5.0 min: 10/12  not counted 0 reads 11648-23808-23808
+  own      real            30.0 min: 10/12  not counted 0 reads 11648-23808-23936
+  pi       real             5.0 min: 12/12  not counted 0 reads 23808-23936-24064
+  pi       real            30.0 min: 12/12  not counted 0 reads 23808-23936-24064
+  session  real             5.0 min: 12/12  not counted 0 reads 23936-23936-24064
+  session  real            30.0 min: 12/12  not counted 0 reads 23936-23936-24064
+comparisons {"pi|real|300": {"n": 12, "b": 0, "c": 2, "p": 0.5, "days": ["2026-12-02"], "same_max": 0, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": false, "next_stage": 24}, "gw|real|300": {"n": 12, "b": 1, "c": 2, "p": 1.0, "days": ["2026-12-02"], "same_max": 0, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": false, "next_stage": 24}, "session|real|300": {"n": 12, "b": 0, "c": 2, "p": 0.5, "days": ["2026-12-02"], "same_max": 0, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": false, "next_stage": 24}, "pi|real|1800": {"n": 12, "b": 0, "c": 2, "p": 0.5, "days": ["2026-12-02"], "same_max": 0, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": false, "next_stage": 24}, "gw|real|1800": {"n": 12, "b": 0, "c": 2, "p": 0.5, "days": ["2026-12-02"], "same_max": 0, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": false, "next_stage": 24}, "session|real|1800": {"n": 12, "b": 0, "c": 2, "p": 0.5, "days": ["2026-12-02"], "same_max": 0, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": false, "next_stage": 24}}
+end done {"counted": 96} meter {"reading_first": 10.0, "reading_last": 11.0}
+requests 206 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('session', 'baseline'): 1, ('own', 'prime'): 26, ('own', 'control'): 2, ('pi', 'prime'): 25, ('pi', 'control'): 1, ('gw', 'prime'): 25, ('gw', 'control'): 1, ('session', 'prime'): 25, ('session', 'control'): 1, ('own', 'check'): 24, ('pi', 'check'): 24, ('gw', 'check'): 24, ('session', 'check'): 24}
+result done done

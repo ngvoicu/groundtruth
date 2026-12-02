@@ -630,9 +630,12 @@ class PublishedFile(unittest.TestCase):
                 continue
             self.assertEqual(len(standing), 1 if any(c["counts"] for c in runs) else 0, key)
             self.assertEqual(sum(c["latest"] for c in runs), 1, key)
-        # H1 is the only run that stands without being the latest, and every setting has a run that counts
-        self.assertEqual([c["id"] for c in self.observed["cache"] if c["stands"] and not c["latest"]],
-                         ["harness-2026-11-07/H1"])
+        # H1 stands without being the latest, and so do the denser runs a side-by-side window's arm never stands over
+        # (docs/counting-rules.md, I5): the Codex CLI ladders CX1 and CX6 over the windows of 2026-12-02, and Devin's
+        # D1p, D2p and H8 over its Pi-through-Provimux arms of that day; every setting has a run that counts
+        self.assertEqual(sorted(c["id"] for c in self.observed["cache"] if c["stands"] and not c["latest"]),
+                         ["devin-harness-2026-11-08/D1p", "devin-harness-2026-11-08/D2p", "harness-2026-11-07/H1",
+                          "harness-2026-11-07/H8", "own-clients-2026-11-24/CX1", "own-clients-2026-11-24/CX6"])
         self.assertTrue(all(any(c["counts"] for c in runs) for runs in groups.values()))
 
     def test_the_marked_runs_that_stand(self):

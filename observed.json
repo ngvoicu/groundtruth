@@ -3496,6 +3496,126 @@
    "prompt_tokens": 22199,
    "note": "22 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 2 of 3 at 5 minutes, last hits 2 of 3 at 50 minutes, all three cold from 60 minutes through 12 hours.",
    "stands": true,
+   "latest": false
+  },
+  {
+   "id": "parity-2026-12-02-codex/luna-own",
+   "route": "codex-subscription",
+   "client": "codex-cli",
+   "model": "gpt-6-luna",
+   "models_dev": null,
+   "base_model": "openai/gpt-6-luna",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-codex/codex-luna.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 2
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 10,
+     "total": 12
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 10,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 0,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": "0.172.0",
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "own",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. The first control missed, a second in a new session hit. Warm 10 of 12 at 5 minutes and 10 of 12 at 30.",
+   "stands": false,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-02-codex/luna-pi",
+   "route": "codex-subscription",
+   "client": "pi",
+   "model": "gpt-6-luna",
+   "models_dev": null,
+   "base_model": "openai/gpt-6-luna",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-codex/codex-luna.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 12,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 1800,
+   "first_miss_s": null,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. Warm 12 of 12 at 5 and 30 minutes; undecided against the Codex CLI (12 rounds, no round where Pi missed).",
+   "stands": true,
    "latest": true
   },
   {
@@ -3570,6 +3690,66 @@
     "cache_warming": null
    },
    "prompt_tokens": 11651,
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-02-codex/luna-gw",
+   "route": "codex-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6-luna",
+   "models_dev": null,
+   "base_model": "openai/gpt-6-luna",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-codex/codex-luna.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 11,
+     "total": 12
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 12,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 300,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. Warm 11 of 12 at 5 minutes and 12 of 12 at 30; undecided against the Codex CLI (12 rounds).",
    "stands": true,
    "latest": true
   },
@@ -5685,6 +5865,126 @@
    "prompt_tokens": 24314,
    "note": "27 of 51 timed checks warm: 3 of 3 at 2.5 minutes, 0 of 3 at 75 minutes, 1 of 3 at 90 minutes, all three cold from 2 hours through 12 hours.",
    "stands": true,
+   "latest": false
+  },
+  {
+   "id": "parity-2026-12-02-codex/sol-own",
+   "route": "codex-subscription",
+   "client": "codex-cli",
+   "model": "gpt-6.2-sol",
+   "models_dev": null,
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-codex/codex-sol.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 20,
+     "total": 22
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 14,
+     "total": 23
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 300,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": "0.172.0",
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 3,
+   "parity_arm": "own",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. Warm 20 of 22 at 5 minutes and 14 of 23 at 30.",
+   "stands": false,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-02-codex/sol-pi",
+   "route": "codex-subscription",
+   "client": "pi",
+   "model": "gpt-6.2-sol",
+   "models_dev": null,
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-codex/codex-sol.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 20,
+     "total": 22
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 21,
+     "total": 23
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 300,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 3,
+   "parity_arm": "pi",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. Warm 20 of 22 at 5 minutes and 21 of 23 at 30 (the window extended pi's 30-minute row by 12 rounds); by the parity rule Pi direct is the same as the Codex CLI at 5 minutes and a candidate for warmer at 30 (one day). Pi through Provimux is not published from this window: both its controls were cold (no observable cache).",
+   "stands": true,
    "latest": true
   },
   {
@@ -5858,6 +6158,72 @@
    "not_counted": 0,
    "note": "Continues S1 with 2.5, 5, 10 and 15 minutes, started after S1 was cold at 25 minutes. Not all warm even at 2.5 minutes. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers).",
    "continues": "agent-gateway-2026-11-27/S1",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-02-devin/fable-gw",
+   "route": "devin",
+   "client": "pi+cliproxyapi",
+   "model": "claude-fable-5-2",
+   "models_dev": null,
+   "base_model": "anthropic/claude-fable-5-2",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-devin/devin-fable.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "4m",
+     "age_s": 240,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "6.5m",
+     "age_s": 390,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 390,
+   "tested_from_s": 240,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 300,
+   "first_all_cold_s": 390,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model.",
    "stands": true,
    "latest": true
   },
@@ -6138,6 +6504,72 @@
    },
    "prompt_tokens": 17158,
    "stands": true,
+   "latest": false
+  },
+  {
+   "id": "parity-2026-12-02-devin/haiku-gw",
+   "route": "devin",
+   "client": "pi+cliproxyapi",
+   "model": "claude-haiku-5-5",
+   "models_dev": null,
+   "base_model": "anthropic/claude-haiku-5-5",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-devin/devin-haiku.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "4m",
+     "age_s": 240,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "6.5m",
+     "age_s": 390,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 390,
+   "tested_from_s": 240,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 300,
+   "first_all_cold_s": 390,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model.",
+   "stands": false,
    "latest": true
   },
   {
@@ -6447,6 +6879,72 @@
    },
    "prompt_tokens": 17178,
    "stands": true,
+   "latest": false
+  },
+  {
+   "id": "parity-2026-12-02-devin/opus-gw",
+   "route": "devin",
+   "client": "pi+cliproxyapi",
+   "model": "claude-opus-5-5",
+   "models_dev": null,
+   "base_model": "anthropic/claude-opus-5-5",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-devin/devin-opus.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "4m",
+     "age_s": 240,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 11,
+     "total": 12
+    },
+    {
+     "age": "6.5m",
+     "age_s": 390,
+     "warm": 0,
+     "total": 10
+    }
+   ],
+   "late_excluded": 1,
+   "counts": true,
+   "all_warm_through_s": 240,
+   "first_miss_s": 300,
+   "tested_from_s": 240,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 300,
+   "first_all_cold_s": 390,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 2,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 11 of 11 at 4 minutes and 11 of 12 at 5 (one 5-minute check read 1,310 tokens, the gateway's own prompt), cold 0 of 11 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model.",
+   "stands": false,
    "latest": true
   },
   {
@@ -6726,6 +7224,72 @@
    },
    "prompt_tokens": 17184,
    "stands": true,
+   "latest": false
+  },
+  {
+   "id": "parity-2026-12-02-devin/sonnet-gw",
+   "route": "devin",
+   "client": "pi+cliproxyapi",
+   "model": "claude-sonnet-5-5",
+   "models_dev": null,
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-02",
+   "source": "results/parity-2026-12-02-devin/devin-sonnet.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "4m",
+     "age_s": 240,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "6.5m",
+     "age_s": 390,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 390,
+   "tested_from_s": 240,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 300,
+   "first_all_cold_s": 390,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model.",
+   "stands": false,
    "latest": true
   },
   {
@@ -13163,6 +13727,75 @@
    "latest": true
   },
   {
+   "id": "parity-2026-12-01-openai-key-12h/terra-pi",
+   "route": "openai-api",
+   "client": "pi",
+   "model": "gpt-6.1-terra",
+   "models_dev": "openai/gpt-6.1-terra",
+   "base_model": "openai/gpt-6.1-terra",
+   "options": {
+    "prompt_cache_options": {
+     "ttl": "12h"
+    },
+    "reasoning": "low"
+   },
+   "setting_id": "fdeb6a4027fb",
+   "date": "2026-12-01",
+   "source": "results/parity-2026-12-01-openai-key-12h/openai-terra-12h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "705m",
+     "age_s": 42300,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "12h",
+     "age_s": 43200,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "725m",
+     "age_s": 43500,
+     "warm": 0,
+     "total": 11
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 43200,
+   "first_miss_s": 43500,
+   "tested_from_s": 42300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 43200,
+   "first_all_cold_s": 43500,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "A cache-parity window on the OpenAI API key at 12 hours (docs/cache-parity.md; results/parity-2026-12-01-openai-key-12h): Pi direct and Pi through a scratch Provimux (8.1.8-pmx.2, as shipped) side by side in the same 11 rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, prompt_cache_options.ttl 12h on every request, checked once at 11 h 45, 12 h or 12 h 05; OpenAI wrote every uncached input with the 12-hour lifetime (cache_write_12h, no 30-minute write); every counted check warm at 11 h 45 and 12 h, cold (cache read 0) at 12 h 05. Pi through Provimux is the same as Pi direct at 12 h and 12 h 05 (11 rounds) by the parity rule.",
+   "stands": true,
+   "latest": true
+  },
+  {
    "id": "parity-2026-11-30-openai-key/terra-gw",
    "route": "openai-api",
    "client": "pi+cliproxyapi",
@@ -13225,6 +13858,75 @@
    "not_counted": 0,
    "parity_arm": "gw",
    "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample of the window counted; by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds).",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-01-openai-key-12h/terra-gw",
+   "route": "openai-api",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6.1-terra",
+   "models_dev": "openai/gpt-6.1-terra",
+   "base_model": "openai/gpt-6.1-terra",
+   "options": {
+    "prompt_cache_options": {
+     "ttl": "12h"
+    },
+    "reasoning": "low"
+   },
+   "setting_id": "fdeb6a4027fb",
+   "date": "2026-12-01",
+   "source": "results/parity-2026-12-01-openai-key-12h/openai-terra-12h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "705m",
+     "age_s": 42300,
+     "warm": 5,
+     "total": 5
+    },
+    {
+     "age": "12h",
+     "age_s": 43200,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "725m",
+     "age_s": 43500,
+     "warm": 0,
+     "total": 11
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 43200,
+   "first_miss_s": 43500,
+   "tested_from_s": 42300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 43200,
+   "first_all_cold_s": 43500,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 6,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the OpenAI API key at 12 hours (docs/cache-parity.md; results/parity-2026-12-01-openai-key-12h): Pi direct and Pi through a scratch Provimux (8.1.8-pmx.2, as shipped) side by side in the same 11 rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, prompt_cache_options.ttl 12h on every request, checked once at 11 h 45, 12 h or 12 h 05; OpenAI wrote every uncached input with the 12-hour lifetime (cache_write_12h, no 30-minute write); every counted check warm at 11 h 45 and 12 h, cold (cache read 0) at 12 h 05. Six gw checks at 11 h 45 (rounds 0 to 5) are not counted: Pi through the gateway sent no request for them after the shared pi-provimux checkout changed during the day (the README says how); by the parity rule Pi through Provimux is the same as Pi direct at 12 h and 12 h 05 and undecided at 11 h 45 (5 rounds).",
    "stands": true,
    "latest": true
   },
@@ -13398,6 +14100,75 @@
    "latest": true
   },
   {
+   "id": "parity-2026-12-01-openai-key-12h/astra-pi",
+   "route": "openai-api",
+   "client": "pi",
+   "model": "gpt-6.2-astra",
+   "models_dev": "openai/gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "options": {
+    "prompt_cache_options": {
+     "ttl": "12h"
+    },
+    "reasoning": "low"
+   },
+   "setting_id": "fdeb6a4027fb",
+   "date": "2026-12-01",
+   "source": "results/parity-2026-12-01-openai-key-12h/openai-astra-12h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "705m",
+     "age_s": 42300,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "12h",
+     "age_s": 43200,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "725m",
+     "age_s": 43500,
+     "warm": 0,
+     "total": 11
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 43200,
+   "first_miss_s": 43500,
+   "tested_from_s": 42300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 43200,
+   "first_all_cold_s": 43500,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "A cache-parity window on the OpenAI API key at 12 hours (docs/cache-parity.md; results/parity-2026-12-01-openai-key-12h): Pi direct and Pi through a scratch Provimux (8.1.8-pmx.2, as shipped) side by side in the same 11 rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, prompt_cache_options.ttl 12h on every request, checked once at 11 h 45, 12 h or 12 h 05; OpenAI wrote every uncached input with the 12-hour lifetime (cache_write_12h, no 30-minute write); every counted check warm at 11 h 45 and 12 h, cold (cache read 0) at 12 h 05. Pi through Provimux is the same as Pi direct at 12 h and 12 h 05 (11 rounds) by the parity rule.",
+   "stands": true,
+   "latest": true
+  },
+  {
    "id": "parity-2026-11-30-openai-key/astra-gw",
    "route": "openai-api",
    "client": "pi+cliproxyapi",
@@ -13460,6 +14231,75 @@
    "not_counted": 0,
    "parity_arm": "gw",
    "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample of the window counted; by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds).",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-01-openai-key-12h/astra-gw",
+   "route": "openai-api",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6.2-astra",
+   "models_dev": "openai/gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "options": {
+    "prompt_cache_options": {
+     "ttl": "12h"
+    },
+    "reasoning": "low"
+   },
+   "setting_id": "fdeb6a4027fb",
+   "date": "2026-12-01",
+   "source": "results/parity-2026-12-01-openai-key-12h/openai-astra-12h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "705m",
+     "age_s": 42300,
+     "warm": 5,
+     "total": 5
+    },
+    {
+     "age": "12h",
+     "age_s": 43200,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "725m",
+     "age_s": 43500,
+     "warm": 0,
+     "total": 11
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 43200,
+   "first_miss_s": 43500,
+   "tested_from_s": 42300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 43200,
+   "first_all_cold_s": 43500,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 6,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the OpenAI API key at 12 hours (docs/cache-parity.md; results/parity-2026-12-01-openai-key-12h): Pi direct and Pi through a scratch Provimux (8.1.8-pmx.2, as shipped) side by side in the same 11 rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, prompt_cache_options.ttl 12h on every request, checked once at 11 h 45, 12 h or 12 h 05; OpenAI wrote every uncached input with the 12-hour lifetime (cache_write_12h, no 30-minute write); every counted check warm at 11 h 45 and 12 h, cold (cache read 0) at 12 h 05. Six gw checks at 11 h 45 (rounds 0 to 5) are not counted: Pi through the gateway sent no request for them after the shared pi-provimux checkout changed during the day (the README says how); by the parity rule Pi through Provimux is the same as Pi direct at 12 h and 12 h 05 and undecided at 11 h 45 (5 rounds).",
    "stands": true,
    "latest": true
   },
@@ -13633,6 +14473,75 @@
    "latest": true
   },
   {
+   "id": "parity-2026-12-01-openai-key-12h/sol-pi",
+   "route": "openai-api",
+   "client": "pi",
+   "model": "gpt-6.2-sol",
+   "models_dev": "openai/gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {
+    "prompt_cache_options": {
+     "ttl": "12h"
+    },
+    "reasoning": "low"
+   },
+   "setting_id": "fdeb6a4027fb",
+   "date": "2026-12-01",
+   "source": "results/parity-2026-12-01-openai-key-12h/openai-sol-12h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "705m",
+     "age_s": 42300,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "12h",
+     "age_s": 43200,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "725m",
+     "age_s": 43500,
+     "warm": 0,
+     "total": 11
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 43200,
+   "first_miss_s": 43500,
+   "tested_from_s": 42300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 43200,
+   "first_all_cold_s": 43500,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "A cache-parity window on the OpenAI API key at 12 hours (docs/cache-parity.md; results/parity-2026-12-01-openai-key-12h): Pi direct and Pi through a scratch Provimux (8.1.8-pmx.2, as shipped) side by side in the same 11 rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, prompt_cache_options.ttl 12h on every request, checked once at 11 h 45, 12 h or 12 h 05; OpenAI wrote every uncached input with the 12-hour lifetime (cache_write_12h, no 30-minute write); every counted check warm at 11 h 45 and 12 h, cold (cache read 0) at 12 h 05. Pi through Provimux is the same as Pi direct at 12 h and 12 h 05 (11 rounds) by the parity rule.",
+   "stands": true,
+   "latest": true
+  },
+  {
    "id": "parity-2026-11-30-openai-key/sol-gw",
    "route": "openai-api",
    "client": "pi+cliproxyapi",
@@ -13695,6 +14604,75 @@
    "not_counted": 0,
    "parity_arm": "gw",
    "note": "A cache-parity window on the OpenAI API key (docs/cache-parity.md): Pi direct and Pi through a scratch Provimux (v8.1.8-pmx.1, Codex cloaking off for the API key, which OpenAI otherwise refuses) side by side in the same rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked, checked once at 5, 30 or 32.5 minutes (OpenAI's documented 30 minutes and the age after it); OpenAI wrote every uncached input with the 30-minute lifetime; warm 12 of 12 at 5 and 30 minutes, cold 0 of 12 at 32.5, the cache read 0 there; every sample at 24,000 tokens counted (the window's small rows, at 2.9k and 8.4k, are not this run); by the parity rule Pi through Provimux is the same as Pi direct at every age (12 rounds).",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-01-openai-key-12h/sol-gw",
+   "route": "openai-api",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6.2-sol",
+   "models_dev": "openai/gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {
+    "prompt_cache_options": {
+     "ttl": "12h"
+    },
+    "reasoning": "low"
+   },
+   "setting_id": "fdeb6a4027fb",
+   "date": "2026-12-01",
+   "source": "results/parity-2026-12-01-openai-key-12h/openai-sol-12h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "705m",
+     "age_s": 42300,
+     "warm": 5,
+     "total": 5
+    },
+    {
+     "age": "12h",
+     "age_s": 43200,
+     "warm": 11,
+     "total": 11
+    },
+    {
+     "age": "725m",
+     "age_s": 43500,
+     "warm": 0,
+     "total": 11
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 43200,
+   "first_miss_s": 43500,
+   "tested_from_s": 42300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 43200,
+   "first_all_cold_s": 43500,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 6,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the OpenAI API key at 12 hours (docs/cache-parity.md; results/parity-2026-12-01-openai-key-12h): Pi direct and Pi through a scratch Provimux (8.1.8-pmx.2, as shipped) side by side in the same 11 rounds, one key for both, each sample its own new session primed at about 24,000 tokens, reasoning low, prompt_cache_options.ttl 12h on every request, checked once at 11 h 45, 12 h or 12 h 05; OpenAI wrote every uncached input with the 12-hour lifetime (cache_write_12h, no 30-minute write); every counted check warm at 11 h 45 and 12 h, cold (cache read 0) at 12 h 05. Six gw checks at 11 h 45 (rounds 0 to 5) are not counted: Pi through the gateway sent no request for them after the shared pi-provimux checkout changed during the day (the README says how); by the parity rule Pi through Provimux is the same as Pi direct at 12 h and 12 h 05 and undecided at 11 h 45 (5 rounds).",
    "stands": true,
    "latest": true
   },
@@ -24263,11 +25241,11 @@
    "model": "gpt-6-luna",
    "models_dev": null,
    "base_model": "openai/gpt-6-luna",
-   "input_accepted": 921500,
-   "input_refused": 922300,
-   "note": "Codex's own model list gives a 272K default window and an 872K maximum for this model. The refusal gives no count: it held 922,289 filler words, which at 1 token per word plus 11 is 922,300 tokens (the accepted request of this walk: 921,489 words, 921,500 tokens; 1 token per word plus 11 as on this login's GPT-6.1 Terra walk of 2026-11-08, six accepted sizes). The documented maximum input of 922,000 lies between. The walk of 2026-11-11 had accepted 915,011 and refused 922,511",
-   "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-codex.jsonl"
+   "input_accepted": 921761,
+   "input_refused": 921886,
+   "note": "Walked again on 2026-12-02 through a scratch Provimux 8.1.8-pmx.3 on the Codex CLI login. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,875 filler words, which at 1 token per word plus 11 is 921,886 tokens (the accepted requests of this walk: 921,011 and 921,761 tokens; the one at 921,500 words reported no usage, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit. The walk of 2026-11-17 had accepted 921,500 and refused 922,300",
+   "date": "2026-12-02",
+   "source": "results/limits-codex-2026-12-02/gpt-6-luna.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -24299,11 +25277,11 @@
    "model": "gpt-6.1-terra",
    "models_dev": null,
    "base_model": "openai/gpt-6.1-terra",
-   "input_accepted": 920870,
+   "input_accepted": 921761,
    "input_refused": 921886,
-   "note": "the limit is on input; official catalogs list a 272K window for this route. The refusal gives no count: it held 921,875 filler words, which at 1 token per word plus 11 is 921,886 tokens (all six accepted requests of the walk fit, 865,000 to 920,859 words, each N + 11). Within 1 % of the documented 922,000, so it is shown beside it and does not replace it (owner's decision of 2026-11-16)",
-   "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl"
+   "note": "Walked again on 2026-12-02 through a scratch Provimux 8.1.8-pmx.3 on the Codex CLI login. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,875 filler words, which at 1 token per word plus 11 is 921,886 tokens (the accepted requests of this walk: 921,011, 921,511 and 921,761 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit. The walk of 2026-11-08 had accepted 920,870 and refused 921,886",
+   "date": "2026-12-02",
+   "source": "results/limits-codex-2026-12-02/gpt-6.1-terra.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -24519,6 +25497,30 @@
    "note": "one window shared by input and output; no separate output cap was found",
    "date": "2026-11-08",
    "source": "results/limits-2026-11-08/limits.jsonl"
+  },
+  {
+   "route": "openai-api",
+   "client": "direct",
+   "model": "gpt-6.2-astra",
+   "models_dev": "openai/gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "input_accepted": 921299,
+   "input_refused": 922276,
+   "note": "harness/limits.py straight to api.openai.com with the OpenAI API key, 2026-12-02. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 922,265 filler words, which at 1 token per word plus 11 is 922,276 tokens (the accepted requests of this walk: 600,011 to 921,299 tokens, each N + 11). The documented maximum input of 922,000 lies between. A 10,000,000-token output cap was accepted, so the API named no output limit",
+   "date": "2026-12-02",
+   "source": "results/limits-openai-key-2026-12-02/gpt-6.2-astra.jsonl"
+  },
+  {
+   "route": "openai-api",
+   "client": "direct",
+   "model": "gpt-6.2-sol",
+   "models_dev": "openai/gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "input_accepted": 921299,
+   "input_refused": 922276,
+   "note": "harness/limits.py straight to api.openai.com with the OpenAI API key, 2026-12-02. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 922,265 filler words, which at 1 token per word plus 11 is 922,276 tokens (the accepted requests of this walk: 600,011 to 921,299 tokens, each N + 11). The documented maximum input of 922,000 lies between. A 10,000,000-token output cap was accepted, so the API named no output limit",
+   "date": "2026-12-02",
+   "source": "results/limits-openai-key-2026-12-02/gpt-6.2-sol.jsonl"
   },
   {
    "route": "openrouter",

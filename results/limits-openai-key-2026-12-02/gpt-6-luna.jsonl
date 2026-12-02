@@ -1,0 +1,2 @@
+{"kind": "start", "model": "gpt-6-luna", "format": "responses", "base": "api.openai.com:", "lo": 100000, "hi": 1100000, "tol": 1000, "tags": {"route": "openai-api", "client": "direct"}, "at": "2026-12-02T08:10:13"}
+{"kind": "output", "model": "gpt-6-luna", "n": 10, "status": 429, "seconds": 0.3, "promptTokens": null, "message": "You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.", "at": "2026-12-02T08:10:13"}

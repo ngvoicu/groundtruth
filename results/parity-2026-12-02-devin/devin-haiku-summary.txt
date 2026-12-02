@@ -1,0 +1,15 @@
+window devin claude-haiku-5-5 start 2026-12-02T08:30:04+00:00 arms ['own', 'gw'] reference own ages [240, 300, 390] real_tokens 24000 rounds 12
+extensions None
+control own: warm True
+control gw: warm True
+per arm, size and age (warm/counted, not counted):
+  gw       real             4.0 min: 12/12  not counted 0 reads 23850-23974-24036
+  gw       real             5.0 min: 12/12  not counted 0 reads 23814-24017-24122
+  gw       real             6.5 min: 0/12  not counted 0 reads 1310-1310-1310
+  own      real             4.0 min: 0/0  not counted 12
+  own      real             5.0 min: 0/0  not counted 12
+  own      real             6.5 min: 0/0  not counted 12
+comparisons {"gw|real|240": {"n": 0, "b": 0, "c": 0, "p": 1.0, "days": [], "same_max": -1, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": true, "next_stage": 24}, "gw|real|300": {"n": 0, "b": 0, "c": 0, "p": 1.0, "days": [], "same_max": -1, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": true, "next_stage": 24}, "gw|real|390": {"n": 0, "b": 0, "c": 0, "p": 1.0, "days": [], "same_max": -1, "stage": 12, "planned": 12, "result": "undecided", "min_counted": 11, "short_of_counted": true, "next_stage": 24}}
+end done {"not counted": 36, "counted": 36} meter {"reading_first": null, "reading_last": null}
+requests 152 {('own', 'baseline'): 1, ('gw', 'baseline'): 1, ('own', 'prime'): 38, ('own', 'control'): 1, ('gw', 'prime'): 38, ('gw', 'control'): 1, ('own', 'check'): 36, ('gw', 'check'): 36}
+result done done

@@ -28,3 +28,16 @@ which all count N + 11 tokens (921,000 → 921,011, 921,500 → 921,511, and for
   backend named no output limit and this walk gives none.
 
 These three rows are in `observed.json` (`limits`, route `codex-subscription`, client `cliproxyapi`).
+
+## A5, 17:30: GPT-6.1 Terra and GPT-6 Luna again
+
+The same walk, the same gateway build, to re-measure the bounds of 2026-11-08 (Terra) and 2026-11-17 (Luna) through
+today's gateway.
+
+| Model | Accepted | Refused | Refused at N | Before |
+|---|---|---|---|---|
+| `gpt-6.1-terra` | 921,761 | 921,886 | 921,875 | 920,870 / 921,886 (2026-11-08) |
+| `gpt-6-luna` | 921,761 | 921,886 | 921,875 | 921,500 / 922,300 (2026-11-17) |
+
+On Luna the accepted request at N = 921,500 reported no usage (`promptTokens` 0); the bounds rest on 921,761. The
+10,000,000-token output cap was accepted for both. These two rows replace the earlier ones in `observed.json`.

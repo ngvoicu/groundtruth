@@ -243,6 +243,18 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
 - `limits-codex-2026-12-02/`: input windows on the Codex login through a scratch Provimux 8.1.8-pmx.3, `harness/limits.py`.
   GPT-6.2 Sol and GPT-6.2 Astra: 921,511 accepted, 921,636 refused; GPT-6 Sol: 921,761 accepted, 921,886 refused
   (documented 922,000). A 10,000,000-token output cap was accepted, so no output limit. See the folder's README.
+  GPT-6.1 Terra and GPT-6 Luna again at 17:30: 921,761 accepted, 921,886 refused, each (they replace the walks of
+  2026-11-08 and 2026-11-17).
+- `limits-openai-key-2026-12-02/`: input windows on the OpenAI API key, straight to the API. GPT-6.2 Sol and GPT-6.2
+  Astra: 921,299 accepted, 922,276 refused; Terra and Luna refused on billing (no credits remaining). See the README.
+- `parity-2026-12-01-openai-key-12h/`: the OpenAI key at 12 hours (Sol, Astra, Terra; Pi and Pi through Provimux):
+  warm at 11 h 45 and 12 h, cold at 12 h 05, in both arms. Six runs in `observed.json`.
+- `parity-2026-12-02-codex/`: side-by-side windows on the Codex login (Codex CLI, Pi, Pi through Provimux), 5 and 30
+  minutes: GPT-6.2 Sol and GPT-6 Luna (Astra and Terra stopped; the README says why). The Codex CLI misses at random; Pi missed
+  less. Two ages are a floor: the older dense Codex CLI ladders still stand.
+- `parity-2026-12-02-devin/`: Pi through Provimux on the Devin login at 4, 5 and 6.5 minutes: Opus, Sonnet, Haiku 5.5
+  and Fable 5.2 warm through 5 minutes, cold at 6.5. The Devin CLI's arm counted nothing.
+- `codex-12h-2026-12-02/`: the 12-hour retention asked on the Codex login for GPT-6 Luna: HTTP 400, not supported.
 
 ## The limits rows of observed.json (2026-11-17)
 
