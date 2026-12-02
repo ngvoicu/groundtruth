@@ -299,6 +299,29 @@ One per window, generalised from `codex_cache_ab.py`'s `gateway-up`:
   account ids and unmasked response headers: the run never deletes it, and it never leaves the scratch folder under
   `$G` (the owner's machine); only the public projection of 3.6 is published (section 10).
 
+**The versions of a window** (from 2026-12-03). Before its first round a window writes a `versions` line into its
+raw file: the version number of every client its arms run, `pi` (`pi --version`, run as the Pi arms run it),
+`pi_provimux` and `pi_cache_keeper` (the extensions' `package.json`), `provimux` (the scratch gateway's
+`-version`) and the vendor's client (`codex_cli`, `claude_code`, `devin_cli`, `muse_code`: `--version`, the number
+alone). A window that cannot name one of them sends nothing. The line is numbers only and stays in the public
+projection; `scripts/build_observed.py` takes each arm's `tools` from it and refuses a window of that date or later
+without it (docs/proof.md).
+
+**Limits through a scratch gateway** (`parity.py limits`). A login's input window and output limit are walked by
+`harness/limits.py` through a scratch Provimux of their own, never the live one: the same gateway as a window's `gw`
+arm (this section; the login's access token through `harness/handoff.py`, no refresh token), on a port from 18500
+to 18599, with the day rule, the Team vs Solo lock and the login's lock as a window, and down at the end whatever
+happens. Each walk's first row is tagged with the route, the client (`cliproxyapi`), the gateway's version and the
+login, so that the builder can say which gateway capped it.
+
+    python3 harness/parity.py limits --route devin --model claude-opus-5-5 --format messages \
+        --lo 990000 --hi 1010000 --check-lo --wide-lo 500000 --out results/<folder> --dry-run --at 09:00
+
+`harness/agent_gateway.py` takes its gateway the same way (`--gateway-port`, 18500 to 18599): it is no longer wired
+to the live gateway (8317). `harness/ports.py` holds the two forbidden ports and the scratch range, and
+`test/test_ports.py` checks that every runner refuses 8317 and 8787 (discovery alone reads the owner's Provimux's
+model lists: docs/discovery.md).
+
 ### 3.6 The upstream record
 
 For every model request that passed the scratch gateway, one row, written by the run from the gateway's request log

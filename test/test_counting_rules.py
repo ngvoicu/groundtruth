@@ -194,7 +194,7 @@ class Runners(unittest.TestCase):
 
     def test_agent_gateway(self):
         import agent_gateway as ag
-        base = ["--model", "m", "--login", "codex", "--scratch", "s", "--extension", "e", "--outfile", "o",
+        base = ["--model", "m", "--login", "codex", "--scratch", "s", "--gateway-port", "18520", "--extension", "e", "--outfile", "o",
                 "--budget", "1", "--price-in", "1", "--price-cached", "1", "--price-write", "1", "--price-out", "1"]
         with self.assertRaisesRegex(SystemExit, "jump from 5m to 1h, 1h to 4h, 4h to 24h"):
             ag.parse_args(base + ["--ages", "5,60,240,1440"])

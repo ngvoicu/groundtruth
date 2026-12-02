@@ -1409,6 +1409,12 @@ class OwnDriver(Driver):
         self.sess = C.Session(self.c, env=self.env, io=os.path.join(self.tmp, "io"), work=os.path.join(self.tmp, "work"),
                               home=self.home, writable=writable)
         self.cumulative = harness == "codex"
+        self.writable = writable
+
+    def version(self):
+        """The client's version number alone (`<client> --version`, run as the arm runs it), for the window's
+        `versions` line; None when it gives none."""
+        return version_number(self.c.version(self.env, writable=self.writable))
 
     def _call(self, text, resume=None):
         try:
@@ -2221,6 +2227,70 @@ def dry_run(pair, args, say=print):
 # url). Built for the OpenAI key; the Anthropic and OpenRouter keys still wait for theirs.
 KEY_UPSTREAM = {"openai-api": ("codex", "https://api.openai.com/v1")}
 
+# The window's `versions` line (docs/cache-parity.md, "The versions of a window"): the version number of every client
+# its arms run, never empty, so that the builder can say what sent each arm's requests (scripts/build_observed.py,
+# PARITY_NEEDS). The vendor's client by the key below; Pi, pi-provimux, pi-cache-keeper and Provimux by theirs.
+OWN_VERSION_KEY = {"claude-code": "claude_code", "codex-cli": "codex_cli", "devin-cli": "devin_cli",
+                   "muse-code": "muse_code"}
+VERSION_NUMBER = re.compile(r"\d+(?:\.\d+)+(?:-[A-Za-z]+\.\d+|-R\d+(?:\.\d+)*)?")
+
+
+def version_number(text):
+    """The first version number in a client's own text (`1.7.0`, `0.172.0 (Codex CLI)`, `8.1.8-pmx.4`): the number
+    alone, never the text; None when it holds none."""
+    m = VERSION_NUMBER.search(text or "")
+    return m.group(0) if m else None
+
+
+def package_version(folder):
+    """An extension's version, from its package.json; None when it has none."""
+    try:
+        with open(os.path.join(folder, "package.json")) as f:
+            return version_number(str(json.load(f).get("version") or ""))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def pi_version(scratch, run=None):
+    """Pi's version (`pi --version`), run as the Pi arms run it: offline, its home and agent folder in the scratch
+    folder."""
+    run = run or subprocess.run
+    agent = os.path.join(scratch, "agent-version")
+    for d in (agent, os.path.join(scratch, "home"), os.path.join(scratch, "tmp")):
+        os.makedirs(d, mode=0o700, exist_ok=True)
+    env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
+    env.update(HOME=os.path.join(scratch, "home"), TMPDIR=os.path.join(scratch, "tmp"), PI_CODING_AGENT_DIR=agent,
+               PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1")
+    try:
+        p = run(["pi", "--version"], env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return version_number((p.stdout or "") + "\n" + (p.stderr or "")) if p.returncode == 0 else None
+
+
+def window_versions(arms, drivers, extension, cache_keeper, provimux, scratch, pi=None):
+    """{key: version number} of every client the window's arms run: `pi` (Pi's arms and the long session), the
+    vendor's client (`own`), `pi_provimux` and `provimux` (the arms through the scratch gateway), `pi_cache_keeper`
+    (the long session). Refused (SystemExit) when any of them is empty: a window that cannot say what sent its
+    requests sends nothing. `provimux`: the scratch gateway's {"version", "commit"} (provimux_version). `pi`: a
+    stand-in for pi_version (the tests)."""
+    out = {}
+    if any(a in ("pi", "gw") or a.startswith("session") for a in arms):
+        out["pi"] = (pi or pi_version)(scratch)
+    if "own" in arms:
+        d = drivers["own"]
+        out[OWN_VERSION_KEY[d.client]] = d.version()
+    if any(a in GATEWAY_ARMS for a in arms):
+        out["pi_provimux"] = package_version(extension)
+        out["provimux"] = version_number((provimux or {}).get("version"))
+    if any(a.startswith("session") for a in arms):
+        out["pi_cache_keeper"] = package_version(cache_keeper)
+    empty = sorted(k for k, v in out.items() if not v)
+    if empty:
+        raise SystemExit(f"--go: no version of {', '.join(empty)}: a window records every client's version "
+                         "(its `versions` line) or sends nothing")
+    return out
+
 
 def provimux_version(binary):
     """The scratch gateway's Provimux, as its binary names itself (`-version` prints the version line, then refuses
@@ -2406,6 +2476,10 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                    meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by,
                    accounts_from=accounts_from if gateway else None)
         raw.write(json.dumps({"kind": "gateway", "settings": settings_rec}) + "\n")
+        versions = window_versions(pair["arms"], drivers, args.extension, args.cache_keeper,
+                                   settings_rec.get("provimux") if isinstance(settings_rec, dict) else None, scratch)
+        raw.write(json.dumps({"kind": "versions", "versions": versions}) + "\n")
+        say("versions: " + ", ".join(f"{k} {v}" for k, v in sorted(versions.items())))
         summary = w.run(smoke=smoke)
         result = "stopped" if watcher.reason else ("done" if summary["reason"] in ("done",)
                                                    or summary["reason"].startswith("smoke") else "stopped")
@@ -2587,8 +2661,137 @@ def replay(raw_path, logs, rounds=None, pairs=(("session", "gw"),)):
             "broken": w.broken_arms() or None, "upstream": U.summary(up)}
 
 
+# --- limits through a scratch gateway (`parity.py limits`) -----------------------------------------------------------
+
+LIMITS_PY = os.path.join(HERE, "limits.py")
+LIMITS_KEY_ENV = "GT_SCRATCH_KEY"
+
+
+def limits_argv(route, model, base_url, a, provimux, out):
+    """harness/limits.py's command for one model's walk through the window's scratch gateway: its client key in
+    LIMITS_KEY_ENV only, the first row tagged with the route, the client (cliproxyapi: plain requests through
+    Provimux), the gateway's version and the login. `base_url` must be the scratch gateway's (check_port)."""
+    import urllib.parse
+    u = urllib.parse.urlsplit(base_url)
+    if u.hostname != "127.0.0.1" or u.port is None:
+        raise SystemExit(f"limits: {base_url} is not a scratch gateway on 127.0.0.1")
+    check_port(u.port)
+    argv = [sys.executable, LIMITS_PY, "--base-url", base_url.rstrip("/") + "/v1", "--format", a.format,
+            "--model", gateway_model(route, model), "--lo", str(a.lo), "--hi", str(a.hi), "--tol", str(a.tol),
+            "--key-env", LIMITS_KEY_ENV, "--out", out,
+            "--tag", f"route={route}", "--tag", "client=cliproxyapi", "--tag", f"provimux={provimux}",
+            "--tag", f"login={LOGIN_CLIENT[route]}"]
+    if a.check_lo:
+        argv.append("--check-lo")
+    if a.no_output:
+        argv.append("--no-output")
+    return argv
+
+
+def limits_parser():
+    ap = argparse.ArgumentParser(prog="parity.py limits", description="A login's input window and output limit, "
+                                 "walked by harness/limits.py through a scratch Provimux of the window's own (ports "
+                                 "18500 to 18599, never 8317 or 8787), on the login's access token.")
+    ap.add_argument("--route", required=True, choices=sorted(LOGIN_CLIENT))
+    ap.add_argument("--model", required=True, action="append", help="repeatable: walked one after another")
+    ap.add_argument("--format", required=True, choices=("messages", "responses", "chat"))
+    ap.add_argument("--lo", type=int, required=True)
+    ap.add_argument("--hi", type=int, required=True)
+    ap.add_argument("--tol", type=int, default=2000)
+    ap.add_argument("--check-lo", action="store_true", help="limits.py --check-lo: N = --lo first")
+    ap.add_argument("--wide-lo", type=int, help="when --lo is refused (exit 3): search again from this N to --lo")
+    ap.add_argument("--no-output", action="store_true")
+    ap.add_argument("--out", required=True, help="the results folder: one <model>.jsonl per model")
+    ap.add_argument("--port", type=int, default=0, help="the scratch gateway's port (default: a free one of "
+                    "18500 to 18599)")
+    ap.add_argument("--provimux", default="provimux", help="the scratch gateway's Provimux binary; its version is "
+                    "tagged on every walk")
+    ap.add_argument("--tvs-lock")
+    ap.add_argument("--at", help="dry run: the local start time (HH:MM)")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--go", action="store_true")
+    return ap
+
+
+def limits_mode(argv, say=print, run=None, status_run=None, clock=None):
+    """`parity.py limits`: the scratch gateway up on the login's access token (harness/handoff.py, as a window's gw
+    arm), harness/limits.py once per model against it, the gateway down whatever happens. The day rule, the Team vs
+    Solo lock and the login's lock as a window. `run`, `status_run` and `clock`: the tests' stand-ins."""
+    a = limits_parser().parse_args(argv)
+    if a.port:
+        check_port(a.port)
+    run = run or subprocess.run
+    clock = clock or Clock()
+    t0 = clock.time()
+    if a.at:
+        if not a.dry_run:
+            raise SystemExit("--at is for --dry-run only")
+        hh, mm = (int(x) for x in a.at.split(":"))
+        t0 = local(t0).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+    why = daytime_refusal(t0, t0)
+    port = a.port or PORT_RANGE[0] + 40
+    if a.dry_run:
+        say(f"limits {a.route}: {', '.join(a.model)}, from {local(t0):%H:%M}: " + (f"REFUSED: {why}" if why else
+            "inside the day; harness/limits.py sends nothing after 20:30"))
+        say(f"  scratch gateway: Provimux ({a.provimux}) on 127.0.0.1:{a.port or 'a free port of 18500 to 18599'} "
+            f"(never 8317 or 8787), on the {LOGIN_CLIENT[a.route]} login's access token, down at the end")
+        for m in a.model:
+            argv_ = limits_argv(a.route, m, f"http://127.0.0.1:{port}", a, "<its version>",
+                                os.path.join(a.out, f"{m}.jsonl"))
+            say("  " + " ".join(argv_[1:]))
+            if a.wide_lo:
+                say(f"  if N = {a.lo:,} is refused: again from {a.wide_lo:,} to {a.lo:,} (--check-lo, --no-output)")
+        return 0
+    if why:
+        raise SystemExit(f"limits: {why}: refused")
+    import handoff as H
+    g = client_home()
+    if not g:
+        raise SystemExit("limits: GROUNDTRUTH_CLIENT_HOME is not set")
+    lock = a.tvs_lock or tvs_lock_path()
+    if not lock or os.path.lexists(lock):
+        raise SystemExit("limits: the Team vs Solo lock is held, or its folder cannot be found: refused")
+    night = NightLock(g, LOGIN_CLIENT[a.route], t0).take(launcher_identity())
+    scratch = os.path.join(g, "parity", f"{local(t0).strftime('%Y-%m-%dT%H%M')}-{a.route}-limits")
+    gateway = None
+    try:
+        H.refresh(a.route, g, ROOT, status_run=status_run)
+        login = H.read_login(a.route, g)
+        H.check_fresh(login, time.time() + 3600)
+        os.makedirs(scratch, mode=0o700, exist_ok=False)
+        record_window_lock(scratch, night)
+        version = (provimux_version(a.provimux) or {}).get("version")
+        if not version:
+            raise SystemExit(f"limits: {a.provimux} names no Provimux version: refused")
+        gateway = Gateway(scratch, a.port or free_port(), None,
+                          credential=lambda folder: H.gateway_credential(login, folder), binary=a.provimux)
+        gateway.up()
+        os.makedirs(a.out, exist_ok=True)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CONSENSFLOW_", "CF_"))}
+        env[LIMITS_KEY_ENV] = gateway.key
+        codes = {}
+        for m in a.model:
+            out = os.path.join(a.out, f"{m}.jsonl")
+            code = run(limits_argv(a.route, m, gateway.base_url, a, version, out), env=env).returncode
+            if code == 3 and a.wide_lo:
+                wide = argparse.Namespace(**{**vars(a), "lo": a.wide_lo, "hi": a.lo, "no_output": True})
+                code = run(limits_argv(a.route, m, gateway.base_url, wide, version, out), env=env).returncode
+            codes[m] = code
+            say(f"limits {m}: limits.py ended with {code}")
+            if code in (4, 5):   # the day's end, or an answer that is no size (401, 429, 5xx): no more walks
+                break
+        return 0 if all(c == 0 for c in codes.values()) and len(codes) == len(a.model) else 1
+    finally:
+        if gateway:
+            say(gateway.down())
+        night.release()
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["limits"]:
+        return limits_mode(argv[1:])
     if argv[:1] == ["replay"]:
         ap = argparse.ArgumentParser(prog="parity.py replay", description=replay.__doc__.split("\n")[0])
         ap.add_argument("--scratch", required=True, help="the window's scratch folder under <G>/parity")

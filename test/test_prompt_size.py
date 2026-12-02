@@ -55,7 +55,7 @@ class Sizing(unittest.TestCase):
         self.assertIsNone(ag.tokens_per_word(1000, 1111, 700))
 
     def test_the_default_is_the_realistic_size(self):
-        base = ["--model", "m", "--login", "codex", "--ages", "5", "--scratch", "s", "--extension", "e",
+        base = ["--model", "m", "--login", "codex", "--ages", "5", "--scratch", "s", "--gateway-port", "18520", "--extension", "e",
                 "--outfile", "o", "--budget", "1", "--price-in", "1", "--price-cached", "1", "--price-write", "1",
                 "--price-out", "1"]
         a = ag.parse_args(base)

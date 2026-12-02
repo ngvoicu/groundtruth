@@ -10,10 +10,12 @@ request the gateway's `X-Provimux-Account` (an opaque marker of the account that
 answer names and the usage as the provider reports it. A sample counts only when one login of the intended kind
 answered both its priming and its check, with one model request each; any other sample is kept and marked.
 
-Measure (the gateway's client key in PROVIMUX_API_KEY, never on the command line):
+Measure (the gateway's client key in PROVIMUX_API_KEY, never on the command line), through a scratch gateway only
+(--gateway-port, 18500 to 18599 on 127.0.0.1; 8317, the owner's live gateway, and 8787 are refused: harness/ports.py;
+harness/parity.py brings one up for a login):
 
     python3 harness/agent_gateway.py --model claude-fable-5-2 --login claude --ages 4,6,30,55,65 \
-        --extend 120 --lazy-extend --replicas 3 --scratch <a new folder> \
+        --extend 120 --lazy-extend --replicas 3 --scratch <a new folder> --gateway-port 18520 \
         --extension <the pi-provimux package> --outfile raw/F1.jsonl \
         --budget 3 --price-in 8 --price-cached 0.2 --price-write 16 --price-out 40
 
@@ -67,7 +69,17 @@ import documented_ages as DA  # noqa: E402  (the ages every run checks around a 
 
 TOOL = "agent_gateway"
 CLIENT_ID = "pi+cliproxyapi"  # the client id of observed.json (providers.dev: agent+cliproxyapi)
-GATEWAY = ("127.0.0.1", 8317)
+import ports  # noqa: E402  (never 8317 or 8787; a scratch gateway on 18500 to 18599)
+
+# The scratch gateway Pi's requests go through: 127.0.0.1 and the port of --gateway-port (18500 to 18599), set by
+# parse_args. There is no default: the owner's live gateway (8317) is never measured through.
+GATEWAY = None
+
+
+def gateway():
+    if GATEWAY is None:
+        raise SystemExit("agent_gateway: no gateway (--gateway-port, a scratch gateway on 18500 to 18599)")
+    return GATEWAY
 DRY = os.environ.get("GT_DRY_DIR")  # a folder: model requests are written there and never sent
 MODEL_PATHS = ("/v1/messages", "/v1/responses", "/v1/chat/completions", "/v1beta/models", "/backend-api/codex/responses")
 FIRST_LINE = "groundtruth cache measurement {salt} (an automated test, not a task)."
@@ -317,12 +329,12 @@ class Relay:
                     return
                 fwd = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "connection", "content-length",
                                                                                  "accept-encoding", "keep-alive")}
-                fwd["Host"] = "%s:%d" % GATEWAY
+                fwd["Host"] = "%s:%d" % gateway()
                 fwd["Accept-Encoding"] = "identity"
                 if body:
                     fwd["Content-Length"] = str(len(body))
                 try:
-                    c = http.client.HTTPConnection(*GATEWAY, timeout=600)
+                    c = http.client.HTTPConnection(*gateway(), timeout=600)
                     c.request(self.command, self.path, body=body or None, headers=fwd)
                     r = c.getresponse()
                 except Exception as e:  # noqa: BLE001
@@ -467,7 +479,7 @@ class Run:
         self.out.write(json.dumps(rec) + "\n")
 
     def accounts(self):
-        req = urllib.request.Request("http://%s:%d/v1/models?include=accounts" % GATEWAY,
+        req = urllib.request.Request("http://%s:%d/v1/models?include=accounts" % gateway(),
                                      headers={"Authorization": "Bearer " + self.key})
         data = json.load(urllib.request.urlopen(req, timeout=30))["data"]
         m = next((x for x in data if x["id"] == self.a.model), None)
@@ -795,6 +807,8 @@ def parse_args(argv):
     ap.add_argument("--delay", type=float, default=0)
     ap.add_argument("--gap", type=float, default=2)
     ap.add_argument("--scratch", required=True)
+    ap.add_argument("--gateway-port", type=int, required=True,
+                    help="the scratch gateway's port on 127.0.0.1: 18500 to 18599, never 8317 or 8787")
     ap.add_argument("--extension", required=True, help="the pi-provimux package Pi loads")
     ap.add_argument("--outfile", required=True)
     ap.add_argument("--budget", type=float, required=True, help="USD at list prices; the run stops when it is reached")
@@ -802,6 +816,8 @@ def parse_args(argv):
     for k in ("in", "cached", "write", "out"):
         ap.add_argument(f"--price-{k}", type=float, required=True, help="USD per million tokens")
     a = ap.parse_args(argv)
+    global GATEWAY
+    GATEWAY = ("127.0.0.1", ports.check_port(a.gateway_port, "--gateway-port"))
     a.ages = [float(x) if "." in x else int(x) for x in a.ages.split(",")]
     a.ages, a.documented_s = gateway_ages(a.ages, a.login, a.model, a.documented)
     a.extend = int(a.extend) if a.extend == int(a.extend) else a.extend
