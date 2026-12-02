@@ -1,0 +1,162 @@
+{
+ "about": "The versions of the clients of each published cache-parity window that its public file does not hold, read from the window's run logs (its private folder under GROUNDTRUTH_CLIENT_HOME, never published) or from its start line, each with where it was read; a version found nowhere is in not_recorded with why. Read by scripts/build_observed.py (PARITY_BACKFILL); from 2026-12-03 a window records every version itself (harness/parity.py, its `versions` line) and needs no line here.",
+ "windows": {
+  "results/parity-2026-11-29/claude-opus-1h-32k.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.1",
+    "pi_provimux": "105.0.10",
+    "claude_code": "2.1.332"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-11-30T0816-claude-subscription-claude-opus-5-5/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "the scratch gateway's console log (<G>/parity/2026-11-30T0816-claude-subscription-claude-opus-5-5/pmx/console.log): \"Provimux Version: 8.1.8-pmx.1, Commit: 0fb41cc64\"",
+    "pi_provimux": "the window's start line (drivers.session.extensions): the pi-provimux the window loaded for its gw and session arms",
+    "claude_code": "Claude Code's own session files of the window (<G>/claude-code/projects, \"version\": \"2.1.332\" on every line)"
+   }
+  },
+  "results/parity-2026-11-29/claude-fable-1h-32k.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.1",
+    "pi_provimux": "105.0.10",
+    "claude_code": "2.1.332"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-11-30T0954-claude-subscription-claude-fable-5-2/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "the scratch gateway's console log (<G>/parity/2026-11-30T0954-claude-subscription-claude-fable-5-2/pmx/console.log): \"Provimux Version: 8.1.8-pmx.1, Commit: 0fb41cc64\"",
+    "pi_provimux": "the window's start line (drivers.session.extensions): the pi-provimux the window loaded for its gw and session arms",
+    "claude_code": "Claude Code's own session files of the window (<G>/claude-code/projects, \"version\": \"2.1.332\" on every line)"
+   }
+  },
+  "results/parity-2026-11-30-openai-key/openai-sol.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.1",
+    "pi_provimux": "105.0.10"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-11-30T1122-openai-api-gpt-6.2-sol/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "the scratch gateway's console log (<G>/parity/2026-11-30T1122-openai-api-gpt-6.2-sol/pmx/console.log): \"Provimux Version: 8.1.8-pmx.1, Commit: 0fb41cc64\"",
+    "pi_provimux": "the window's start line (drivers.session.extensions): the pi-provimux the window loaded for its gw and session arms"
+   }
+  },
+  "results/parity-2026-11-30-openai-key/openai-astra.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.1",
+    "pi_provimux": "105.0.10"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-11-30T1220-openai-api-gpt-6.2-astra/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "the scratch gateway's console log (<G>/parity/2026-11-30T1220-openai-api-gpt-6.2-astra/pmx/console.log): \"Provimux Version: 8.1.8-pmx.1, Commit: 0fb41cc64\"",
+    "pi_provimux": "the window's start line (drivers.session.extensions): the pi-provimux the window loaded for its gw and session arms"
+   }
+  },
+  "results/parity-2026-11-30-openai-key/openai-terra.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.1",
+    "pi_provimux": "105.0.10"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-11-30T1317-openai-api-gpt-6.1-terra/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "the scratch gateway's console log (<G>/parity/2026-11-30T1317-openai-api-gpt-6.1-terra/pmx/console.log): \"Provimux Version: 8.1.8-pmx.1, Commit: 0fb41cc64\"",
+    "pi_provimux": "the window's start line (drivers.session.extensions): the pi-provimux the window loaded for its gw and session arms"
+   }
+  },
+  "results/parity-2026-12-01-openai-key-12h/openai-sol-12h.jsonl": {
+   "versions": {
+    "pi": "1.7.0"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-01T0800-openai-api-gpt-6.2-sol/tmp/node-compile-cache): Pi ran from its release folder 1.7.0"
+   },
+   "not_recorded": {
+    "pi_provimux": "the window loaded pi-provimux from the workspace's shared checkout, which got new commits during the day (the window's README): which version answered each request is not recorded"
+   }
+  },
+  "results/parity-2026-12-01-openai-key-12h/openai-astra-12h.jsonl": {
+   "versions": {
+    "pi": "1.7.0"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-01T0800-openai-api-gpt-6.2-astra/tmp/node-compile-cache): Pi ran from its release folder 1.7.0"
+   },
+   "not_recorded": {
+    "pi_provimux": "the window loaded pi-provimux from the workspace's shared checkout, which got new commits during the day (the window's README): which version answered each request is not recorded"
+   }
+  },
+  "results/parity-2026-12-01-openai-key-12h/openai-terra-12h.jsonl": {
+   "versions": {
+    "pi": "1.7.0"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-01T0800-openai-api-gpt-6.1-terra/tmp/node-compile-cache): Pi ran from its release folder 1.7.0"
+   },
+   "not_recorded": {
+    "pi_provimux": "the window loaded pi-provimux from the workspace's shared checkout, which got new commits during the day (the window's README): which version answered each request is not recorded"
+   }
+  },
+  "results/parity-2026-12-02-codex/codex-sol.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "pi_provimux": "105.0.12"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-02T0845-codex-subscription-gpt-6.2-sol/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "pi_provimux": "the window's start line (drivers.session.extensions): the pi-provimux the window loaded for its gw and session arms"
+   }
+  },
+  "results/parity-2026-12-02-codex/codex-luna.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "pi_provimux": "105.0.12"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-02T1205-codex-subscription-gpt-6-luna/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "pi_provimux": "the window's start line (drivers.session.extensions): the pi-provimux the window loaded for its gw and session arms"
+   }
+  },
+  "results/parity-2026-12-02-devin/devin-opus.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "pi_provimux": "105.0.12"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-02T0900-devin-claude-opus-5-5/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "pi_provimux": "the day's pinned copy of the npm package (<G>/pi-extensions-2026-12-02/pi-provimux, package.json \"version\": \"105.0.12\"), as the window's README records it"
+   }
+  },
+  "results/parity-2026-12-02-devin/devin-sonnet.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "pi_provimux": "105.0.12"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-02T0945-devin-claude-sonnet-5-5/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "pi_provimux": "the day's pinned copy of the npm package (<G>/pi-extensions-2026-12-02/pi-provimux, package.json \"version\": \"105.0.12\"), as the window's README records it"
+   }
+  },
+  "results/parity-2026-12-02-devin/devin-haiku.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "pi_provimux": "105.0.12"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-02T1030-devin-claude-haiku-5-5/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "pi_provimux": "the day's pinned copy of the npm package (<G>/pi-extensions-2026-12-02/pi-provimux, package.json \"version\": \"105.0.12\"), as the window's README records it"
+   }
+  },
+  "results/parity-2026-12-02-devin/devin-fable.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "pi_provimux": "105.0.12"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-02T1115-devin-claude-fable-5-2/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "pi_provimux": "the day's pinned copy of the npm package (<G>/pi-extensions-2026-12-02/pi-provimux, package.json \"version\": \"105.0.12\"), as the window's README records it"
+   }
+  }
+ }
+}

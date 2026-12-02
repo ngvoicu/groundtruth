@@ -287,6 +287,14 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   run stands where none counts; an arm of a side-by-side window never stands over a denser run of its setting that
   counts (docs/counting-rules.md, I5). A run whose size is not known is replaced by a newer run of the same options
   at any size. Older runs stay in the file.
+- `stale` and `retired_by` (from 2026-12-02, only on a stale run): a run measured before 2026-11-24, or through a
+  gateway older than Provimux 8.1.8, is stale; once a newer run of its setting that is not stale exists (at any size)
+  it no longer stands, and `retired_by` names that run (docs/counting-rules.md, I6). It stays as history.
+- `proof` (from 2026-12-02, on every cache run, limits row and `known` item): whether the value meets the owner's
+  bar, `{met, clients_present, clients_missing, reasons}`: measured, through each client people use on the route,
+  since 2026-11-24 through Provimux 8.1.8 or later with the versions recorded, at 24,000 tokens (32,000 on the Claude
+  plan), by the counting rules ([`docs/proof.md`](docs/proof.md)). `tools_missing` names a version a run's client
+  needs that is not recorded, and why.
 - `continues` names an earlier run that this one adds checks to: older ages, or more samples of an age (same route,
   client, model and options). Its `checks`, its `control` and what the rules give then cover that run too, and
   any run that one continues: every run's own control counted once, outcomes kept as they are (a chain whose first

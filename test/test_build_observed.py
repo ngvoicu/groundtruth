@@ -238,7 +238,8 @@ class OwnClients(unittest.TestCase):
                               "with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through "
                               "CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November "
                               "2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session "
-                              "per sample, the versions not in its public file)",
+                              "per sample; the versions in tools, from the window's versions line from 3 December "
+                              "2026, from its run logs before, docs/proof.md)",
             "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests "
                            "through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
         }
@@ -592,12 +593,16 @@ class PublishedFile(unittest.TestCase):
             c = self.runs[run]
             self.assertEqual((c["counts"], c["all_warm_through_s"], c["first_miss_s"]), (True, 0, 0), run)
 
-    def test_cx3_is_held_back_and_h1_stands(self):
+    def test_cx3_is_held_back_and_h1_is_stale(self):
+        # H1 (2026-11-07) stood while CX3 was held back, until the stale-run rule (docs/counting-rules.md, I6): a run
+        # from before 2026-11-24 no longer stands once a newer run of its setting exists, here CX3, held back or not
         cx3, h1 = self.runs["own-clients-2026-11-24/CX3"], self.runs["harness-2026-11-07/H1"]
         self.assertEqual((cx3["counts"], cx3["why_not"], cx3["thin_ages_s"], cx3["first_miss_s"]),
                          (False, "thin", [150, 300, 450], 600))
         self.assertEqual((cx3["latest"], cx3["stands"]), (True, False))
-        self.assertEqual((h1["latest"], h1["stands"], h1["all_warm_through_s"], h1["first_miss_s"]), (False, True, 300, 900))
+        self.assertEqual((h1["latest"], h1["stands"], h1["all_warm_through_s"], h1["first_miss_s"]), (False, False, 300, 900))
+        self.assertEqual((h1["stale"], h1["retired_by"]), ("measured on 2026-11-07, before 2026-11-24", cx3["id"]))
+        self.assertNotIn("stale", cx3)
         self.assertEqual(cx3["setting_id"], h1["setting_id"])
 
     def test_n1c_and_dv11_are_two_settings(self):
@@ -628,19 +633,22 @@ class PublishedFile(unittest.TestCase):
             if replaced_by_a_sized_run(runs):
                 self.assertFalse(standing or any(c["latest"] for c in runs), key)
                 continue
-            self.assertEqual(len(standing), 1 if any(c["counts"] for c in runs) else 0, key)
+            # a stale run a newer run retired (I6) stands no more: a setting whose only runs that count are such has none
+            self.assertEqual(len(standing), 1 if any(c["counts"] and not c.get("retired_by") for c in runs) else 0, key)
             self.assertEqual(sum(c["latest"] for c in runs), 1, key)
-        # H1 stands without being the latest, and so do the denser runs a side-by-side window's arm never stands over
-        # (docs/counting-rules.md, I5): the Codex CLI ladders CX1 and CX6 over the windows of 2026-12-02, and Devin's
-        # D1p, D2p and H8 over its Pi-through-Provimux arms of that day; every setting has a run that counts
+        # the denser runs a side-by-side window's arm never stands over (docs/counting-rules.md, I5) stand without being
+        # the latest: the Codex CLI ladders CX1 and CX6 over the windows of 2026-12-02. Devin's D1p, D2p and H8 (CLIProxyAPI
+        # 8.0.53) and H1 (2026-11-07) did until the stale-run rule (I6); every setting has a run that counts
         self.assertEqual(sorted(c["id"] for c in self.observed["cache"] if c["stands"] and not c["latest"]),
-                         ["devin-harness-2026-11-08/D1p", "devin-harness-2026-11-08/D2p", "harness-2026-11-07/H1",
-                          "harness-2026-11-07/H8", "own-clients-2026-11-24/CX1", "own-clients-2026-11-24/CX6"])
+                         ["own-clients-2026-11-24/CX1", "own-clients-2026-11-24/CX6"])
+        for rid in ("devin-harness-2026-11-08/D1p", "devin-harness-2026-11-08/D2p", "harness-2026-11-07/H1",
+                    "harness-2026-11-07/H8"):
+            self.assertTrue(self.runs[rid]["retired_by"] and not self.runs[rid]["stands"], rid)
         self.assertTrue(all(any(c["counts"] for c in runs) for runs in groups.values()))
 
     def test_the_marked_runs_that_stand(self):
         jump = sorted(c["id"] for c in self.observed["cache"] if c["stands"] and c["unchecked_between_s"])
-        self.assertEqual(jump, ["ember-2026-11-10/E1", "harness-2026-11-07/H8", "meta-24h-2026-11-10/M3"])
+        self.assertEqual(jump, ["ember-2026-11-10/E1", "meta-24h-2026-11-10/M3"])   # H8: stale, retired (I6)
         self.assertFalse([c["id"] for c in self.observed["cache"] if c["stands"] and c["thin_ages_s"]])
 
 

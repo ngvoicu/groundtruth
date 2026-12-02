@@ -130,6 +130,16 @@ are held back and two entries lose their only value (section 7).
   not a ladder: it never stands over a run of its setting that counts, is no parity arm and checked more ages; that
   run stands, and the arm stays published as the newest run (`latest`). Test: `test/test_parity_ladder.py`, the
   Codex plan's own arm at 24k against CX1.
+- **I6. Stale runs** (the chief's brief of 2026-12-02, the plan's G5). A run is **stale** when it was measured before
+  2026-11-24, or went through a gateway older than Provimux 8.1.8 (CLIProxyAPI 8.0.53, Provimux 8.1.7, or a
+  gateway whose version the run does not record). A stale run **no longer stands once a newer run of its setting
+  exists that is not stale itself**, at any size (the size band set aside: a current 24k run retires a stale 11k
+  one), and whether that newer run counts or not: where it is held back, the setting has no value until a current
+  run gives one, rather than the stale one's. I4's revival and I5's denser run apply only among the runs that are
+  not retired. The stale run stays in the file as history: `stale` says why it is stale, `retired_by` names the
+  newest current run of its setting, and `stands` is false. A stale run with no newer current run of its setting
+  still stands, marked `stale`. Test: `test/test_proof.py` (`StaleRuns`); in the file of 2026-12-02 it retires H1,
+  H8, D1p, D2p, G2 and five more.
 
 A value of 0 counts, so a newer run that ended at its control does replace an older value.
 
@@ -219,6 +229,9 @@ On every cache run, always present (`null`, `[]` or `false` where there is nothi
 | `unchecked_documented_age_s` | As today; from now on always present, `null` where there is none | U1 |
 | `setting_id` | 12 hex digits: the SHA-256 of the canonical JSON of `[options, added_by_proxy or {}]`. New | I1 |
 | `stands` | The run gives its setting's value: the newest of its route, client, model and setting that counts. New | I4 |
+| `stale`, `retired_by` | Only on a stale run: why it is stale, and the newer current run of its setting that retired it (absent when none has) | I6 |
+| `tools_missing` | Only where a version the run's client needs is not recorded: `{key: why}` | docs/proof.md |
+| `proof` | Whether the value meets the owner's bar: `met`, `clients_present`, `clients_missing`, `reasons` | docs/proof.md |
 | `latest` | As today: the newest of its route, client, model and setting | |
 | `last_warm_s`, `first_all_cold_s`, `control`, `checks`, `late_excluded` | As today: raw counts, read by no rule here | |
 

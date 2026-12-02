@@ -33,8 +33,8 @@ ROUTES = {
     "antigravity": "Google Antigravity login",
 }
 CLIENTS = {
-    "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November 2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session per sample, the versions not in its public file)",
-    "pi": "Pi straight to the provider with the login's own credential, a new session per sample: the pi arm of harness/parity.py (from 30 November 2026), the versions not in its public file",
+    "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November 2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session per sample; the versions in tools, from the window's versions line from 3 December 2026, from its run logs before, docs/proof.md)",
+    "pi": "Pi straight to the provider with the login's or the key's own credential, a new session per sample: the pi arm of harness/parity.py (from 30 November 2026); Pi's version in tools, from the window's versions line from 3 December 2026, from its run logs before (docs/proof.md)",
     "cliproxyapi": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests through Provimux (CLIProxyAPI 8.0.53 before 22 November 2026)",
     "direct": "groundtruth's probe (the TypeScript probe, its version in tools): plain HTTP requests straight to the vendor",
     "codex-cli": "OpenAI's Codex CLI (harness/probe.py; its version in tools from the night of 23 November 2026)",
@@ -417,6 +417,71 @@ def read_gateway(path):
 # requests are no lifetime: they are not published here. The ages are the pair's (around the documented lifetime),
 # not the ladder from 2.5 minutes (docs/cache-parity.md, section 7).
 PARITY_ARMS = {"own", "pi", "gw"}
+# The versions each published arm of a window must name (docs/cache-parity.md, "The versions of a window"): the
+# vendor's client on `own`, Pi on `pi`, and Pi, pi-provimux and Provimux on `gw`. From PARITY_VERSIONS_SINCE the
+# window's own `versions` line (harness/parity.py) holds every one and the builder refuses an empty one; an older
+# window's come from its `gateway` line and from PARITY_BACKFILL (read from the window's run logs, each with where it
+# was read), and a version found nowhere stays null with its reason (`tools_missing`).
+PARITY_NEEDS = {"own": ("client",), "pi": ("pi",), "gw": ("pi", "pi_provimux", "provimux")}
+PARITY_BACKFILL = "observed/parity-versions.json"
+# harness/parity.py's Pi arms run with cache warming off over SSE (PiDriver's settings.json): as agent_gateway.py's.
+PARITY_PI_SETTINGS = {"transport": "sse", "cache_warming": "off"}
+# The vendor's client of each login, by the key harness/parity.py's `versions` line gives its version under.
+OWN_VERSION_KEY = {"claude-code": "claude_code", "codex-cli": "codex_cli", "devin-cli": "devin_cli",
+                   "muse-code": "muse_code"}
+
+
+def parity_backfill():
+    """PARITY_BACKFILL: {window file: {"versions": {key: version}, "from": {key: where it was read},
+    "not_recorded": {key: why}}}; {} when there is none."""
+    path = os.path.join(ROOT, PARITY_BACKFILL)
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        data = json.load(f)
+    for window, item in data.get("windows", {}).items():
+        versions, where, why = item.get("versions") or {}, item.get("from") or {}, item.get("not_recorded") or {}
+        if set(item) - {"versions", "from", "not_recorded"}:
+            raise SystemExit(f"{PARITY_BACKFILL}: {window}: versions, from and not_recorded only")
+        for key, value in versions.items():
+            if not (isinstance(value, str) and VERSION_TEXT.match(value)):
+                raise SystemExit(f"{PARITY_BACKFILL}: {window}: {key} {value!r} is not a version number")
+            if not where.get(key):
+                raise SystemExit(f"{PARITY_BACKFILL}: {window}: {key} says no log it was read from (from)")
+        if set(versions) & set(why):
+            raise SystemExit(f"{PARITY_BACKFILL}: {window}: a version both given and not recorded")
+    return data.get("windows", {})
+
+
+VERSION_TEXT = re.compile(r"^\d+(\.\d+)+(-[a-z]+\.\d+)?$")
+PARITY_VERSIONS_SINCE = "2026-12-03"
+
+
+def parity_tools(path, start, rows, arm, client):
+    """(tools, tools_missing) of one arm of a window: the versions its `versions` line records (harness/parity.py
+    from PARITY_VERSIONS_SINCE), its `gateway` line's Provimux, then PARITY_BACKFILL; each version the arm needs
+    (PARITY_NEEDS) that none of them gives is null, with why."""
+    own = next((r.get("versions") for r in rows if r.get("kind") == "versions"), None) or {}
+    gateway = next((r for r in rows if r.get("kind") == "gateway"), {})
+    pmx = ((gateway.get("settings") or {}).get("provimux") or {}).get("version")
+    back = parity_backfill().get(path, {})
+    found = {**(back.get("versions") or {}), **({"provimux": pmx} if pmx else {}),
+             **{k: v for k, v in own.items() if isinstance(v, str) and v}}
+    if client in OWN_VERSION_KEY and found.get(OWN_VERSION_KEY[client]):
+        found["client"] = found[OWN_VERSION_KEY[client]]
+    tools = dict(NO_TOOLS)
+    for key in PARITY_NEEDS[arm]:
+        tools[key] = found.get(key)
+    if arm in ("pi", "gw"):
+        tools.update(PARITY_PI_SETTINGS)
+    if arm == "gw":
+        tools["pi_extension"] = "pi-provimux"
+    missing = {k: (back.get("not_recorded") or {}).get(k) or "recorded neither in the window's file nor in its run logs"
+               for k in PARITY_NEEDS[arm] if not tools.get(k)}
+    if missing and start["t"][:10] >= PARITY_VERSIONS_SINCE:
+        raise SystemExit(f"{path}: arm {arm} records no version of {', '.join(sorted(missing))}: from "
+                         f"{PARITY_VERSIONS_SINCE} a window names every client's version (its `versions` line)")
+    return tools, missing
 
 
 def read_parity(path, arm):
@@ -516,6 +581,7 @@ def read_parity(path, arm):
         "not_counted": not_counted,
         "parity": True,
         "prompt_tokens": target,
+        **dict(zip(("tools", "tools_missing"), parity_tools(path, start, rows, arm, client))),
     }
 
 
@@ -761,6 +827,217 @@ def check_lifetime_reached(run, client, data, options, written):
                                  "send it)")
 
 
+# --- client versions, stale runs and the proof (docs/proof.md) ------------------------------------------------------
+
+# The versions a run of each client must name to say what sent its requests (the proof's P3: "with the versions
+# recorded"). A gateway's version is `provimux`, or `cliproxyapi` for CLIProxyAPI before it became Provimux.
+TOOLS_NEEDED = {"pi+cliproxyapi": ("pi", "pi_provimux", "provimux"), "pi": ("pi",), "cliproxyapi": ("probe", "provimux"),
+                "direct": ("probe",), **{c: ("client",) for c, k in CLIENT_KINDS.items() if k == "own_client"}}
+
+
+def tools_missing(tools, client, given=None):
+    """{key: why} of each version the run's client needs (TOOLS_NEEDED) that its tools leave null; `given`: the
+    reasons the raw file's reader found (a window's backfill), kept where they apply."""
+    out = {}
+    for key in TOOLS_NEEDED.get(client, ()):
+        if tools.get(key) or (key == "provimux" and tools.get("cliproxyapi")):
+            continue
+        out[key] = (given or {}).get(key) or "not recorded by the harness that ran it"
+    return out
+
+
+# The proof's P3 and the stale-run rule (docs/counting-rules.md, I6): measured on or after this day, and through
+# Provimux of this version or later (not CLIProxyAPI 8.0.53, not Provimux 8.1.7).
+STALE_BEFORE = "2026-11-24"
+STALE_GATEWAY = (8, 1, 8)
+GATEWAY_CLIENTS = ("pi+cliproxyapi", "cliproxyapi")
+
+
+def gateway_version(tools):
+    """(version tuple, text) of the gateway a run went through: Provimux's (8.1.8-pmx.1 -> (8, 1, 8)), CLIProxyAPI's,
+    or (None, None) when the run records none."""
+    text = tools.get("provimux") or tools.get("cliproxyapi")
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", text or "")
+    return (tuple(int(x) for x in m.groups()) if m else None), text
+
+
+def gateway_problem(tools, date=None):
+    """Why a run through a gateway is not through Provimux STALE_GATEWAY or later, or None. `date`: the run's day (a
+    run before PROVIMUX_SINCE that names no gateway went through CLIProxyAPI)."""
+    version, text = gateway_version(tools)
+    if tools.get("cliproxyapi") and not tools.get("provimux"):
+        return f"through CLIProxyAPI {text}, before Provimux"
+    if version is None and date and date < PROVIMUX_SINCE:
+        return f"through CLIProxyAPI (before Provimux, {PROVIMUX_SINCE})"
+    if version is None:
+        return "through a gateway whose version is not recorded"
+    if version < STALE_GATEWAY:
+        return f"through Provimux {text}, older than {'.'.join(map(str, STALE_GATEWAY))}"
+    return None
+
+
+def stale_reason(e):
+    """Why a run is stale (I6), or None: measured before STALE_BEFORE, or through a gateway that is not Provimux
+    STALE_GATEWAY or later."""
+    if e["date"] < STALE_BEFORE:
+        return f"measured on {e['date']}, before {STALE_BEFORE}"
+    if e["client"] in GATEWAY_CLIENTS:
+        return gateway_problem(e["tools"], e["date"])
+    return None
+
+
+def request_setting(e):
+    """The run's route, client, model and request setting without the size band: the runs a newer current run of the
+    same setting retires when they are stale, whatever their size."""
+    return (e["route"], e["client"], e["model"], counting_rules.setting_id(e["options"], e.get("added_by_proxy")))
+
+
+# The proof (docs/proof.md; the owner's bar, P1 to P5): which clients people use on each route, each by itself. On a
+# login the vendor's client, Pi direct where Pi has a provider for the login, and Pi through Provimux; on a key Pi
+# direct and Pi through Provimux.
+PI_DIRECT_LOGINS = ("claude-subscription", "codex-subscription")   # Pi's anthropic and openai-codex providers
+
+
+def proof_clients(route):
+    if ROUTE_KINDS[route] == "api_key":
+        return ["pi", "pi+cliproxyapi"]
+    own = [c for c, r in OWN_CLIENT_ROUTE.items() if r == route]
+    return own + (["pi"] if route in PI_DIRECT_LOGINS else []) + ["pi+cliproxyapi"]
+
+
+# Where the bar cannot apply to a client, and why (the plan of 2026-12-01, section 1.1): (route, client, model pattern,
+# lifetimes asked (None: none asked) or "*", the reason).
+NOT_APPLICABLE = (
+    ("claude-subscription", "pi+cliproxyapi", "*", (None, 300),
+     "through Provimux every cache mark on a Claude login is written for 1 hour, so Pi through Provimux has no "
+     "5-minute value (docs/cache-parity.md, 2.2)"),
+    ("devin", "devin-cli", "gpt-*", "*", "the Devin CLI reports no cached tokens on GPT models"),
+)
+PROOF_TOKENS = {"claude-subscription": 32000}   # the realistic size: 24,000 tokens, 32,000 on the Claude plan
+PROOF_TOKENS_DEFAULT = 24000
+PROOF_SINCE = STALE_BEFORE
+
+
+def not_applicable(route, model, lifetime):
+    import fnmatch
+    return {c: why for r, c, pattern, lifetimes, why in NOT_APPLICABLE
+            if r == route and fnmatch.fnmatchcase(model.lower(), pattern) and (lifetimes == "*" or lifetime in lifetimes)}
+
+
+def cache_value(e):
+    """The value a cache run gives: its route, model and the lifetime it asked (None: none asked, the default)."""
+    return e["route"], e["model"], documented_ages.asked_lifetime_s(e["options"])
+
+
+def cache_reasons(e):
+    """Why one cache run is no proof by itself (P1, P3 to P5, and whether its client is one of the route's), as
+    "code: words"; [] when it is."""
+    out = []
+    if e["client"] not in proof_clients(e["route"]):
+        out.append(f"not_a_client_people_use: {e['client']} is not a client people use on {e['route']} (only "
+                   f"{', '.join(proof_clients(e['route']))})")
+    if e.get("retired_by"):
+        out.append(f"stale: {e['stale']}; {e['retired_by']} replaces it")
+    elif not e["stands"]:
+        out.append("not_standing: " + (f"held back ({e['why_not']})" if not e["counts"] else
+                                       "another run of its setting gives the value"))
+    if e["date"] < PROOF_SINCE:
+        out.append(f"before_{PROOF_SINCE}: measured on {e['date']}")
+    if e["client"] in GATEWAY_CLIENTS:
+        why = gateway_problem(e["tools"], e["date"])
+        if why:
+            out.append(f"old_gateway: {why}")
+    if e.get("tools_missing"):
+        out.append(f"versions_not_recorded: {', '.join(sorted(e['tools_missing']))}")
+    target = PROOF_TOKENS.get(e["route"], PROOF_TOKENS_DEFAULT)
+    if e.get("prompt_tokens") is None:
+        out.append("size_not_recorded: the run records no prompt size")
+    elif e["prompt_tokens"] < target * (1 - PROMPT_TOLERANCE):
+        out.append(f"size_below_realistic: {e['prompt_tokens']:,} tokens, the bar is {target:,}")
+    if not e["counts"]:
+        out.append(f"counting_rules: held back ({e['why_not']})")
+    if e["thin_ages_s"]:
+        out.append(f"thin_ages: {', '.join(age_label(a) for a in e['thin_ages_s'])} checked fewer than "
+                   f"{counting_rules.MIN_SAMPLES} times")
+    if e["unchecked_between_s"]:
+        out.append("ages_jump: nothing checked from {} to {}".format(*map(age_label, e["unchecked_between_s"])))
+    if e["unchecked_documented_age_s"]:
+        out.append(f"documented_age_unchecked: {age_label(e['unchecked_documented_age_s'])}")
+    elif e["first_miss_s"] != 0:
+        lifetimes = documented_ages.documented_lifetimes(e["route"], e["model"], e["options"],
+                                                         written_ttl=e.get("written_ttl"))
+        # only the ages that could change the value: below the run's first miss (after it the walk has ended)
+        lacks = [a for a in documented_ages.missing_from_plan([c["age_s"] for c in e["checks"] if c["total"]], lifetimes)
+                 if e["first_miss_s"] is None or a < e["first_miss_s"]]
+        if lacks:
+            out.append(f"documented_ages_missing: not checked at {', '.join(age_label(int(a)) for a in lacks)} "
+                       "(each documented lifetime and the age after it)")
+    return out
+
+
+def proof(own_reasons, clients, present, na):
+    """The published proof of one value: met when the item meets the bar by itself and every client people use on
+    the route (but those the bar cannot apply to) has an item of the value that does."""
+    missing = [c for c in clients if c not in present and c not in na]
+    reasons = list(own_reasons) + [f"client_missing: no run through {c} meets the bar" for c in missing]
+    out = {"met": not reasons, "clients_present": [c for c in clients if c in present],
+           "clients_missing": missing, "reasons": reasons}
+    if na:
+        out["not_applicable"] = dict(sorted(na.items()))
+    return out
+
+
+def cache_proofs(entries):
+    """`proof` on every cache run: its own reasons, and the clients of its value (route, model, lifetime asked) that
+    have a run meeting the bar by itself."""
+    own = {e["id"]: cache_reasons(e) for e in entries}
+    present = {}
+    for e in entries:
+        if not own[e["id"]]:
+            present.setdefault(cache_value(e), set()).add(e["client"])
+    for e in entries:
+        route, model, lifetime = cache_value(e)
+        e["proof"] = proof(own[e["id"]], proof_clients(route), present.get(cache_value(e), set()),
+                           not_applicable(route, model, lifetime))
+
+
+# Windows and output limits (the plan, 1.1): measured since PROOF_SINCE through the path that could cap them, Pi through
+# Provimux; a walk of harness/limits.py through a scratch Provimux (client cliproxyapi) is that path's request, and
+# stands for it. A refusal that names or bounds the window counts.
+LIMITS_CLIENT = "pi+cliproxyapi"
+
+
+def limits_proofs(rows, starts):
+    """`proof` on every limits row. `starts`: {(source, model): the walk's first row} (its tags name the gateway)."""
+    own = {}
+    for i, r in enumerate(rows):
+        out = []
+        if r["client"] not in GATEWAY_CLIENTS:
+            out.append(f"not_through_provimux: {r['client']} is not the path that could cap the window (Pi through "
+                       "Provimux)")
+        if (r.get("date") or "") < PROOF_SINCE:
+            out.append(f"before_{PROOF_SINCE}: measured on {r.get('date')}")
+        if r["client"] in GATEWAY_CLIENTS:
+            tags = (starts.get((r["source"], r["model"])) or {}).get("tags") or {}
+            m = re.match(r"(?:Provimux Version: )?(\S+)", tags.get("provimux") or "")
+            why = gateway_problem({"provimux": m.group(1) if m else None}, r.get("date"))
+            if why:
+                out.append(f"old_gateway: {why}")
+        if r.get("input_refused") is None and r.get("context") is None:
+            out.append("no_refusal: nothing refused bounds the window (input_accepted is a floor)")
+        own[i] = out
+    present = {}
+    for i, r in enumerate(rows):
+        if not own[i]:
+            present.setdefault((r["route"], r["model"]), set()).add(LIMITS_CLIENT)
+    for i, r in enumerate(rows):
+        r["proof"] = proof(own[i], [LIMITS_CLIENT], present.get((r["route"], r["model"]), set()), {})
+
+
+def known_proof(item):
+    return proof(["not_measured: follows from how requests are built, not from a measurement"], [], set(), {})
+
+
 def build_cache(manifest):
     links = night_links(ROOT)
     if links:
@@ -848,6 +1125,9 @@ def build_cache(manifest):
             "tools": tools_of(run, client, data),
             "prompt_tokens": data.get("prompt_tokens"),
         }
+        missing = tools_missing(entry["tools"], client, data.get("tools_missing"))
+        if missing:
+            entry["tools_missing"] = missing
         if written:
             entry["written_ttl"] = written
         if data.get("gateway"):
@@ -929,10 +1209,22 @@ def build_cache(manifest):
     # prompt's size band (a 2.9k run never replaces a 24k one): one setting_id.
     def same_setting(e):
         return (e["route"], e["client"], e["model"], e["setting_id"])
+    # A stale run (from before STALE_BEFORE, or through a gateway older than Provimux STALE_GATEWAY) no longer stands
+    # once a newer run of its request setting exists that is not stale itself, at any size (docs/counting-rules.md,
+    # I6). It stays in the file as history: `stale` says why, `retired_by` names the newest such run.
+    current = {}
+    for e in entries:
+        e["stale"] = stale_reason(e)
+        if not e["stale"]:
+            current.setdefault(request_setting(e), []).append(e)
+    for e in entries:
+        newer = [o for o in current.get(request_setting(e), []) if o["_started"] > e["_started"]]
+        e["retired_by"] = max(newer, key=lambda o: o["_started"])["id"] if e["stale"] and newer else None
     newest, groups = {}, {}
     for e in entries:
         key = same_setting(e)
-        groups.setdefault(key, []).append(e)
+        if not e["retired_by"]:
+            groups.setdefault(key, []).append(e)
         if key not in newest or e["_started"] > newest[key]["_started"]:
             newest[key] = e
     # "stands": the run that gives its setting's value, the newest that counts (counting_rules.standing): where the
@@ -951,7 +1243,7 @@ def build_cache(manifest):
                            []).append(e)
     for e in entries:
         key = same_setting(e)
-        e["stands"] = standing[key] == e["id"]
+        e["stands"] = standing.get(key) == e["id"]
         e["latest"] = newest[key] is e
         if e.get("prompt_tokens") is None or counting_rules.size_band(e["prompt_tokens"]) is None:
             later = [o for o in unsized[key[:3] + (counting_rules.setting_id(e["options"], e.get("added_by_proxy")),)]
@@ -960,6 +1252,11 @@ def build_cache(manifest):
             e["stands"] = e["stands"] and not any(o["counts"] for o in later)
     for e in entries:
         del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"]
+        if not e["stale"]:
+            del e["stale"], e["retired_by"]
+        elif not e["retired_by"]:
+            del e["retired_by"]
+    cache_proofs(entries)
     entries.sort(key=lambda e: (e["route"], e["model"], e["client"], e["date"], e["id"]))
     return entries
 
@@ -1130,6 +1427,9 @@ def build_limits(manifest):
         entry["source"] = path
         out.append(entry)
     out.sort(key=lambda e: (e["route"], e["model"], e["client"]))
+    # the first row of each walk (harness/limits.py): its tags name the client and the gateway's version
+    starts = {(path, r.get("model")): r for path, rows in files.items() for r in rows if r.get("kind") == "start"}
+    limits_proofs(out, starts)
     return out
 
 
@@ -1142,7 +1442,7 @@ def build_known(manifest):
         check_own_route("known", item["client"], item["route"])
         if not isinstance(item.get("ttl_s"), int) or not item.get("basis") or not item.get("source") or not item.get("model"):
             raise SystemExit(f"known: ttl_s, model, basis and source are required in {item}")
-        out.append(item)
+        out.append({**item, "proof": known_proof(item)})
     return out
 
 
