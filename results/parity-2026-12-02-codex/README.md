@@ -43,6 +43,21 @@ samples not yet primed or checked (stopped, upstream record incomplete: 81 rows 
 counted checks were all warm but one (the session arm at 30 minutes); too few for a reading. The Codex CLI ladder of
 Astra that afternoon ran late in the same way. Meter 21 → 24 %.
 
+**Load on the measuring machine, 20:14 to about 20:21.** Another task ran a heavy test suite on this computer then
+(3 cores, about 5.5 minutes) while this Astra window ran. The runner sent no request from 20:10:45 to 20:19:20
+(8.5 minutes, from before the load began). Its samples in that span, marked here as **affected by load on the
+measuring machine**:
+
+- 6 checks at 5 minutes, due 20:14:50 to 20:15:27, sent 20:19:20 to 20:19:57 (555 to 571 s after priming): **late**
+  by the runner's own rule, so not counted (pi r7 and r8, gw r7 and r8, own r8, session r8). All warm.
+- 8 checks at 30 minutes, due 20:19:31 to 20:20:14, sent 20:20:03 to 20:20:37 (1,818 to 1,836 s): on time by the
+  rule, counted, all warm (own, pi, gw, session r6 and r7).
+- 4 primings at 20:20:40 to 20:20:52 (5-minute samples r9), checked at 20:29:21 to 20:29:36 (521 to 525 s): late,
+  not counted.
+
+None of these is dropped from the record or kept without this mark; the window is not published either way. The load
+does not explain the window: 33 of its other samples were already late from 19:03, before the load began.
+
 ## Cost
 
 The plan's meter (`x-codex-primary-used-percent`, the week): Sol 5 → 7 %, Luna 10 → 11 %. At the plan's 0.018 points
