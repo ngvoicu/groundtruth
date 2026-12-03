@@ -69,7 +69,9 @@ _profiles = {}
 def profile(run, took):
     """(request times from the run's start, its end) of one run: run_probe itself on a SimClock."""
     import probe
-    key = (tuple(run["ages"]), run["replicas"], run["waves"], run["wave_gap"], took)
+    reps = run["replicas"]
+    key = (tuple(run["ages"]), tuple(sorted(reps.items())) if isinstance(reps, dict) else reps, run["waves"],
+           run["wave_gap"], took)
     if key not in _profiles:
         clock = SimClock()
         sim = SimClient(clock, took)

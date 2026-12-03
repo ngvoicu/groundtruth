@@ -20,6 +20,9 @@ ended), so only one run of a login primes at a time (the request-rate limits of 
 Its log is logs/sequence-<group>.log with every process id it started; logs/status.md is rewritten every minute
 (status.py). The client key is read by the caller into CACHE_PROBE_KEY (run.sh) and never written anywhere.
 """
+# Historical (test/test_ports.py, HISTORICAL): it ran once, through the owner's live gateway on port 8317; it is kept
+# as the record of what was sent and never runs again.
+raise SystemExit("refused: a historical record, kept as it ran; it sent to port 8317, the owner's live gateway, which nothing in groundtruth sends to now (harness/ports.py)")
 import os, re, signal, subprocess, sys, time
 
 R = "results/logins-long-2026-11-17"

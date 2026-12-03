@@ -3,6 +3,9 @@
 # OpenRouter entry (CPA with #7284: cache markers, session id): Gemini 4 Argon, Kimi K3.1 Pro, DeepSeek V4.1 Flash,
 # 2 samples per age to keep the cost near $0.35. Muse Wonder on the Meta login (subscription), 3 samples.
 # Devin (Gemini 4 Argon, Muse Wonder, Claude 5.5, GPT-6.1 Terra) waits for its daily quota.
+# Historical (test/test_ports.py, HISTORICAL): it ran once, through the owner's live gateway on port 8317; it is kept
+# as the record of what was sent and never runs again.
+echo "refused: a historical record, kept as it ran; it sent to port 8317, the owner's live gateway, which nothing in groundtruth sends to now (harness/ports.py)" >&2; exit 1
 cd "$(dirname "$0")/../.."
 export CACHE_PROBE_KEY=$(python3 -c "import json;print(json.load(open('$HOME/.pi/agent/cliproxyapi.json'))['apiKey'])")
 OUT=results/cpa-latest-2026-11-06

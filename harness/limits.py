@@ -31,20 +31,19 @@ import argparse, json, os, re, sys, time, urllib.parse, urllib.request, urllib.e
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import day as DAY  # noqa: E402
+import ports  # noqa: E402
 
-LOCAL = "http://127.0.0.1:8317/v1"   # the scripts under results/ that import this module only; main() refuses it
-FORBIDDEN_PORTS = (8317, 8787)
-LOCAL_KEY_FILE = "~/.pi/agent/cliproxyapi.json"
-BASE = LOCAL
+FORBIDDEN_PORTS = ports.FORBIDDEN_PORTS
+# Where the requests go: --base-url (main), or what a script under results/ that imports this module sets. No default:
+# this module was wired to the owner's live gateway (8317) until 2026-12-02; it is never measured through.
+BASE = None
 KEY = None
 
 
 def load_key(env="CACHE_PROBE_KEY"):
-    """The key from the environment; on the local CLIProxyAPI with none set, from pi's key file (as before)."""
+    """The key from the environment."""
     global KEY
     KEY = os.environ.get(env)
-    if not KEY and BASE == LOCAL and os.path.exists(os.path.expanduser(LOCAL_KEY_FILE)):
-        KEY = json.load(open(os.path.expanduser(LOCAL_KEY_FILE)))["apiKey"]
     if not KEY:
         sys.exit(f"environment variable {env} is not set")
     return KEY
@@ -60,11 +59,10 @@ class DayOver(Exception):
 
 
 def check_base(url):
-    """The base URL: never port 8317 or 8787."""
-    port = urllib.parse.urlsplit(url).port
-    if port in FORBIDDEN_PORTS:
-        raise SystemExit(f"--base-url: port {port} is refused (the owner's live gateway, or reserved)")
-    return url
+    """The base URL: given, and never port 8317 or 8787."""
+    if not url:
+        raise SystemExit("--base-url: none given (a provider's API, or a scratch gateway on 127.0.0.1:18500-18599)")
+    return ports.check_url(url)
 
 
 def post(path, body, timeout=TIMEOUT_S):

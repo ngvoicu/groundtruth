@@ -315,6 +315,12 @@ class TestFullStandInWindow(Base):
         end = [x for x in raw if x["kind"] == "end"][0]
         self.assertEqual(end["reason"], "done")
         self.assertEqual(set(end["outcomes"]), {"counted"})
+        # the window names the version of every client its arms ran, before its first round (Pi and the gateway's
+        # arm: Pi, pi-provimux and Provimux), the numbers alone
+        versions = [x for x in raw if x["kind"] == "versions"]
+        self.assertEqual(versions, [{"kind": "versions", "versions": {
+            "pi": T.STANDIN_PI, "pi_provimux": T.STANDIN_EXTENSIONS["pi-provimux"], "provimux": "8.1.8-pmx.4"}}])
+        self.assertLess(raw.index(versions[0]), min(i for i, x in enumerate(raw) if x["kind"] == "request"))
         # the gateway is down: no credential, client key or configuration; its log stays, private (never deleted)
         pmx = os.path.join(scratch, "pmx")
         self.assertEqual(os.listdir(os.path.join(pmx, "auths")), [])

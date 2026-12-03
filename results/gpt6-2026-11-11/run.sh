@@ -5,6 +5,9 @@
 # G5-G9: plain HTTP through CLIProxyAPI (the TypeScript probe, Responses format, prompt_cache_key per sample):
 #   the OpenAI API key through temporary aliases probe-key/*, OpenRouter by its own model ids.
 # Context limits first (limits_walk.py -> limits.jsonl). Backup before: ~/.cli-proxy-api-backups/pre-gpt6-measure-20261111-121633.
+# Historical (test/test_ports.py, HISTORICAL): it ran once, through the owner's live gateway on port 8317; it is kept
+# as the record of what was sent and never runs again.
+echo "refused: a historical record, kept as it ran; it sent to port 8317, the owner's live gateway, which nothing in groundtruth sends to now (harness/ports.py)" >&2; exit 1
 cd "$(dirname "$0")/../.."
 OUT=results/gpt6-2026-11-11
 AGES=5m,15m,30m,1h,2h

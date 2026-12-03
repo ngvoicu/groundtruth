@@ -1,9 +1,13 @@
 # The weekly Monday night
 
-**Open since 2026-12-01: the night against the day rule.** The owner's rule is to measure from 08:00 to 20:30 only,
-and from 2026-12-02 `harness/probe.py`, `harness/limits.py` and `harness/codex_cache_ab.py run` refuse a run outside
-it (`harness/day.py`). A night launched as described below is therefore refused at its first run. The night is not
-installed (`launchctl`); it is to be retired or re-timed, which is not decided.
+**The weekly measurements now run as a day, not a night** (from 2026-12-02). The owner's rule is to measure from
+08:00 to 20:30 only: `harness/probe.py`, `harness/limits.py`, `harness/parity.py` and `harness/codex_cache_ab.py run`
+refuse a run outside it (`harness/day.py`), and the night below stays refused: launched at 23:00 as described, it is
+refused at its first run, and it is not installed (`launchctl`). What it measured is planned as a measuring day
+instead, like `plan/day-2026-12-02.sh`: each entry at its time from 08:00, planned to end by 20:30, each with its own
+dry run. The night's runs keep their method: since 2026-12-02 `harness/night.py` (and so this night's client runs)
+takes 4 samples per age and 6 at the expected edge, as `harness/probe.py` (the plan's G1), no longer 3. The rest of
+this document is the night's design, kept for its Tuesday commands and its plan.
 
 Every Monday at 23:00 Europe/Bucharest the owner's Mac measures, unattended, what is new: cache lifetimes through
 the vendors' own clients (Codex CLI, Devin CLI) on the two logins, and cache lifetimes and input windows straight with

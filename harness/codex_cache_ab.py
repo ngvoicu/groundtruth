@@ -30,7 +30,10 @@ outside --scratch (the scratch gateway's credential file, removed by `gateway-do
     python3 harness/codex_cache_ab.py gateway-down --scratch S
     python3 harness/codex_cache_ab.py publish --out results/<folder> S/raw.jsonl
 
-The scratch gateway's port is one of 18500 to 18599, never 8317 or 8787; `gateway-up` records Provimux's version in
+The scratch gateway's port is one of 18500 to 18599, never 8317 or 8787. `run` trusts nothing `setup` saved: before
+anything (at any hour) and again before each Pi invocation it reads every Pi arm's agent folder (models.json's baseUrl,
+settings.json; never a credential file) and refuses either port under any key or in any text (harness/ports.py,
+check_saved_folder); a --port given is checked whatever the arms. `gateway-up` records Provimux's version in
 <scratch>/pmx/version (for the results that pass through it). `run` keeps the day rule (harness/day.py): it starts
 from 08:00 to 20:00 Bucharest time, sends nothing with less than 5 s left before 20:30, and caps each invocation's
 timeout at the time left.
@@ -57,6 +60,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clients as C  # noqa: E402
 import day as DAY  # noqa: E402
+import ports  # noqa: E402
 import probe as P  # noqa: E402
 from agent_gateway import LIMIT_WORDS, answered_by_model, sandbox_profile  # noqa: E402
 
@@ -103,10 +107,13 @@ def h12(s):
 
 
 def check_port(port):
+    """The scratch gateway's port: never 8317 or 8787, and only from PORT_RANGE. Returns it (arm d builds its base URL
+    from what this returns)."""
     if port in FORBIDDEN_PORTS:
         raise SystemExit(f"port {port} is refused (the owner's live gateway, or reserved)")
     if not PORT_RANGE[0] <= port <= PORT_RANGE[1]:
         raise SystemExit(f"port {port} is refused: the scratch gateway uses {PORT_RANGE[0]} to {PORT_RANGE[1]}")
+    return port
 
 
 def invoke_timeout():
@@ -119,7 +126,24 @@ def pi_agent_dir(scratch, arm):
     return os.path.join(scratch, f"agent-{arm}")
 
 
+def check_base_url(url):
+    """A base URL an arm sends to: never on port 8317 or 8787, whatever the host (localhost, 127.0.0.1, [::1],
+    0.0.0.0 or a name, with or without a scheme). Returns it."""
+    return ports.check_url(url, "--dry-base-url")
+
+
+def check_saved_arms(scratch, arms):
+    """`run` trusts nothing `setup` saved: each Pi arm's agent folder (models.json's baseUrl, settings.json) is read
+    and refused when anything in it points at 8317 or 8787, before the run starts and again before each Pi
+    invocation (harness/ports.py, check_saved_folder)."""
+    for arm in arms:
+        if arm in "bcdef":
+            ports.check_saved_folder(pi_agent_dir(os.path.abspath(scratch), arm), f"arm {arm}'s saved settings")
+
+
 def setup(a):
+    if a.dry_base_url:
+        check_base_url(a.dry_base_url)   # before anything is written: no arm is ever pointed at 8317 or 8787
     s = os.path.abspath(a.scratch)
     if not C.inside(s, client_home()):
         raise SystemExit("--scratch must lie under <client-home>")
@@ -338,8 +362,9 @@ class Arms:
                    PI_CODING_AGENT_DIR=pi_agent_dir(self.s, arm), PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1",
                    GT_RECORD=recf)
         exts = []
+        check_saved_arms(self.s, arm)   # the saved folder as it is now, at each invocation
         if arm == "d":
-            env.update(PROVIMUX_BASE_URL=f"http://127.0.0.1:{self.a.port}",
+            env.update(PROVIMUX_BASE_URL=ports.check_url(f"http://127.0.0.1:{check_port(self.a.port)}", "arm d"),
                        PROVIMUX_API_KEY=open(os.path.join(self.s, "pmx", "client.key")).read().strip(),
                        PROVIMUX_FAST="false")
             exts += ["-e", self.a.extension]
@@ -441,11 +466,14 @@ class Arms:
 
 def run(a):
     global THE_DAY
+    arms = [x for x in a.arms if x in ARMS]
+    if a.port:
+        check_port(a.port)   # a port given is checked whatever the arms
+    check_saved_arms(a.scratch, arms)   # before anything, any hour: a saved direct-arm URL is never trusted
     why = DAY.refusal(time.time(), None, "codex_cache_ab run")
     if why:
         raise SystemExit(why)
     THE_DAY = DAY.Day()
-    arms = [x for x in a.arms if x in ARMS]
     if "d" in arms:
         check_port(a.port)
         if not os.path.exists(os.path.join(a.scratch, "pmx", "pid")):

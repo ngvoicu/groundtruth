@@ -34,6 +34,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ports  # noqa: E402  (never 8317 or 8787)
+
 PLUGIN = "cpa-pools-and-aliases"
 
 
@@ -143,7 +146,8 @@ def show(api):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--base-url", default=os.environ.get("CPA_BASE_URL", "http://127.0.0.1:8317"))
+    parser.add_argument("--base-url", required=True,
+                        help="a scratch CLIProxyAPI/Provimux; ports 8317 (the owner's live gateway) and 8787 are refused")
     sub = parser.add_subparsers(dest="command", required=True)
     p_add = sub.add_parser("add", help="pin a model to one login under a new pool id")
     p_add.add_argument("pool")
@@ -154,6 +158,7 @@ def main():
     sub.add_parser("list", help="show pools and the login aliases behind them")
     args = parser.parse_args()
 
+    ports.check_url(args.base_url)
     api = Api(args.base_url, management_key())
     if args.command == "add":
         add(api, args.pool, args.login, args.model)

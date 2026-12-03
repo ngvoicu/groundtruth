@@ -49,7 +49,22 @@ def make_bin(folder, provider_url, **conf):
         with open(path, "w") as f:
             f.write(f"#!/bin/sh\nexec {sys.executable} -B {os.path.abspath(__file__)} {name} {cfg} \"$@\"\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    # the extensions a window loads, beside the stand-ins, as the tests name them (<tmp>/pi-provimux,
+    # <tmp>/pi-cache-keeper): a package.json with its version, which the window's `versions` line records
+    for name, version in STANDIN_EXTENSIONS.items():
+        ext = os.path.join(os.path.dirname(os.path.abspath(folder)), name)
+        os.makedirs(ext, exist_ok=True)
+        if not os.path.exists(os.path.join(ext, "package.json")):
+            with open(os.path.join(ext, "package.json"), "w") as f:
+                json.dump({"name": name, "version": version}, f)
     return folder
+
+
+# The versions the stand-ins give (`pi --version`, `provimux -version`, the extensions' package.json).
+STANDIN_PI = "1.7.0"
+STANDIN_PROVIMUX = ("Provimux Version: 8.1.8-pmx.4 (based on CLIProxyAPI 8.1.8) by providers.dev, Commit: 0bff7cce1, "
+                    "BuiltAt: 2026-12-02T10:00:00Z")
+STANDIN_EXTENSIONS = {"pi-provimux": "105.0.13", "pi-cache-keeper": "0.12.1"}
 
 
 # --- shared ---------------------------------------------------------------------------------------------------------
@@ -81,6 +96,9 @@ def _mask(v):
 # --- pi -------------------------------------------------------------------------------------------------------------
 
 def pi(conf, argv):
+    if "--version" in argv:
+        print(STANDIN_PI)
+        return 0
     a = {"mode": "print", "text": None}
     i = 0
     while i < len(argv):
@@ -222,6 +240,9 @@ def provimux(conf, argv):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import datetime as dt
     import secrets
+    if "-version" in argv:   # as Provimux: the version line, then the flag refused
+        print(STANDIN_PROVIMUX)
+        return 2
     cfg_path = argv[argv.index("-config") + 1]
     text = open(cfg_path).read()
     lines = text.splitlines()

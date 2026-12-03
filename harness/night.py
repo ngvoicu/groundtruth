@@ -70,8 +70,14 @@ SECRETS = ("CACHE_PROBE_KEY", "META_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_A
            "CLIPROXYAPI_API_KEY")
 
 
+# Samples per age, as harness/probe.py's defaults (the chief's decision of 2026-12-01, the plan's G1): 4 at every age,
+# 6 at the expected edge (each documented lifetime of the run and the age after it). 3 per age until 2026-12-02.
+REPLICAS, EDGE_REPLICAS = 4, 6
+
+
 def probe(id_, harness, model, ages=None, schedule=None, filler=None, env=None, extra=(), pair=None, after=0):
-    args = ["--harness", harness, "--model", model, "--replicas", "3", "--label", id_]
+    args = ["--harness", harness, "--model", model, "--replicas", str(REPLICAS), "--edge-replicas", str(EDGE_REPLICAS),
+            "--label", id_]
     args += ["--ages", ages] if ages else ["--schedule", schedule or "std"]
     if filler:
         args += ["--filler", filler]
@@ -1053,8 +1059,11 @@ def sim_runs(steps):
     runs = []
     for s in steps:
         a = PR.parser().parse_args([*s["args"], "--out", "-"])
-        ages, labels, _ = PR.planned_ages(a)  # with the documented lifetimes, as the run will check them
-        runs.append({"id": s["id"], "ages": ages, "labels": labels, "replicas": a.replicas, "waves": a.waves,
+        ages, labels, lifetimes = PR.planned_ages(a)  # with the documented lifetimes, as the run will check them
+        # the samples of each age as the run takes them (harness/probe.py, _main): --replicas, --edge-replicas at the
+        # expected edge
+        reps = PR.replicas_of(a, labels, PR.edge_ages(a, ages, labels, lifetimes))
+        runs.append({"id": s["id"], "ages": ages, "labels": labels, "replicas": reps, "waves": a.waves,
                      "wave_gap": a.wave_gap})
     return runs
 

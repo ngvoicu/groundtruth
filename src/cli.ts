@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { buildRequest, type Format, FORMATS } from "./formats.ts";
 import { FILLERS, type Filler, makePrefix, newRunSalt } from "./prefix.ts";
+import { refusedPort } from "./ports.ts";
 import { renderMarkdown } from "./report.ts";
 import { DEFAULT_REPLY_HEADERS, type Deps, describeRequest, PROBE_VERSION, type RunOptions, runProbe } from "./run.ts";
 import { agesFor, documentedFor, formatDuration, planSamples, requireDense, withDocumented } from "./schedule.ts";
@@ -19,7 +20,8 @@ Usage:
   groundtruth --base-url <url> --model <id> [options]
 
 Required:
-  --base-url <url>        API base URL including /v1 (e.g. http://127.0.0.1:8317/v1, https://api.anthropic.com/v1)
+  --base-url <url>        API base URL including /v1 (e.g. https://api.anthropic.com/v1, or a scratch gateway on
+                          http://127.0.0.1:18500-18599/v1); ports 8317 and 8787 are refused
   --model <id>            model id to probe
 
 Options:
@@ -114,6 +116,8 @@ if (values.help) {
   process.exit(0);
 }
 const baseUrl = values["base-url"] ?? fail("--base-url is required");
+const portRefusal = refusedPort(baseUrl);
+if (portRefusal) fail(portRefusal);
 const model = values.model ?? fail("--model is required");
 const format = values.format as Format;
 if (!FORMATS.includes(format)) fail(`--format must be one of ${FORMATS.join(", ")}`);

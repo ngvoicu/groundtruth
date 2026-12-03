@@ -287,6 +287,15 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   run stands where none counts; an arm of a side-by-side window never stands over a denser run of its setting that
   counts (docs/counting-rules.md, I5). A run whose size is not known is replaced by a newer run of the same options
   at any size. Older runs stay in the file.
+- `stale` and `replaced_by` (only on a stale run): a run measured before 2026-11-24, or through a gateway older than
+  Provimux 8.1.8, is stale; once a newer current run of its setting counts and stands (at any size), `replaced_by`
+  names it, for the proof only: `stands` and `latest`, and so every published reading, are as if no run were stale
+  (docs/counting-rules.md, I6).
+- `proof` (on every cache run and `known` item; limits rows carry none yet): whether the value meets the owner's
+  bar, `{met, clients_present, clients_missing, reasons}`: measured, through each client people use on the route,
+  since 2026-11-24 through Provimux 8.1.8 or later with the versions recorded, at 24,000 tokens (32,000 on the Claude
+  plan), by the counting rules ([`docs/proof.md`](docs/proof.md)). `tools_missing` names a version a run's client
+  needs that is not recorded, and why.
 - `continues` names an earlier run that this one adds checks to: older ages, or more samples of an age (same route,
   client, model and options). Its `checks`, its `control` and what the rules give then cover that run too, and
   any run that one continues: every run's own control counted once, outcomes kept as they are (a chain whose first
@@ -312,7 +321,7 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   so its runs are tested from its youngest age, like a run with `first_ages`.
 - `tools` (from 2026-11-29, on every run): what sent the requests, with versions, the same keys on every run and
   `null` where none is recorded. `probe`: the TypeScript probe's version, from its run file. `client`: an own client's
-  version, the number alone (`0.171.0`), from the manifest's `client_version`: a run file never carries the client's
+  version, the number alone (`0.171.0`, Muse Code's `1.4.25-R9361.1`), from the manifest's `client_version`: a run file never carries the client's
   own text (it is in the run's private record), so the number is written there by hand from that record; the build
   refuses anything else. `pi`, `pi_extension`, `pi_provimux`, `provimux` (as `provimux -v` names it, `8.1.7-pmx.3`),
   `transport` (`sse`) and `cache_warming` (Pi's setting, `off`): a run of `harness/agent_gateway.py`, from its start
