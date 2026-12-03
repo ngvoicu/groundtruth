@@ -26,6 +26,7 @@ import night  # noqa: E402
 import probe  # noqa: E402
 import scan_secrets as ss  # noqa: E402
 from test_probe import FakeClient, FakeClock, go as loop  # noqa: E402
+import mac_rule  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "clients")
 SCAN = os.path.join(HERE, "..", "harness", "scan_secrets.py")
@@ -611,6 +612,14 @@ class FindingM3Waves(unittest.TestCase):
             t = [fake.primed[e["handle"]] for e in events if e["event"] == "prime" and e["age"] == age]
             self.assertEqual(len(t), 3)
             self.assertTrue(all(b - a >= probe.WAVE_GAP for a, b in zip(t, t[1:])), (age, t))
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

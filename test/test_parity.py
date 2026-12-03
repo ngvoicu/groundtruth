@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 import parity as W  # noqa: E402
+import mac_rule  # noqa: E402
 import probe as P  # noqa: E402
 
 # The owner dropped the measuring budgets on 2026-11-30 (OWNER_LIMITS is empty for the Codex and Claude plans). The
@@ -28,11 +29,13 @@ FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.
 
 def setUpModule():
     W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
 
 
 def tearDownModule():
     W.OWNER_LIMITS.clear()
     W.OWNER_LIMITS.update(OWNER_LIMITS_NOW)
+    mac_rule.restore()
 
 
 PLAN = W.load_plan(os.path.join(ROOT, "plan", "parity.json"))

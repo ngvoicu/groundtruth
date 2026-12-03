@@ -27,6 +27,7 @@ import probe  # noqa: E402
 import build_observed as B  # noqa: E402
 import test_second_review as R2  # noqa: E402  (as modules: their tests are not collected twice)
 import test_fifth_review as R5  # noqa: E402
+import mac_rule  # noqa: E402
 
 Owner = R2.Owner
 write, DATE = R2.write, R2.DATE
@@ -292,6 +293,14 @@ class Point6Wording(unittest.TestCase):
         with open(os.path.join(ROOT, "docs", "own-clients-RUN.md")) as f:
             text = " ".join(f.read().split())
         self.assertIn("up to one extra session per priming retry", text)
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

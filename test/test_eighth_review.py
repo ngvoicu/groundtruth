@@ -28,6 +28,7 @@ import probe  # noqa: E402
 import build_observed as B  # noqa: E402
 import test_second_review as R2  # noqa: E402  (as modules: their tests are not collected twice)
 import test_fifth_review as R5  # noqa: E402
+import mac_rule  # noqa: E402
 
 Owner = R2.Owner
 write, DATE = R2.write, R2.DATE
@@ -43,6 +44,8 @@ import clients as C, probe
 sys.path.insert(0, os.path.join(os.path.dirname(os.environ["HARNESS"]), "test"))
 import day_clock
 probe.DAY = day_clock.Pinned()  # the day rule reads 10:00, whatever the hour the tests run
+import mac_rule
+mac_rule.allow()  # off macOS, ports.require_mac passes: the client is a stand-in (test/mac_rule.py)
 probe.shutil.which = lambda name: None  # no caffeinate here
 probe.ROOT = os.environ["FIXTURE_REPO"]
 C.CONFINED = False
@@ -429,6 +432,14 @@ class Point4StopFolder(Owner):
         for name in night.CLIENT_PARTS:
             self.assertTrue(os.path.isfile(night.stop_path(DATE, name)))
         self.assertTrue(os.path.isdir(os.path.join(base, f"night-{DATE}", "launch")))
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

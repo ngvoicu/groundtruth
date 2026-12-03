@@ -28,6 +28,7 @@ import probe  # noqa: E402
 import build_observed as B  # noqa: E402
 import test_second_review as R2  # noqa: E402  (as a module: its tests are not collected twice)
 from test_probe import FakeClock  # noqa: E402
+import mac_rule  # noqa: E402
 
 Owner = R2.Owner
 fx, write, DATE = R2.fx, R2.write, R2.DATE
@@ -321,6 +322,14 @@ class Point5RunDocument(unittest.TestCase):
         self.assertFalse("login claude" in owner or "META_API_KEY" in owner or "security add-generic-password" in owner)
         self.assertTrue("**2. The two logins**" in owner)
         self.assertTrue("Up to about 870 Devin sessions" in owner)  # the fifth review's wording
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

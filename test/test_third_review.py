@@ -29,6 +29,7 @@ import probe  # noqa: E402
 import build_observed as B  # noqa: E402
 from test_probe import FakeClient, FakeClock, go as loop  # noqa: E402
 import test_second_review as R2  # noqa: E402  (as a module: its tests are not collected twice)
+import mac_rule  # noqa: E402
 
 Owner = R2.Owner
 fx, write, mode, status_run, DATE = R2.fx, R2.write, R2.mode, R2.status_run, R2.DATE
@@ -172,6 +173,11 @@ class Point2Logs(Owner):
         # hour, so the copy's rule refuses nothing
         with open(os.path.join(repo, "harness", "day.py"), "a") as f:
             f.write("\n\ndef refusal(t0, t1=None, who='the run'):\n    return None\n")
+        # and, off macOS, the rule that the harness runs only there passes for it: its client is a stand-in
+        # (test/mac_rule.py)
+        if not mac_rule.ON_MAC:
+            with open(os.path.join(repo, "harness", "ports.py"), "a") as f:
+                f.write("\n\ndef require_mac(who):\n    return None\n")
         night.make_night_dir(DATE)
         for p in (night.everyday_path(DATE), night.reviewed_path(DATE)):
             write(p, "fixture")
@@ -509,6 +515,14 @@ class Point8Owner(Owner):
         self.assertFalse(any("nothing changed" in x for x in lines), lines)
         with open(night.report_path(DATE, "t")) as f:
             self.assertIn("Keychain not compared", f.read())
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

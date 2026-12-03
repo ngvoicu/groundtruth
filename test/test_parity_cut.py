@@ -33,6 +33,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 sys.path.insert(0, HERE)
 import parity as W  # noqa: E402
+import mac_rule  # noqa: E402
 from test_parity import PLAN, Base, LosingClient, StandInClient, StandInProvider, VirtualClock  # noqa: E402
 from test_parity_review import http_log  # noqa: E402
 
@@ -45,11 +46,13 @@ FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.
 
 def setUpModule():
     W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
 
 
 def tearDownModule():
     W.OWNER_LIMITS.clear()
     W.OWNER_LIMITS.update(OWNER_LIMITS_NOW)
+    mac_rule.restore()
 
 
 

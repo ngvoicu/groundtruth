@@ -26,6 +26,7 @@ import probe  # noqa: E402
 import build_observed as B  # noqa: E402
 import test_second_review as R2  # noqa: E402  (as modules: their tests are not collected twice)
 import test_fifth_review as R5  # noqa: E402
+import mac_rule  # noqa: E402
 
 Owner = R2.Owner
 write, DATE = R2.write, R2.DATE
@@ -307,6 +308,14 @@ class Point4ModelScan(R5.CodexNight):
         rows = [dict(e, unreadable=True) if e["event"] == "model-scan" and e["final"] else e for e in events]
         with self.assertRaisesRegex(SystemExit, "could not all be read"):
             R5.build_in_night(rows)
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

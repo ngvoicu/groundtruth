@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "harness"))
 import clients as C  # noqa: E402
 import night  # noqa: E402
+import mac_rule  # noqa: E402
 
 ON_MACOS = sys.platform == "darwin" and os.path.exists(C.SANDBOX_EXEC)
 
@@ -216,6 +217,14 @@ class RealSandbox(unittest.TestCase):
                     self.assertNotIn("stand-in-ran", p.stdout)
             p = subprocess.run(prefix + ["/bin/echo", "other"], env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual((p.returncode, p.stdout.strip()), (0, "other"))
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

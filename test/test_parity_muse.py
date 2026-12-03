@@ -17,6 +17,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 import handoff as H  # noqa: E402
 import parity as W  # noqa: E402
+import mac_rule  # noqa: E402
 
 # built at run time, so that no key-shaped text is written out in the repository
 PLANTED_KEY = "LLM_" + "0000000000000000_" + "PLANTED-MUSE-KEY-0123456789abcdef"
@@ -165,6 +166,14 @@ class MusePairs(unittest.TestCase):
         self.assertIn("present (one file", text)
         self.assertIn("Provimux's defaults", text)
         self.assertNotIn(PLANTED_KEY, text)
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

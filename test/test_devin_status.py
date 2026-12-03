@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "harness"))
 import clients as C  # noqa: E402
+import mac_rule  # noqa: E402
 
 REAL_SHAPE = """Logged in (via Devin).
 
@@ -101,6 +102,14 @@ class DevinMultiLineStatus(unittest.TestCase):
             self.assertIn("C.login_status(client, real, env, status_run)", f.read())
         with open(os.path.join(here, "probe.py")) as f:
             self.assertIn("C.state_folder(client, a.client_home, ROOT, run=run)", f.read())
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ import limits  # noqa: E402
 import parity  # noqa: E402
 import pool  # noqa: E402
 import ports  # noqa: E402
+import mac_rule  # noqa: E402
 
 FORBIDDEN = (8317, 8787)
 GATEWAY_ARGS = ["--model", "claude-fable-5-2", "--login", "claude", "--ages", "4,6,15,30,55,65", "--scratch", "/nowhere",
@@ -554,6 +555,14 @@ class CodexRunTrustsNothingSaved(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "refused"):
                 ports.check_saved(bad, "t")
         ports.check_saved({"port": 18530, "u": "http://127.0.0.1:18530/v1", "n": 8317, "t": "sse"}, "t")
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

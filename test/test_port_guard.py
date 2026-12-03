@@ -44,6 +44,7 @@ import parity  # noqa: E402
 import pool  # noqa: E402
 import ports  # noqa: E402
 import test_ports  # noqa: E402  (its NoDefault: imported as a module, so that its tests run once)
+import mac_rule  # noqa: E402
 
 FORBIDDEN = test_ports.FORBIDDEN
 
@@ -569,6 +570,9 @@ class DevinLimitsFile(unittest.TestCase):
     """Blocker 5: `parity.py limits --route devin --model devin/swe-2-1` made <out>/devin/swe-2-1.jsonl, in a folder
     that is not there (FileNotFoundError). Each model's file is directly in --out, its / written --."""
 
+    def setUp(self):
+        mac_rule.allow_in(self)  # off macOS, ports.require_mac passes: not about it (test/mac_rule.py; the rule's own tests: OnlyOnTheMac)
+
     def test_both_spellings(self):
         self.assertEqual(parity.limits_file("/o", "swe-2-1"), "/o/swe-2-1.jsonl")
         self.assertEqual(parity.limits_file("/o", "devin/swe-2-1"), "/o/devin--swe-2-1.jsonl")
@@ -670,6 +674,9 @@ class TheStandInsNeverRedirect(unittest.TestCase):
 
 class ALegalPortInEveryArm(unittest.TestCase):
     PORT = 18530
+
+    def setUp(self):
+        mac_rule.allow_in(self)  # off macOS, ports.require_mac passes: not about it (test/mac_rule.py; the rule's own tests: OnlyOnTheMac)
 
     def test_codex_cache_ab_every_arm(self):
         """Arms a to f: arm d builds its base URL from --port (the check returned None: `127.0.0.1:None`, refused);

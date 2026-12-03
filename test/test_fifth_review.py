@@ -30,6 +30,7 @@ import probe  # noqa: E402
 import build_observed as B  # noqa: E402
 import test_second_review as R2  # noqa: E402  (as a module: its tests are not collected twice)
 from test_probe import FakeClock  # noqa: E402
+import mac_rule  # noqa: E402
 
 Owner = R2.Owner
 write, DATE = R2.write, R2.DATE
@@ -406,6 +407,14 @@ class RunWording(unittest.TestCase):
         self.assertIn("It cannot prove that no key was written", text)
         self.assertNotIn("No key goes in the Keychain", text)
         self.assertNotIn("Nothing of the night's should appear in your Keychain", text)
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":

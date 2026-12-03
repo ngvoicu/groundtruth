@@ -14,6 +14,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "harness"))
 import clients as C  # noqa: E402
+import mac_rule  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "clients")
 OWN = ("claude", "codex", "devin", "muse")
@@ -523,6 +524,14 @@ class Parity(unittest.TestCase):
         self.assertNotIn("--process-model", c.command("/p", files={"export": ("/e", False)}))
         self.assertNotIn("DEVIN_CACHE_KEEPALIVE_MAX_PINGS", c.environment("/s", base=BASE))
         self.assertEqual(c.run_info()["process_model"], "client default (daemon)")
+
+
+def setUpModule():
+    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+
+
+def tearDownModule():
+    mac_rule.restore()
 
 
 if __name__ == "__main__":
