@@ -72,23 +72,23 @@ ENTRIES=(
   "M2r|14:15|M|Re-run, Pi no level: parity at 24k, Muse Ember 1.0, 5 and 30 min|$PAR --model muse-ember-1.0 --pi-thinking none --reference gw"
   "M3r|15:20|M|Re-run, Pi no level: parity at 24k, Muse Wonder 1.0, 5 and 30 min|$PAR --model muse-wonder-1.0 --pi-thinking none --reference gw"
   # The evening of 2026-12-03 (owner, 16:10: "measure everything, even now"), after Meta's 429 of 13:55 (retry-after
-  # 14,681 s, lifted about 18:00): Spark again, reference gw. Pi's arms ask thinking `off` (--pi-thinking off): under
-  # `none` pi-provimux learned the model's levels after its first answer and Pi sent its default, medium, on every later
-  # request (recorder rows of M2r and M3r); `off` sends no reasoning field, and a request with one stops the window.
+  # 14,681 s, lifted about 18:00): Spark again, reference gw, as M2r and M3r ran: Pi's arms ask
+  # no level (--pi-thinking none), so Pi applies its default: no field on the first request, effort medium on every
+  # later one (pi-provimux learns the model's levels from the first answer); the end line counts them (efforts_sent).
   # The sizing reads a priming's own request (a priming answered with a tool call is primed again: M1r 12:02).
-  "CHK|18:01|M|The account check before M1e: one gw baseline through the scratch gateway (smoke, arm gw only)|$PAR --model muse-spark-1.3 --pi-thinking off --arms gw --reference gw --smoke"
-  "M1e|18:05|M|Evening re-run, Pi thinking off: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --pi-thinking off --reference gw"
+  "CHK|18:01|M|The account check before M1e: one gw baseline through the scratch gateway (smoke, arm gw only)|$PAR --model muse-spark-1.3 --pi-thinking none --arms gw --reference gw --smoke"
+  "M1e|18:05|M|Evening re-run, Pi no level: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --pi-thinking none --reference gw"
   "MC-spark|11:35|M|Muse Code ladder, Spark 1.3 (2.5 min to 1 h)|$PROBE --model muse-spark-1.3 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-spark"
   "MC-ember|11:35|M|Muse Code ladder, Ember 1.0 (2.5 min to 1 h)|$PROBE --model muse-ember-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-ember"
   "MC-wonder|11:35|M|Muse Code ladder, Wonder 1.0 (2.5 min to 1 h)|$PROBE --model muse-wonder-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-wonder"
   # L24 (2026-12-03 evening; the overnight window built that day): one process per window from Friday's primings to
   # Saturday's checks (1, 4, 8 hours on Friday; 24 and 26 hours on Saturday), nothing sent from 20:30 to 08:00. gw
-  # alone (Muse Code cannot ask 24 hours), thinking off. One per pair of days: a window holds the Muse login's lock of
+  # alone (Muse Code cannot ask 24 hours), no level asked (Pi's default, as the day's windows). One per pair of days: a window holds the Muse login's lock of
   # its start date until its last check, so a second Muse window that day is refused; and no offset keeps a second
   # window's bursts apart from the first's (24- and 26-hour checks two hours apart). Armed: Spark, Fri 4 Dec 08:00.
-  "L24-spark|08:00|L|24h asked through the gateway, Spark 1.3 (Fri 4 Dec; checks Sat 5 Dec to 10:27)|$PAR --model muse-spark-1.3 --lifetime 24h --pi-thinking off"
-  "L24-ember|08:00|L|24h asked through the gateway, Ember 1.0 (not armed: a pair of days of its own)|$PAR --model muse-ember-1.0 --lifetime 24h --pi-thinking off"
-  "L24-wonder|08:00|L|24h asked through the gateway, Wonder 1.0 (not armed: a pair of days of its own)|$PAR --model muse-wonder-1.0 --lifetime 24h --pi-thinking off"
+  "L24-spark|08:00|L|24h asked through the gateway, Spark 1.3 (Fri 4 Dec; checks Sat 5 Dec to 10:27)|$PAR --model muse-spark-1.3 --lifetime 24h --pi-thinking none"
+  "L24-ember|08:00|L|24h asked through the gateway, Ember 1.0 (not armed: a pair of days of its own)|$PAR --model muse-ember-1.0 --lifetime 24h --pi-thinking none"
+  "L24-wonder|08:00|L|24h asked through the gateway, Wonder 1.0 (not armed: a pair of days of its own)|$PAR --model muse-wonder-1.0 --lifetime 24h --pi-thinking none"
 )
 
 muse_pinned() {   # the pinned Muse Code folder holds the launcher and the one binary of MUSE_VERSION

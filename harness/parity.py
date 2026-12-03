@@ -246,14 +246,18 @@ def limits_of(plan, route):
     return out
 
 
-PI_NO_LEVEL = "Pi arms no reasoning field (no --thinking, no defaultThinkingLevel)"
+PI_NO_LEVEL = ("Pi arms: no level asked (no --thinking, no defaultThinkingLevel); Pi's default, effort medium, from "
+               "the second request (first request none): the counts are the end line's efforts_sent")
 PI_OFF = "Pi arms thinking off (--thinking off, defaultThinkingLevel off): no reasoning field on any request"
 
 
 def apply_pi_thinking(pair, pi_thinking):
     """--pi-thinking none: Pi's arms ask no thinking level (pair["pi_effort"] None); the own arm keeps the plan's
     (Muse Code `--reasoning-effort low`). 2026-12-03: through a Meta login pi-provimux registers the Muse models
-    with no levels and refuses `pi -p --thinking low` on them before sending anything.
+    with no levels and refuses `pi -p --thinking low` on them before sending anything. Asking no level does not mean
+    no reasoning field: Pi then applies its default. The first request goes with none (pi-provimux has no levels for
+    the model yet); from its answer pi-provimux learns the levels, and every later request carries Pi's default,
+    effort medium (the recorder rows of 2026-12-03). What each request carried is counted (efforts_sent).
 
     --pi-thinking off: Pi's arms ask `off`. Found after the day of 2026-12-03: with no level asked, pi-provimux
     registers the model with no levels only until its first answer; it then saves the gateway's list (reasoning, the
@@ -1710,6 +1714,7 @@ class Window:
         self.accounts_from = accounts_from
         self.answers = {}           # sample id -> (its priming's result, its check's result, the check's time)
         self.broken = {}            # arms with samples and not one counted (broken_arms)
+        self.efforts_sent = {}      # arm -> {effort or "none": requests}: what Pi's requests carried (the recorder)
 
     # every request passes here
     def guard(self):
@@ -1743,6 +1748,9 @@ class Window:
         r = fn()
         r["t0"] = t0
         made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
+        for e in efforts_of(r):
+            tally = self.efforts_sent.setdefault(arm, {})
+            tally[str(e) if e is not None else "none"] = tally.get(str(e) if e is not None else "none", 0) + 1
         self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + made
         s["requests"] += made
         if r.get("calls"):
@@ -2179,9 +2187,12 @@ class Window:
                    "broken": self.broken_arms() or None,
                    "meter": None if not self.meter else {"reading_first": self.meter.first,
                                                          "reading_last": self.meter.last},
-                   "session_rounds": self.session_rounds_planned() or None}
+                   "session_rounds": self.session_rounds_planned() or None,
+                   "efforts_sent": self.efforts_sent or None}
         self.write(summary)
         self.say(f"end: {reason}; {len(self.samples)} samples: {counts}")
+        if self.efforts_sent:
+            self.say(f"efforts sent (Pi's requests, by the recorder): {json.dumps(self.efforts_sent, sort_keys=True)}")
         return summary
 
     def comparisons(self, pairs=None, rounds=None):
@@ -3053,8 +3064,9 @@ def main(argv=None):
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--go", action="store_true")
     ap.add_argument("--pi-thinking", choices=("none", "off"), help="`none`: Pi's arms ask no thinking level (no "
-                    "--thinking, no defaultThinkingLevel: Pi's default medium once pi-provimux has the model's levels); "
-                    "`off`: they ask off (no reasoning field); the own arm keeps the plan's. The Muse subscription only")
+                    "--thinking, no defaultThinkingLevel), so Pi applies its default: no field on the first request, "
+                    "effort medium on every later one once pi-provimux has learned the model's levels; `off`: they "
+                    "ask off (no reasoning field). The own arm keeps the plan's. The Muse subscription only")
     ap.add_argument("--reference", help="the window's reference arm instead of the plan's (with --reference-why)")
     ap.add_argument("--reference-why", help="why the reference is not the plan's: recorded in the start line")
     a = ap.parse_args(argv)

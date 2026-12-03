@@ -209,8 +209,8 @@ class PiNoThinkingLevel(unittest.TestCase):
         pair = W.apply_pi_thinking(self.pair(), "none")
         self.assertEqual(pair["effort"], "low")
         self.assertIsNone(W.pi_effort(pair))
-        self.assertEqual(W.thinking_note(pair), "own arm --reasoning-effort low; Pi arms no reasoning field "
-                                                "(no --thinking, no defaultThinkingLevel)")
+        self.assertEqual(W.thinking_note(pair), "own arm --reasoning-effort low; " + W.PI_NO_LEVEL)
+        self.assertIn("Pi's default, effort medium, from the second request (first request none)", W.PI_NO_LEVEL)
         plain = W.apply_pi_thinking(self.pair(), None)
         self.assertEqual(W.pi_effort(plain), "low")
         self.assertIsNone(W.thinking_note(plain))
@@ -258,7 +258,7 @@ class PiNoThinkingLevel(unittest.TestCase):
             W.dry_run(pair, args, say=out.append)
         except Exception:  # noqa: BLE001 - only the first lines matter here
             pass
-        self.assertTrue(any("own arm --reasoning-effort low; Pi arms no reasoning field" in line for line in out))
+        self.assertTrue(any("own arm --reasoning-effort low; Pi arms: no level asked" in line for line in out))
 
 
 class GatewayReference(unittest.TestCase):
@@ -367,6 +367,7 @@ class PiThinkingOff(unittest.TestCase):
                        "gw": Medium("gw", base.provider, base.clock, b["gw"])}
             end = W.Window(pair, drivers, base.rows.append, clock=base.clock, rounds=2, say=lambda *a: None).run()
             self.assertIn("gw: a request carried reasoning effort ['medium'] with --pi-thinking off", end["reason"])
+            self.assertEqual(end["efforts_sent"], {"gw": {"medium": 1}})
         finally:
             base.tearDown()
 
