@@ -160,38 +160,50 @@ def collect():
         elif not re.search(r"model_aliases\[\]\.(name|alias)$|excluded_models\[\]$|(^|\.)models?(\[\])?(\.(id|name|alias|slug))?$|model_ids\[\]$", path):
             add(node, path)
 
-    if CLIENT_KEYS and os.path.exists(CLIENT_KEYS):  # a pipe or /dev/stdin too: only an absent path is skipped
+    text = read_named("SCAN_CLIENT_KEYS", CLIENT_KEYS)
+    if text is not None:
         where[0] = "client key file"
-        with open(CLIENT_KEYS) as f:
-            walk(json.load(f))
-    if KEYS_FILE and os.path.exists(KEYS_FILE):
+        walk(json.loads(text))
+    text = read_named("SCAN_KEYS_FILE", KEYS_FILE)
+    if text is not None:
         where[0] = "management key file"
-        with open(KEYS_FILE) as f:
-            for line in f:
-                if "=" in line:
-                    add(line.split("=", 1)[1].strip(), " " + line.split("=", 1)[0].strip())
-    if CONFIG and os.path.exists(CONFIG):
+        for line in text.splitlines():
+            if "=" in line:
+                add(line.split("=", 1)[1].strip(), " " + line.split("=", 1)[0].strip())
+    text = read_named("SCAN_CONFIG", CONFIG)
+    if text is not None:
         # key, token, secret and password fields, without needing a YAML parser
         where[0] = "config"
-        for m in re.finditer(r"^\s*-?\s*([\w-]*(?:key|token|secret|password)[\w-]*):\s*[\"']?([^\"'\s#]+)", config_text(), re.I | re.M):
+        for m in re.finditer(r"^\s*-?\s*([\w-]*(?:key|token|secret|password)[\w-]*):\s*[\"']?([^\"'\s#]+)", text, re.I | re.M):
             add(m.group(2), " " + m.group(1))
     for name in KEY_ENVS:
         where[0] = f"environment variable {name}"
         add(os.environ.get(name))
     for path in glob.glob(LOGINS) if LOGINS else ():
+        text = read_named("SCAN_LOGINS", path)
+        if text is None:
+            continue
         try:
             where[0] = "login file (" + os.path.basename(path).split("-")[0] + ")"
-            with open(path) as f:
-                walk(json.load(f))
-        except (ValueError, OSError):
+            walk(json.loads(text))
+        except ValueError:
             pass
     client_home_tokens(secrets)
     return secrets
 
 
-def config_text():
-    with open(CONFIG) as f:
-        return f.read()
+def read_named(var, path):
+    """The text of the file a variable names (a pipe or /dev/stdin too), or None when the variable is unset or nothing is
+    there. Any other error stops the scan, naming the variable, never the content."""
+    if not path:
+        return None
+    try:
+        with open(path) as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        sys.exit(f"{var} names a file that cannot be read")
 
 
 def client_home_tokens(secrets):
@@ -243,12 +255,10 @@ def remember(value, what, path=None):
 
 
 def fingerprints():
-    if not FINGERPRINTS:
-        return []
+    text = read_named("SCAN_FINGERPRINTS", FINGERPRINTS)
     try:
-        with open(FINGERPRINTS) as f:
-            return [k for k in json.load(f) if len(k.get("prefix", "")) == 6 and k.get("len", 0) >= 12]
-    except (OSError, ValueError):
+        return [k for k in json.loads(text) if len(k.get("prefix", "")) == 6 and k.get("len", 0) >= 12] if text else []
+    except ValueError:
         return []
 
 
@@ -371,20 +381,20 @@ def main():
         targets = [(t, None) for t in args]
     for target, listed in targets:
         # The folder (or, with --git, the repository) a link may point into; a link out of it is not followed.
-        base = os.path.realpath(target) if os.path.isdir(target) else None
+        base = os.path.realpath(target)
         for path in (listed if listed is not None else files_in(target, all_logs=own)):
-            if base and os.path.islink(path):
-                # A link is not followed to outside the folder being scanned (a link to a home credential file would be
-                # read as result content); a results folder should hold none, so it is a finding. With --git too: git
-                # stores a link as its target path, never the target's content.
-                real = os.path.realpath(path)
-                if real != base and not real.startswith(base.rstrip(os.sep) + os.sep):
-                    files += 1
-                    hits += 1
-                    print(f"{path}: a link to outside the scanned folder (not followed)")
-                    continue
-                if os.path.isdir(path) or not os.path.exists(path):
-                    continue  # a folder inside the scanned one (its files are scanned where they are), or a dangling link
+            # Every candidate's full real path (every link on it followed, a parent folder's too) must be inside the
+            # scanned root, or it is not opened: a link to a home credential file would be read as result content. A
+            # results folder should hold no such link, so it is a finding. With --git too: git stores a link as its
+            # target path, never the target's content.
+            real = os.path.realpath(path)
+            if real != base and not real.startswith(base.rstrip(os.sep) + os.sep):
+                files += 1
+                hits += 1
+                print(f"{path}: a link to outside the scanned folder (not followed)")
+                continue
+            if os.path.isdir(path) or not os.path.exists(path):
+                continue  # a linked folder inside the scanned one (its files are scanned where they are), or a dangling link
             files += 1
             text = open(path, errors="ignore").read()
             found = []
