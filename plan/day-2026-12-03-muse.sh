@@ -61,12 +61,12 @@ ENTRIES=(
   "M3|10:30|M|Parity at 24k, Muse Wonder 1.0, 5 and 30 min|$PAR --model muse-wonder-1.0"
   # The re-runs of 2026-12-03: M0-M3 at 08:00-10:30 stopped in ~10 s (gw: no baseline): pi-provimux 105.0.13
   # registers the Muse models through a Meta login with no thinking levels (only `off`) and refused `pi -p --thinking
-  # low` before sending anything. The re-runs ask no level on any arm (--effort none: Pi gets no --thinking and no
-  # defaultThinkingLevel, Muse Code no --reasoning-effort), one at a time after the Muse Code ladders, by hand.
-  "M0r|13:00|M|Re-run, no level asked: smoke, Muse Spark 1.3|$PAR --model muse-spark-1.3 --effort none --smoke"
-  "M1r|13:10|M|Re-run, no level asked: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --effort none"
-  "M2r|14:15|M|Re-run, no level asked: parity at 24k, Muse Ember 1.0, 5 and 30 min|$PAR --model muse-ember-1.0 --effort none"
-  "M3r|15:20|M|Re-run, no level asked: parity at 24k, Muse Wonder 1.0, 5 and 30 min|$PAR --model muse-wonder-1.0 --effort none"
+  # low` before sending anything. The re-runs: own arm --reasoning-effort low as planned; Pi arms no reasoning field
+  # (--pi-thinking none: no --thinking, no defaultThinkingLevel); one at a time, by hand.
+  "M0r|13:00|M|Re-run, Pi no level: smoke, Muse Spark 1.3|$PAR --model muse-spark-1.3 --pi-thinking none --smoke"
+  "M1r|13:10|M|Re-run, Pi no level: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --pi-thinking none"
+  "M2r|14:15|M|Re-run, Pi no level: parity at 24k, Muse Ember 1.0, 5 and 30 min|$PAR --model muse-ember-1.0 --pi-thinking none"
+  "M3r|15:20|M|Re-run, Pi no level: parity at 24k, Muse Wonder 1.0, 5 and 30 min|$PAR --model muse-wonder-1.0 --pi-thinking none"
   "MC-spark|11:35|M|Muse Code ladder, Spark 1.3 (2.5 min to 1 h)|$PROBE --model muse-spark-1.3 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-spark"
   "MC-ember|11:35|M|Muse Code ladder, Ember 1.0 (2.5 min to 1 h)|$PROBE --model muse-ember-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-ember"
   "MC-wonder|11:35|M|Muse Code ladder, Wonder 1.0 (2.5 min to 1 h)|$PROBE --model muse-wonder-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-wonder"

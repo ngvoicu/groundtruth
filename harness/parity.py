@@ -245,19 +245,31 @@ def limits_of(plan, route):
     return out
 
 
-def apply_effort(pair, effort):
-    """--effort: the level every arm asks instead of the plan's; `none` asks none (pair["effort"] None). Not asking is
-    built for Pi's arms and Muse Code only (2026-12-03: pi-provimux registers the Muse models through a Meta
-    login with no levels, and refuses `pi -p --thinking low` on them before sending anything)."""
-    if not effort:
+PI_NO_LEVEL = "Pi arms no reasoning field (no --thinking, no defaultThinkingLevel)"
+
+
+def apply_pi_thinking(pair, pi_thinking):
+    """--pi-thinking none: Pi's arms ask no thinking level (pair["pi_effort"] None); the own arm keeps the plan's
+    (Muse Code `--reasoning-effort low`). 2026-12-03: through a Meta login pi-provimux registers the Muse models
+    with no levels and refuses `pi -p --thinking low` on them before sending anything."""
+    if not pi_thinking:
         return pair
-    if effort == "none":
-        if pair["route"] != "meta-subscription":
-            raise SystemExit(f"--effort none: built for the Muse subscription's arms only, not {pair['route']}'s")
-        pair["effort"] = None
-    else:
-        pair["effort"] = effort
+    if pi_thinking != "none" or pair["route"] != "meta-subscription":
+        raise SystemExit("--pi-thinking: `none` only, and on the Muse subscription only")
+    pair["pi_effort"] = None
     return pair
+
+
+def pi_effort(pair):
+    """The level Pi's arms ask: the plan's, or None under --pi-thinking none."""
+    return pair["pi_effort"] if "pi_effort" in pair else pair["effort"]
+
+
+def thinking_note(pair):
+    """The start line's and the dry run's record of what each side asks, under --pi-thinking none (else None)."""
+    if "pi_effort" not in pair:
+        return None
+    return f"own arm --reasoning-effort {pair['effort']}; {PI_NO_LEVEL}"
 
 
 def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
@@ -1536,7 +1548,7 @@ class PiDriver(Driver):
             os.makedirs(os.path.join(scratch, d), mode=0o700, exist_ok=True)
         os.makedirs(self.agent, mode=0o700, exist_ok=True)
         with open(os.path.join(self.agent, "settings.json"), "w") as f:
-            # effort None: no thinking level asked (--effort none): no defaultThinkingLevel, no --thinking
+            # effort None (--pi-thinking none): no thinking level asked: no defaultThinkingLevel, no --thinking
             json.dump({"cacheWarming": "off", "transport": "sse", "quietStartup": True,
                        **({"defaultThinkingLevel": effort} if effort is not None else {})}, f)
         if arm == "pi":
@@ -2053,7 +2065,7 @@ class Window:
                     **{k: self.p[k] for k in ("route", "model", "lifetime", "effort", "arms", "reference", "ages_s",
                                               "documented_s", "expected", "size")},
                     "real_tokens": self.p.get("real_tokens", REAL_TOKENS),
-                    **({"thinking": "none asked on any arm (--effort none)"} if self.p.get("effort", "") is None else {}),
+                    **({"thinking": thinking_note(self.p)} if thinking_note(self.p) else {}),
                     "rounds": self.rounds, "small": self.small, "round_gap_s": self.gap, "extend": self.extend,
                     "drivers": {a: self.d[a].shown() for a in self.arms}})
         reason = "done"
@@ -2170,7 +2182,7 @@ def dry_run(pair, args, say=print):
     est = requests_estimate(pair, args.rounds, args.small)
     say(f"parity, dry run: {pair['route']} {pair['model']} lifetime {pair['lifetime'] or 'default'} at the {pair['size']} "
         f"size; nothing is sent")
-    say(f"  thinking level: {pair['effort'] if pair.get('effort') is not None else 'none asked on any arm'}")
+    say(f"  thinking level: {thinking_note(pair) or pair['effort']}")
     say(f"  arms: {', '.join(pair['arms'])} (reference {pair['reference']}); small sizes for "
         f"{', '.join(pair['small_arms']) or 'none'}{'' if args.small else ' (not in this window: --small)'}")
     say(f"  ages: {', '.join(f'{a}s' for a in pair['ages_s'])} (documented lifetimes "
@@ -2461,9 +2473,9 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 if owner is None:
                     owner = S.owner_settings(args.owner_settings)   # three keys, by name; the file is only read
                     slots = S.Slots(MAX_OPEN_SESSIONS)                # shared by the window's session arms
-                settings, changes = S.session_settings(owner, pair["effort"], lt, keep_warm=arm == "session-keepwarm",
+                settings, changes = S.session_settings(owner, pi_effort(pair), lt, keep_warm=arm == "session-keepwarm",
                                                        longest_age_s=max(pair["ages_s"]))
-                drivers[arm] = S.SessionDriver(arm, pair["route"], pair["model"], pair["effort"], scratch, gateway,
+                drivers[arm] = S.SessionDriver(arm, pair["route"], pair["model"], pi_effort(pair), scratch, gateway,
                                                settings, changes, [args.extension, args.cache_keeper], slots=slots)
             elif arm == "own":
                 extra = {"CLAUDE_CODE_PROMPT_CACHE_TTL": lt} if pair["route"] == "claude-subscription" and lt else {}
@@ -2473,7 +2485,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             else:
                 # Pi asks for 1 hour on Anthropic's formats with PI_CACHE_RETENTION=long; 5 minutes is its default
                 extra = {"PI_CACHE_RETENTION": "long"} if lt == "1h" else dict(ttl_env)
-                drivers[arm] = PiDriver(arm, pair["route"], pair["model"], pair["effort"], scratch, token, gateway,
+                drivers[arm] = PiDriver(arm, pair["route"], pair["model"], pi_effort(pair), scratch, token, gateway,
                                         args.extension, extra)
         raw = open(os.path.join(scratch, "raw.jsonl"), "a", buffering=1)
         os.chmod(raw.name, 0o600)
@@ -2711,14 +2723,14 @@ def main(argv=None):
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--go", action="store_true")
-    ap.add_argument("--effort", help="the thinking level every arm asks, instead of the plan's; `none`: no level asked "
-                    "on any arm (Pi: no --thinking and no defaultThinkingLevel; Muse Code: no --reasoning-effort)")
+    ap.add_argument("--pi-thinking", choices=("none",), help="`none`: Pi's arms ask no thinking level (no --thinking, "
+                    "no defaultThinkingLevel); the own arm keeps the plan's. The Muse subscription only")
     a = ap.parse_args(argv)
     if a.port:
         check_port(a.port)
     pair = pair_plan(load_plan(a.plan), a.route, a.model, a.lifetime, a.size,
                      a.arms.split(",") if a.arms else None)
-    apply_effort(pair, a.effort)
+    apply_pi_thinking(pair, a.pi_thinking)
     if a.dry_run:
         return dry_run(pair, a)
     return go(pair, a)

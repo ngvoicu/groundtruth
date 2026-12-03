@@ -171,21 +171,26 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class NoThinkingLevel(unittest.TestCase):
-    """--effort none (2026-12-03): pi-provimux registers the Muse models through a Meta login with no thinking
-    levels and refuses `pi -p --thinking low` on them before sending anything; the Muse windows ask no level on any
-    arm: no --thinking and no defaultThinkingLevel for Pi, no --reasoning-effort for Muse Code."""
+
+class PiNoThinkingLevel(unittest.TestCase):
+    """--pi-thinking none (2026-12-03): through a Meta login pi-provimux registers the Muse models with no
+    thinking levels and refuses `pi -p --thinking low` on them before sending anything. Pi's arms ask no level (no
+    --thinking, no defaultThinkingLevel); the own arm keeps the plan's (Muse Code --reasoning-effort low)."""
 
     def pair(self):
         return W.pair_plan(W.load_plan(), "meta-subscription", "muse-spark-1.3")
 
-    def test_none_asks_no_level_and_other_routes_are_refused(self):
-        self.assertEqual(self.pair()["effort"], "low")
-        self.assertIsNone(W.apply_effort(self.pair(), "none")["effort"])
-        self.assertEqual(W.apply_effort(self.pair(), None)["effort"], "low")
-        other = {"route": "codex-subscription", "arms": ["own", "gw"], "effort": "low"}
+    def test_pi_arms_ask_none_the_own_arm_keeps_low(self):
+        pair = W.apply_pi_thinking(self.pair(), "none")
+        self.assertEqual(pair["effort"], "low")
+        self.assertIsNone(W.pi_effort(pair))
+        self.assertEqual(W.thinking_note(pair), "own arm --reasoning-effort low; Pi arms no reasoning field "
+                                                "(no --thinking, no defaultThinkingLevel)")
+        plain = W.apply_pi_thinking(self.pair(), None)
+        self.assertEqual(W.pi_effort(plain), "low")
+        self.assertIsNone(W.thinking_note(plain))
         with self.assertRaises(SystemExit):
-            W.apply_effort(other, "none")
+            W.apply_pi_thinking({"route": "codex-subscription", "effort": "low"}, "none")
 
     def test_pi_gw_arm_passes_no_thinking(self):
         gw = mock.Mock(base_url="http://127.0.0.1:18599", key="k")
@@ -204,7 +209,7 @@ class NoThinkingLevel(unittest.TestCase):
                     d.baseline("sid")
                 self.assertEqual("--thinking" in seen["argv"], expect)
 
-    def test_session_arm_and_muse_code_ask_no_level(self):
+    def test_session_arm_asks_no_level_and_muse_code_asks_low(self):
         import parity_session as S
         import clients as C
         settings, _ = S.session_settings({}, None)
@@ -217,15 +222,15 @@ class NoThinkingLevel(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 d._start("sid")
         self.assertNotIn("--thinking", p.call_args[0][0])
-        self.assertNotIn("--reasoning-effort", C.Muse("muse-spark-1.3", None).command("f", session="s"))
-        self.assertIn("--reasoning-effort", C.Muse("muse-spark-1.3", "low").command("f", session="s"))
+        cmd = C.Muse("muse-spark-1.3", self.pair()["effort"]).command("f", session="s")
+        self.assertEqual(cmd[cmd.index("--reasoning-effort") + 1], "low")
 
-    def test_dry_run_says_no_level(self):
-        pair = W.apply_effort(self.pair(), "none")
+    def test_dry_run_says_what_each_side_asks(self):
+        pair = W.apply_pi_thinking(self.pair(), "none")
         out = []
         args = argparse.Namespace(rounds=W.ROUNDS, small=False, at="13:00", port=0)
         try:
             W.dry_run(pair, args, say=out.append)
         except Exception:  # noqa: BLE001 - only the first lines matter here
             pass
-        self.assertTrue(any("none asked on any arm" in line for line in out))
+        self.assertTrue(any("own arm --reasoning-effort low; Pi arms no reasoning field" in line for line in out))

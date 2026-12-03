@@ -70,7 +70,7 @@ def session_settings(owner, effort, lifetime=None, keep_warm=False, longest_age_
     if keep_warm:
         put("keepWarmMinutes", keep_warm_minutes(longest_age_s), "the keep-warm row (decision 6)")
     s["cacheKeeper"] = ck
-    if effort is not None:   # None: no thinking level asked (parity.py --effort none)
+    if effort is not None:   # None: no thinking level asked (parity.py --pi-thinking none)
         s["defaultThinkingLevel"] = effort
     s["quietStartup"] = True
     return s, changes
