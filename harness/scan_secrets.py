@@ -160,17 +160,17 @@ def collect():
         elif not re.search(r"model_aliases\[\]\.(name|alias)$|excluded_models\[\]$|(^|\.)models?(\[\])?(\.(id|name|alias|slug))?$|model_ids\[\]$", path):
             add(node, path)
 
-    if CLIENT_KEYS and os.path.isfile(CLIENT_KEYS):
+    if CLIENT_KEYS and os.path.exists(CLIENT_KEYS):  # a pipe or /dev/stdin too: only an absent path is skipped
         where[0] = "client key file"
         with open(CLIENT_KEYS) as f:
             walk(json.load(f))
-    if KEYS_FILE and os.path.isfile(KEYS_FILE):
+    if KEYS_FILE and os.path.exists(KEYS_FILE):
         where[0] = "management key file"
         with open(KEYS_FILE) as f:
             for line in f:
                 if "=" in line:
                     add(line.split("=", 1)[1].strip(), " " + line.split("=", 1)[0].strip())
-    if CONFIG and os.path.isfile(CONFIG):
+    if CONFIG and os.path.exists(CONFIG):
         # key, token, secret and password fields, without needing a YAML parser
         where[0] = "config"
         for m in re.finditer(r"^\s*-?\s*([\w-]*(?:key|token|secret|password)[\w-]*):\s*[\"']?([^\"'\s#]+)", config_text(), re.I | re.M):
@@ -302,7 +302,12 @@ def files_in(target, all_logs=False):
         yield target
         return
     for root, dirs, names in os.walk(target):
-        logs = [d for d in dirs if d == "logs"]
+        # A linked folder is never walked (os.walk does not follow one): it is yielded, and main() reports a link to
+        # outside the scanned folder. A `logs` link too: walking it would follow it.
+        links = [d for d in dirs if os.path.islink(os.path.join(root, d))]
+        for d in links:
+            yield os.path.join(root, d)
+        logs = [d for d in dirs if d == "logs" and d not in links]
         # A work-* folder is ignored by git, but in a tree exported from the index everything is about to be published.
         dirs[:] = [d for d in dirs if d not in ("logs", ".git", "node_modules")]
         for name in names:
@@ -365,7 +370,19 @@ def main():
                 sys.exit(f"{target}: no such file or folder")
         targets = [(t, None) for t in args]
     for target, listed in targets:
+        base = os.path.realpath(target) if listed is None and os.path.isdir(target) else None
         for path in (listed if listed is not None else files_in(target, all_logs=own)):
+            if base and os.path.islink(path):
+                # A link is not followed to outside the folder being scanned (a link to a home credential file would be
+                # read as result content); a results folder should hold none, so it is a finding.
+                real = os.path.realpath(path)
+                if real != base and not real.startswith(base.rstrip(os.sep) + os.sep):
+                    files += 1
+                    hits += 1
+                    print(f"{path}: a link to outside the scanned folder (not followed)")
+                    continue
+                if os.path.isdir(path):
+                    continue  # a folder inside the scanned one: its files are scanned where they are
             files += 1
             text = open(path, errors="ignore").read()
             found = []

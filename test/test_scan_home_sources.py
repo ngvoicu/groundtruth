@@ -70,20 +70,22 @@ class HomeSources(unittest.TestCase):
         write(os.path.join(self.tree, "results", "run", "a.json"),
               json.dumps({"note": " ".join("x=" + v for v in (CANARY, MGMT, LOGIN, CHILD, CONF))}))
         self.opened = os.path.join(self.tmp, "opened.log")
+        self.pycache = os.path.join(self.tmp, "pycache")
 
     def tearDown(self):
         self._tmp.cleanup()
 
-    def scan(self, *args, **extra):
+    def scan(self, *args, stdin=None, pass_fds=(), **extra):
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("GIT_", "SCAN_")) and k not in ("CACHE_PROBE_KEY", "META_API_KEY",
                                                                     "CLAUDE_CODE_OAUTH_TOKEN", "GROUNDTRUTH_CLIENT_HOME")}
         # The five opt-in sources are unset unless a test names them.
-        env.update(HOME=self.home, OPENED_LOG=self.opened)
+        # Python's bytecode cache outside the scratch HOME (Apple's python3 keeps it under ~/Library/Caches).
+        env.update(HOME=self.home, OPENED_LOG=self.opened, PYTHONPYCACHEPREFIX=self.pycache)
         env.update(extra)
         open(self.opened, "w").close()  # this run's opens only
         r = subprocess.run([sys.executable, "-B", "-c", RUNNER, SCAN, *(args or (self.tree,))],
-                           capture_output=True, text=True, env=env, cwd=self.tmp)
+                           capture_output=True, text=True, env=env, cwd=self.tmp, input=stdin, pass_fds=pass_fds)
         with open(self.opened) as f:
             opened = [os.path.realpath(p) for p in f.read().splitlines() if p]
         return r, opened
@@ -135,6 +137,58 @@ class HomeSources(unittest.TestCase):
             self.assertIn(finding, r.stdout)
         self.assertNotIn("not read", r.stderr)
 
+    def test_a_named_pipe_is_read(self):
+        # Records piped in: /dev/stdin, for each reader (only an absent path is skipped, not a stream).
+        cases = {"SCAN_CLIENT_KEYS": (json.dumps({"api-keys": [CANARY]}), "client key file.api-keys[]"),
+                 "SCAN_KEYS_FILE": ("MGMT_KEY=" + MGMT + "\n", "management key file MGMT_KEY"),
+                 "SCAN_LOGINS": (json.dumps({"access_token": LOGIN}), "login file (stdin).access_token"),
+                 "SCAN_CONFIG": ('remote-management:\n  secret-key: "%s"\n' % CONF, "config secret-key"),
+                 "SCAN_FINGERPRINTS": (json.dumps([fingerprint(CHILD, "META_API_KEY")]), "the value of META_API_KEY")}
+        for var, (records, finding) in cases.items():
+            with self.subTest(var=var):
+                r, opened = self.scan(stdin=records, **{var: "/dev/stdin"})
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(finding, r.stdout)
+                self.assertNotOpened(opened, self.home)
+
+    def test_a_process_substitution_is_read(self):
+        # <(…) names /dev/fd/N, a pipe's end: the same here, for each reader.
+        cases = {"SCAN_CLIENT_KEYS": (json.dumps({"api-keys": [CANARY]}), "client key file.api-keys[]"),
+                 "SCAN_KEYS_FILE": ("MGMT_KEY=" + MGMT + "\n", "management key file MGMT_KEY"),
+                 "SCAN_CONFIG": ('remote-management:\n  secret-key: "%s"\n' % CONF, "config secret-key"),
+                 "SCAN_FINGERPRINTS": (json.dumps([fingerprint(CHILD, "META_API_KEY")]), "the value of META_API_KEY")}
+        for var, (records, finding) in cases.items():
+            with self.subTest(var=var):
+                read, write_end = os.pipe()
+                try:
+                    os.write(write_end, records.encode())
+                    os.close(write_end)
+                    r, _ = self.scan(pass_fds=(read,), **{var: "/dev/fd/%d" % read})
+                finally:
+                    os.close(read)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(finding, r.stdout)
+
+    def test_a_link_to_outside_the_folder_is_not_followed(self):
+        run = os.path.join(self.tree, "results", "run")
+        os.remove(os.path.join(run, "a.json"))
+        write(os.path.join(run, "b.json"), "{}")
+        os.symlink(self.decoy, os.path.join(run, "creds.json"))                       # a file link to the decoy
+        os.symlink(os.path.join(self.home, ".cli-proxy-api"), os.path.join(run, "logs"))  # a linked logs folder
+        os.symlink(os.path.join(run, "b.json"), os.path.join(run, "inside.json"))     # a link inside: scanned
+        for args in ((self.tree,), ("--own-clients", self.tree)):
+            with self.subTest(args=args):
+                r, opened = self.scan(*args)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(os.path.join(run, "creds.json") + ": a link to outside the scanned folder (not followed)",
+                              r.stdout)
+                self.assertIn(os.path.join(run, "logs") + ": a link to outside the scanned folder (not followed)",
+                              r.stdout)
+                self.assertNotIn("inside.json", r.stdout)
+                self.assertNotIn("client key file", r.stdout)
+                self.assertNotOpened(opened, self.home)
+                self.assertIn("4 files scanned", r.stdout)
+
     def test_named_files_that_are_absent_are_skipped(self):
         gone = os.path.join(self.tmp, "nonexistent")
         r, _ = self.scan(SCAN_CLIENT_KEYS=gone, SCAN_KEYS_FILE=gone, SCAN_LOGINS=gone + "/*.json",
@@ -148,7 +202,7 @@ class HomeSources(unittest.TestCase):
         os.remove(self.fp)
         env = {k: v for k, v in os.environ.items() if not k.startswith("SCAN_")}
         subprocess.run([sys.executable, "-B", "-c", code, os.path.dirname(SCAN), CHILD], check=True,
-                       env={**env, "HOME": self.home})
+                       env={**env, "HOME": self.home, "PYTHONPYCACHEPREFIX": self.pycache})
         with open(self.fp) as f:
             text = f.read()
         self.assertNotIn(CHILD, text)
