@@ -320,8 +320,8 @@ GATEWAY_LABEL = re.compile(r"^[a-z0-9-]+-(login|apikey)-\d+$")
 PROMPT_TOLERANCE = 0.03  # a counted priming is within 3% of the run's whole-prompt target (harness/agent_gateway.py)
 # What sent a run's requests, with versions: the same keys on every run, null where none is recorded. From the raw
 # file where it records them (the probe's version; harness/agent_gateway.py's start line); an own client's version from
-# the manifest (client_version: the number alone, written by hand from the run's private record; the client's own text
-# is never published); Pi's runs of harness/probe.py, from what that harness was (PROBE_PI).
+# the manifest (client_version: the number alone, as is_version reads it, 0.171.0 or Muse Code's 1.4.25-R9361.1, written
+# by hand from the run's private record; the client's own text is never published); Pi's runs of harness/probe.py, from what that harness was (PROBE_PI).
 NO_TOOLS = {"probe": None, "client": None, "pi": None, "pi_extension": None, "pi_provimux": None, "provimux": None,
             "cliproxyapi": None, "transport": None, "cache_warming": None}
 # harness/probe.py's Pi client (7 to 11 November 2026): Pi with the extension pi-provimux was later forked from,
@@ -330,7 +330,6 @@ NO_TOOLS = {"probe": None, "client": None, "pi": None, "pi_extension": None, "pi
 # Pi or of the extension was recorded.
 PROBE_PI = {**NO_TOOLS, "pi_extension": "pi-cliproxyapi-provider", "cliproxyapi": "8.0.53"}
 PROVIMUX_SINCE = "2026-11-22"
-VERSION_NUMBER = re.compile(r"^\d+(\.\d+)+$")
 
 
 def gateway_tools(start, path):
@@ -665,8 +664,12 @@ def tools_of(run, client, data):
     version = run.get("client_version")
     if version is None:
         return dict(tools)
-    if CLIENT_KINDS.get(client) != "own_client" or not VERSION_NUMBER.match(str(version)):
-        raise SystemExit(f"{run['id']}: client_version is the number alone (0.171.0), and only for an own client")
+    # the same forms the backfill and a window's `versions` line take (is_version): 0.171.0, 8.1.8-pmx.4, 1.4.25-R9361.1
+    if CLIENT_KINDS.get(client) != "own_client" or not is_version(version):
+        raise SystemExit(f"{run['id']}: client_version is the number alone (0.171.0, 1.4.25-R9361.1), and only for an "
+                         "own client")
+    if tools.get("client") and tools["client"] != version:
+        raise SystemExit(f"{run['id']}: client_version {version} differs from the {tools['client']} the run records")
     return {**tools, "client": version}
 
 
@@ -1039,7 +1042,18 @@ def cache_reasons(e):
         out.append(f"versions_not_recorded: {', '.join(sorted(e['tools_missing']))}")
     target = PROOF_TOKENS.get(e["route"], PROOF_TOKENS_DEFAULT)
     evidence = e.get("_size_evidence") or {}
-    if e.get("prompt_tokens") is None and evidence.get("recorded"):
+    stopped = bool(evidence.get("stopped_at_control"))
+    if stopped:
+        # the run's own control read nothing from the cache, so it ended there (the method): it primed no sample, so
+        # the size its samples were primed at is not what it lacks; a size it did record is still judged below, and a
+        # run it continues answers for its own checks
+        cont = (f"; the checks published with it are those of {e['continues']}, which it continues"
+                if e.get("continues") else "")
+        out.append(f"stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed "
+                   f"no sample{cont}")
+    if stopped and e.get("prompt_tokens") is None:
+        pass
+    elif e.get("prompt_tokens") is None and evidence.get("recorded"):
         # the run records sizes, but not the one its samples were primed at (P4 needs the whole run's)
         out.append(f"size_not_established: the run records {'; '.join(evidence['recorded'])}; not "
                    f"{evidence['missing']}, so the size its samples were primed at is not established")
@@ -1104,13 +1118,23 @@ LIMITS_CLIENT = "pi+cliproxyapi"
 
 # A refusal that bounds the window: the provider says the input passes the model's context window ("Your input exceeds
 # the context window", "prompt is too long: N tokens > M maximum", "maximum context length is N tokens"). A rate
-# limit (429), a server error or a refusal of the request for another reason bounds nothing.
-CONTEXT_REFUSAL = re.compile(r"context window|context length|prompt is too long|input is too long|too many input tokens",
-                             re.I)
+# limit (429), a server error or a refusal of the request for another reason bounds nothing; nor does a refusal that
+# only mentions the context window ("Unsupported parameter: context window cannot be configured for this model"): the
+# message must say the input passes it, or name the window's size as the most a request may hold.
+CONTEXT_REFUSAL = re.compile(
+    r"exceed(?:s|ed)?\s+(?:the\s+|this\s+)?(?:model's\s+)?(?:maximum\s+)?context\s+(?:window|length)"
+    r"|context\s+(?:window|length)\s+(?:of\s+\d+\s+tokens\s+)?(?:was\s+|is\s+|has\s+been\s+)?exceeded"
+    r"|maximum\s+context\s+length\s+is\s+\d+"
+    r"|prompt\s+is\s+too\s+long|input\s+is\s+too\s+long|too\s+many\s+input\s+tokens", re.I)
+# a refusal of a parameter, whatever it names, is no refusal of the input's size
+NOT_A_WINDOW_REFUSAL = re.compile(r"unsupported\s+parameter|unknown\s+parameter|unrecognized\s+(?:request\s+)?"
+                                  r"(?:argument|parameter|field)|cannot\s+be\s+configured|invalid\s+parameter", re.I)
 
 
 def window_refusal(status, message):
-    return status in (400, 413) and bool(CONTEXT_REFUSAL.search(message or ""))
+    message = message or ""
+    return (status in (400, 413) and bool(CONTEXT_REFUSAL.search(message))
+            and not NOT_A_WINDOW_REFUSAL.search(message))
 
 
 def refusal_of(row):
@@ -1147,8 +1171,8 @@ def limits_proofs(rows, starts):
             out.append("no_refusal: nothing refused bounds the window (input_accepted is a floor)")
         elif "_refusals" in r and not any(window_refusal(*x) for x in r["_refusals"]):
             got = "; ".join(sorted({f"HTTP {s}: {(m or '')[:80]}" for s, m in r["_refusals"]})) or "none"
-            out.append(f"no_window_refusal: the refusal the window rests on does not say the input passes the "
-                       f"context window ({got}); only such a refusal bounds it")
+            out.append(f"no_window_refusal: the refusal at the published bound does not say the input passes the "
+                       f"context window ({got}); only such a refusal, of the request at that bound, bounds it")
         own[i] = out
     present = {}
     for i, r in enumerate(rows):
@@ -1267,6 +1291,10 @@ def build_cache(manifest):
         # date. The rule reads the run's own control, never a chain's: only a run whose every control missed may have no
         # ages. A mixed control (some hit) showed the cache, so the run must go on to its ages like one whose control hit.
         control_missed = bool(data["control"]) and not any(data["control"]) and not data["checks"]
+        if control_missed:
+            # it ended at its cold control: no sample was primed, so no samples' size is missing (the proof says why
+            # it is no proof: the stop, not the size)
+            entry["_size_evidence"] = {**(entry["_size_evidence"] or {}), "stopped_at_control": True}
         # A run of harness/agent_gateway.py may instead give its ages by the documented lifetimes it brackets: the
         # manifest says so (first_ages), and the run's own youngest age is published as it is (tested from there).
         # A parity window's ages are its pair's, around the documented lifetime (harness/parity.py, which the runners'
@@ -1593,8 +1621,10 @@ WINDOW_EVIDENCE = ("refused_tokens", "refused_stated", "refused_n", "refused_kin
 
 
 def window_refusals(rows, item, name):
-    """(status, message) of every refused raw row that backs a piece of the item's evidence of the input's bound (not
-    its output's: a message about max_tokens bounds the output)."""
+    """(status, message) of every refused raw row that backs the published bound itself: the evidence that proves the
+    row's input_refused (the request of that size), and the messages that name its context. A refusal of any other
+    request (a larger one: refused_n or refused_kind, which prove no number) proves nothing about the bound, and a
+    message about max_tokens bounds the output."""
     got = []
     for ev in item["evidence"]:
         if not any(k in ev for k in WINDOW_EVIDENCE):
@@ -1602,8 +1632,11 @@ def window_refusals(rows, item, name):
         text = ev.get("message_has") or ev.get("ctx_message_has") or ""
         if text and "max_tokens" in text:
             continue
-        used, _ = check_evidence(rows, {"evidence": [ev]}, name)
-        got.extend(x for x in map(refusal_of, used) if x)
+        used, proves = check_evidence(rows, {"evidence": [ev]}, name)
+        at_bound = ((item.get("input_refused") is not None and item["input_refused"] in proves.get("input_refused", ()))
+                    or (item.get("context") is not None and item["context"] in proves.get("named", ())))
+        if at_bound:
+            got.extend(x for x in map(refusal_of, used) if x)
     return got
 
 

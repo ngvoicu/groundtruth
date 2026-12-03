@@ -320,7 +320,7 @@ subscription routes that have no public API (a ChatGPT plan through Codex, Devin
   so its runs are tested from its youngest age, like a run with `first_ages`.
 - `tools` (from 2026-11-29, on every run): what sent the requests, with versions, the same keys on every run and
   `null` where none is recorded. `probe`: the TypeScript probe's version, from its run file. `client`: an own client's
-  version, the number alone (`0.171.0`), from the manifest's `client_version`: a run file never carries the client's
+  version, the number alone (`0.171.0`, Muse Code's `1.4.25-R9361.1`), from the manifest's `client_version`: a run file never carries the client's
   own text (it is in the run's private record), so the number is written there by hand from that record; the build
   refuses anything else. `pi`, `pi_extension`, `pi_provimux`, `provimux` (as `provimux -v` names it, `8.1.7-pmx.3`),
   `transport` (`sse`) and `cache_warming` (Pi's setting, `off`): a run of `harness/agent_gateway.py`, from its start

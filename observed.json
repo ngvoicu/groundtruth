@@ -3938,7 +3938,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_established: the run records its control's priming at 2,659 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample; the checks published with it are those of logins-2026-11-17/LC4, which it continues",
      "client_missing: no run through codex-cli meets the bar"
     ]
    }
@@ -6611,6 +6611,7 @@
     "reasons": [
      "not_standing: another run of its setting gives the value",
      "old_gateway: through Provimux 8.1.7-pmx.3, older than 8.1.8",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "size_below_realistic: 2,880 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
@@ -12042,7 +12043,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_established: the run records its control's priming at 3,026 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -13240,7 +13241,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_established: the run records its control's priming at 3,032 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -18623,7 +18624,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_established: the run records its control's priming at 4,341 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20192,7 +20193,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "size_not_established: the run records its control's priming at 4,652 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25328,7 +25329,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,874 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25389,7 +25390,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 9,385 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26604,7 +26605,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 3,093 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26665,7 +26666,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 9,670 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -30629,7 +30630,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30654,7 +30655,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30679,7 +30680,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30704,7 +30705,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30729,7 +30730,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30754,7 +30755,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30779,7 +30780,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-16",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30804,7 +30805,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30829,7 +30830,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30854,7 +30855,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }
@@ -30879,7 +30880,7 @@
     "reasons": [
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal the window rests on does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal bounds it",
+     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }

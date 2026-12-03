@@ -118,8 +118,11 @@ class F2TheSizeARunRecords(unittest.TestCase):
         typescript = [e for e in cache if e["source"].endswith(".json")]
         self.assertEqual(len(typescript), 173)
         for e in typescript:
-            self.assertIn("size_not_established", codes(e["proof"]), e["id"])
+            # nine ended at their cold control and primed no sample: they say so instead (test_proof_round3.py)
+            if "stopped_at_cold_control" not in codes(e["proof"]):
+                self.assertIn("size_not_established", codes(e["proof"]), e["id"])
             self.assertNotIn("size_not_recorded", codes(e["proof"]), e["id"])
+        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in typescript), 9)
 
 
 class F3NewWindowsArePublished(unittest.TestCase):
