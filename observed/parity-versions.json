@@ -157,9 +157,52 @@
     "pi": "the window's private folder (<G>/parity/2026-12-02T1115-devin-claude-fable-5-2/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
     "pi_provimux": "the day's pinned copy of the npm package (<G>/pi-extensions-2026-12-02/pi-provimux, package.json \"version\": \"105.0.12\"), as the window's README records it"
    }
+  },
+  "results/parity-2026-12-03-codex-sol-gw/codex-sol.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.3",
+    "pi_provimux": "105.0.12",
+    "codex_cli": "0.173.0"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-03T1107-codex-subscription-gpt-6.2-sol/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "the scratch gateway's console log (<G>/parity/2026-12-03T1107-codex-subscription-gpt-6.2-sol/pmx/console.log): \"Provimux Version: 8.1.8-pmx.3 (based on CLIProxyAPI 8.1.8) by providers.dev, Commit: 3ff7e74d3, BuiltAt: 2026-12-01T13:19:54Z\"",
+    "pi_provimux": "the window's private folder (<G>/parity/2026-12-03T1107-codex-subscription-gpt-6.2-sol/tmp/jiti/extensions-lib.f1dda49a.mjs): the pi-provimux Pi compiled for the window's gw arm names itself \"pi-provimux 105.0.12\"",
+    "codex_cli": "the Codex CLI's own session files of the window (<G>/codex-cli/sessions/2026/12/03, the 26 rollouts of tag 1de7c15f, \"cli_version\":\"0.173.0\" in every session_meta line)"
+   }
+  },
+  "results/muse-2026-12-03/muse-ember.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.4",
+    "pi_provimux": "105.0.13",
+    "pi_cache_keeper": "0.12.1",
+    "muse_code": "1.4.25-R9361.1"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-03T1204-meta-subscription-muse-ember-1.0/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "results/muse-2026-12-03/versions.json (\"8.1.8-pmx.4 (0bff7cce1)\"), as the scratch gateway's console log of the window (<G>/parity/2026-12-03T1204-meta-subscription-muse-ember-1.0/pmx/console.log) prints it",
+    "pi_provimux": "results/muse-2026-12-03/versions.json (\"105.0.13\"), as the window's start line (drivers.session.extensions) records it",
+    "pi_cache_keeper": "results/muse-2026-12-03/versions.json (\"0.12.1\"), as the window's start line (drivers.session.extensions) records it",
+    "muse_code": "results/muse-2026-12-03/versions.json (\"Muse Code 1.4.25 (1.4.25-R9361.1)\"): its release number"
+   }
+  },
+  "results/muse-2026-12-03/muse-wonder.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.4",
+    "pi_provimux": "105.0.13",
+    "pi_cache_keeper": "0.12.1",
+    "muse_code": "1.4.25-R9361.1"
+   },
+   "from": {
+    "pi": "the window's private folder (<G>/parity/2026-12-03T1259-meta-subscription-muse-wonder-1.0/tmp/node-compile-cache): Pi ran from its release folder 1.7.0",
+    "provimux": "results/muse-2026-12-03/versions.json (\"8.1.8-pmx.4 (0bff7cce1)\"), as the scratch gateway's console log of the window (<G>/parity/2026-12-03T1259-meta-subscription-muse-wonder-1.0/pmx/console.log) prints it",
+    "pi_provimux": "results/muse-2026-12-03/versions.json (\"105.0.13\"), as the window's start line (drivers.session.extensions) records it",
+    "pi_cache_keeper": "results/muse-2026-12-03/versions.json (\"0.12.1\"), as the window's start line (drivers.session.extensions) records it",
+    "muse_code": "results/muse-2026-12-03/versions.json (\"Muse Code 1.4.25 (1.4.25-R9361.1)\"): its release number"
+   }
   }
- },
- "pending": {
-  "results/muse-2026-12-03/": "Thursday 3 December 2026's Muse windows M1, M2 and M3 (meta-subscription; arms own, gw and session) are run by the pinned muse-measure runner (b3df7ad), which writes no `versions` line; the day's V entry writes results/muse-2026-12-03/versions.json before the first window, with Muse Code, Provimux (and its sha256), pi-provimux and pi-cache-keeper, and no Pi. From 2026-12-03 the builder refuses a window that does not name every client its arms run (Muse Code, Pi, pi-provimux, Provimux, pi-cache-keeper). Publishing M1-M3 needs, for each window: (1) a `windows` entry here under the window's published JSONL path (one per path, e.g. results/muse-2026-12-03/<file>.jsonl), never under the folder; (2) in it, from versions.json, the version number alone of each value it records (muse_code 1.4.25-R9361.1 as Muse Code prints it, provimux 8.1.8-pmx.4 without its commit, pi_provimux, pi_cache_keeper), each with `from` naming that file; (3) Pi's version (`pi`), which versions.json does not hold, recovered from evidence tied to that window (its own private run folder, as for the earlier windows: Pi's release folder in the window's node-compile-cache), with `from` naming that evidence. Without Pi's version the gateway arm (Pi through Provimux) cannot meet the rule, and the builder refuses the window. No value is added yet: the day has not run."
  }
 }

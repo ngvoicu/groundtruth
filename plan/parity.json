@@ -124,6 +124,28 @@
     "1h": {"ages_s": [3300, 3900], "documented_s": [3600],
            "expected": {"lifetime_s": 3600, "source": "documented: Anthropic's 1 hour through OpenRouter, asked"}}
    }
+  },
+  "meta-subscription": {
+   "vendor_client": "muse-code",
+   "reference": "own",
+   "arms": ["own", "gw", "session"],
+   "small_arms": ["gw"],
+   "gateway_settings": "default",
+   "gateway_settings_note": "2026-12-02: the scratch gateway runs Provimux's defaults, nothing copied from the live configuration, whose payload rule asks Meta for 24 hours on every Muse request (the plan of 2026-12-01, I-21): the default lifetime is measured with no added cache rule.",
+   "note": "The Muse subscription, back in on 2026-12-02 (the owner: we have subscription). One credential: the measuring setup's own Muse login (plan/muse-login.md), the minted Muse Code key; Muse Code gets it as META_API_KEY, the scratch gateway as one Meta credential without its device token. No `pi` arm: Pi has no Meta provider of its own here. `gw` is Pi with pi-provimux through the scratch gateway, warming off; `session` is Pi as a user runs it, a long session with pi-cache-keeper, through the same gateway.",
+   "models": {
+    "muse-spark-1.3": {"effort": "low"},
+    "muse-ember-1.0": {"effort": "low"},
+    "muse-wonder-1.0": {"effort": "low"}
+   },
+   "lifetimes": {
+    "default": {"ages_s": [300, 1800], "documented_s": [], "expected": null,
+                "note": "Meta documents no lifetime for its default (`in_memory`: evicted under memory pressure or after inactivity, no figure; dev.meta.ai/docs/prompt-caching, read 2026-12-02): 5 and 30 minutes are plain ages."},
+    "24h": {"ages_s": [3600, 14400, 28800], "documented_s": [86400], "arms": ["own", "gw"], "default_arms": ["gw"],
+            "reference": "gw", "ask": "24h", "overnight": true,
+            "expected": {"lifetime_s": 86400, "source": "documented: Meta's `prompt_cache_retention: 24h` on Responses, 'up to 24 hours', asked"},
+            "note": "Asked by the recorder on the gw arm (GT_CACHE_RETENTION); Provimux keeps a caller's prompt_cache_retention. Muse Code cannot ask it: its 1.4.25 binary has no `prompt_cache_retention` anywhere in it (read 2026-12-02), so the reference is the gateway's arm and Muse Code is in a 24h window only when it names it (--arms own,gw). The 24-hour age and the next one (26 hours) fall on the next morning: the window must send nothing from 20:30 to 08:00 and keep its sessions overnight, which no runner does yet (parity.py refuses --go)."}
+   }
   }
  }
 }

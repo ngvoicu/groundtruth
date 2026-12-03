@@ -1,0 +1,25 @@
+window codex-subscription gpt-6.2-sol start 2026-12-03T09:07:12+00:00 arms ['own', 'pi', 'gw'] reference own ages [300, 1800] real_tokens 24000 rounds 12
+extensions pi-provimux 105.0.12, pi-cache-keeper 0.12.1 (the pinned folder of 2026-12-02)
+gateway {'version': '8.1.8-pmx.3', 'commit': '3ff7e74d3'} copied ['routing.session-affinity']
+control own: warm True at 09:08:16Z read 24192 of 24251
+control pi: warm True at 09:09:01Z read 23552 of 23796
+control gw: warm True at 09:09:35Z read 24576 of 24725
+per arm, size and age (warm/counted; reads min-median-max):
+  own  real   5.0 min: 8/12  reads 13696-23936-23936  cold rounds [2, 3, 9, 11]
+  own  real  30.0 min: 10/12  reads 13696-23936-23936  cold rounds [5, 11]
+  pi   real   5.0 min: 12/12  reads 23808-23808-24064  cold rounds []
+  pi   real  30.0 min: 10/12  reads 0-23808-24064  cold rounds [3, 11]
+  gw   real   5.0 min: 10/12  reads 0-23808-23808  cold rounds [1, 8]
+  gw   real  30.0 min: 10/12  reads 0-23808-23808  cold rounds [0, 4]
+comparisons against own (harness/parity_rule.py, in the window's end row):
+  pi|real|300: n 12 b 0 c 4 p 0.125 undecided
+  gw|real|300: n 12 b 2 c 4 p 0.6875 undecided
+  pi|real|1800: n 12 b 1 c 1 p 1.0 undecided
+  gw|real|1800: n 12 b 2 c 2 p 1.0 undecided
+gw against pi, round by round (exact two-sided sign test over the discordant rounds; not the harness's comparison):
+  5 min: rounds 12, gw warm pi cold 0, pi warm gw cold 2, p 0.5
+  30 min: rounds 12, gw warm pi cold 2, pi warm gw cold 2, p 1
+end done {'counted': 72} meter {'reading_first': 1.0, 'reading_last': 1.0}
+requests 154 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('own', 'prime'): 25, ('own', 'control'): 1, ('pi', 'prime'): 26, ('pi', 'control'): 1, ('gw', 'prime'): 25, ('gw', 'control'): 1, ('own', 'check'): 24, ('pi', 'check'): 24, ('gw', 'check'): 24}
+upstream 51 rows; gw {'requests': 51, 'retried': 0, 'affinity_equal': 51, 'cache_key_equal': 51, 'prefix_same_as_priming': 25, 'prefix_checked': 25, 'websocket': 0}
+changed by the gateway ['added:header:chatgpt-account-id', 'added:header:x-codex-routing-hint', 'added:instructions', 'removed:header:accept-language', 'removed:header:content-encoding', 'removed:header:openai-beta', 'removed:header:sec-fetch-mode', 'replaced:header:originator', 'replaced:header:user-agent']

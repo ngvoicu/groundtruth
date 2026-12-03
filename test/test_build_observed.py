@@ -556,6 +556,22 @@ class ParityWindows(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "outside 3%"):
             self.build(parity_window(self.ladder("own") + [("own", 3300, True, {"priming": 30000})]))
 
+    def test_the_realistic_size_is_the_sizes_rows_when_the_vendor_floor_raised_it(self):
+        # the Muse windows of 2026-12-03: real_tokens 24,000 in the start line, raised to 35,000 by Muse Code's prompt
+        sizes = {"kind": "sizes", "vendor_floor": 35000, "real": 35000, "target": 35000}
+        rows = parity_window([("gw", 300, True, {"priming": 34900}), ("gw", 300, True, {"priming": 35100})])
+        rows.insert(2, sizes)
+        e = self.build(rows, "gw")
+        self.assertEqual((e["prompt_tokens"], e["all_warm_through_s"]), (35000, 300))
+        rows = parity_window([("gw", 300, True, {"priming": 31900})])
+        rows.insert(2, sizes)
+        with self.assertRaisesRegex(SystemExit, "outside 3%"):
+            self.build(rows, "gw")
+        rows = parity_window([("gw", 300, True, {})])
+        rows.insert(2, {**sizes, "real": 20000})
+        with self.assertRaisesRegex(SystemExit, "sizes row's real"):
+            self.build(rows, "gw")
+
     def test_the_manifest_must_name_the_windows_model_and_client(self):
         with self.assertRaisesRegex(SystemExit, "not the manifest's"):
             self.build(parity_window(self.ladder("own"), model="claude-fable-5-2"))
@@ -649,7 +665,11 @@ class PublishedFile(unittest.TestCase):
 
     def test_the_marked_runs_that_stand(self):
         jump = sorted(c["id"] for c in self.observed["cache"] if c["stands"] and c["unchecked_between_s"])
-        self.assertEqual(jump, ["ember-2026-11-10/E1", "meta-24h-2026-11-10/M3"])   # H8: stale, retired (I6)
+        # the Sol window of 2026-12-03: Pi direct warm at 5 minutes, a miss at 30, nothing checked between; the Muse
+        # Ember window of the same day: Pi through Provimux likewise (12/12 at 5 minutes, 11/12 at 30)
+        # H8 and E1: stale, retired (I6; E1 by the Muse Ember window of 2026-12-03)
+        self.assertEqual(jump, ["meta-24h-2026-11-10/M3",
+                                "parity-2026-12-03-codex-sol-gw/sol-pi", "parity-2026-12-03-muse/ember-gw"])
         self.assertFalse([c["id"] for c in self.observed["cache"] if c["stands"] and c["thin_ages_s"]])
 
 

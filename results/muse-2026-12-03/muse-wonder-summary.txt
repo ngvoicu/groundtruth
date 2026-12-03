@@ -1,0 +1,23 @@
+window meta-subscription muse-wonder-1.0 start 2026-12-03T10:59:52+00:00 arms ['own', 'gw', 'session'] reference gw ages [300, 1800] real_tokens 24000 rounds 12
+reference_why: Muse Code caches its own system prompt but never the conversation (run H5 of 2026-11-07; today its controls were cold, at 0 or only its own ~32k prefix: all three models at low, Spark and Ember also at high): its cold controls are recorded, the window compares against gw
+thinking: own arm --reasoning-effort low; Pi arms no reasoning field (no --thinking, no defaultThinkingLevel) (effort low)
+extensions {'pi-provimux': '105.0.13', 'pi-cache-keeper': '0.12.1'}
+gateway settings {"copied": null, "provimux": {"version": "8.1.8-pmx.4", "commit": "0bff7cce1"}}
+sizes {'target': 35000, 'real': 35000, 'vendor_floor': 35000, 'baselines': {'own': 32389, 'gw': 2129, 'session': 2128}}
+control own: warm False at 11:00:40Z, read 24436 of 35239
+control own: warm False at 11:01:19Z, read 20340 of 35019
+control gw: warm True at 11:02:28Z, read 34676 of 35021
+control session: warm True at 11:03:17Z, read 33652 of 34958
+per arm, size and age (warm/counted; reads min-median-max):
+  gw       real   5.0 min: 9/11  reads 0-34676-34676  cold rounds [6, 10]  not counted {'not counted': 1}: ['check: 2 model requests', 'prime: 2 model requests']
+  gw       real  30.0 min: 6/11  reads 0-34676-34676  cold rounds [1, 5, 7, 8, 10]  not counted {'not checked': 1}: ['session: a limit, quota or wait sign in an answer']
+  session  real   5.0 min: 9/10  reads 1908-34676-34676  cold rounds [6]  not counted {'not counted': 2}: ['prime: 2 model requests', 'prime: 3 model requests', 'priming 36063 tokens, outside 3% of 35000']
+  session  real  30.0 min: 6/11  reads 0-34676-34676  cold rounds [3, 4, 6, 8, 9]  not counted {'not checked': 1}: ['session: a limit, quota or wait sign in an answer']
+comparisons against gw (harness/parity_rule.py, in the window's end row):
+  session|real|300: n 9 b 0 c 0 p 1.0 undecided
+  session|real|1800: n 11 b 4 c 4 p 1.0 undecided
+end session: a limit, quota or wait sign in an answer stopped True outcomes {'counted': 43, 'not counted': 3, 'not checked': 2} observable {'own': False, 'gw': True, 'session': True}
+requests 108 {('own', 'baseline'): 1, ('gw', 'baseline'): 1, ('session', 'baseline'): 1, ('own', 'prime'): 2, ('own', 'control'): 2, ('gw', 'prime'): 26, ('gw', 'control'): 1, ('session', 'prime'): 26, ('session', 'control'): 1, ('gw', 'check'): 23, ('session', 'check'): 24}
+limit sign: session check session-real-1800s-r11 at 2026-12-03T11:55:21+00:00: True
+upstream 110 rows; by arm and status {('gw', 200): 53, ('session', 200): 56, ('session', 429): 1}
+changed by the gateway ['added:header:cache-control', 'added:header:x-client-id', 'added:header:x-meta-ai-gateway-session-id', 'added:header:x-tbh-agent-role', 'added:header:x-tbh-root-session-id', 'added:header:x-tbh-session-id', 'added:header:x-tbh-thread-id', 'added:instructions', 'added:tools[muse]', 'removed:header:accept-language', 'removed:header:content-encoding', 'removed:header:openai-beta', 'removed:header:originator', 'removed:header:pragma', 'removed:header:sec-fetch-mode', 'removed:header:sec-websocket-extensions', 'removed:header:sec-websocket-key', 'removed:header:sec-websocket-version', 'removed:header:session-id', 'removed:header:upgrade', 'removed:header:x-client-request-id', 'removed:previous_response_id', 'removed:type', 'replaced:header:user-agent', 'replaced:input']

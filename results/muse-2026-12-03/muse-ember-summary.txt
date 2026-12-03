@@ -1,0 +1,22 @@
+window meta-subscription muse-ember-1.0 start 2026-12-03T10:04:52+00:00 arms ['own', 'gw', 'session'] reference gw ages [300, 1800] real_tokens 24000 rounds 12
+reference_why: Muse Code caches its own system prompt but never the conversation (run H5 of 2026-11-07; today its controls were cold, at 0 or only its own ~32k prefix: all three models at low, Spark and Ember also at high): its cold controls are recorded, the window compares against gw
+thinking: own arm --reasoning-effort low; Pi arms no reasoning field (no --thinking, no defaultThinkingLevel) (effort low)
+extensions {'pi-provimux': '105.0.13', 'pi-cache-keeper': '0.12.1'}
+gateway settings {"copied": null, "provimux": {"version": "8.1.8-pmx.4", "commit": "0bff7cce1"}}
+sizes {'target': 35000, 'real': 35000, 'vendor_floor': 35000, 'baselines': {'own': 32394, 'gw': 2129, 'session': 2128}}
+control own: warm False at 10:05:40Z, read 0 of 35236
+control own: warm False at 10:06:20Z, read 23540 of 34993
+control gw: warm True at 10:07:04Z, read 34932 of 35099
+control session: warm True at 10:07:40Z, read 34676 of 34797
+per arm, size and age (warm/counted; reads min-median-max):
+  gw       real   5.0 min: 12/12  reads 34804-34932-35060  cold rounds []
+  gw       real  30.0 min: 11/12  reads 0-34868-35060  cold rounds [8]
+  session  real   5.0 min: 12/12  reads 34932-35060-35188  cold rounds []
+  session  real  30.0 min: 12/12  reads 35060-35060-35188  cold rounds []
+comparisons against gw (harness/parity_rule.py, in the window's end row):
+  session|real|300: n 12 b 0 c 0 p 1.0 same
+  session|real|1800: n 12 b 0 c 1 p 1.0 undecided
+end done stopped False outcomes {'counted': 48} observable {'own': False, 'gw': True, 'session': True}
+requests 109 {('own', 'baseline'): 1, ('gw', 'baseline'): 1, ('session', 'baseline'): 1, ('own', 'prime'): 2, ('own', 'control'): 2, ('gw', 'prime'): 26, ('gw', 'control'): 1, ('session', 'prime'): 26, ('session', 'control'): 1, ('gw', 'check'): 24, ('session', 'check'): 24}
+upstream 104 rows; by arm and status {('gw', 200): 52, ('session', 200): 52}
+changed by the gateway ['added:header:cache-control', 'added:header:x-client-id', 'added:header:x-meta-ai-gateway-session-id', 'added:header:x-tbh-agent-role', 'added:header:x-tbh-root-session-id', 'added:header:x-tbh-session-id', 'added:header:x-tbh-thread-id', 'added:instructions', 'added:tools[muse]', 'removed:header:accept-language', 'removed:header:content-encoding', 'removed:header:openai-beta', 'removed:header:originator', 'removed:header:pragma', 'removed:header:sec-fetch-mode', 'removed:header:sec-websocket-extensions', 'removed:header:sec-websocket-key', 'removed:header:sec-websocket-version', 'removed:header:session-id', 'removed:header:upgrade', 'removed:header:x-client-request-id', 'removed:previous_response_id', 'removed:type', 'replaced:header:user-agent', 'replaced:input']

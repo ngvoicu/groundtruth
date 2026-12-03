@@ -1,0 +1,7 @@
+{
+ "muse_code": "Muse Code 1.4.25 (1.4.25-R9361.1)",
+ "provimux": "8.1.8-pmx.4 (0bff7cce1)",
+ "provimux_sha256": "bf325eb6ba1197d173852281343d94a263b2c699d9be8454f38cc887ea7051fd",
+ "pi_provimux": "105.0.13",
+ "pi_cache_keeper": "0.12.1"
+}

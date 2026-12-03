@@ -251,10 +251,22 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   warm at 11 h 45 and 12 h, cold at 12 h 05, in both arms. Six runs in `observed.json`.
 - `parity-2026-12-02-codex/`: side-by-side windows on the Codex login (Codex CLI, Pi, Pi through Provimux), 5 and 30
   minutes: GPT-6.2 Sol and GPT-6 Luna (Astra and Terra stopped; the README says why). The Codex CLI misses at random; Pi missed
-  less. Two ages are a floor: the older dense Codex CLI ladders still stand.
+  less. Two ages are a floor: the older dense Codex CLI ladders still stand. Pi through Provimux on Sol was not
+  measured that day: dropped after two cold controls, in a burst of backend misses that also hit Pi direct and the
+  session arm (08:46 to 08:55, 4 of 9 checks cold across three arms). Measured again the next day, below.
 - `parity-2026-12-02-devin/`: Pi through Provimux on the Devin login at 4, 5 and 6.5 minutes: Opus, Sonnet, Haiku 5.5
   and Fable 5.2 warm through 5 minutes, cold at 6.5. The Devin CLI's arm counted nothing.
 - `codex-12h-2026-12-02/`: the 12-hour retention asked on the Codex login for GPT-6 Luna: HTTP 400, not supported.
+- `parity-2026-12-03-codex-sol-gw/`: GPT-6.2 Sol on the Codex login again, with the pins of 2 December, to measure
+  Pi through Provimux: its first control was warm; 10 of 12 at 5 minutes and 10 of 12 at 30, against Pi direct's
+  12 of 12 and 10 of 12 and the Codex CLI's 8 of 12 and 10 of 12 in the same rounds. Every 30-second control warm at
+  the first try. Three runs in `observed.json`.
+- `muse-2026-12-03/`: the Muse subscription side by side (Muse Code, Pi through Provimux 8.1.8-pmx.4, Pi's long
+  session), about 35,000 tokens, 5 and 30 minutes, Pi's arms with no reasoning field. Muse Code caches at most its own
+  ~32k system prompt, never the conversation (cold controls on all three models, as run H5 of 2026-11-07 recorded),
+  so the windows took Pi through Provimux as reference. Ember: 12 of 12 at 5 minutes and 11 of 12 at 30 (complete).
+  Wonder: 9 of 11 and 6 of 11, misses that do not follow age (stopped by a 429, 43 of 48 samples counted). Spark
+  stopped before any sample. Two runs in `observed.json`; the attempts before 12:02 are superseded.
 
 ## The limits rows of observed.json (2026-11-17)
 

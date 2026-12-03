@@ -859,3 +859,26 @@ The first real window (the Codex plan, `gpt-6.1-terra`, `real` at 24k; results o
   which refused any 12-hour window of the day. The lateness rule of a check (age x 1.1 + 90 s) is unchanged: it says
   whether a check counts, not when the window ends. `--dry-run --at HH:MM` says how many rounds fit the day
   (`rounds_that_fit`). A window keeps the computer awake (`caffeinate -i -w`).
+
+## 13. The Muse subscription (2026-12-02)
+
+`meta-subscription` is in (the owner: "we have subscription"). What is new, and what stays open:
+
+- **One credential, the owner's one step** (plan/muse-login.md): the released Provimux's `-meta-login` writes the minted
+  Muse Code key to `<client-home>/muse-code/meta-login/` (mode 600). Muse Code's own login is never run: on macOS
+  it is kept in the Keychain first. harness/handoff.py gives the key to Muse Code as `META_API_KEY`, and to the scratch
+  gateway as one Meta credential without its device token, so the gateway cannot mint another key. A key on which
+  Meta did not mark the subscription active (`is_subs_active`) is refused: it would be billed pay-as-you-go.
+- **Arms**: `own` Muse Code (reference), `gw`, `session`. There is no `pi` arm: Pi has no Meta provider of its own here.
+- **No added cache rule**: the route keeps the scratch gateway on Provimux's defaults (`gateway_settings: default` in
+  the plan), because the live configuration's payload rule asks Meta for 24 hours on every Muse request.
+- **Lifetimes**: Meta documents none for its default (`in_memory`), so 5 and 30 minutes are plain ages. `24h`
+  (`prompt_cache_retention`, Responses) is asked by the recorder on `gw` (GT_CACHE_RETENTION). Muse Code 1.4.25 cannot
+  ask it: its binary has no such field. A lifetime may now have its own reference arm (`reference`): `gw` for `24h`.
+  The 24-hour age and the next one (26 hours) fall on the next morning. `parity.py --go` refuses such a lifetime
+  (`overnight`) until a window can send nothing from 20:30 to 08:00 and keep its sessions overnight. The dry run
+  prints each age's check times.
+- **What the gateway changes** (Provimux 8.1.8-pmx.3's Meta executor, from its source): Muse Code's identity headers,
+  and, unless the client sent `X-Tbh-Session-Id` itself, a new session id on every request (`X-Tbh-Session-Id`,
+  `X-Meta-Ai-Gateway-Session-Id`). Muse Code keeps one id per session. If Meta routes its cache by session, that alone can make `gw` and `session` differ from `own`. The
+  upstream record shows the headers by name.

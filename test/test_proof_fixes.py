@@ -218,16 +218,24 @@ class F4TheMuseDay(unittest.TestCase):
             self.backfill(root, {**day, "pi": "1.7.0"}, {**{k: here for k in day}, "pi": "the window's private folder"})
             self.assertEqual(bo.build_cache({"runs": [run]})[0]["tools"]["pi"], "1.7.0")
 
-    def test_the_pending_note_says_what_publishing_needs(self):
+    def test_the_muse_day_publishes_as_the_note_said(self):
+        # the note asked for: one entry per published JSONL path, versions.json's numbers alone, Pi's version from
+        # evidence tied to that window (its own private folder); it is done, so no note stays pending
         with open(os.path.join(ROOT, bo.PARITY_BACKFILL)) as f:
             data = json.load(f)
-        self.assertNotIn("results/muse-2026-12-03/", data["windows"])   # no value added yet
-        note = data["pending"]["results/muse-2026-12-03/"]
-        for needed in ("results/muse-2026-12-03/versions.json", "no Pi", "`windows` entry", "published JSONL path",
-                       "`from`", "Pi's version", "evidence tied to that window",
-                       "Without Pi's version the gateway arm", "1.4.25-R9361.1"):
-            self.assertIn(needed, note)
-        self.assertTrue(all(not k.startswith("results/muse-2026-12-03") for k in data["windows"]))
+        self.assertNotIn("pending", data)
+        self.assertFalse([k for k in data["windows"] if k.endswith("/")])
+        for name, folder in (("muse-ember", "T1204-meta-subscription-muse-ember"),
+                             ("muse-wonder", "T1259-meta-subscription-muse-wonder")):
+            item = data["windows"][f"results/muse-2026-12-03/{name}.jsonl"]
+            self.assertEqual(item["versions"], {"pi": "1.7.0", "provimux": "8.1.8-pmx.4", "pi_provimux": "105.0.13",
+                                                "pi_cache_keeper": "0.12.1", "muse_code": "1.4.25-R9361.1"})
+            self.assertIn(folder, item["from"]["pi"])
+            for key in ("provimux", "pi_provimux", "pi_cache_keeper", "muse_code"):
+                self.assertIn("results/muse-2026-12-03/versions.json", item["from"][key])
+        sol = data["windows"]["results/parity-2026-12-03-codex-sol-gw/codex-sol.jsonl"]
+        self.assertEqual(sol["versions"]["codex_cli"], "0.173.0")
+        self.assertIn("T1107-codex-subscription-gpt-6.2-sol", sol["from"]["pi"])
 
 
 class F6TheReplacementStands(unittest.TestCase):
@@ -266,7 +274,12 @@ class F6TheReplacementStands(unittest.TestCase):
             "devin-harness-2026-11-08/D2c": "own-clients-2026-11-24/DV2",
             "devin-harness-2026-11-08/D2p": "parity-2026-12-02-devin/sonnet-gw",
             "devin-harness-2026-11-08/D6c": "own-clients-2026-11-24/DV13",
-            "devin-harness-2026-11-08/D13c": "own-clients-2026-11-24/DV10"})
+            "devin-harness-2026-11-08/D13c": "own-clients-2026-11-24/DV10",
+            # the windows of 2026-12-03 (Pi through Provimux 8.1.8-pmx.3 and pmx.4) retire the older gateway runs
+            "agent-gateway-2026-11-27/S1": "parity-2026-12-03-codex-sol-gw/sol-gw",
+            "agent-gateway-2026-11-27/S2": "parity-2026-12-03-codex-sol-gw/sol-gw",
+            "ember-2026-11-10/E1": "parity-2026-12-03-muse/ember-gw",
+            "harness-2026-11-07/H6": "parity-2026-12-03-muse/wonder-gw"})
         for rid, by in retired.items():
             self.assertTrue(cache[by]["stands"] and cache[by]["counts"] and not cache[by].get("stale"), (rid, by))
 
