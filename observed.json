@@ -5925,6 +5925,66 @@
    "parity_arm": "own",
    "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. Warm 20 of 22 at 5 minutes and 14 of 23 at 30.",
    "stands": false,
+   "latest": false
+  },
+  {
+   "id": "parity-2026-12-03-codex-sol-gw/sol-own",
+   "route": "codex-subscription",
+   "client": "codex-cli",
+   "model": "gpt-6.2-sol",
+   "models_dev": null,
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-03",
+   "source": "results/parity-2026-12-03-codex-sol-gw/codex-sol.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 8,
+     "total": 12
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 10,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 300,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": "0.173.0",
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "own",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-03-codex-sol-gw), repeating window A1 of 2026-12-02 (results/parity-2026-12-02-codex) with its pins, to measure the arm of Pi through Provimux that was dropped there: the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value. Warm 8 of 12 at 5 minutes and 10 of 12 at 30.",
+   "stands": false,
    "latest": true
   },
   {
@@ -5983,7 +6043,70 @@
    "prompt_tokens": 24000,
    "not_counted": 3,
    "parity_arm": "pi",
-   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. Warm 20 of 22 at 5 minutes and 21 of 23 at 30 (the window extended pi's 30-minute row by 12 rounds); by the parity rule Pi direct is the same as the Codex CLI at 5 minutes and a candidate for warmer at 30 (one day). Pi through Provimux is not published from this window: both its controls were cold (no observable cache).",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-02-codex): the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value; the Codex CLI ladder of the same day (own-clients-2026-12-02) is denser. Warm 20 of 22 at 5 minutes and 21 of 23 at 30 (the window extended pi's 30-minute row by 12 rounds); by the parity rule Pi direct is the same as the Codex CLI at 5 minutes and a candidate for warmer at 30 (one day). Pi through Provimux was not measured in this window: its arm was dropped after two cold 30-second controls, in a burst of backend misses that also hit Pi direct and the session arm (08:46 to 08:55, 4 of 9 checks cold across three arms). Measured again on 2026-12-03 with the same pins (results/parity-2026-12-03-codex-sol-gw): warm at the first control, and as warm as Pi direct.",
+   "stands": false,
+   "latest": false
+  },
+  {
+   "id": "parity-2026-12-03-codex-sol-gw/sol-pi",
+   "route": "codex-subscription",
+   "client": "pi",
+   "model": "gpt-6.2-sol",
+   "models_dev": null,
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-03",
+   "source": "results/parity-2026-12-03-codex-sol-gw/codex-sol.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 10,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 1800,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": [
+    300,
+    1800
+   ],
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-03-codex-sol-gw), repeating window A1 of 2026-12-02 (results/parity-2026-12-02-codex) with its pins, to measure the arm of Pi through Provimux that was dropped there: the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value. Warm 12 of 12 at 5 minutes and 10 of 12 at 30; undecided against the Codex CLI (12 rounds).",
    "stands": true,
    "latest": true
   },
@@ -6158,6 +6281,66 @@
    "not_counted": 0,
    "note": "Continues S1 with 2.5, 5, 10 and 15 minutes, started after S1 was cold at 25 minutes. Not all warm even at 2.5 minutes. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers).",
    "continues": "agent-gateway-2026-11-27/S1",
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-03-codex-sol-gw/sol-gw",
+   "route": "codex-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "gpt-6.2-sol",
+   "models_dev": null,
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-03",
+   "source": "results/parity-2026-12-03-codex-sol-gw/codex-sol.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 10,
+     "total": 12
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 10,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 300,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Codex login (docs/cache-parity.md; results/parity-2026-12-03-codex-sol-gw), repeating window A1 of 2026-12-02 (results/parity-2026-12-02-codex) with its pins, to measure the arm of Pi through Provimux that was dropped there: the Codex CLI, Pi direct (openai-codex) and Pi through a scratch Provimux 8.1.8-pmx.3 side by side in the same rounds, one login for every arm, Pi's extensions pinned to the released pi-provimux 105.0.12 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 24,000 tokens, reasoning low, no lifetime asked (the plan documents none), checked once at 5 or 30 minutes. Two ages only: a floor, not the value. The first 30-second control was warm. Warm 10 of 12 at 5 minutes and 10 of 12 at 30; undecided against the Codex CLI (12 rounds), and no different from Pi direct in the same rounds. On 2026-12-02 this arm was not measured (two cold controls in a burst of backend misses), not found without a cache.",
    "stands": true,
    "latest": true
   },

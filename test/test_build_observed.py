@@ -640,7 +640,9 @@ class PublishedFile(unittest.TestCase):
 
     def test_the_marked_runs_that_stand(self):
         jump = sorted(c["id"] for c in self.observed["cache"] if c["stands"] and c["unchecked_between_s"])
-        self.assertEqual(jump, ["ember-2026-11-10/E1", "harness-2026-11-07/H8", "meta-24h-2026-11-10/M3"])
+        # the Sol window of 2026-12-03: Pi direct warm at 5 minutes, a miss at 30, nothing checked between
+        self.assertEqual(jump, ["ember-2026-11-10/E1", "harness-2026-11-07/H8", "meta-24h-2026-11-10/M3",
+                                "parity-2026-12-03-codex-sol-gw/sol-pi"])
         self.assertFalse([c["id"] for c in self.observed["cache"] if c["stands"] and c["thin_ages_s"]])
 
 

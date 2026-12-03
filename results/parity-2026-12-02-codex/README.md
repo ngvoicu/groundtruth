@@ -17,7 +17,7 @@ CLI ladder's (docs/counting-rules.md, I5: an arm of a window never stands over a
 |---|---|---|---|---|
 | GPT-6.2 Sol (08:45) | `own` | 20 / 22 | 14 / 23 | reference |
 | | `pi` | 20 / 22 | 21 / 23 | same at 5 min; at 30 min a candidate for warmer (b 1, c 9; extended 12 rounds) |
-| | `gw` | — | — | not measured: both controls cold, no observable cache |
+| | `gw` | — | — | not measured: dropped after two cold controls in a burst of backend misses (see below); measured again on 2026-12-03 |
 | GPT-6 Luna (12:05) | `own` | 10 / 12 | 10 / 12 | reference (first control cold, a second in a new session warm) |
 | | `pi` | 12 / 12 | 12 / 12 | undecided (b 0, c 2) |
 | | `gw` | 11 / 12 | 12 / 12 | undecided |
@@ -27,8 +27,14 @@ CLI ladder's (docs/counting-rules.md, I5: an arm of a window never stands over a
   of one cold check. Pi, on the same login and in the same rounds, missed less.
 - Sol's `small` rows (Pi direct at 2,900 and 8,400 tokens, 30 minutes) are another setting and not published as this
   run: 0 of 24 warm at 2,900 and 17 of 24 at 8,400. Size decides here, as in docs/cache-parity.md, section 1.1.
-- Pi through Provimux on Sol: both controls of the `gw` arm read no cache, so the window ran without it. Not a
-  refusal; the same arm was warm on Luna four hours later.
+- Pi through Provimux on Sol was **not measured**. This README said before that the `gw` arm read no cache; that was
+  wrong. The arm was dropped after its two 30-second controls (08:46 and 08:47) read 0 cached tokens, and the window
+  ran without it. Those controls fell in a burst of backend misses that also hit Pi direct and the session arm: from
+  08:46 to 08:55, 4 of the window's 9 checks were cold across three arms (`gw` twice, `pi` once, `session` once);
+  from 08:57 to 09:20, 1 of 33. Not a refusal; the same arm was warm on Luna four hours later. Measured again on
+  3 December with the same pins ([`parity-2026-12-03-codex-sol-gw/`](../parity-2026-12-03-codex-sol-gw/)): its
+  first control was warm, and it was warm 10 of 12 at 5 minutes and 10 of 12 at 30, against Pi direct's 12 of 12
+  and 10 of 12 in the same rounds.
 
 ## Stopped windows
 
