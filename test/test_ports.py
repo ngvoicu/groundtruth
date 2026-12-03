@@ -106,8 +106,11 @@ class NoDefault(unittest.TestCase):
 
     HOST = r"(?:127\.0\.0\.1|localhost|\[::1\]|::1|0\.0\.0\.0)"
     ADDRESS = re.compile(HOST + r"[\"'\]]?\s*[:,]\s*[\"']?(?:8317|8787)\b", re.I)
-    # a port set by name or flag (port = 8317, --port 8787, "port": 8317), or after any host (http://$H:8317)
-    PORT = re.compile(r"(?:\bport\w*[\"']?\s*[:=]\s*|--port[= ]\s*|[\w\]})]:)[\"']?(?:8317|8787)\b", re.I)
+    # a port set by any name or flag that holds "port" (port = 8317, gateway_port = 8317, "gatewayPort": 8317,
+    # --port 8787, --gateway-port=8317), a flag and its value given as separate arguments ("--gateway-port", "8317"),
+    # or after any host (http://$H:8317)
+    PORT = re.compile(r"(?:port\w*[\"']?\s*[:=]\s*|--[\w-]*port[\w-]*[\"']?(?:\s*[=,]\s*|\s+)|[\w\]})]:)"
+                      r"[\"']?(?:8317|8787)\b", re.I)
     CODE = (".py", ".sh", ".bash", ".zsh", ".ts", ".js", ".mjs", ".cjs", ".go", ".yml", ".yaml", ".plist", ".conf")
     SKIP = {".git", "node_modules", "worktrees", "dist", "__pycache__"}
     EXCEPT = {os.path.join("harness", "discover.py")}
@@ -175,7 +178,10 @@ class NoDefault(unittest.TestCase):
         import tempfile
         lines = ['BASE = "http://localhost:8317/v1"', 'BASE = "http://127.0.0.1:8787/v1"', 'BASE = "http://[::1]:8787/v1"',
                  'BASE = "http://0.0.0.0:8317/v1"', 'S.connect(("::1", 8787))', "B=http://$HOST:8317/v1",
-                 "PORT = 8787", "--port 8317", '{"port": 8787}']
+                 "PORT = 8787", "--port 8317", '{"port": 8787}',
+                 # the second review's misses: a flag and its value as separate arguments, a port under another name
+                 'ARGV = ["--gateway-port", "8317"]', "run --gateway-port 8317", 'ARGV = ["--port", "8787"]',
+                 "--gateway-port=8787", "gateway_port = 8317", '{"gatewayPort": 8787}', "GATEWAY_PORT=8317"]
         for folder in ("harness", "results/x-2026-11-17", "scripts", "src", "plan", "test", "anywhere/else"):
             for line in lines:
                 with tempfile.TemporaryDirectory() as root:
@@ -229,6 +235,99 @@ class CodexSetup(unittest.TestCase):
                                                     dry_base_url="http://127.0.0.1:18530/v1"))
             with open(os.path.join(home, "s", "agent-b", "models.json")) as f:
                 self.assertEqual(json.load(f)["providers"]["openai-codex"]["baseUrl"], "http://127.0.0.1:18530/v1")
+
+
+class CodexRunTrustsNothingSaved(unittest.TestCase):
+    """The second review: `codex_cache_ab.py run` sent Pi's direct arm to a saved base URL on 8317 or 8787 (a scratch
+    folder set up before the dry-base-url check, or edited after). `run` now reads every Pi arm's saved settings
+    before anything, at any hour, and again before each Pi invocation."""
+
+    def scratch(self, home, base=None, settings_extra=None):
+        import argparse
+        s = os.path.join(home, "s")
+        with contextlib.redirect_stdout(io.StringIO()):
+            codex_cache_ab.setup(argparse.Namespace(scratch=s, dry_base_url=None))
+        for arm in "bcef":
+            if base is not None:
+                with open(os.path.join(s, f"agent-{arm}", "models.json"), "w") as f:
+                    json.dump({"providers": {"openai-codex": {"apiKey": "$GT_CODEX_TOKEN", "baseUrl": base}}}, f)
+            if settings_extra:
+                path = os.path.join(s, f"agent-{arm}", "settings.json")
+                with open(path) as f:
+                    settings = json.load(f)
+                with open(path, "w") as f:
+                    json.dump({**settings, **settings_extra}, f)
+        return s
+
+    def start_run(self, s, *extra):
+        out = os.path.join(os.path.dirname(s), "raw.jsonl")
+        argv = ["ab", "run", "--scratch", s, "--outfile", out, "--smoke", *extra]
+        # nothing past the check may be reached: the day, the login, any child
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(codex_cache_ab.DAY, "refusal", side_effect=AssertionError("reached the day")), \
+                mock.patch.object(codex_cache_ab, "codex_login", side_effect=AssertionError("reached the login")), \
+                mock.patch.object(codex_cache_ab.subprocess, "run", side_effect=AssertionError("reached a child")):
+            codex_cache_ab.main()
+        self.assertFalse(os.path.exists(out))
+
+    def test_a_saved_base_url_on_8317_or_8787_is_refused_before_anything(self):
+        import tempfile
+        for port in FORBIDDEN:
+            for base in (f"http://127.0.0.1:{port}/v1", f"http://localhost:{port}/v1", f"http://[::1]:{port}/v1",
+                         f"http://0.0.0.0:{port}", f"127.0.0.1:{port}", f"https://gw.example:{port}/v1"):
+                with tempfile.TemporaryDirectory() as home, \
+                        mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+                    s = self.scratch(home, base)
+                    for arms in ("b", "abcdef", "e"):
+                        with self.assertRaisesRegex(SystemExit, "refused"):
+                            self.start_run(s, "--arms", arms)
+
+    def test_a_saved_port_under_any_name_is_refused(self):
+        import tempfile
+        for extra in ({"port": 8317}, {"gatewayPort": "8787"}, {"provider": {"gateway-port": 8317}},
+                      {"proxy": ["http://localhost:8787"]}):
+            with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+                s = self.scratch(home, settings_extra=extra)
+                with self.assertRaisesRegex(SystemExit, "refused"):
+                    self.start_run(s, "--arms", "b")
+
+    def test_a_given_port_is_refused_whatever_the_arms(self):
+        import tempfile
+        for port in FORBIDDEN:
+            with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+                s = self.scratch(home)
+                for spelling in (["--port", str(port)], [f"--port={port}"]):
+                    with self.assertRaisesRegex(SystemExit, "refused"):
+                        self.start_run(s, "--arms", "b", *spelling)
+
+    def test_a_folder_edited_during_the_run_is_refused_at_the_next_invocation(self):
+        import argparse
+        import tempfile
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+            s = self.scratch(home, "http://127.0.0.1:18530/v1")
+            arms = codex_cache_ab.Arms.__new__(codex_cache_ab.Arms)
+            arms.a, arms.s, arms.n = argparse.Namespace(port=0), s, 0
+            with open(os.path.join(s, "agent-b", "models.json"), "w") as f:
+                json.dump({"providers": {"openai-codex": {"baseUrl": "http://localhost:8317/v1"}}}, f)
+            with mock.patch.object(codex_cache_ab, "codex_login", side_effect=AssertionError("reached the login")), \
+                    mock.patch.object(codex_cache_ab.subprocess, "run", side_effect=AssertionError("reached Pi")), \
+                    self.assertRaisesRegex(SystemExit, "refused"):
+                arms.run_pi("b", "baseline", "x", "text")
+
+    def test_a_clean_folder_passes_the_check(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+            s = self.scratch(home, "http://127.0.0.1:18530/v1")
+            with open(os.path.join(s, "agent-b", "auth.json"), "w") as f:
+                f.write("not read")   # a credential file is never read
+            codex_cache_ab.check_saved_arms(s, "bcdef")
+
+    def test_the_shared_saved_check(self):
+        for bad in ({"a": "localhost:8317"}, {"port": "8787"}, [{"x": {"ProxyPort": 8317}}], "http://h:8787",
+                    {"u": "http://h:notaport/v1"}):
+            with self.assertRaisesRegex(SystemExit, "refused"):
+                ports.check_saved(bad, "t")
+        ports.check_saved({"port": 18530, "u": "http://127.0.0.1:18530/v1", "n": 8317, "t": "sse"}, "t")
 
 
 if __name__ == "__main__":
