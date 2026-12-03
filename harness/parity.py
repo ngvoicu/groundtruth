@@ -725,7 +725,7 @@ class Gateway:
         import urllib.request
         try:
             req = urllib.request.Request(self.base_url + "/v1/models", headers={"Authorization": "Bearer " + self.key})
-            urllib.request.urlopen(req, timeout=5).read()
+            ports.open_url(req, timeout=5).read()
             return True
         except Exception:  # noqa: BLE001
             return False
@@ -751,6 +751,7 @@ class Gateway:
 
     def up(self):
         check_port(self.port)
+        ports.require_mac("parity: the scratch gateway")   # before anything is written
         if os.path.exists(os.path.join(self.dir, "pid")):
             raise SystemExit("gateway: a pid file exists: `gateway-down` first")
         for d in ("", "auths", "writable", "home", "tmp"):
@@ -765,8 +766,7 @@ class Gateway:
         env.update(HOME=os.path.join(self.dir, "home"), TMPDIR=os.path.join(self.dir, "tmp"),
                    WRITABLE_PATH=os.path.join(self.dir, "writable"))
         argv = [self.binary, "-config", conf, "-local-model"]
-        if sys.platform == "darwin":
-            argv = ["sandbox-exec", "-p", sandbox_profile(self.scratch)] + argv
+        argv = ports.sandboxed(argv, sandbox_profile(self.scratch), "parity: the scratch gateway")
         log = open(os.path.join(self.dir, "console.log"), "ab")
         self.proc = self.popen(argv, cwd=self.dir, env=env, stdout=log, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL, start_new_session=True)
@@ -1353,7 +1353,7 @@ def codex_usage(url, login, timeout=20, now=None):
     if getattr(login, "account", None):
         headers["ChatGPT-Account-Id"] = login.account
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+        with ports.open_url(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
             body = json.load(r)
     except Exception:  # noqa: BLE001 - no reading: the window is refused, never started on a saved one
         return None, None
@@ -1604,8 +1604,7 @@ class PiDriver(Driver):
         argv = ["pi", "-p", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates", "--no-context-files",
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sid, "--model", model,
                 *(["--thinking", self.effort] if self.effort is not None else []), text]
-        if sys.platform == "darwin":
-            argv = ["sandbox-exec", "-p", sandbox_profile(self.s)] + argv
+        argv = ports.sandboxed(argv, sandbox_profile(self.s), f"parity arm {self.arm}: Pi")
         try:
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
                                timeout=self.timeout_s(), stdin=subprocess.DEVNULL)
@@ -2456,6 +2455,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     for the Team vs Solo lock) and `read_meter` (the fresh reading before setup: (reading, reset time)) are the
     tests' stand-ins."""
     import handoff as H
+    ports.require_mac("parity --go")   # every arm and the scratch gateway run under sandbox-exec
     g = client_home()
     if not g:
         raise SystemExit("--go: GROUNDTRUTH_CLIENT_HOME is not set")
@@ -2807,6 +2807,16 @@ def limits_argv(route, model, base_url, a, provimux, out):
     return argv
 
 
+def limits_file(folder, model):
+    """The raw file of one model's walk, directly in `folder`: the model id with each `/` written `--` and any other
+    character a file name should not hold written `-` (`devin/swe-2-1` -> devin--swe-2-1.jsonl), so that an id with a
+    provider prefix names a file, never a folder that is not there."""
+    name = re.sub(r"[^A-Za-z0-9._-]", "-", model.replace("/", "--")).lstrip(".")
+    if not name:
+        raise SystemExit(f"limits: {model!r} names no file")
+    return os.path.join(folder, name + ".jsonl")
+
+
 def limits_parser():
     ap = argparse.ArgumentParser(prog="parity.py limits", description="A login's input window and output limit, "
                                  "walked by harness/limits.py through a scratch Provimux of the window's own (ports "
@@ -2820,7 +2830,8 @@ def limits_parser():
     ap.add_argument("--check-lo", action="store_true", help="limits.py --check-lo: N = --lo first")
     ap.add_argument("--wide-lo", type=int, help="when --lo is refused (exit 3): search again from this N to --lo")
     ap.add_argument("--no-output", action="store_true")
-    ap.add_argument("--out", required=True, help="the results folder: one <model>.jsonl per model")
+    ap.add_argument("--out", required=True,
+                    help="the results folder: one <model>.jsonl per model, its / written -- (limits_file)")
     ap.add_argument("--port", type=int, default=0, help="the scratch gateway's port (default: a free one of "
                     "18500 to 18599)")
     ap.add_argument("--provimux", default="provimux", help="the scratch gateway's Provimux binary; its version is "
@@ -2857,13 +2868,14 @@ def limits_mode(argv, say=print, run=None, status_run=None, clock=None):
             f"(never 8317 or 8787), on the {LOGIN_CLIENT[a.route]} login's access token, down at the end")
         for m in a.model:
             argv_ = limits_argv(a.route, m, f"http://127.0.0.1:{port}", a, "<its version>",
-                                os.path.join(a.out, f"{m}.jsonl"))
+                                limits_file(a.out, m))
             say("  " + " ".join(argv_[1:]))
             if a.wide_lo:
                 say(f"  if N = {a.lo:,} is refused: again from {a.wide_lo:,} to {a.lo:,} (--check-lo, --no-output)")
         return 0
     if why:
         raise SystemExit(f"limits: {why}: refused")
+    ports.require_mac("parity limits --go")   # the scratch gateway runs under sandbox-exec
     import handoff as H
     g = client_home()
     if not g:
@@ -2891,7 +2903,7 @@ def limits_mode(argv, say=print, run=None, status_run=None, clock=None):
         env[LIMITS_KEY_ENV] = gateway.key
         codes = {}
         for m in a.model:
-            out = os.path.join(a.out, f"{m}.jsonl")
+            out = limits_file(a.out, m)
             code = run(limits_argv(a.route, m, gateway.base_url, a, version, out), env=env).returncode
             if code == 3 and a.wide_lo:
                 wide = argparse.Namespace(**{**vars(a), "lo": a.wide_lo, "hi": a.lo, "no_output": True})

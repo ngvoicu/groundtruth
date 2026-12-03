@@ -31,6 +31,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import ledger as L  # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(HERE)), "harness"))
+import ports  # noqa: E402  (open_url: the one way groundtruth's Python sends HTTP)
 
 STOP = 18.0
 MAX_PAID = int(os.environ.get("MAX_PAID", "20"))  # 12 until 10:21 UTC
@@ -154,8 +156,8 @@ def report():
 
 
 def offered_now():
-    return {m["id"]: m for m in json.load(urllib.request.urlopen(
-        urllib.request.Request("https://openrouter.ai/api/v1/models", headers={"User-Agent": "groundtruth"}), timeout=60))["data"]}
+    req = urllib.request.Request("https://openrouter.ai/api/v1/models", headers={"User-Agent": "groundtruth"})
+    return {m["id"]: m for m in json.load(ports.open_url(req, timeout=60))["data"]}
 
 
 def zero_controls():

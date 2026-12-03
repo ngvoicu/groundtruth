@@ -67,6 +67,7 @@ import clients as C  # noqa: E402
 import ledger as L  # noqa: E402
 import night as N  # noqa: E402
 import plan as P  # noqa: E402
+import ports  # noqa: E402  (open_url: the one way the harness sends HTTP)
 
 try:
     from zoneinfo import ZoneInfo
@@ -1119,7 +1120,7 @@ class World:
         headers = {"Authorization": "Bearer " + key, "x-api-key": key, "anthropic-version": "2023-06-01",
                    "User-Agent": "groundtruth"}
         try:
-            with urllib.request.urlopen(urllib.request.Request(KEY_CHECK[route], headers=headers), timeout=60) as r:
+            with ports.open_url(urllib.request.Request(KEY_CHECK[route], headers=headers), timeout=60) as r:
                 return r.status
         except urllib.error.HTTPError as e:
             return e.code
@@ -1222,7 +1223,7 @@ class World:
             import urllib.request
             try:
                 req = urllib.request.Request("https://openrouter.ai/api/v1/models", headers={"User-Agent": "groundtruth"})
-                with urllib.request.urlopen(req, timeout=60) as r:
+                with ports.open_url(req, timeout=60) as r:
                     self._prices = {m["id"]: m.get("pricing") or {} for m in json.load(r).get("data") or []}
             except (OSError, ValueError):
                 self._prices = {}

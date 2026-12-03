@@ -1,10 +1,12 @@
 # Stops all OpenRouter probe runs when they have spent more than BUDGET dollars since the guard started,
 # or when the balance drops below $0.20. Checks every 3 minutes.
-import json, subprocess, sys, time, urllib.request, yaml
+import json, os, subprocess, sys, time, urllib.request, yaml
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "harness"))
+import ports  # noqa: E402  (open_url: the one way groundtruth's Python sends HTTP)
 BUDGET = float(sys.argv[1]) if len(sys.argv) > 1 else 40.0
 key = yaml.safe_load(open('/opt/homebrew/etc/cliproxyapi.conf'))['api-keys']['openai-compatibility'][0]['keys'][0]['api-key']
 def credits():
-    d = json.load(urllib.request.urlopen(urllib.request.Request('https://openrouter.ai/api/v1/credits', headers={'Authorization': 'Bearer ' + key}), timeout=20))['data']
+    d = json.load(ports.open_url(urllib.request.Request('https://openrouter.ai/api/v1/credits', headers={'Authorization': 'Bearer ' + key}), timeout=20))['data']
     return d['total_credits'], d['total_usage']
 start = credits()[1]
 while True:

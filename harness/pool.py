@@ -61,7 +61,7 @@ class Api:
         req = urllib.request.Request(self.base + path, data=data, method=method, headers={
             "Authorization": "Bearer " + self.key, "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with ports.open_url(req, timeout=60) as resp:
                 raw = resp.read()
         except urllib.error.HTTPError as err:
             sys.exit(f"{method} {path}: HTTP {err.code} {err.read().decode(errors='replace')[:300]}")

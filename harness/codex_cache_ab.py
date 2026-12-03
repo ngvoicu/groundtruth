@@ -169,6 +169,7 @@ def setup(a):
 
 def gateway_up(a):
     check_port(a.port)
+    ports.require_mac("codex_cache_ab gateway-up")
     s = os.path.abspath(a.scratch)
     pmx = os.path.join(s, "pmx")
     if os.path.exists(os.path.join(pmx, "pid")):
@@ -227,8 +228,7 @@ def gateway_up(a):
         f.write(vline + "\n")
     print(f"gateway: {vline or 'provimux -v named no version'}")
     argv = ["provimux", "-config", conf, "-local-model"]
-    if sys.platform == "darwin":
-        argv = ["sandbox-exec", "-p", sandbox_profile(s)] + argv
+    argv = ports.sandboxed(argv, sandbox_profile(s), "codex_cache_ab gateway-up: Provimux")
     log = open(os.path.join(pmx, "console.log"), "ab")
     p = subprocess.Popen(argv, cwd=pmx, env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                          start_new_session=True)
@@ -241,7 +241,7 @@ def gateway_up(a):
         try:
             req = urllib.request.Request(f"http://127.0.0.1:{a.port}/v1/models?include=accounts",
                                          headers={"Authorization": "Bearer " + key})
-            data = json.load(urllib.request.urlopen(req, timeout=5))["data"]
+            data = json.load(ports.open_url(req, timeout=5))["data"]
         except Exception:  # noqa: BLE001
             continue
         m = next((x for x in data if x["id"] == MODEL), None)
@@ -380,8 +380,7 @@ class Arms:
         argv = ["pi", "-p", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates", "--no-context-files",
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sample, "--model", model,
                 "--thinking", EFFORT, text]
-        if sys.platform == "darwin":
-            argv = ["sandbox-exec", "-p", sandbox_profile(self.s)] + argv
+        argv = ports.sandboxed(argv, sandbox_profile(self.s), f"codex_cache_ab arm {arm}: Pi")
         t0 = time.time()
         try:
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
@@ -470,6 +469,7 @@ def run(a):
     if a.port:
         check_port(a.port)   # a port given is checked whatever the arms
     check_saved_arms(a.scratch, arms)   # before anything, any hour: a saved direct-arm URL is never trusted
+    ports.require_mac("codex_cache_ab run")   # every arm runs under sandbox-exec
     why = DAY.refusal(time.time(), None, "codex_cache_ab run")
     if why:
         raise SystemExit(why)

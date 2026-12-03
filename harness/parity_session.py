@@ -155,7 +155,8 @@ class SessionDriver:
         self.client = "pi+cliproxyapi+session"
         self.s, self.gateway, self.pi = scratch, gateway, pi
         self.extensions = list(extensions)
-        self.sandbox = sandbox if sandbox is not None else (sys.platform == "darwin")
+        # under sandbox-exec, refused anywhere but macOS (ports.require_mac); sandbox=False: the tests' stand-ins only
+        self.sandbox = True if sandbox is None else sandbox
         self.agent = os.path.join(scratch, f"agent-{arm}")
         for d in ("home", "tmp", "sessions", "work", "records"):
             os.makedirs(os.path.join(scratch, d), mode=0o700, exist_ok=True)
@@ -193,7 +194,7 @@ class SessionDriver:
                 "--model", f"provimux/{W.gateway_model(self.route, self.model)}",
                 *(["--thinking", self.effort] if self.effort is not None else [])]
         if self.sandbox:
-            argv = ["sandbox-exec", "-p", W.sandbox_profile(self.s)] + argv
+            argv = W.ports.sandboxed(argv, W.sandbox_profile(self.s), f"parity arm {self.arm}: Pi")
         try:
             p = subprocess.Popen(argv, env=env, cwd=os.path.join(self.s, "work"), stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)

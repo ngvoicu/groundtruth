@@ -205,7 +205,7 @@ def fetch_json(path, fresh=False, base=SITE, urlopen=None):
         url += ("&" if "?" in url else "?") + f"fresh={time.time_ns()}"
         headers.update({"Cache-Control": "no-cache", "Pragma": "no-cache"})
     req = urllib.request.Request(url, headers=headers)
-    with (urlopen or urllib.request.urlopen)(req, timeout=120) as r:
+    with (urlopen or ports.open_url)(req, timeout=120) as r:
         data = r.read()
         encoding = r.headers.get("Content-Encoding")
         version = r.headers.get("X-Dataset-Version")

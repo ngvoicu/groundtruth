@@ -17,6 +17,8 @@ import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(HERE)), "harness"))
+import ports  # noqa: E402  (open_url: the one way groundtruth's Python sends HTTP)
 OUT = os.path.join(HERE, "upstreams.jsonl")
 
 
@@ -43,7 +45,7 @@ def main():
         for label, gid in todo[:limit]:
             req = urllib.request.Request(f"https://openrouter.ai/api/v1/generation?id={gid}", headers={"Authorization": "Bearer " + key})
             try:
-                d = json.load(urllib.request.urlopen(req, timeout=30))["data"]
+                d = json.load(ports.open_url(req, timeout=30))["data"]
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     missing += 1

@@ -82,7 +82,7 @@ def post(path, body, timeout=TIMEOUT_S):
                                           "Content-Type": "application/json", "anthropic-version": "2023-06-01"})
     t = time.time()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with ports.open_url(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"{}"), time.time() - t
     except urllib.error.HTTPError as e:
         raw = e.read().decode("utf-8", "replace")

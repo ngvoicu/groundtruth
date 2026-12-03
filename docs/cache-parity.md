@@ -327,14 +327,23 @@ before it does anything (its first statement). The guard reads each file whateve
 its value on separate lines, a comment between them), Python as its syntax tree and a shell script as the shell splits
 it.
 
-**Redirects** (from 2026-12-03). A checked starting address is not enough: Pi's direct transport is Node's `fetch`,
-which follows a redirect to whatever port it names. So every profile a process of the harness runs under
-(`sandbox-exec`: Pi in every arm, the vendors' clients, a scratch Provimux) holds `ports.sandbox_rules()`, and macOS
-refuses its every connection to 8317 or 8787, whatever the host and however it got there (a redirect, a WebSocket, a
-child). The harness's own urllib refuses a redirect to either port, or from a remote host to this Mac, and ends the
-run (`ports.guard_urllib`, on whenever `harness/ports.py` is imported); the TypeScript probe sends with
-`fetchGuarded` (`src/ports.ts`: the same rule, and only a same-origin 307 or 308 is followed); `agent_gateway.py`'s
-relay passes no 3xx on (502); the stand-ins never redirect (`test/test_port_guard.py`).
+**One way to send, and redirects** (from 2026-12-03). A checked starting address is not enough: an answer can
+redirect, and urllib and Node's `fetch` (Pi's direct transport) follow by default. So:
+- every HTTP request the Python of `harness/`, `scripts/` and `results/` makes goes through `ports.open_url`: no
+  proxy, no redirect followed (a 3xx is an error; no endpoint the harness reads redirects), and the port checked on
+  the connection urllib builds, after its own parsing and unquoting (`127.0.0.1%3A8317` is refused).
+  `test/test_port_guard.py` fails on any other way of sending (urlopen, build_opener, http.client, requests, a
+  socket's connect, curl); the exemptions are named there: `harness/ports.py` itself, `harness/discover.py` (the
+  owner's discovery) and one historical script that refuses first;
+- every process the harness starts (Pi in every arm, the vendors' clients, a scratch Provimux) runs under
+  `sandbox-exec` with `ports.sandbox_rules()`: macOS refuses it any connection to 8317 or 8787, whatever the host and
+  however it got there. The harness runs only on macOS: elsewhere each such arm refuses to start
+  (`ports.require_mac`);
+- the TypeScript probe sends with `fetchGuarded` (`src/ports.ts`: the same rule, only a same-origin 307 or 308
+  followed); `agent_gateway.py`'s relay passes no 3xx on (502); the stand-ins never redirect.
+
+A limits walk writes one file per model directly in `--out`, the id's `/` written `--` (`devin/swe-2-1` ->
+`devin--swe-2-1.jsonl`).
 
 ### 3.6 The upstream record
 

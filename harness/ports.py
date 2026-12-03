@@ -5,12 +5,14 @@ groundtruth measures through is a scratch one on 127.0.0.1, ports 18500 to 18599
 harness/parity.py, harness/limits.py and harness/codex_cache_ab.py keep their own copies of the two constants (they
 predate this module); test/test_ports.py checks that every copy agrees and that every runner refuses 8317 and 8787.
 The one exception is harness/discover.py, which reads the owner's Provimux's model lists (a management request, no
-model request) on this Mac: docs/discovery.md. Nothing here sends anything.
+model request) on this Mac: docs/discovery.md. open_url is the one way the harness's Python sends HTTP.
 """
-import ipaddress
+import http.client
 import json
 import os
 import re
+import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -42,19 +44,19 @@ def check_url(url, who="--base-url"):
     return url
 
 
-# --- redirects: no answer may send a request on to 8317 or 8787 ---------------------------------------------------
+# --- the one way the harness's Python sends HTTP: open_url --------------------------------------------------------
 #
-# A check of the address a run starts from is not enough: an answer can redirect (3xx, Location) and an HTTP client
-# that follows it sends the request on. Three layers, one per kind of sender:
-# - every process the harness runs under sandbox-exec (Pi in each arm, the vendors' clients, a scratch Provimux) has
-#   sandbox_rules() in its profile: macOS refuses its every connection to either port, whatever the host, however it
-#   got there (a redirect Node's fetch follows, a WebSocket, a proxy setting, a child process);
-# - urllib in the harness's own Python (limits.py, parity.py, weekly.py, ...): the redirect handler is guarded
-#   (guard_urllib, done when this module is imported): a redirect to either port, or from a remote host to this Mac,
-#   ends the run (SystemExit) before anything is sent there;
-# - the TypeScript probe: src/ports.ts, fetchGuarded (the same rule; only a same-origin 307 or 308 is followed).
-# The servers the harness runs itself never redirect: agent_gateway.py's relay refuses to pass a 3xx on (502), and
-# test/test_ports.py checks that no stand-in sends one.
+# Every HTTP request the Python of harness/, scripts/ and results/ makes goes through open_url (test/test_port_guard.py
+# fails on any other: urlopen, build_opener, http.client, requests, a socket's connect, curl). It
+# - uses no proxy, whatever the environment or the system says;
+# - follows no redirect: a 3xx is an HTTPError, its Location never asked (no endpoint the harness reads redirects:
+#   providers.dev's data files, OpenRouter's, OpenAI's, Anthropic's and ChatGPT's usage endpoints answered 200 or 4xx
+#   to a plain GET on 2026-12-03);
+# - checks the destination where urllib actually connects: the host and port of the connection it builds, after its
+#   own parsing and unquoting (an encoded authority cannot hide a port), refused when the port is 8317 or 8787.
+# Processes the harness starts (Pi, the vendors' clients, a scratch Provimux) run under sandbox-exec, whose profile
+# holds sandbox_rules(): macOS refuses them any connection to either port, whatever follows a redirect there; and the
+# harness runs only on macOS (require_mac). The TypeScript probe sends with fetchGuarded (src/ports.ts).
 
 def sandbox_rules():
     """The Seatbelt rules every sandbox profile of the harness holds: no outgoing connection to a forbidden port,
@@ -63,44 +65,83 @@ def sandbox_rules():
     return "(deny network-outbound %s)" % " ".join(f'(remote ip "*:{int(p)}")' for p in FORBIDDEN_PORTS)
 
 
-def is_loopback(host):
-    """Whether a host is this Mac (localhost, 127.0.0.0/8, ::1, 0.0.0.0, ::)."""
-    h = (host or "").strip("[]").lower().rstrip(".")
-    if h == "localhost" or h.endswith(".localhost"):
-        return True
-    try:
-        ip = ipaddress.ip_address(h)
-    except ValueError:
-        return False
-    return ip.is_loopback or ip.is_unspecified or (ip.version == 6 and ip.ipv4_mapped is not None
-                                                     and ip.ipv4_mapped.is_loopback)
+SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 
 
-def check_redirect(old, new, who="a redirect"):
-    """A redirect from `old` to `new` (absolute): refused when `new` is on 8317 or 8787 (any host, as check_url), or
-    when it takes a request from a remote host to this Mac (a provider never sends one there). Returns `new`."""
-    check_url(new, f"{who} from {old}")
-    if not is_loopback(urllib.parse.urlsplit(old).hostname) and is_loopback(urllib.parse.urlsplit(new).hostname):
-        raise SystemExit(f"{who} from {old} to {new} is refused: a remote answer never sends a request to this Mac")
-    return new
+def require_mac(who):
+    """The harness runs only on the owner's Mac: every process it starts is confined by sandbox-exec (the write
+    boundary, the Keychain barrier, sandbox_rules). Anywhere else an arm refuses to start (SystemExit, one line)."""
+    if sys.platform != "darwin" or not os.path.exists(SANDBOX_EXEC):
+        raise SystemExit(f"{who}: refused: the harness runs only on macOS, under {SANDBOX_EXEC} (this is "
+                         f"{sys.platform})")
 
 
-_follow = urllib.request.HTTPRedirectHandler.redirect_request
+def sandboxed(argv, profile, who):
+    """`argv` under sandbox-exec with `profile`; refused anywhere but macOS (require_mac)."""
+    require_mac(who)
+    return ["sandbox-exec", "-p", profile, *argv]
 
 
-def _guarded_redirect_request(self, req, fp, code, msg, headers, newurl):
-    check_redirect(req.full_url, newurl)
-    return _follow(self, req, fp, code, msg, headers, newurl)
+def check_destination(host, port, who="open_url"):
+    """The host and port a connection is about to be made to: refused when the port is 8317 or 8787 (any host)."""
+    if port in FORBIDDEN_PORTS:
+        raise SystemExit(f"{who}: {host}:{port} is refused (the owner's live gateway, or reserved)")
+    return host, port
 
 
-def guard_urllib():
-    """Every urllib opener of this process (urlopen, build_opener, whatever opener is installed) checks a redirect
-    before it follows it (check_redirect). An opener with its own handler that refuses every redirect
-    (harness/discover.py) keeps it."""
-    urllib.request.HTTPRedirectHandler.redirect_request = _guarded_redirect_request
+class _Checked:
+    """An http.client connection that checks its own host and port (as http.client parsed them, and again as the
+    tunnel would use them) when it is built and before it connects."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        check_destination(self.host, self.port)
+
+    def connect(self):
+        check_destination(self.host, self.port)
+        if self._tunnel_host:
+            check_destination(self._tunnel_host, self._tunnel_port)
+        return super().connect()
 
 
-guard_urllib()
+class _CheckedHTTP(_Checked, http.client.HTTPConnection):
+    pass
+
+
+class _CheckedHTTPS(_Checked, http.client.HTTPSConnection):
+    pass
+
+
+class _HTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_CheckedHTTP, req)
+
+
+class _HTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_CheckedHTTPS, req, context=self._context)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an error: its Location is never asked."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"{msg}: a redirect, refused (not followed)", headers, fp)
+
+
+def open_url(req, data=None, timeout=60, context=None):
+    """urllib.request.urlopen as the harness sends: http or https only, no proxy, no redirect, and the destination
+    checked where the connection is made (check_destination). `req`: a URL or a urllib.request.Request. Returns
+    urlopen's answer; raises HTTPError (a 3xx among them) and URLError as urlopen does, SystemExit for a refused
+    destination (nothing sent)."""
+    if isinstance(req, str):
+        req = urllib.request.Request(req)
+    if req.type not in ("http", "https"):
+        raise SystemExit(f"open_url: {req.type!r} is refused: http or https only")
+    check_url(req.full_url, "open_url")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _HTTP(), _HTTPS(context=context),
+                                         _NoRedirect())
+    return opener.open(req, data, timeout)
 
 
 def check_saved(value, who):

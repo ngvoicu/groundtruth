@@ -1,15 +1,18 @@
-"""The two gaps of the port guard's review (T-1384, on proof-field 213bc20), closed:
+"""The port guard's gaps, closed: the first review's two (T-1384, on proof-field 213bc20) and the second's five
+(T-1408, on e501f85).
 
 1. The static guard read code line by line: a flag and its value on separate lines ("--port",\\n "8317") escaped it.
    It now reads each file as tokens, Python as its syntax tree and a shell script as the shell splits it.
-2. Redirects: a run checked the address it starts from, but an HTTP client that follows a redirect sends the request
-   on (Pi's direct transport: Node's fetch follows by default). Every process the harness runs under sandbox-exec
-   (Pi, the vendors' clients, a scratch Provimux) is refused any connection to 8317 or 8787 by macOS, the harness's
-   own urllib and the TypeScript probe refuse such a redirect, and the relay passes none on.
+2. Redirects and every HTTP request of the harness's Python: one opener, ports.open_url (no proxy, no redirect
+   followed, the port checked on the connection urllib builds, after its own unquoting), and a test that fails on any
+   other way of sending (OneOpener). Processes the harness starts (Pi, the vendors' clients, a scratch Provimux) run
+   under sandbox-exec with ports.sandbox_rules(): macOS refuses them any connection to 8317 or 8787, whatever a
+   redirect says; off macOS every such arm refuses to start (OnlyOnTheMac).
+3. The Devin limits walk of `devin/swe-2-1` writes devin--swe-2-1.jsonl (DevinLimitsFile); the seven historical
+   scripts keep their executable bit (HistoricalScripts); a legal scratch port runs in every arm (ALegalPortInEveryArm).
 
-Plus: a legal scratch port runs in every arm (codex_cache_ab's arm d built `127.0.0.1:None` from a check that returned
-nothing). Nothing here connects to 8317 or 8787: the live tests put stand-in ports from 18500 to 18599 in
-harness/ports.py's FORBIDDEN_PORTS, and the checks of the real two are made on text alone.
+Nothing here connects to 8317 or 8787: the live tests put stand-in ports from 18500 to 18599 in harness/ports.py's
+FORBIDDEN_PORTS, and the checks of the real two refuse before any socket.
 
     python3 -m unittest discover -s test -t test -p test_port_guard.py
 """
@@ -224,7 +227,7 @@ class TheOSRefusesTheConnection(unittest.TestCase):
         with open(parity_session.__file__) as f:
             source = f.read()
         self.assertIn("import parity as W", source)
-        self.assertIn('"sandbox-exec", "-p", W.sandbox_profile(self.s)', source)
+        self.assertIn("W.ports.sandboxed(argv, W.sandbox_profile(self.s)", source)
         for who, profile in profiles.items():
             self.assertIn(ports.sandbox_rules(), profile, who)
             self.assertTrue(profile.startswith("(version 1)(allow default)"), who)
@@ -290,68 +293,340 @@ class TheOSRefusesTheConnection(unittest.TestCase):
             srv.close()
 
 
-class TheHarnessUrllibRefusesTheRedirect(unittest.TestCase):
-    """urllib follows a redirect by default (limits.py, parity.py, weekly.py, plan.py send with it): with
-    harness/ports.py imported (each of them, or harness/clients.py, imports it) a redirect to 8317 or 8787, or from a
-    remote host to this Mac, ends the run before anything is sent there."""
+class OneOpener(unittest.TestCase):
+    """The second review (T-1408): every HTTP request the harness's Python makes goes through ports.open_url: no
+    proxy, no redirect followed, the port checked where urllib connects (after its own parsing and unquoting)."""
 
-    def test_the_rule_on_text(self):
+    def test_an_encoded_authority_hides_no_port(self):
+        """urllib unquotes the host (`127.0.0.1%3A8317` connects to 8317) where urlsplit sees no port: the check is
+        made on the connection urllib builds, before any socket."""
         for p in FORBIDDEN:
-            for new in (f"http://127.0.0.1:{p}/v1", f"http://localhost:{p}", f"http://[::1]:{p}/v1",
-                        f"https://gw.example:{p}/v1", f"http://0.0.0.0:{p}"):
-                with self.assertRaisesRegex(SystemExit, "refused"):
-                    ports.check_redirect("https://api.openai.com/v1/responses", new)
-                with self.assertRaisesRegex(SystemExit, "refused"):
-                    ports.check_redirect("http://127.0.0.1:18530/v1", new)
-        for new in ("http://127.0.0.1:18530/v1", "http://localhost/x", "http://[::1]:18531/", "http://127.9.9.9/",
-                    "http://0.0.0.0:18530"):
-            with self.assertRaisesRegex(SystemExit, "remote answer"):
-                ports.check_redirect("https://api.anthropic.com/v1/messages", new)
-        # a stub on this Mac to another scratch port, a provider to another of its hosts: followed as before
-        self.assertEqual(ports.check_redirect("http://127.0.0.1:18530/a", "http://127.0.0.1:18531/b"),
-                         "http://127.0.0.1:18531/b")
-        self.assertEqual(ports.check_redirect("https://api.openai.com/a", "https://eu.api.openai.com/a"),
-                         "https://eu.api.openai.com/a")
+            for url in (f"http://127.0.0.1%3A{p}/v1", f"http://localhost%3a{p}/", f"https://gw.example%3A{p}/v1",
+                        f"http://127.0.0.1:{p}/v1", f"http://user@localhost:{p}/", f"http://[::1]:{p}/"):
+                with mock.patch("socket.create_connection", side_effect=AssertionError("a socket")), \
+                        self.assertRaisesRegex(SystemExit, "refused"):
+                    ports.open_url(url, timeout=5)
+                with mock.patch("socket.create_connection", side_effect=AssertionError("a socket")), \
+                        self.assertRaisesRegex(SystemExit, "refused"):
+                    ports.open_url(urllib.request.Request(url, data=b"{}", method="POST"), timeout=5)
 
-    def test_every_opener_is_guarded_without_a_connection(self):
-        for opener in (urllib.request.build_opener(), urllib.request.build_opener(urllib.request.ProxyHandler({}))):
-            handler = next(h for h in opener.handlers if isinstance(h, urllib.request.HTTPRedirectHandler))
-            req = urllib.request.Request("https://api.openai.com/v1/responses", data=b"{}")
-            for p in FORBIDDEN:
-                with self.assertRaisesRegex(SystemExit, "refused"):
-                    handler.redirect_request(req, io.BytesIO(), 307, "Temporary Redirect", {},
-                                             f"http://localhost:{p}/v1/responses")
-        urllib.request.install_opener(None)   # as test_discover_review does: the guard is on the class, it stays
-        self.assertIs(urllib.request.HTTPRedirectHandler.redirect_request, ports._guarded_redirect_request)
+    def test_an_encoded_authority_live(self):
+        (port,) = free_ports(1)
+        srv = Server(port)
+        try:
+            url = f"http://127.0.0.1%3A{port}/v1"
+            # plain urllib connects to the port the text hides (the review's trace) ...
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=10) as r:
+                self.assertEqual(r.read(), b"fixture")
+            self.assertEqual(srv.hits, 1)
+            # ... open_url refuses it, the port a forbidden one (a stand-in), before a connection
+            with stand_in(port), self.assertRaisesRegex(SystemExit, "refused"):
+                ports.open_url(url, timeout=10)
+            self.assertEqual(srv.hits, 1)
+        finally:
+            srv.close()
 
-    def test_a_live_redirect_is_refused_before_the_target_is_reached(self):
+    def test_no_redirect_is_followed(self):
         start, target = free_ports(2)
         to = Server(target)
         frm = Server(start, redirect_to=f"http://127.0.0.1:{target}/v1")
         try:
-            with stand_in(target), self.assertRaisesRegex(SystemExit, "refused"):
-                urllib.request.urlopen(f"http://127.0.0.1:{start}/v1", timeout=10)
-            self.assertEqual((frm.hits, to.hits), (1, 0))
-            # the same redirect with the target not forbidden: followed (the guard changes nothing else)
-            with urllib.request.urlopen(f"http://127.0.0.1:{start}/v1", timeout=10) as r:
-                self.assertEqual(r.read(), b"fixture")
-            self.assertEqual(to.hits, 1)
+            for req in (f"http://127.0.0.1:{start}/v1",
+                        urllib.request.Request(f"http://127.0.0.1:{start}/v1", data=b"{}", method="POST")):
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    ports.open_url(req, timeout=10)
+                self.assertEqual(e.exception.code, 307)
+                self.assertIn("refused", str(e.exception))
+            self.assertEqual((frm.hits, to.hits), (2, 0))   # not even a legal target is asked
         finally:
             frm.close()
             to.close()
 
-    def test_limits_py_stops_on_it(self):
-        start, target = free_ports(2)
-        to = Server(target)
-        frm = Server(start, redirect_to=f"http://localhost:{target}/v1/responses")
+    def test_no_proxy(self):
+        target, proxy = free_ports(2)
+        to, px = Server(target), Server(proxy)
         try:
-            with stand_in(target), mock.patch.object(limits, "BASE", f"http://127.0.0.1:{start}/v1"), \
-                    mock.patch.object(limits, "KEY", "k"), self.assertRaisesRegex(SystemExit, "refused"):
-                limits.post("/responses", {"model": "m"})
-            self.assertEqual(to.hits, 0)
+            env = {"http_proxy": f"http://127.0.0.1:{proxy}", "HTTP_PROXY": f"http://127.0.0.1:{proxy}",
+                   "https_proxy": f"http://127.0.0.1:{proxy}", "no_proxy": "", "NO_PROXY": ""}
+            with mock.patch.dict(os.environ, env):
+                # plain urllib (its default opener, built now, as urlopen's first call builds it) asks the proxy
+                with urllib.request.build_opener().open(f"http://127.0.0.1:{target}/v1", timeout=10) as r:
+                    r.read()
+                self.assertEqual((px.hits, to.hits), (1, 0))
+                with ports.open_url(f"http://127.0.0.1:{target}/v1", timeout=10) as r:
+                    self.assertEqual(r.read(), b"fixture")
+            self.assertEqual((px.hits, to.hits), (1, 1))
         finally:
-            frm.close()
             to.close()
+            px.close()
+
+    def test_http_and_https_only(self):
+        for url in ("file:///etc/hosts", "ftp://example.invalid/x", "data:,x"):
+            with self.assertRaisesRegex(SystemExit, "http or https only"):
+                ports.open_url(url)
+
+    def test_the_meter_s_saved_usage_url(self):
+        """Blocker 1: parity's codex_usage read a saved meter.usage_url with urllib's defaults (a proxy, redirects, a
+        port in any spelling). On 8317 or 8787, in any spelling, the window stops (SystemExit, not a missing
+        reading), before a socket."""
+        from types import SimpleNamespace
+        login = SimpleNamespace(access="fixture", account=None)
+        for p in FORBIDDEN:
+            for url in (f"http://127.0.0.1:{p}/meter", f"http://127.0.0.1%3A{p}/meter", f"http://localhost:{p}"):
+                with mock.patch("socket.create_connection", side_effect=AssertionError("a socket")), \
+                        self.assertRaisesRegex(SystemExit, "refused"):
+                    parity.codex_usage(url, login)
+        with mock.patch.object(ports, "open_url", side_effect=urllib.error.URLError("stand-in")) as opened:
+            self.assertEqual(parity.codex_usage("https://chatgpt.com/backend-api/wham/usage", login), (None, None))
+        self.assertTrue(opened.called)
+
+    def test_the_review_s_openrouter_helpers(self):
+        """Blocker 3: results/openrouter-2026-11-18's key_usage.py and status.py's model list (and its plan.py,
+        upstream.py, results/cpa-8.0.53/openrouter-guard.py) sent with urllib's default opener."""
+        folder = os.path.join(ROOT, "results", "openrouter-2026-11-18")
+        sys.path.insert(0, folder)
+        try:
+            import importlib
+            status = importlib.import_module("status")
+            self.assertTrue(status.__file__.startswith(folder))
+            with mock.patch.object(ports, "open_url", return_value=io.BytesIO(b'{"data": [{"id": "m"}]}')) as o:
+                self.assertEqual(list(status.offered_now()), ["m"])
+            self.assertEqual(o.call_args.args[0].full_url, "https://openrouter.ai/api/v1/models")
+        finally:
+            sys.path.remove(folder)
+            sys.modules.pop("status", None)
+
+    # -- the rule, for every file to come ----------------------------------------------------------------------------
+    FOLDERS = ("harness", "scripts", "results")
+    # named, each with its reason
+    EXEMPT = {
+        os.path.join("harness", "ports.py"): "the one opener itself (open_url)",
+        os.path.join("harness", "discover.py"): "the owner's daily discovery, his exception by design: it reads his "
+                                                "gateway on 8317 with its own opener (no proxy, no redirect)",
+        os.path.join("results", "logins-long-2026-11-17", "fieldtest.py"): "a historical record: it refuses before "
+                                                                             "anything (its urlopen never runs)",
+    }
+    ATTRS = {"urlopen", "build_opener", "install_opener", "OpenerDirector", "URLopener", "FancyURLopener", "urlretrieve",
+             "HTTPConnection", "HTTPSConnection", "HTTPHandler", "HTTPSHandler", "create_connection"}
+    MODULES = ("http.client", "requests", "httpx", "urllib3", "aiohttp", "pycurl", "websocket", "websockets")
+    TOOLS = ("curl", "wget", "nc", "ncat", "telnet", "httpie")
+
+    @classmethod
+    def http_calls(cls, path):
+        """Where a Python file makes an HTTP request any other way than ports.open_url."""
+        import ast
+        with open(path, errors="replace") as f:
+            tree = ast.parse(f.read(), path)
+        imports_socket = False
+        out = []
+        for node in ast.walk(tree):
+            line = getattr(node, "lineno", 0)
+            if isinstance(node, ast.Import):
+                for a in node.names:
+                    if a.name.startswith(cls.MODULES):
+                        out.append(f"{line}: import {a.name}")
+                    imports_socket |= a.name == "socket"
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                if mod.startswith(cls.MODULES) or (mod == "http" and any(a.name == "client" for a in node.names)):
+                    out.append(f"{line}: from {mod} import")
+                out += [f"{line}: from {mod} import {a.name}" for a in node.names if a.name in cls.ATTRS]
+                imports_socket |= mod == "socket"
+            elif isinstance(node, ast.Attribute) and node.attr in cls.ATTRS:
+                out.append(f"{line}: .{node.attr}")
+            elif isinstance(node, (ast.List, ast.Tuple)) and node.elts and isinstance(node.elts[0], ast.Constant) \
+                    and isinstance(node.elts[0].value, str) and os.path.basename(node.elts[0].value) in cls.TOOLS:
+                out.append(f"{line}: runs {node.elts[0].value}")
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) \
+                    and node.value.split(" ", 1)[0] in ("curl", "wget") and " " in node.value:
+                out.append(f"{line}: a shell command {node.value.split(' ', 1)[0]}")
+        if imports_socket:   # a socket's connect: a name bound to socket.socket(...) (=, with ... as)
+            def a_socket(v):
+                return isinstance(v, ast.Call) and (getattr(v.func, "attr", None) == "socket"
+                                                    or getattr(v.func, "id", None) == "socket")
+            socks = {x.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and a_socket(n.value)
+                     for x in n.targets if isinstance(x, ast.Name)}
+            socks |= {i.optional_vars.id for n in ast.walk(tree) if isinstance(n, ast.With) for i in n.items
+                      if a_socket(i.context_expr) and isinstance(i.optional_vars, ast.Name)}
+            out += [f"{n.lineno}: socket .{n.func.attr}()" for n in ast.walk(tree) if isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Attribute) and n.func.attr in ("connect", "connect_ex", "sendto")
+                    and (getattr(n.func.value, "id", None) in socks or a_socket(n.func.value))]
+        return out
+
+    def python_files(self, root):
+        for folder in self.FOLDERS:
+            for d, dirs, files in os.walk(os.path.join(root, folder)):
+                dirs[:] = [x for x in dirs if x not in ("__pycache__", "node_modules")]
+                for name in files:
+                    path = os.path.join(d, name)
+                    if name.endswith(".py") or (os.access(path, os.X_OK) and open(path, "rb").read(64).startswith(
+                            b"#!") and b"python" in open(path, "rb").readline()):
+                        yield os.path.relpath(path, root), path
+
+    def test_every_http_call_goes_through_open_url(self):
+        found = {}
+        for rel, path in self.python_files(ROOT):
+            if rel in self.EXEMPT:
+                continue
+            calls = self.http_calls(path)
+            if calls:
+                found[rel] = calls
+        self.assertEqual(found, {}, "an HTTP request made otherwise than ports.open_url")
+
+    def test_the_exemptions_are_still_needed(self):
+        for rel in self.EXEMPT:
+            self.assertTrue(self.http_calls(os.path.join(ROOT, rel)), f"{rel} needs no exemption now")
+        self.assertTrue(test_ports.NoDefault.refuses_first(
+            os.path.join(ROOT, "results", "logins-long-2026-11-17", "fieldtest.py")))
+
+    def test_the_rule_catches_each_way(self):
+        ways = ["import urllib.request\nurllib.request.urlopen('https://x')\n",
+                "from urllib.request import urlopen\nurlopen('https://x')\n",
+                "import urllib.request as U\nU.build_opener().open('https://x')\n",
+                "import http.client\nhttp.client.HTTPSConnection('x').request('GET', '/')\n",
+                "from http import client\n", "import requests\nrequests.get('https://x')\n",
+                "import socket\ns = socket.socket()\ns.connect(('x', 1))\n",
+                "import socket\nsocket.create_connection(('x', 1))\n",
+                "import subprocess\nsubprocess.run(['curl', '-s', 'https://x'])\n",
+                "import os\nos.system('curl -s https://x')\n", "import httpx\n"]
+        with tempfile.TemporaryDirectory() as root:
+            for i, way in enumerate(ways):
+                path = os.path.join(root, f"w{i}.py")
+                with open(path, "w") as f:
+                    f.write(way)
+                self.assertTrue(self.http_calls(path), way)
+            path = os.path.join(root, "ok.py")
+            with open(path, "w") as f:
+                f.write("import sqlite3, socket, ports\nsqlite3.connect(':memory:')\ns = socket.socket()\n"
+                        "s.bind(('127.0.0.1', 0))\nports.open_url('https://x')\n")
+            self.assertEqual(self.http_calls(path), [])
+
+
+class OnlyOnTheMac(unittest.TestCase):
+    """Blocker 4: off macOS there is no sandbox-exec, so no sandbox_rules: every arm that needs it refuses to start,
+    with one line, and starts nothing."""
+
+    def refused(self, fn):
+        with mock.patch.object(sys, "platform", "linux"), \
+                mock.patch.object(subprocess, "run", side_effect=AssertionError("started")), \
+                mock.patch.object(subprocess, "Popen", side_effect=AssertionError("started")), \
+                self.assertRaises(SystemExit) as e:
+            fn()
+        why = str(e.exception.code)
+        self.assertIn("refused: the harness runs only on macOS", why)
+        self.assertNotIn("\n", why)
+        return why
+
+    def test_the_shared_rule(self):
+        self.refused(lambda: ports.require_mac("x"))
+        self.refused(lambda: ports.sandboxed(["pi"], "(version 1)", "x"))
+        with mock.patch.object(os.path, "exists", return_value=False):
+            with self.assertRaisesRegex(SystemExit, "runs only on macOS"):
+                ports.require_mac("x")
+        if DARWIN:
+            self.assertEqual(ports.sandboxed(["pi"], "P", "x"), ["sandbox-exec", "-p", "P", "pi"])
+
+    def test_every_arm(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+            s = os.path.join(home, "s")
+            with contextlib.redirect_stdout(io.StringIO()):
+                codex_cache_ab.setup(argparse.Namespace(scratch=s, dry_base_url=None))
+            arms = codex_cache_ab.Arms.__new__(codex_cache_ab.Arms)
+            arms.a, arms.s, arms.n = argparse.Namespace(port=18530, extension="/nowhere"), s, 0
+            with mock.patch.object(codex_cache_ab, "codex_login", return_value=("tok", "acct", None)):
+                self.refused(lambda: arms.run_pi("b", "baseline", "x", "text"))   # codex_cache_ab's Pi arms
+            self.refused(lambda: codex_cache_ab.gateway_up(argparse.Namespace(port=18530, scratch=s)))
+            argv = ["ab", "run", "--scratch", s, "--outfile", os.path.join(home, "raw.jsonl"), "--arms", "abcdef"]
+            with mock.patch.object(sys, "argv", argv):
+                self.refused(codex_cache_ab.main)
+            # parity: the scratch gateway, Pi's arms, the session arm, the vendors' clients, --go and limits --go
+            self.refused(lambda: parity.Gateway(os.path.join(home, "g"), 18530).up())
+            self.assertFalse(os.path.exists(os.path.join(home, "g", "pmx")))   # nothing written first
+            pd = parity.PiDriver("pi", "openrouter", "m", "low", os.path.join(home, "p"), {"K": "v"})
+            with mock.patch.object(pd, "timeout_s", return_value=60, create=True):
+                self.refused(lambda: pd._run("sid", "baseline", "text"))
+            import parity_session
+            sd = parity_session.SessionDriver("session", "devin", "swe-2-1", "low", os.path.join(home, "q"),
+                                              argparse.Namespace(base_url="http://127.0.0.1:18530", key="k"), {}, [],
+                                              [])
+            self.assertTrue(sd.sandbox)
+            self.refused(lambda: clients.confine(["codex"], {}, [home]))
+            self.refused(lambda: parity.go({"route": "devin", "arms": ["pi"]}, argparse.Namespace()))
+            self.refused(lambda: parity.limits_mode(["--route", "devin", "--model", "m", "--format", "chat", "--lo",
+                                                     "1", "--hi", "2", "--out", home, "--go"],
+                                                    run=lambda *a, **k: None))
+        with mock.patch.object(sys, "argv", ["agent_gateway.py", "--model", "m", "--login", "codex", "--ages", "5",
+                                             "--scratch", "/nowhere", "--gateway-port", "18530", "--extension",
+                                             "/nowhere", "--outfile", "/nowhere/o", "--budget", "1", "--price-in",
+                                             "1", "--price-cached", "1", "--price-write", "1", "--price-out", "1"]):
+            try:
+                self.refused(agent_gateway.main)
+            finally:
+                agent_gateway.GATEWAY = None
+
+
+class DevinLimitsFile(unittest.TestCase):
+    """Blocker 5: `parity.py limits --route devin --model devin/swe-2-1` made <out>/devin/swe-2-1.jsonl, in a folder
+    that is not there (FileNotFoundError). Each model's file is directly in --out, its / written --."""
+
+    def test_both_spellings(self):
+        self.assertEqual(parity.limits_file("/o", "swe-2-1"), "/o/swe-2-1.jsonl")
+        self.assertEqual(parity.limits_file("/o", "devin/swe-2-1"), "/o/devin--swe-2-1.jsonl")
+        self.assertEqual(parity.limits_file("/o", "../../x y"), "/o/--..--x-y.jsonl")   # never out of --out
+        with self.assertRaisesRegex(SystemExit, "names no file"):
+            parity.limits_file("/o", "...")
+
+    def test_the_walk_writes_both(self):
+        """The review's limits-output.py, as a test: limits_mode with a stand-in login and gateway, limits.py's
+        main run in this process with its walk stubbed; no network."""
+        import handoff
+        for model, name in (("swe-2-1", "swe-2-1.jsonl"), ("devin/swe-2-1", "devin--swe-2-1.jsonl")):
+            with tempfile.TemporaryDirectory() as g:
+                out = os.path.join(g, "results")
+                seen = []
+
+                def invoke(cmd, env):
+                    seen.append(cmd[cmd.index("--out") + 1])
+                    with mock.patch.object(sys, "argv", cmd[1:]), mock.patch.dict(os.environ, env), \
+                            mock.patch.object(limits.DAY, "refusal", return_value=None), \
+                            mock.patch.object(limits, "walk", return_value=None):
+                        limits.main()
+                    return mock.Mock(returncode=0)
+                gateway = mock.Mock(base_url="http://127.0.0.1:18530", key="fixture")
+                with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
+                        mock.patch.object(parity, "daytime_refusal", return_value=None), \
+                        mock.patch.object(parity, "NightLock"), mock.patch.object(parity, "launcher_identity"), \
+                        mock.patch.object(parity, "record_window_lock"), \
+                        mock.patch.object(parity, "provimux_version", return_value={"version": "fixture"}), \
+                        mock.patch.object(parity, "Gateway", return_value=gateway), \
+                        mock.patch.object(handoff, "refresh"), mock.patch.object(handoff, "read_login"), \
+                        mock.patch.object(handoff, "check_fresh"):
+                    status = parity.limits_mode(["--route", "devin", "--model", model, "--format", "chat", "--lo",
+                                                 "1", "--hi", "2", "--port", "18530", "--out", out, "--tvs-lock",
+                                                 os.path.join(g, "absent"), "--go"], run=invoke, say=lambda *a: None)
+                self.assertEqual(status, 0, model)
+                self.assertEqual(seen, [os.path.join(out, name)])
+                self.assertTrue(os.path.exists(os.path.join(out, name)), model)
+
+
+class HistoricalScripts(unittest.TestCase):
+    """The review: seven historical scripts under results/ lost their executable bit with their refusal line. They
+    keep the mode they had (and still refuse first)."""
+
+    EXECUTABLE = ("cpa-8.0.53-or/run.sh", "cpa-8.0.53/run-matrix.sh", "cpa-codex-long-2026-11-06/run.sh",
+                  "cpa-latest-2026-11-06/run.sh", "gpt6-2026-11-11/run.sh", "muse-spark-openrouter-2026-11-12/run.sh",
+                  "openrouter-flash-2026-11-12/run.sh")
+
+    def test_their_mode(self):
+        r = subprocess.run(["git", "ls-files", "-s", "--", *[f"results/{x}" for x in self.EXECUTABLE]], cwd=ROOT,
+                           capture_output=True, text=True, timeout=60)
+        modes = {line.split("\t")[1]: line.split()[0] for line in r.stdout.splitlines()}
+        if not modes:
+            self.skipTest("not a git checkout")
+        self.assertEqual(modes, {f"results/{x}": "100755" for x in self.EXECUTABLE})
+        for x in self.EXECUTABLE:
+            self.assertTrue(os.access(os.path.join(ROOT, "results", x), os.X_OK), x)
+            self.assertTrue(test_ports.NoDefault.refuses_first(os.path.join(ROOT, "results", x)), x)
 
 
 class TheRelayPassesNoRedirectOn(unittest.TestCase):

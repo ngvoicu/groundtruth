@@ -13,10 +13,13 @@ and the cache-write price, plus 32 output tokens each.
 import json
 import os
 import re
+import sys
 import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(HERE)), "harness"))
+import ports  # noqa: E402  (open_url: the one way groundtruth's Python sends HTTP)
 SRC = os.path.join(HERE, "sources")
 os.makedirs(SRC, exist_ok=True)
 BIG = ["openai/gpt-6.2-sol", "google/gemini-4-hydrogen", "google/gemini-4-carbon", "qwen/qwen4-max", "meta/muse-ember",
@@ -28,7 +31,7 @@ ANTHROPIC = ["--body-extra", '{"cache_control":{"type":"ephemeral"}}', "--sessio
 
 
 def get(url):
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "groundtruth"}), timeout=60))
+    return json.load(ports.open_url(urllib.request.Request(url, headers={"User-Agent": "groundtruth"}), timeout=60))
 
 
 rows, offset, meta = [], 0, None

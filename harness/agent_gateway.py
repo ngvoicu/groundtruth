@@ -48,7 +48,6 @@ import argparse
 import datetime as dt
 import fcntl
 import hashlib
-import http.client
 import http.server
 import json
 import os
@@ -58,6 +57,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 
@@ -334,9 +334,13 @@ class Relay:
                 if body:
                     fwd["Content-Length"] = str(len(body))
                 try:
-                    c = http.client.HTTPConnection(*gateway(), timeout=600)
-                    c.request(self.command, self.path, body=body or None, headers=fwd)
-                    r = c.getresponse()
+                    # through ports.open_url as every request of the harness: no proxy, no redirect followed, the
+                    # destination checked where it connects; an error status is passed on as it came
+                    r = ports.open_url(urllib.request.Request("http://%s:%d%s" % (*gateway(), self.path),
+                                                              data=body or None, headers=fwd, method=self.command),
+                                       timeout=600)
+                except urllib.error.HTTPError as e:
+                    r = e
                 except Exception as e:  # noqa: BLE001
                     rec.update(status=None, error="relay: " + type(e).__name__, t_end=now_iso())
                     relay.records.append(rec)
@@ -344,14 +348,14 @@ class Relay:
                     return
                 if 300 <= r.status < 400:
                     # the relay never passes a redirect on: Pi would follow it (Node's fetch), and the scratch
-                    # gateway has no reason to send one (harness/ports.py, redirects)
+                    # gateway has no reason to send one (harness/ports.py)
                     r.close()
                     rec.update(status=r.status, error="relay: a redirect, refused", t_end=now_iso())
                     relay.records.append(rec)
                     self.send_error(502, "the relay passes no redirect on")
                     return
                 rec["status"] = r.status
-                hdrs = r.getheaders()
+                hdrs = list(r.headers.items())
                 hl = {k.lower(): v for k, v in hdrs}
                 rec["account"] = hl.get("x-provimux-account")
                 rec["auth_kind"] = hl.get("x-cpa-auth-kind")
@@ -445,8 +449,7 @@ class Pi:
             argv = ["pi", "-p", "--no-extensions", "-e", self.a.extension, "--no-skills", "--no-prompt-templates",
                     "--no-context-files", "--session-dir", self.sessions, "--session-id", session,
                     "--model", f"provimux/{self.a.model}", "--thinking", self.a.thinking, text]
-            if sys.platform == "darwin":
-                argv = ["sandbox-exec", "-p", sandbox_profile(self.a.scratch)] + argv
+            argv = ports.sandboxed(argv, sandbox_profile(self.a.scratch), "agent_gateway: Pi")
             t0 = time.time()
             try:
                 p = subprocess.run(argv, env=self.env(relay.port), cwd=self.work, capture_output=True, text=True,
@@ -489,7 +492,7 @@ class Run:
     def accounts(self):
         req = urllib.request.Request("http://%s:%d/v1/models?include=accounts" % gateway(),
                                      headers={"Authorization": "Bearer " + self.key})
-        data = json.load(urllib.request.urlopen(req, timeout=30))["data"]
+        data = json.load(ports.open_url(req, timeout=30))["data"]
         m = next((x for x in data if x["id"] == self.a.model), None)
         if not m:
             raise SystemExit(f"{self.a.model}: not listed by the gateway")
@@ -839,7 +842,9 @@ def parse_args(argv):
 def main():
     if sys.argv[1:2] == ["publish"]:
         return publish(sys.argv[2:])
-    Run(parse_args(sys.argv[1:])).main()
+    a = parse_args(sys.argv[1:])
+    ports.require_mac("agent_gateway")   # Pi runs under sandbox-exec
+    Run(a).main()
 
 
 if __name__ == "__main__":

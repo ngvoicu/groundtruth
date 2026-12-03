@@ -1155,14 +1155,15 @@ def sandbox_profile(writable, user_home=None, no_keychain=False):
             + (KEYCHAIN_BARRIER if no_keychain else ""))
 
 
-CONFINED = sys.platform == "darwin"  # Linux and others: the environment's isolation only (recorded by the probe)
+CONFINED = sys.platform == "darwin"  # elsewhere confine() refuses (ports.require_mac); False in tests only
 
 
 def confine(argv, env, writable, user_home=None, no_keychain=False, probe=None):
     """`argv` under sandbox-exec on macOS (see sandbox_profile); as it is elsewhere (no Keychain there). With
     `no_keychain` (Claude Code), the profile holds the Keychain barrier, and the barrier is first shown to hold
     (keychain_barrier_holds, once per profile): otherwise the client is not started."""
-    if not CONFINED:
+    ports.require_mac(os.path.basename(str(argv[0])) if argv else "a client")   # the harness runs only on macOS
+    if not CONFINED:   # the tests' stand-ins only (CONFINED is True on macOS)
         return list(argv)
     if not os.path.exists(SANDBOX_EXEC):
         raise SystemExit(f"{SANDBOX_EXEC} is missing: a client is never run without its write boundary on macOS")

@@ -11,9 +11,11 @@ import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(HERE)), "harness"))
+import ports  # noqa: E402  (open_url: the one way groundtruth's Python sends HTTP)
 key = subprocess.run([sys.executable, os.path.join(HERE, "key.py")], check=True, capture_output=True, text=True).stdout.strip()
 req = urllib.request.Request("https://openrouter.ai/api/v1/key", headers={"Authorization": "Bearer " + key})
-data = json.load(urllib.request.urlopen(req, timeout=30)).get("data") or {}
+data = json.load(ports.open_url(req, timeout=30)).get("data") or {}
 row = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": " ".join(sys.argv[1:]) or None}
 for field in ("limit", "usage", "limit_remaining", "usage_daily", "is_free_tier", "rate_limit"):
     if field in data:
