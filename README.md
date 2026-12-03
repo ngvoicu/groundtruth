@@ -371,6 +371,9 @@ Small samples (2 to 5 per age), one account per route, dated: treat them as obse
 
 Before the first commit in a clone, install the check that blocks credentials, home-folder paths and session files:
 `git config core.hooksPath scripts` (relative: every worktree of the clone runs its own `scripts/pre-commit`).
+The scan reads no key file of yours by default. To have it also look for the gateway's client keys, name their file
+yourself: `export SCAN_CLIENT_KEYS=<path of the client key file>` (no default path, nothing under your home folder is
+read unless you name it; without it every other check still runs).
 
 To add a run: publish its files under `results/`, add it to [`observed/manifest.json`](observed/manifest.json)
 (route, model, options: nothing that is a result), then run `python3 scripts/build_observed.py`. CI fails when

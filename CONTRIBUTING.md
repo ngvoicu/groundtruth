@@ -85,6 +85,8 @@ folder or a client's session files; the pre-commit check refuses them.
   e-mail address, a home-folder path (`/Users/<name>/`, `/home/<name>/`), a session file of a coding agent and a
   client's state folder. Run it on a results folder before you add it:
   `python3 harness/scan_secrets.py results/<folder>`.
+  It reads no key file by default; to have it also look for a gateway's client keys, name their JSON file in
+  `SCAN_CLIENT_KEYS` (nothing under your home folder is read unless you name it).
 - **CI** runs the tests, the same scan, and rebuilds `observed.json` from the raw files and compares it with the one
   in the pull request. The build refuses a run or a row that contradicts itself or its raw files.
 

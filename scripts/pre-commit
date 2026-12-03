@@ -7,6 +7,7 @@
 # would be the main checkout's, shared by every linked worktree). harness/night.py refuses to start a night without it.
 # It checks the whole staged tree (exported from the index), and every other file a commit could take (changed or
 # untracked, not ignored), so it doesn't matter how the files were added.
+# The scan reads the gateway's client keys only from a file SCAN_CLIENT_KEYS names (no default; opt in by exporting it).
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

@@ -3,8 +3,8 @@
 
     python3 harness/scan_secrets.py results/<run folder> && git add results/<run folder>
 
-It collects every secret-looking value this machine uses for the measurements (the client's key file, the
-management key file, key and token fields of the CLIProxyAPI config, every string in the login files, and the value
+It collects every secret-looking value this machine uses for the measurements (the client's key file when
+SCAN_CLIENT_KEYS names it, the management key file, key and token fields of the CLIProxyAPI config, every string in the login files, and the value
 of CACHE_PROBE_KEY when it is set: a contributor's own key) and looks for them in the folder, plus the usual token
 shapes, any e-mail address but office@providers.dev, home folder paths, pi session files
 (a session file stores pi's whole system prompt, with the names and paths of the owner's skills; they stay local), and
@@ -28,6 +28,10 @@ in both modes; any `sk-...` shape is found whatever its source.
     python3 harness/scan_secrets.py --own-clients --git .                    # the own-client night: no proxy file read
     python3 harness/scan_secrets.py --own-clients results/own-clients-<date> # its results with their console logs
 
+The client's key file (the gateway's client keys, a JSON file) is read only when SCAN_CLIENT_KEYS names it: there is
+no default, and no file under the home folder is read for it unless named. Without it every other check still runs.
+The owner opts in himself, e.g. `export SCAN_CLIENT_KEYS=<path of the gateway's client key file>`.
+
 --own-clients reads no proxy or pi file (the night uses neither): its sources are the key variables of the shell and
 the fingerprints the night left (Muse Code's key, from the Keychain item `groundtruth META_API_KEY`), and in a
 folder it scans every console log under `logs`, ignored by git or not.
@@ -45,7 +49,8 @@ import subprocess
 import sys
 
 HOME = os.path.expanduser("~")
-CLIENT_KEYS = os.environ.get("SCAN_CLIENT_KEYS", HOME + "/.pi/agent/cliproxyapi.json")
+# No default: only a file named explicitly is read (never a path under the home folder unless named).
+CLIENT_KEYS = os.path.expanduser(os.environ.get("SCAN_CLIENT_KEYS") or "") or None
 KEYS_FILE = os.environ.get("SCAN_KEYS_FILE", HOME + "/.cli-proxy-api/keys.txt")
 CONFIG = os.environ.get("SCAN_CONFIG", "/opt/homebrew/etc/cliproxyapi.conf")
 LOGINS = os.environ.get("SCAN_LOGINS", HOME + "/.cli-proxy-api/*.json")
@@ -133,9 +138,10 @@ def collect():
         elif not re.search(r"model_aliases\[\]\.(name|alias)$|excluded_models\[\]$|(^|\.)models?(\[\])?(\.(id|name|alias|slug))?$|model_ids\[\]$", path):
             add(node, path)
 
-    if os.path.exists(CLIENT_KEYS):
+    if CLIENT_KEYS and os.path.isfile(CLIENT_KEYS):
         where[0] = "client key file"
-        walk(json.load(open(CLIENT_KEYS)))
+        with open(CLIENT_KEYS) as f:
+            walk(json.load(f))
     if os.path.exists(KEYS_FILE):
         where[0] = "management key file"
         for line in open(KEYS_FILE):
