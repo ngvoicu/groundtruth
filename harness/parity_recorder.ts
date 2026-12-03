@@ -11,9 +11,10 @@ import { appendFileSync } from "node:fs";
 
 const OUT = process.env.GT_RECORD;
 // An explaining arm (docs/cache-parity.md, 4.3) may add one field: GT_ADD_THREAD_ID=1 a `thread-id` header,
-// GT_CACHE_TTL a `prompt_cache_options.ttl`.
+// GT_CACHE_TTL a `prompt_cache_options.ttl`, GT_CACHE_RETENTION a `prompt_cache_retention` (Meta's `24h`, on Responses).
 const ADD_THREAD_ID = process.env.GT_ADD_THREAD_ID === "1";
 const CACHE_TTL = process.env.GT_CACHE_TTL;
+const CACHE_RETENTION = process.env.GT_CACHE_RETENTION;
 const LIMIT = /ratelimit|overage|quota|limit|retry|usage|x-codex-/i;
 const SECRETISH = /(sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+|eyJ[A-Za-z0-9_-]{10,}\S*|[A-Za-z0-9_-]{32,})/g;
 
@@ -59,6 +60,10 @@ export default function (pi: any): void {
 		let replaced = false;
 		if (CACHE_TTL) {
 			p = { ...p, prompt_cache_options: { ...(p.prompt_cache_options ?? {}), ttl: CACHE_TTL } };
+			replaced = true;
+		}
+		if (CACHE_RETENTION) {
+			p = { ...p, prompt_cache_retention: CACHE_RETENTION };
 			replaced = true;
 		}
 		const s = JSON.stringify(p);

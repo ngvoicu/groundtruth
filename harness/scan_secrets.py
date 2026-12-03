@@ -167,9 +167,20 @@ def client_home_tokens(secrets):
         with open(os.path.join(home, "claude-code", "oauth-token")) if home else open(os.devnull) as f:
             value = f.read().strip()
     except OSError:
-        return
+        value = ""
     if len(value) >= 16 and " " not in value:
         secrets.setdefault(value, "Claude Code's token file (<client-home>/claude-code/oauth-token)")
+    # The measuring setup's Muse login (plan/muse-login.md): its minted key, access and device tokens, searched for
+    for path in glob.glob(os.path.join(home, "muse-code", "meta-login", "meta-*.json")) if home else ():
+        try:
+            with open(path) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        for k in ("api_key", "access_token", "dca_token"):
+            v = d.get(k) if isinstance(d, dict) else None
+            if isinstance(v, str) and len(v) >= 16 and " " not in v:
+                secrets.setdefault(v, f"the measuring Muse login file (<client-home>/muse-code/meta-login), {k}")
 
 
 def fingerprint(value):

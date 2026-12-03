@@ -17,6 +17,15 @@ goes to the arms that are not the own client:
   allow-list of fields with the refresh token empty. Devin's login has no refresh token at all: its session token is
   the credential, as Provimux's own `-devin-login` stores it.
 
+The Muse subscription (`meta-subscription`) has no login of Muse Code's in its state folder: on macOS Muse Code
+stores its own login in the Keychain first (1.4.25: `credential_backend` keychain, a file only as a fallback), the
+barrier Claude Code met. The measuring setup's login is the owner's one step instead (plan/muse-login.md): the
+released Provimux's `-meta-login`, the device-code login Muse Code's own launcher makes with Muse Code's client id,
+which mints the Muse Code key the subscription applies to and writes it to one file, `muse-code/meta-login/meta-*.json`
+(mode 600). Muse Code gets that key as META_API_KEY (the lane its docs put first), the scratch gateway one Meta
+credential built from it with no device token (so it cannot mint another key), and there is no `pi` arm (Pi has no
+Meta provider of its own here).
+
 So only the own client can ever refresh (rotate) the login. The token is never printed, logged or written anywhere
 but the child's environment and that one file, which `parity.py`'s gateway_down removes with the gateway (also
 after a crash: `parity.py gateway-down --scratch <window>`). A token that expires before the window would end is
@@ -36,7 +45,10 @@ LOGIN_FILES = {
     "codex-subscription": ("codex", os.path.join("codex-cli", "auth.json")),
     "claude-subscription": ("claude", os.path.join("claude-code", "oauth-token")),
     "devin": ("devin", os.path.join("devin-cli", "data", "devin", "credentials.toml")),
+    # a folder: Provimux names its login file by the account (meta-<email>-<hash>.json); exactly one must be there
+    "meta-subscription": ("muse", os.path.join("muse-code", "meta-login")),
 }
+META_BASE_URL = "https://api.meta.ai/v1"
 MARGIN_S = 900          # a token must outlive the window's planned end by this much
 REFRESH_FIELDS = ("refresh_token", "refreshToken", "refresh")
 
@@ -98,6 +110,8 @@ def read_login(route, g):
         raise SystemExit(f"hand-off: {route} is not a login route")
     client, rel = LOGIN_FILES[route]
     path = os.path.join(g, rel)
+    if client == "muse":
+        return _read_muse(route, g, rel)
     if not os.path.isfile(path):
         first = ("save your `claude setup-token` token there (mode 600), then check it with "
                  if client == "claude" else "log the own client in first ")
@@ -128,6 +142,42 @@ def read_login(route, g):
     return Login(route, client, tok, expires=None, account=None, extra={"base_url": None})
 
 
+def muse_login_file(g, rel=LOGIN_FILES["meta-subscription"][1]):
+    """The one Provimux Meta login file of the measuring setup (<client-home>/muse-code/meta-login/meta-*.json), checked
+    (the folder private and no link, the file mode 600 and no link), never opened here. SystemExit otherwise."""
+    folder = os.path.join(g, rel)
+    if not os.path.isdir(folder) or os.path.islink(folder):
+        raise SystemExit(f"hand-off: no folder <client-home>/{rel}: the owner's Muse login step first (plan/muse-login.md)")
+    _private(folder, f"<client-home>/{rel}")
+    found = sorted(n for n in os.listdir(folder) if n.startswith("meta-") and n.endswith(".json"))
+    if len(found) != 1:
+        raise SystemExit(f"hand-off: <client-home>/{rel} holds {len(found)} Meta login files, not one: "
+                         "the owner's Muse login step (plan/muse-login.md)")
+    path = os.path.join(folder, found[0])
+    if not os.path.isfile(path):
+        raise SystemExit(f"hand-off: <client-home>/{rel}/{found[0]} is not a file")
+    _private(path, f"<client-home>/{rel}/<the login file>")
+    return path
+
+
+def _read_muse(route, g, rel):
+    """The measuring setup's Muse Code key from its Provimux Meta login file: the minted key (`api_key`), only when
+    Meta said the subscription is active on it (`is_subs_active`), so that no window runs on pay-as-you-go."""
+    with open(muse_login_file(g, rel)) as f:
+        try:
+            d = json.load(f)
+        except ValueError:
+            raise SystemExit("hand-off: the Meta login file is not JSON: the owner's Muse login step again") from None
+    key = str(d.get("api_key") or "").strip()
+    if not key or key.startswith("dca:"):
+        raise SystemExit("hand-off: the Meta login file holds no minted Muse Code key: the owner's Muse login step again")
+    if d.get("is_subs_active") is not True:
+        raise SystemExit("hand-off: Meta did not mark the subscription active on the minted key (is_subs_active): "
+                         "refused, a run could be billed as pay-as-you-go")
+    return Login(route, "muse", key, expires=None, account=d.get("email") or None,
+                 extra={"base_url": d.get("base_url") or META_BASE_URL})
+
+
 def check_fresh(login, until, now=None):
     """Refuse a token that would expire before the window's planned end (plus MARGIN_S)."""
     if login.expires is None:
@@ -147,6 +197,12 @@ def refresh(route, g, root, status_run=None):
     shows the subscription login (an API key is refused), and where the client refreshes on use, it refreshes."""
     import clients as C
     client = C.CLIENTS[LOGIN_FILES[route][0]]("m")
+    if client.harness == "muse":
+        # Muse Code has no status that shows a key it is given (its own login is not used): its state folder is
+        # checked as every client's is, and the login file as the hand-off reads it
+        C.state_folder(client, g, root, check_login=False)
+        read_login(route, g)
+        return
     C.state_folder(client, g, root, run=status_run)
 
 
@@ -154,7 +210,15 @@ def pi_env(login):
     """Pi direct's credential: the access token, for the child's environment only."""
     if login.client == "devin":
         raise SystemExit("hand-off: Pi has no Devin provider (no `pi` arm on the devin route)")
+    if login.client == "muse":
+        raise SystemExit("hand-off: no `pi` arm on the Muse subscription (Pi reaches Meta through the scratch gateway)")
     return {"GT_KEY": login.access}
+
+
+def own_env(login):
+    """What the own client gets from the hand-off, for its environment only: Muse Code the measuring key as
+    META_API_KEY (the lane Muse Code uses first); the others nothing (their login is in their state folder)."""
+    return {"META_API_KEY": login.access} if login.client == "muse" else {}
 
 
 def _iso(t):
@@ -174,9 +238,13 @@ def gateway_record(login, now=None):
     elif login.client == "claude":
         rec = {"type": "claude", "access_token": login.access, "refresh_token": "", "id_token": "", "email": "",
                "expired": _iso(login.expires), "last_refresh": _iso(now)}
+    elif login.client == "muse":
+        # the minted key only: no device token (`dca_token`), with which the scratch gateway could mint another key
+        rec = {"type": "meta", "auth_kind": "oauth", "access_token": login.access, "api_key": login.access,
+               "base_url": login.extra.get("base_url") or META_BASE_URL}
     else:
         rec = {"type": "devin", "api_key": login.access, "session_token": login.access, "auth_kind": "oauth"}
-    for k in REFRESH_FIELDS:
+    for k in REFRESH_FIELDS + ("dca_token",):
         if rec.get(k):
             raise SystemExit("hand-off: a refresh token would reach the scratch gateway: refused")
     return rec

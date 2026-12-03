@@ -123,7 +123,8 @@ ARMS = ("own", "pi", "gw", "session", "session-keepwarm")   # the last: decision
 GATEWAY_ARMS = ("gw", "session", "session-keepwarm")       # the arms through the scratch gateway
 NIGHT_START = (0, 23, 0)                # Monday 23:00 ...
 NIGHT_END = (1, 11, 30)                 # ... to Tuesday 11:30, Bucharest: the weekly night
-LOGIN_CLIENT = {"codex-subscription": "codex", "claude-subscription": "claude", "devin": "devin"}
+LOGIN_CLIENT = {"codex-subscription": "codex", "claude-subscription": "claude", "devin": "devin",
+                "meta-subscription": "muse"}
 NIGHT_ROUTES = ("codex-subscription", "devin")   # the weekly night's logins
 
 # The owner's decision 2 (2026-11-29). The plan file may tighten these, never loosen them.
@@ -139,6 +140,9 @@ OWNER_LIMITS = {
     # Devin: no cap on its windows since the chief's decision of 2026-12-01 (D1, the owner's "no budgets"); its rate
     # (the plan's `rate`) and every limit, quota or wait sign still hold.
     "devin": {},
+    # The Muse subscription (2026-12-02, the owner's "we have subscription"): no budget given; every limit, quota or
+    # wait sign still stops a window.
+    "meta-subscription": {},
 }
 
 
@@ -216,7 +220,9 @@ def load_plan(path=PLAN):
             # models; its CLI reports no cached tokens on GPT models, so their reference is the gateway's arm).
             if m.get("reference") and m["reference"] not in r["arms"]:
                 raise SystemExit(f"plan: {route} {model}: the reference {m['reference']} is not one of its arms")
-            for key, lt in (m.get("lifetimes") or {}).items():
+            for key, lt in list((m.get("lifetimes") or {}).items()) + list((r.get("lifetimes") or {}).items()):
+                if lt.get("reference") and lt["reference"] not in (lt.get("arms") or r["arms"]):
+                    raise SystemExit(f"plan: {route} {model} {key}: the reference {lt['reference']} is not one of its arms")
                 for arm in lt.get("arms") or ():
                     if arm not in r["arms"]:
                         raise SystemExit(f"plan: {route} {model} {key}: arm {arm} is not one of the route's")
@@ -253,7 +259,9 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
         raise SystemExit(f"plan: {route} {model} has no lifetime setting {key} ({', '.join(lifetimes)})")
     lt = lifetimes[key]
     asked = None if key == "default" else key
-    reference = m.get("reference") or r["reference"]
+    # a lifetime may have its own reference (the Muse subscription's 24h: Muse Code cannot ask it, so the gateway's
+    # arm, which asks it, is the reference)
+    reference = m.get("reference") or lt.get("reference") or r["reference"]
     documented = list(lt.get("documented_s", r.get("documented_s", ())))
     ages, documented = pair_ages(route, model, lt.get("ages_s", r.get("ages_s")), asked, documented)
     # The lifetime's arms; without --arms, its default_arms where it has them (the Claude plan's meter-bound windows
@@ -274,8 +282,10 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
             "small_arms": [a for a in r.get("small_arms", ["pi", "gw"]) if a in pair_arms],
             "small_models": r.get("small_models"), "small_once": bool(r.get("small_once")),
             "vendor_client": r.get("vendor_client"), "limits": limits_of(plan, route),
-            "rate": r.get("rate"), "settings": plan.get("gateway_settings", "default"),
-            "gateway_add": r.get("gateway_add")}
+            # a route may keep the scratch gateway on Provimux's defaults (`gateway_settings`: the Muse subscription,
+            # whose live configuration asks Meta for 24 hours on every request); a lifetime may ask its own (`ask`)
+            "rate": r.get("rate"), "settings": r.get("gateway_settings", plan.get("gateway_settings", "default")),
+            "gateway_add": r.get("gateway_add"), "ask": lt.get("ask"), "overnight": bool(lt.get("overnight"))}
 
 
 def gateway_add_yaml(add, copied_names=()):
@@ -1397,7 +1407,7 @@ class OwnDriver(Driver):
         import clients as C
         import probe as P
         self.C, self.P = C, P
-        self.client = {"codex": "codex-cli", "claude": "claude-code", "devin": "devin-cli"}[harness]
+        self.client = {"codex": "codex-cli", "claude": "claude-code", "devin": "devin-cli", "muse": "muse-code"}[harness]
         self.harness, self.model = harness, model
         self.c = C.CLIENTS[harness](model, effort)
         # the window ran the client's status once already (handoff.refresh, with the login's lock held): not again
@@ -2211,6 +2221,32 @@ def dry_run(pair, args, say=print):
             f"{lim['start_below']:g}%, and none primes when its projection would reach it")
     if pair["route"] in NIGHT_ROUTES:
         say("  the weekly night: not across Monday 23:00 to Tuesday 11:30 (Bucharest); the login's night lock is taken")
+    if LOGIN_CLIENT.get(pair["route"]) == "muse":
+        # looked at, never opened: whether the owner's step has left its one login file
+        g = client_home()
+        folder = os.path.join(g, "muse-code", "meta-login") if g else None
+        n = len([x for x in os.listdir(folder) if x.startswith("meta-") and x.endswith(".json")]) \
+            if folder and os.path.isdir(folder) else None
+        say("  credential: the measuring setup's own Muse login (<client-home>/muse-code/meta-login, the owner's step, "
+            "plan/muse-login.md): " + ("present (one file; not opened by a dry run)" if n == 1 else
+                                       "not there yet: --go would be refused" if not n else
+                                       f"{n} files, not one: --go would be refused")
+            + "; Muse Code gets its key as META_API_KEY, the scratch gateway one Meta credential with no device token")
+        if pair["settings"] != "copy":
+            say("  gateway rules: Provimux's defaults; nothing of the live configuration is copied (its Meta rule asks "
+                "24 hours on every request)" + (f"; Pi's arms ask prompt_cache_retention={pair['ask']}"
+                                                if pair.get("ask") else "; no arm asks a lifetime"))
+    if pair.get("overnight") and getattr(args, "at", None):
+        hh, mm = (int(x) for x in args.at.split(":"))
+        t0 = local(time.time()).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+        def day_of(x):
+            n = (x.date() - local(t0).date()).days
+            return "" if n == 0 else ("the next day " if n == 1 else f"day +{n} ")
+        for a, lo, hi, inside in overnight_times(pair, t0, args.rounds):
+            say(f"  overnight: age {DA.label(a)}: checks from {day_of(lo)}{lo:%H:%M} to {day_of(hi)}{hi:%H:%M}"
+                f"{'' if inside else ' (outside 08:00 to 20:30: refused)'}")
+    if pair.get("overnight"):
+        say(f"  --go: {OVERNIGHT_NOT_BUILT}")
     blocked = [a for a in pair["arms"] if not_built(pair["route"], a)]
     for a in blocked:
         say(f"  arm {a}: {not_built(pair['route'], a)}")
@@ -2241,6 +2277,24 @@ def keep_awake():
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+OVERNIGHT_NOT_BUILT = ("a lifetime whose ages pass the day's end (its checks fall on the next morning, from 08:00) "
+                       "needs a window that sends nothing from 20:30 to 08:00 and keeps its sessions overnight: not "
+                       "built; refused")
+
+
+def overnight_times(pair, t0, rounds=ROUNDS):
+    """An overnight lifetime's planned times from a start t0 (dry run only): each age's first and last check, and
+    whether it falls in a day's window (08:00 to 20:30, any day)."""
+    first, last = t0 + SETUP_S, t0 + SETUP_S + (rounds - 1) * ROUND_GAP_S + ROUND_SPREAD_S
+    out = []
+    for a in pair["ages_s"]:
+        lo, hi = local(first + a), local(last + a)
+        inside = all((8, 0) <= (x.hour, x.minute) and (x.hour, x.minute) <= DAY_END for x in (lo, hi)) \
+            and lo.date() == hi.date()
+        out.append((a, lo, hi, inside))
+    return out
+
+
 def not_built(route, arm):
     if route in KEY_UPSTREAM:
         return None
@@ -2248,6 +2302,8 @@ def not_built(route, arm):
         return "the long session goes through the scratch gateway, whose key configuration comes with P9: refused by --go"
     if arm == "pi" and route == "devin":
         return "Pi has no Devin provider"
+    if arm == "pi" and route == "meta-subscription":
+        return "Pi has no Meta provider of its own here: the Muse key reaches Meta through the scratch gateway"
     if arm == "gw" and route not in LOGIN_CLIENT:
         return "the scratch gateway's key configuration is not built (with the key routes' windows, P9): refused by --go"
     return None
@@ -2282,6 +2338,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         why = not_built(pair["route"], arm)
         if why:
             raise NotBuilt(f"--go: arm {arm}: {why}")
+    if pair.get("overnight"):
+        raise NotBuilt(f"--go: {OVERNIGHT_NOT_BUILT}")
     lock = args.tvs_lock or tvs_lock_path()
     if not lock:
         raise SystemExit("--go: the Team vs Solo lock's folder cannot be found (--tvs-lock): refused")
@@ -2321,7 +2379,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             # the subscription login, and refreshes where it does; the own arm's driver does not run it again), then
             # the access token, which must outlive the window
             H.refresh(pair["route"], g, ROOT, status_run=status_run)
-            if any(a != "own" for a in pair["arms"]) or pair["limits"].get("usage_url"):
+            if any(a != "own" for a in pair["arms"]) or pair["limits"].get("usage_url") \
+                    or LOGIN_CLIENT[pair["route"]] == "muse":
                 login = H.read_login(pair["route"], g)
                 H.check_fresh(login, time.time() + (t1 - t0))
         # a fresh reading of the meter before the setup, never a saved one: the ceiling and the period's share
@@ -2369,6 +2428,10 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         # a lifetime asked with prompt_cache_options.ttl (the OpenAI key's `12h`): the recorder adds the field to
         # every request of Pi's arms (GT_CACHE_TTL); Provimux passes a caller's ttl on an API key (its 1554d56)
         ttl_env = {"GT_CACHE_TTL": lt} if pair["route"] in KEY_UPSTREAM and lt else {}
+        # a lifetime Pi's arms ask with `prompt_cache_retention` (Meta's `24h`, on Responses): the recorder adds the
+        # field (GT_CACHE_RETENTION), and Provimux keeps a caller's own value (its meta executor)
+        if pair.get("ask"):
+            ttl_env = {"GT_CACHE_RETENTION": pair["ask"]}
         owner = None
         slots = None
         for arm in pair["arms"]:
@@ -2382,7 +2445,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 drivers[arm] = S.SessionDriver(arm, pair["route"], pair["model"], pair["effort"], scratch, gateway,
                                                settings, changes, [args.extension, args.cache_keeper], slots=slots)
             elif arm == "own":
-                extra = {"CLAUDE_CODE_PROMPT_CACHE_TTL": lt} if pair["route"] == "claude-subscription" and lt else None
+                extra = {"CLAUDE_CODE_PROMPT_CACHE_TTL": lt} if pair["route"] == "claude-subscription" and lt else {}
+                extra.update(H.own_env(login) if login else {})   # Muse Code: the measuring key, META_API_KEY
                 drivers[arm] = OwnDriver(LOGIN_CLIENT[pair["route"]], pair["model"], pair["effort"], g, extra,
                                          login_checked=True)
             else:
