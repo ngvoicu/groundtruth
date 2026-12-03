@@ -189,6 +189,28 @@ class HomeSources(unittest.TestCase):
                 self.assertNotOpened(opened, self.home)
                 self.assertIn("4 files scanned", r.stdout)
 
+    def test_git_mode_follows_no_link_out_of_the_repository(self):
+        repo = os.path.join(self.tmp, "repo")
+        subprocess.run(["git", "init", "-q", repo], check=True, capture_output=True)
+        write(os.path.join(repo, "ok.txt"), "fine\n")
+        os.symlink(self.decoy, os.path.join(repo, "tracked.json"))                           # tracked: to the decoy
+        os.symlink(os.path.join(self.home, ".cli-proxy-api"), os.path.join(repo, "untracked"))  # untracked: a home folder
+        os.symlink(os.path.join(repo, "ok.txt"), os.path.join(repo, "inside.txt"))           # inside: scanned
+        os.symlink(os.path.join(repo, "gone.txt"), os.path.join(repo, "dangling.txt"))       # inside, dangling: skipped
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(["git", "-C", repo, "add", "ok.txt", "tracked.json", "inside.txt"], check=True,
+                       capture_output=True, env=env)
+        r, opened = self.scan("--git", repo)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        for name in ("tracked.json", "untracked"):
+            self.assertIn(os.path.join(repo, name) + ": a link to outside the scanned folder (not followed)", r.stdout)
+        self.assertNotIn("inside.txt", r.stdout)
+        self.assertNotIn("dangling.txt", r.stdout)
+        self.assertNotIn("client key file", r.stdout)
+        self.assertNotOpened(opened, self.home)
+        self.assertIn(os.path.realpath(os.path.join(repo, "ok.txt")), opened)
+        self.assertIn("4 files scanned", r.stdout)  # ok.txt, inside.txt and the two links out
+
     def test_named_files_that_are_absent_are_skipped(self):
         gone = os.path.join(self.tmp, "nonexistent")
         r, _ = self.scan(SCAN_CLIENT_KEYS=gone, SCAN_KEYS_FILE=gone, SCAN_LOGINS=gone + "/*.json",

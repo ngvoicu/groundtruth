@@ -274,7 +274,7 @@ def git_files(repo):
         sys.exit(f"{repo}: git ls-files failed: {out.stderr.strip()}")
     for p in sorted(set(out.stdout.split("\0")) - {""}):
         path = os.path.join(repo, p)
-        if os.path.isfile(path):
+        if os.path.islink(path) or os.path.isfile(path):  # a link is yielded unread: main() checks where it points
             yield path
 
 
@@ -370,19 +370,21 @@ def main():
                 sys.exit(f"{target}: no such file or folder")
         targets = [(t, None) for t in args]
     for target, listed in targets:
-        base = os.path.realpath(target) if listed is None and os.path.isdir(target) else None
+        # The folder (or, with --git, the repository) a link may point into; a link out of it is not followed.
+        base = os.path.realpath(target) if os.path.isdir(target) else None
         for path in (listed if listed is not None else files_in(target, all_logs=own)):
             if base and os.path.islink(path):
                 # A link is not followed to outside the folder being scanned (a link to a home credential file would be
-                # read as result content); a results folder should hold none, so it is a finding.
+                # read as result content); a results folder should hold none, so it is a finding. With --git too: git
+                # stores a link as its target path, never the target's content.
                 real = os.path.realpath(path)
                 if real != base and not real.startswith(base.rstrip(os.sep) + os.sep):
                     files += 1
                     hits += 1
                     print(f"{path}: a link to outside the scanned folder (not followed)")
                     continue
-                if os.path.isdir(path):
-                    continue  # a folder inside the scanned one: its files are scanned where they are
+                if os.path.isdir(path) or not os.path.exists(path):
+                    continue  # a folder inside the scanned one (its files are scanned where they are), or a dangling link
             files += 1
             text = open(path, errors="ignore").read()
             found = []
