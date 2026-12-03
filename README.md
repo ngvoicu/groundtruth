@@ -371,9 +371,15 @@ Small samples (2 to 5 per age), one account per route, dated: treat them as obse
 
 Before the first commit in a clone, install the check that blocks credentials, home-folder paths and session files:
 `git config core.hooksPath scripts` (relative: every worktree of the clone runs its own `scripts/pre-commit`).
-The scan reads no key file of yours by default. To have it also look for the gateway's client keys, name their file
-yourself: `export SCAN_CLIENT_KEYS=<path of the client key file>` (no default path, nothing under your home folder is
-read unless you name it; without it every other check still runs).
+The scan opens no file under your home folder unless a variable names it: without them every other check still runs.
+The owner restores his full protection (the gateway's keys and logins, and the fingerprints of child-only values) with:
+
+```bash
+export SCAN_CLIENT_KEYS=~/.pi/agent/cliproxyapi.json      # the gateway's client keys
+export SCAN_KEYS_FILE=~/.cli-proxy-api/keys.txt           # the management key file
+export SCAN_LOGINS='~/.cli-proxy-api/*.json'              # the gateway's login files
+export SCAN_FINGERPRINTS=~/.groundtruth/fingerprints.json # the fingerprints harness/probe.py leaves
+```
 
 To add a run: publish its files under `results/`, add it to [`observed/manifest.json`](observed/manifest.json)
 (route, model, options: nothing that is a result), then run `python3 scripts/build_observed.py`. CI fails when

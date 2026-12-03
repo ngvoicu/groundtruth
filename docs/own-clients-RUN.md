@@ -206,7 +206,8 @@ Then read, by hand. The results are in `results/own-clients-$N/smoke/`; each inv
       `python3 harness/scan_secrets.py --own-clients results/own-clients-$N`. With `--own-clients` the scan opens no
       proxy or Pi file (the night uses neither). It reads the files a commit could take (the first) and the night's
       results with every console log under `logs/` (the second), and looks in them for the key variables of the shell,
-      for any value whose fingerprint `~/.groundtruth/fingerprints.json` holds (a hash, a length and the first six
+      for any value whose fingerprint `~/.groundtruth/fingerprints.json` holds (with
+      `SCAN_FINGERPRINTS` naming it) (a hash, a length and the first six
       characters, never the value; the first night records none of its own), and for token shapes, e-mail addresses,
       home-folder and state-folder paths, and the clients' login and session files by name.
 - [ ] `python3 harness/night.py --date $N untouched --report` lists no Keychain item added or changed by Codex or

@@ -3,9 +3,9 @@
 
     python3 harness/scan_secrets.py results/<run folder> && git add results/<run folder>
 
-It collects every secret-looking value this machine uses for the measurements (the client's key file when
-SCAN_CLIENT_KEYS names it, the management key file, key and token fields of the CLIProxyAPI config, every string in the login files, and the value
-of CACHE_PROBE_KEY when it is set: a contributor's own key) and looks for them in the folder, plus the usual token
+It collects every secret-looking value this machine uses for the measurements (the client's key file, the
+management key file and the login files when their variables name them, key and token fields of the CLIProxyAPI
+config, and the value of CACHE_PROBE_KEY when it is set: a contributor's own key) and looks for them in the folder, plus the usual token
 shapes, any e-mail address but office@providers.dev, home folder paths, pi session files
 (a session file stores pi's whole system prompt, with the names and paths of the owner's skills; they stay local), and
 an own client's state folder and session files (Claude Code, Codex CLI, Devin CLI, Muse Code: harness/clients.py; a
@@ -17,8 +17,9 @@ measured `devin/some-model` necessarily contains that name.
 
 A value known only to a child process (META_API_KEY, the campaign's OpenRouter key: read from the Keychain straight
 into the one process that needs it) cannot be read back at commit time. harness/probe.py and harness/night.py leave
-its fingerprint instead (SHA-256, length and first six characters) in SCAN_FINGERPRINTS (default
-~/.groundtruth/fingerprints.json, never in the repository), and the scan looks for it. The state folder's path
+its fingerprint instead (SHA-256, length and first six characters) in SCAN_FINGERPRINTS (when unset they write
+~/.groundtruth/fingerprints.json, never in the repository), and the scan looks for them when SCAN_FINGERPRINTS names
+that file. The state folder's path
 (GROUNDTRUTH_CLIENT_HOME, and any path ending in a state folder's name) is searched for as a home path is. With
 GROUNDTRUTH_CLIENT_HOME set, the owner's Claude Code token (<client-home>/claude-code/oauth-token) is searched for too,
 in both modes; any `sk-...` shape is found whatever its source.
@@ -28,9 +29,17 @@ in both modes; any `sk-...` shape is found whatever its source.
     python3 harness/scan_secrets.py --own-clients --git .                    # the own-client night: no proxy file read
     python3 harness/scan_secrets.py --own-clients results/own-clients-<date> # its results with their console logs
 
-The client's key file (the gateway's client keys, a JSON file) is read only when SCAN_CLIENT_KEYS names it: there is
-no default, and no file under the home folder is read for it unless named. Without it every other check still runs.
-The owner opts in himself, e.g. `export SCAN_CLIENT_KEYS=<path of the gateway's client key file>`.
+The scan opens no file under the home folder unless a variable names it. These have no default: unset or empty, the
+source is not read (a named file that does not exist is skipped), and every other check still runs:
+  SCAN_CLIENT_KEYS   the gateway's client keys (JSON)
+  SCAN_KEYS_FILE     the management key file (NAME=value lines)
+  SCAN_LOGINS        a glob of the gateway's login files (JSON)
+  SCAN_FINGERPRINTS  the fingerprints of child-only values
+The owner restores his full protection with (README, CONTRIBUTING):
+  export SCAN_CLIENT_KEYS=~/.pi/agent/cliproxyapi.json
+  export SCAN_KEYS_FILE=~/.cli-proxy-api/keys.txt
+  export SCAN_LOGINS='~/.cli-proxy-api/*.json'
+  export SCAN_FINGERPRINTS=~/.groundtruth/fingerprints.json
 
 --own-clients reads no proxy or pi file (the night uses neither): its sources are the key variables of the shell and
 the fingerprints the night left (Muse Code's key, from the Keychain item `groundtruth META_API_KEY`), and in a
@@ -49,12 +58,23 @@ import subprocess
 import sys
 
 HOME = os.path.expanduser("~")
+
+
+def named(var):
+    """The path a variable names (a leading ~ expanded), or None when it is unset or empty: no default."""
+    return os.path.expanduser(os.environ.get(var) or "") or None
+
+
 # No default: only a file named explicitly is read (never a path under the home folder unless named).
-CLIENT_KEYS = os.path.expanduser(os.environ.get("SCAN_CLIENT_KEYS") or "") or None
-KEYS_FILE = os.environ.get("SCAN_KEYS_FILE", HOME + "/.cli-proxy-api/keys.txt")
+OPT_IN = ("SCAN_CLIENT_KEYS", "SCAN_KEYS_FILE", "SCAN_LOGINS", "SCAN_FINGERPRINTS")
+CLIENT_KEYS = named("SCAN_CLIENT_KEYS")
+KEYS_FILE = named("SCAN_KEYS_FILE")
 CONFIG = os.environ.get("SCAN_CONFIG", "/opt/homebrew/etc/cliproxyapi.conf")
-LOGINS = os.environ.get("SCAN_LOGINS", HOME + "/.cli-proxy-api/*.json")
-FINGERPRINTS = os.environ.get("SCAN_FINGERPRINTS", HOME + "/.groundtruth/fingerprints.json")
+LOGINS = named("SCAN_LOGINS")
+FINGERPRINTS = named("SCAN_FINGERPRINTS")
+# Where harness/probe.py leaves a child-only value's fingerprint (remember): SCAN_FINGERPRINTS, or this file. The scan
+# itself reads it only when SCAN_FINGERPRINTS names it.
+REMEMBER_AT = FINGERPRINTS or HOME + "/.groundtruth/fingerprints.json"
 # Anchored on the left, so "sk-" or "eyJ" in the middle of a long base64 blob (encrypted reasoning in session
 # files) doesn't count.
 TOKEN_SHAPES = re.compile(r"(?<![A-Za-z0-9_+/=-])(sk-[A-Za-z0-9_-]{20,}|Bearer [A-Za-z0-9._-]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})")
@@ -142,11 +162,12 @@ def collect():
         where[0] = "client key file"
         with open(CLIENT_KEYS) as f:
             walk(json.load(f))
-    if os.path.exists(KEYS_FILE):
+    if KEYS_FILE and os.path.isfile(KEYS_FILE):
         where[0] = "management key file"
-        for line in open(KEYS_FILE):
-            if "=" in line:
-                add(line.split("=", 1)[1].strip(), " " + line.split("=", 1)[0].strip())
+        with open(KEYS_FILE) as f:
+            for line in f:
+                if "=" in line:
+                    add(line.split("=", 1)[1].strip(), " " + line.split("=", 1)[0].strip())
     if os.path.exists(CONFIG):
         # key, token, secret and password fields, without needing a YAML parser
         where[0] = "config"
@@ -155,10 +176,11 @@ def collect():
     for name in KEY_ENVS:
         where[0] = f"environment variable {name}"
         add(os.environ.get(name))
-    for path in glob.glob(LOGINS):
+    for path in glob.glob(LOGINS) if LOGINS else ():
         try:
             where[0] = "login file (" + os.path.basename(path).split("-")[0] + ")"
-            walk(json.load(open(path)))
+            with open(path) as f:
+                walk(json.load(f))
         except (ValueError, OSError):
             pass
     client_home_tokens(secrets)
@@ -196,7 +218,7 @@ def fingerprint(value):
 
 def remember(value, what, path=None):
     """Leave the fingerprint of a value only a child process knows, for the scan at commit time (never the value)."""
-    path = path or FINGERPRINTS
+    path = path or REMEMBER_AT
     if not value or len(value) < 12:
         return
     try:
@@ -214,6 +236,8 @@ def remember(value, what, path=None):
 
 
 def fingerprints():
+    if not FINGERPRINTS:
+        return []
     try:
         with open(FINGERPRINTS) as f:
             return [k for k in json.load(f) if len(k.get("prefix", "")) == 6 and k.get("len", 0) >= 12]
@@ -359,6 +383,9 @@ def main():
                 print(f"{path}: {', '.join(found)}")
     if not files:
         sys.exit("nothing was scanned")
+    unset = [v for v in OPT_IN if not os.environ.get(v) and not (own and v != "SCAN_FINGERPRINTS")]
+    if unset:
+        print("not read (no variable names them): " + ", ".join(unset), file=sys.stderr)
     print(f"{files} files scanned against {len(secrets)} credentials: {'CLEAN' if not hits else str(hits) + ' file(s) with findings'}")
     sys.exit(1 if hits else 0)
 

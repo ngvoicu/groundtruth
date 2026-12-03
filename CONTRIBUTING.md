@@ -85,8 +85,15 @@ folder or a client's session files; the pre-commit check refuses them.
   e-mail address, a home-folder path (`/Users/<name>/`, `/home/<name>/`), a session file of a coding agent and a
   client's state folder. Run it on a results folder before you add it:
   `python3 harness/scan_secrets.py results/<folder>`.
-  It reads no key file by default; to have it also look for a gateway's client keys, name their JSON file in
-  `SCAN_CLIENT_KEYS` (nothing under your home folder is read unless you name it).
+  It opens no file under your home folder unless a variable names it (`SCAN_CLIENT_KEYS`, `SCAN_KEYS_FILE`,
+  `SCAN_LOGINS`, `SCAN_FINGERPRINTS`; a contributor needs none). The owner's full protection:
+
+  ```bash
+  export SCAN_CLIENT_KEYS=~/.pi/agent/cliproxyapi.json      # the gateway's client keys
+  export SCAN_KEYS_FILE=~/.cli-proxy-api/keys.txt           # the management key file
+  export SCAN_LOGINS='~/.cli-proxy-api/*.json'              # the gateway's login files
+  export SCAN_FINGERPRINTS=~/.groundtruth/fingerprints.json # the fingerprints harness/probe.py leaves
+  ```
 - **CI** runs the tests, the same scan, and rebuilds `observed.json` from the raw files and compares it with the one
   in the pull request. The build refuses a run or a row that contradicts itself or its raw files.
 
