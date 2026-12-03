@@ -82,6 +82,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import ports  # noqa: E402  (8317 and 8787: sandbox rules, redirects refused)
 import documented_ages as DA  # noqa: E402  (the owner's rule of 2026-11-29: each documented lifetime and the next age)
 import parity_rule as R  # noqa: E402
 
@@ -699,7 +700,7 @@ class Watcher:
 def sandbox_profile(scratch):
     home = os.path.realpath(os.path.expanduser("~"))
     return ('(version 1)(allow default)(deny file-write* (subpath "%s"))'
-            '(allow file-write* (subpath "%s"))' % (home, os.path.realpath(scratch)))
+            '(allow file-write* (subpath "%s"))' % (home, os.path.realpath(scratch))) + ports.sandbox_rules()
 
 
 class Gateway:

@@ -342,6 +342,14 @@ class Relay:
                     relay.records.append(rec)
                     self.send_error(502)
                     return
+                if 300 <= r.status < 400:
+                    # the relay never passes a redirect on: Pi would follow it (Node's fetch), and the scratch
+                    # gateway has no reason to send one (harness/ports.py, redirects)
+                    r.close()
+                    rec.update(status=r.status, error="relay: a redirect, refused", t_end=now_iso())
+                    relay.records.append(rec)
+                    self.send_error(502, "the relay passes no redirect on")
+                    return
                 rec["status"] = r.status
                 hdrs = r.getheaders()
                 hl = {k.lower(): v for k, v in hdrs}
@@ -409,7 +417,7 @@ def package_version(folder):
 def sandbox_profile(scratch):
     home = os.path.realpath(os.path.expanduser("~"))
     return ('(version 1)(allow default)(deny file-write* (subpath "%s"))'
-            '(allow file-write* (subpath "%s"))' % (home, os.path.realpath(scratch)))
+            '(allow file-write* (subpath "%s"))' % (home, os.path.realpath(scratch))) + ports.sandbox_rules()
 
 
 class Pi:

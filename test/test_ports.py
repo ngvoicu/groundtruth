@@ -28,6 +28,185 @@ GATEWAY_ARGS = ["--model", "claude-fable-5-2", "--login", "claude", "--ages", "4
                 "--price-cached", "1", "--price-write", "1", "--price-out", "1"]
 
 
+# --- the static guard's readers: a place is a (first line, last line) span ------------------------------------------
+
+FORBIDDEN_TEXT = {str(p) for p in FORBIDDEN}
+# a flag or a name that holds "port" (--gateway-port, -port, gatewayPort, GATEWAY_PORT, port:, "port")
+PORT_NAME = re.compile(r"^-{0,2}[\w.$-]*port[\w.-]*[:=]?$", re.I)
+# this Mac, as a host alone: ("::1", 8787), localhost 8317
+HOST_NAME = re.compile(r"^(?:127\.0\.0\.1|localhost|\[::1\]|::1|0\.0\.0\.0)$", re.I)
+TRIPLE = ('"' * 3, "'" * 3)
+# the file as tokens: comments, then strings, then markup tags, separators, brackets (which end a pair) and words.
+# Separators (, ; = whitespace, a backslash before a line end, a colon before a space) and tags (<key>...</key>) join a
+# flag to its value whatever lies between them.
+TOKEN = re.compile(r"""
+    (?P<comment>/\*[\s\S]*?\*/ | (?<![:\w/\\])//[^\n]* | (?:(?<=[\s;(\[{,])|^)\#[^\n]*)
+  | (?P<string>"{3}[\s\S]*?"{3} | '{3}[\s\S]*?'{3} | "(?:[^"\\\n]|\\.)*" | '(?:[^'\\\n]|\\.)*' | `(?:[^`\\]|\\.)*`)
+  | (?P<tag></?[A-Za-z][\w:.-]*\s*/?>)
+  | (?P<sep>[\s,;=]+ | \\\n | :(?=\s))
+  | (?P<bracket>[()\[\]{}<>])
+  | (?P<word>[^\s,;=()\[\]{}<>"'`]+)
+""", re.X | re.M)
+
+
+def line_of(text, offset):
+    return text.count("\n", 0, offset) + 1
+
+
+def is_forbidden(value):
+    return str(value).strip().strip("\"'`").strip() in FORBIDDEN_TEXT
+
+
+def quote_len(tok):
+    """How many characters open a string token (3, 1), or 0 for a word."""
+    return 3 if tok[:3] in TRIPLE else 1 if tok[:1] in "\"'`" else 0
+
+
+def scan_text(text, address, port):
+    """Each line as written, then the whole file as tokens: a string or word that holds an address or a port setting
+    (`address`, `port`: the line patterns), and a flag, a name or a host followed by 8317 or 8787 as the next token,
+    whatever separates them (a line end, a comment, a comma)."""
+    spans = [(n, n) for n, line in enumerate(text.split("\n"), 1) if address.search(line) or port.search(line)]
+    prev = None   # (value, line) of the last string or word since the last bracket
+    for m in TOKEN.finditer(text):
+        kind = m.lastgroup
+        if kind in ("comment", "sep", "tag"):
+            continue
+        if kind == "bracket":
+            prev = None
+            continue
+        q = quote_len(m.group())
+        value, line = m.group()[q:len(m.group()) - q], line_of(text, m.start())
+        for pat in (address, port):
+            for hit in pat.finditer(value):
+                at = line_of(text, m.start() + q + hit.start())
+                spans.append((at, at))
+        if prev and is_forbidden(value) and (PORT_NAME.match(prev[0]) or HOST_NAME.match(prev[0])):
+            spans.append((prev[1], line))
+        prev = (value, line)
+    return spans
+
+
+def scan_python(text, address, port):
+    """Python as its syntax tree: a flag or a host followed by 8317 or 8787 in any list, tuple, set or call's
+    arguments; a name, a keyword, a default or a dict key that holds "port" given either; a module name bound to
+    either; a string (joined, an f-string, a + of strings) that holds an address. A value is 8317 or 8787 as a number,
+    a text, str(...) or int(...) of one, or a module name bound to one."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    bound = set()   # module names bound to 8317 or 8787 (LIVE = 8317)
+
+    def const(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (str, int)) and not isinstance(node.value, bool):
+            return str(node.value)
+        if isinstance(node, ast.JoinedStr):
+            return "".join(str(v.value) if isinstance(v, ast.Constant) else (const(v) or "{}") for v in node.values)
+        if isinstance(node, ast.FormattedValue):
+            return const(node.value)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            a, b = const(node.left), const(node.right)
+            return None if a is None or b is None else a + b
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) in ("str", "int") and len(node.args) == 1:
+            return const(node.args[0])
+        if isinstance(node, ast.Name) and node.id in bound:
+            return sorted(FORBIDDEN_TEXT)[0]
+        return None
+
+    def forbidden(node):
+        v = const(node)
+        return v is not None and is_forbidden(v)
+
+    def name(node):
+        if isinstance(node, ast.Name):
+            return node.id
+        if isinstance(node, ast.Attribute):
+            return node.attr
+        if isinstance(node, ast.Subscript):
+            return const(node.slice)
+        return const(node)
+
+    def span(a, b=None):
+        b = b or a
+        return (a.lineno, getattr(b, "end_lineno", None) or b.lineno)
+
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and forbidden(node.value) and all(isinstance(x, ast.Name) for x in node.targets):
+            bound.update(x.id for x in node.targets)
+    spans = []
+    for node in ast.walk(tree):
+        seqs = []
+        if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            seqs.append(node.elts)
+        if isinstance(node, ast.Call):
+            seqs.append(node.args)
+            spans += [span(k.value) for k in node.keywords
+                      if k.arg and re.search("port", k.arg, re.I) and forbidden(k.value)]
+        for elts in seqs:
+            for a, b in zip(elts, elts[1:]):
+                flag = const(a) if isinstance(a, (ast.Constant, ast.JoinedStr)) else None
+                if flag is not None and (PORT_NAME.match(flag) or HOST_NAME.match(flag)) and forbidden(b):
+                    spans.append(span(a, b))
+        if isinstance(node, ast.Dict):
+            spans += [span(k, v) for k, v in zip(node.keys, node.values)
+                      if k is not None and re.search("port", name(k) or "", re.I) and forbidden(v)]
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if forbidden(node.value) and (any(re.search("port", name(x) or "", re.I) for x in targets)
+                                          or node in tree.body and not isinstance(node.value, ast.Name)):
+                spans.append(span(node))   # a port setting, or a module name bound to either (LIVE = 8317)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            args = node.args
+            pos = args.posonlyargs + args.args
+            pairs = list(zip(pos[len(pos) - len(args.defaults):], args.defaults))
+            pairs += [(x, d) for x, d in zip(args.kwonlyargs, args.kw_defaults) if d is not None]
+            spans += [span(d) for x, d in pairs if re.search("port", x.arg, re.I) and forbidden(d)]
+        if isinstance(node, (ast.JoinedStr, ast.BinOp, ast.Constant)):
+            v = const(node)
+            if isinstance(v, str) and (address.search(v) or port.search(v)):
+                spans.append(span(node))
+    return spans
+
+
+def scan_shell(text, address, port):
+    """A shell script as the shell splits it (quotes removed, comments and line continuations gone): a word that
+    holds an address or a port setting, and a flag, a name or a host followed by 8317 or 8787."""
+    import shlex
+    lex = shlex.shlex(text.replace("\\\n", " \n"), posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    words = []
+    try:
+        while True:
+            w = lex.get_token()
+            if w is None or w == lex.eof:
+                break
+            words.append((w, lex.lineno))
+    except ValueError:   # an unbalanced quote: the line and token readers still apply
+        return []
+    spans = []
+    for i, (w, n) in enumerate(words):
+        if address.search(w) or port.search(w):
+            spans.append((n, n))
+        if "=" in w and PORT_NAME.match(w.split("=", 1)[0]) and is_forbidden(w.split("=", 1)[1]):
+            spans.append((n, n))
+        if i and is_forbidden(w) and (PORT_NAME.match(words[i - 1][0]) or HOST_NAME.match(words[i - 1][0])):
+            spans.append((words[i - 1][1], n))
+    return spans
+
+
+def merge(spans):
+    """Overlapping spans are one place."""
+    out = []
+    for lo, hi in sorted(set(spans)):
+        if out and lo <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], hi))
+        else:
+            out.append((lo, hi))
+    return out
+
+
 class OneRule(unittest.TestCase):
     def test_every_copy_of_the_constants_agrees(self):
         self.assertEqual(ports.FORBIDDEN_PORTS, FORBIDDEN)
@@ -157,14 +336,25 @@ class NoDefault(unittest.TestCase):
         return bool(commands) and cls.REFUSAL in commands[0] and re.search(r";\s*exit [1-9]\d*$", commands[0])
 
     def found(self, root):
+        """Every place a code file names 8317 or 8787 as an address or a port, whatever its formatting: each line as
+        written (comments too), the whole file as tokens (a flag and its value on separate lines, with a comment or a
+        comma between), Python as its syntax tree (str(8317), a name bound to it, "a" "b" joined) and a shell script
+        as the shell splits it (quotes, line continuations). One entry per place: `path:line: text`."""
         out = []
         for path in self.code_files(root):
             rel = os.path.relpath(path, root)
             if rel in self.EXCEPT or rel in self.TESTS:
                 continue
             with open(path, errors="replace") as f:
-                hits = [f"{rel}:{n}: {line.strip()}" for n, line in enumerate(f, 1)
-                        if self.ADDRESS.search(line) or self.PORT.search(line)]
+                text = f.read()
+            first = text.split("\n", 1)[0] if text.startswith("#!") else ""
+            spans = scan_text(text, self.ADDRESS, self.PORT)
+            if path.endswith(".py") or "python" in first:
+                spans += scan_python(text, self.ADDRESS, self.PORT)
+            if path.endswith((".sh", ".bash", ".zsh")) or re.search(r"\b(?:ba|z|da|k)?sh\b", first):
+                spans += scan_shell(text, self.ADDRESS, self.PORT)
+            lines = text.split("\n")
+            hits = [f"{rel}:{lo}: " + " ".join(x.strip() for x in lines[lo - 1:hi]) for lo, hi in merge(spans)]
             if hits and rel.split(os.sep)[0] == "results" and self.refuses_first(path):
                 continue
             out.extend(hits)

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { buildRequest, type Format, FORMATS } from "./formats.ts";
 import { FILLERS, type Filler, makePrefix, newRunSalt } from "./prefix.ts";
-import { refusedPort } from "./ports.ts";
+import { fetchGuarded, refusedPort } from "./ports.ts";
 import { renderMarkdown } from "./report.ts";
 import { DEFAULT_REPLY_HEADERS, type Deps, describeRequest, PROBE_VERSION, type RunOptions, runProbe } from "./run.ts";
 import { agesFor, documentedFor, formatDuration, planSamples, requireDense, withDocumented } from "./schedule.ts";
@@ -204,7 +204,7 @@ const deps: Deps = {
   now: () => Date.now(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   send: async (url, headers, body) => {
-    const res = await fetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(300_000) });
+    const res = await fetchGuarded(url, { method: "POST", headers, body, signal: AbortSignal.timeout(300_000) });
     const text = await res.text();
     if (values["usage-log"]) appendFileSync(values["usage-log"], `${JSON.stringify(usageLogLine(label, body, res.status, text, new Date()))}\n`);
     const replyHeaders: Record<string, string> = {};

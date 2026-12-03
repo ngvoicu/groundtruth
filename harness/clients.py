@@ -34,6 +34,9 @@ import unicodedata
 import uuid
 from dataclasses import dataclass
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ports  # noqa: E402  (no client process connects to 8317 or 8787: sandbox_rules)
+
 # Claude Code's token file in its state folder: the owner's `claude setup-token` token, alone (Claude.home_vars).
 TOKEN_FILE = "oauth-token"
 TOKEN_PREFIX = "sk-ant-oat"   # a Claude subscription's OAuth token; an API key is sk-ant-api
@@ -1148,7 +1151,8 @@ def sandbox_profile(writable, user_home=None, no_keychain=False):
                              "write the profile exists to deny)")
     allow = " ".join(f'(subpath "{p}")' for p in paths)
     return (f'(version 1)(allow default)(deny file-write* (subpath "{user_home}"))'
-            + (f"(allow file-write* {allow})" if allow else "") + (KEYCHAIN_BARRIER if no_keychain else ""))
+            + (f"(allow file-write* {allow})" if allow else "") + ports.sandbox_rules()
+            + (KEYCHAIN_BARRIER if no_keychain else ""))
 
 
 CONFINED = sys.platform == "darwin"  # Linux and others: the environment's isolation only (recorded by the probe)

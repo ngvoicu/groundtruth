@@ -7,10 +7,12 @@ predate this module); test/test_ports.py checks that every copy agrees and that 
 The one exception is harness/discover.py, which reads the owner's Provimux's model lists (a management request, no
 model request) on this Mac: docs/discovery.md. Nothing here sends anything.
 """
+import ipaddress
 import json
 import os
 import re
 import urllib.parse
+import urllib.request
 
 FORBIDDEN_PORTS = (8317, 8787)   # the owner's live gateway, and a reserved one: never
 PORT_RANGE = (18500, 18599)      # the scratch gateways' ports
@@ -38,6 +40,67 @@ def check_url(url, who="--base-url"):
     if port in FORBIDDEN_PORTS or FORBIDDEN_IN_TEXT.search(url):
         raise SystemExit(f"{who}: port {port or 'in ' + repr(url)} is refused (the owner's live gateway, or reserved)")
     return url
+
+
+# --- redirects: no answer may send a request on to 8317 or 8787 ---------------------------------------------------
+#
+# A check of the address a run starts from is not enough: an answer can redirect (3xx, Location) and an HTTP client
+# that follows it sends the request on. Three layers, one per kind of sender:
+# - every process the harness runs under sandbox-exec (Pi in each arm, the vendors' clients, a scratch Provimux) has
+#   sandbox_rules() in its profile: macOS refuses its every connection to either port, whatever the host, however it
+#   got there (a redirect Node's fetch follows, a WebSocket, a proxy setting, a child process);
+# - urllib in the harness's own Python (limits.py, parity.py, weekly.py, ...): the redirect handler is guarded
+#   (guard_urllib, done when this module is imported): a redirect to either port, or from a remote host to this Mac,
+#   ends the run (SystemExit) before anything is sent there;
+# - the TypeScript probe: src/ports.ts, fetchGuarded (the same rule; only a same-origin 307 or 308 is followed).
+# The servers the harness runs itself never redirect: agent_gateway.py's relay refuses to pass a 3xx on (502), and
+# test/test_ports.py checks that no stand-in sends one.
+
+def sandbox_rules():
+    """The Seatbelt rules every sandbox profile of the harness holds: no outgoing connection to a forbidden port,
+    whatever the host (127.0.0.1, ::1, a name, another machine). Read at each call (the tests put stand-in ports in
+    FORBIDDEN_PORTS to see a connection refused without ever making one to 8317 or 8787)."""
+    return "(deny network-outbound %s)" % " ".join(f'(remote ip "*:{int(p)}")' for p in FORBIDDEN_PORTS)
+
+
+def is_loopback(host):
+    """Whether a host is this Mac (localhost, 127.0.0.0/8, ::1, 0.0.0.0, ::)."""
+    h = (host or "").strip("[]").lower().rstrip(".")
+    if h == "localhost" or h.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_unspecified or (ip.version == 6 and ip.ipv4_mapped is not None
+                                                     and ip.ipv4_mapped.is_loopback)
+
+
+def check_redirect(old, new, who="a redirect"):
+    """A redirect from `old` to `new` (absolute): refused when `new` is on 8317 or 8787 (any host, as check_url), or
+    when it takes a request from a remote host to this Mac (a provider never sends one there). Returns `new`."""
+    check_url(new, f"{who} from {old}")
+    if not is_loopback(urllib.parse.urlsplit(old).hostname) and is_loopback(urllib.parse.urlsplit(new).hostname):
+        raise SystemExit(f"{who} from {old} to {new} is refused: a remote answer never sends a request to this Mac")
+    return new
+
+
+_follow = urllib.request.HTTPRedirectHandler.redirect_request
+
+
+def _guarded_redirect_request(self, req, fp, code, msg, headers, newurl):
+    check_redirect(req.full_url, newurl)
+    return _follow(self, req, fp, code, msg, headers, newurl)
+
+
+def guard_urllib():
+    """Every urllib opener of this process (urlopen, build_opener, whatever opener is installed) checks a redirect
+    before it follows it (check_redirect). An opener with its own handler that refuses every redirect
+    (harness/discover.py) keeps it."""
+    urllib.request.HTTPRedirectHandler.redirect_request = _guarded_redirect_request
+
+
+guard_urllib()
 
 
 def check_saved(value, who):

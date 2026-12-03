@@ -323,7 +323,18 @@ to the live gateway (8317). `harness/ports.py` holds the two forbidden ports and
 model lists: docs/discovery.md), `codex_cache_ab.py setup --dry-base-url` among them, and that no code in any folder
 names them as an address in any spelling of this Mac (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`) or sets them as a
 port. The historical scripts under `results/` that sent to 8317 stay as the record of what was sent, and each refuses
-before it does anything (its first statement).
+before it does anything (its first statement). The guard reads each file whatever its formatting: as tokens (a flag and
+its value on separate lines, a comment between them), Python as its syntax tree and a shell script as the shell splits
+it.
+
+**Redirects** (from 2026-12-03). A checked starting address is not enough: Pi's direct transport is Node's `fetch`,
+which follows a redirect to whatever port it names. So every profile a process of the harness runs under
+(`sandbox-exec`: Pi in every arm, the vendors' clients, a scratch Provimux) holds `ports.sandbox_rules()`, and macOS
+refuses its every connection to 8317 or 8787, whatever the host and however it got there (a redirect, a WebSocket, a
+child). The harness's own urllib refuses a redirect to either port, or from a remote host to this Mac, and ends the
+run (`ports.guard_urllib`, on whenever `harness/ports.py` is imported); the TypeScript probe sends with
+`fetchGuarded` (`src/ports.ts`: the same rule, and only a same-origin 307 or 308 is followed); `agent_gateway.py`'s
+relay passes no 3xx on (502); the stand-ins never redirect (`test/test_port_guard.py`).
 
 ### 3.6 The upstream record
 

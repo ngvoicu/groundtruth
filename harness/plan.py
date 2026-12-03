@@ -49,6 +49,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import ports  # noqa: E402,F401  (urllib follows no redirect to 8317 or 8787: ports.guard_urllib)
 
 # The routes a weekly night drives: two logins through their vendors' own clients, three API keys straight.
 ROUTES = {
