@@ -555,6 +555,22 @@ class ParityWindows(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "outside 3%"):
             self.build(parity_window(self.ladder("own") + [("own", 3300, True, {"priming": 30000})]))
 
+    def test_the_realistic_size_is_the_sizes_rows_when_the_vendor_floor_raised_it(self):
+        # the Muse windows of 2026-12-03: real_tokens 24,000 in the start line, raised to 35,000 by Muse Code's prompt
+        sizes = {"kind": "sizes", "vendor_floor": 35000, "real": 35000, "target": 35000}
+        rows = parity_window([("gw", 300, True, {"priming": 34900}), ("gw", 300, True, {"priming": 35100})])
+        rows.insert(2, sizes)
+        e = self.build(rows, "gw")
+        self.assertEqual((e["prompt_tokens"], e["all_warm_through_s"]), (35000, 300))
+        rows = parity_window([("gw", 300, True, {"priming": 31900})])
+        rows.insert(2, sizes)
+        with self.assertRaisesRegex(SystemExit, "outside 3%"):
+            self.build(rows, "gw")
+        rows = parity_window([("gw", 300, True, {})])
+        rows.insert(2, {**sizes, "real": 20000})
+        with self.assertRaisesRegex(SystemExit, "sizes row's real"):
+            self.build(rows, "gw")
+
     def test_the_manifest_must_name_the_windows_model_and_client(self):
         with self.assertRaisesRegex(SystemExit, "not the manifest's"):
             self.build(parity_window(self.ladder("own"), model="claude-fable-5-2"))

@@ -456,6 +456,15 @@ def read_parity(path, arm):
         return q
 
     target = start.get("real_tokens") if start.get("size") == "real" else None
+    # The window's realistic size is its sizes row's `real` where it has one: harness/parity.py raises the start line's
+    # real_tokens to the vendor floor F when the vendor client's own prompt is larger (sizes_of: max(real, F); Muse
+    # Code's ~32k prompt gives 35,000 on the Muse windows of 2026-12-03), and counts its samples against that size.
+    sizes = [r for r in rows if r.get("kind") == "sizes"]
+    if target is not None and sizes:
+        real = sizes[-1].get("real")
+        if type(real) is not int or real < target:
+            raise SystemExit(f"{path}: the sizes row's real ({real!r}) is not a size at or above real_tokens {target}")
+        target = real
     if type(target) is not int or target <= 0:
         raise SystemExit(f"{path}: only a window at the realistic size (size real, real_tokens) is published")
     control, checks, late, not_counted = [], {}, 0, 0
