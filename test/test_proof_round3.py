@@ -1,10 +1,10 @@
 """The four findings the second proof review left open, each through the normal build path (build_cache,
 build_limits, as build() calls them); the review's own fixtures, rebuilt here. The direct-arm URL (the third) is in
-test/test_ports.py (CodexRunTrustsNothingSaved, and the static guard's spellings). Nothing is sent.
+test/test_ports.py (CodexRunTrustsNothingSaved, and the static guard's spellings). The limits proof (the fourth) is
+not in this piece: limits rows carry no proof (test/test_proof.py, LimitsCarryNoProof). Nothing is sent.
 
     python3 -m unittest discover -s test -p "test_proof_round3.py"
 """
-import copy
 import json
 import os
 import sys
@@ -46,6 +46,23 @@ class R1ARunStoppedAtItsColdControl(unittest.TestCase):
                    if r.startswith("stopped_at_cold_control"))
         self.assertIn("logins-2026-11-17/LC4, which it continues", cl4)
         self.assertIn("size_not_established", codes(cache["logins-2026-11-17/LC4"]["proof"]))
+
+    def test_the_words_say_the_control_missed_the_threshold_not_that_it_read_nothing(self):
+        """D3's control read 448 of its 3,032 tokens from the cache, below the warm threshold: "read nothing" was
+        wrong. Every run that stopped at its cold control (the nine and A1) says its control did not meet the warm
+        threshold."""
+        cache = {e["id"]: e for e in published()["cache"]}
+        with open(os.path.join(ROOT, cache["cpa-8.0.53/D3"]["source"])) as f:
+            control = json.load(f)["control"]
+        self.assertEqual((control["check"]["cachedTokens"], control["check"]["promptTokens"], control["warm"]),
+                         (448, 3032, False))
+        stopped = [e for e in cache.values() if "stopped_at_cold_control" in codes(e["proof"])]
+        self.assertEqual(sorted(e["id"] for e in stopped), sorted(STOPPED + ["agent-gateway-2026-11-27/A1"]))
+        for e in stopped:
+            reason = next(r for r in e["proof"]["reasons"] if r.startswith("stopped_at_cold_control"))
+            self.assertTrue(reason.startswith("stopped_at_cold_control: its control did not meet the warm threshold, "
+                                              "so it ended there and primed no sample"), reason)
+            self.assertNotIn("read nothing", reason)
 
     def test_every_other_typescript_run_still_lacks_its_samples_size(self):
         typescript = [e for e in published()["cache"] if e["source"].endswith(".json")]
@@ -137,75 +154,6 @@ class R2AnOwnArmsClientVersion(unittest.TestCase):
             # a manifest version that is not the one the window records is refused, not published over it
             with self.assertRaisesRegex(SystemExit, "differs from the 1.4.25-R9361.1 the run records"):
                 bo.build_cache({"runs": [dict(item, client_version="1.4.26-R9400.1")]})
-
-
-class R4LimitsRestOnTheRefusalAtTheirBound(unittest.TestCase):
-    LUNA = F.F7LimitsProof.LUNA
-
-    def item(self):
-        return copy.deepcopy(next(x for x in MANIFEST["limits"] if x.get("file") == self.LUNA))
-
-    def build(self, status, message, extra=None):
-        """The review's fixtures: the request at the published bound answered (status, message); `extra`: another
-        piece of evidence added to the row."""
-        item = self.item()
-        bound = next(ev for ev in item["evidence"] if "refused_tokens" in ev)
-        self.assertEqual(bound["refused_tokens"], item["input_refused"])
-        rows = read_rows(self.LUNA)
-        for r in rows:
-            if r.get("n") == bound["refused_n"]:
-                r.update(status=status, message=message)
-        if extra:
-            item["evidence"].append(dict(extra, row_model=item["model"]))
-        with tempfile.TemporaryDirectory() as root, at_root(root):
-            write_rows(root, self.LUNA, rows)
-            return bo.build_limits({"limits": [item]})[0]
-
-    def test_a_larger_request_s_refusal_proves_nothing_about_the_bound(self):
-        larger = [r for r in read_rows(self.LUNA) if bo.refused(r) and r.get("n", 0) > 921875
-                  and r.get("model") == self.item()["model"]]
-        self.assertTrue(larger and all(bo.window_refusal(r["status"], r["message"]) for r in larger))
-        for extra in ({"refused_n": larger[0]["n"]}, {"refused_kind": larger[0]["kind"]}):
-            e = self.build(429, "Too many requests", extra)
-            self.assertEqual(e["input_refused"], 921886)   # the value is as it was; only its proof changes
-            self.assertFalse(e["proof"]["met"], extra)
-            self.assertIn("no_window_refusal", codes(e["proof"]))
-            self.assertIn("HTTP 429", " ".join(e["proof"]["reasons"]))
-
-    def test_a_400_about_a_context_window_parameter_is_no_refusal_of_the_input(self):
-        for message in ("Unsupported parameter: context window cannot be configured for this model.",
-                        "Unknown parameter: 'context_window'.",
-                        "Invalid parameter: context length must be an integer"):
-            e = self.build(400, message)
-            self.assertFalse(e["proof"]["met"], message)
-            self.assertIn("no_window_refusal", codes(e["proof"]))
-
-    def test_the_sole_quota_answer_and_the_real_refusal(self):
-        self.assertFalse(self.build(429, "Too many requests")["proof"]["met"])
-        real = self.build(400, "Your input exceeds the context window of this model. Please adjust your input and try "
-                               "again.")
-        self.assertTrue(real["proof"]["met"])
-
-    def test_the_words_of_a_window_refusal(self):
-        yes = ["Your input exceeds the context window of this model. Please adjust your input and try again.",
-               "The input (1050182 tokens) exceeds the model's context window of 1048576 tokens. Reduce the length.",
-               "prompt is too long: 1010190 tokens > 1000000 maximum",
-               "This endpoint's maximum context length is 1050000 tokens. However, you requested about 1650021 tokens",
-               "input is too long for requested model", "too many input tokens", "context length exceeded"]
-        no = ["Unsupported parameter: context window cannot be configured for this model.",
-              "context window", "the context length parameter is not supported: unknown parameter",
-              "devin upstream error (invalid_argument): There is an issue with this request, please try a different "
-              "model.", "Too many requests", "max_tokens: 10000000 > 128000"]
-        for m in yes:
-            self.assertTrue(bo.window_refusal(400, m), m)
-            self.assertFalse(bo.window_refusal(429, m), m)
-        for m in no:
-            self.assertFalse(bo.window_refusal(400, m), m)
-
-    def test_the_published_limits(self):
-        limits = published()["limits"]
-        self.assertEqual(sorted(r["model"] for r in limits if r["proof"]["met"]),
-                         ["gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])
 
 
 if __name__ == "__main__":

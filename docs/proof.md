@@ -1,6 +1,6 @@
 # The proof of a published value
 
-Every value in `observed.json` says whether it meets the owner's bar, as a `proof` computed by
+Every cache run in `observed.json` (and every `known` lifetime) says whether it meets the owner's bar, as a `proof` computed by
 `scripts/build_observed.py` from the runs themselves. providers.dev reads it and decides none of it again.
 
 ```json
@@ -24,7 +24,7 @@ A published value is a proof when all five hold (the owner's bar, `.specs/reliab
 | P2 | Each client people use on the route has a run of the value that meets P3 to P5, **each by itself**. On a login: the vendor's client (Claude Code, Codex CLI, Devin CLI, Muse Code, the Antigravity CLI), Pi direct where Pi has a provider for the login (the Claude and Codex logins), and Pi through Provimux. On a key: Pi direct and Pi through Provimux. groundtruth's own probe (`direct`, `cliproxyapi`) is measured, and is no such client | `not_a_client_people_use`, `client_missing` |
 | P3 | **Recent and current**: measured on or after 2026-11-24, through Provimux 8.1.8 or later where it went through a gateway, with the versions of what sent it recorded (`tools`; `tools_missing` names any that is not) | `before_2026-11-24`, `old_gateway`, `versions_not_recorded` |
 | P4 | At the **realistic size**: 24,000 tokens (32,000 on the Claude plan), within 3% either way (23,280 to 24,720; 31,040 to 32,960), with the size recorded (`prompt_tokens`). A run that records sizes but not the one its samples were primed at (the TypeScript probe records its control's priming and its checks' prompts, not a sample's priming; a Pi run of `harness/probe.py` whose primings report 3 tokens) is `size_not_established`, its reason naming what it records and what is missing; `size_not_recorded` only where it records none | `size_not_recorded`, `size_not_established`, `size_below_realistic`, `size_above_realistic` |
-| P5 | **By the counting rules** (`docs/counting-rules.md`): the run counts and stands (a stale run a newer one retired does not, I6), no thin ages, no jump, and each documented lifetime checked exactly with the age after it, where a check there could change the value (below the run's first miss). A run whose own control read nothing ended there by the method and primed no sample: it is `stopped_at_cold_control` (naming the run it continues, whose checks it publishes), not `size_not_established`; a size it did record is still judged by P4 | `counting_rules`, `not_standing`, `stale`, `thin_ages`, `ages_jump`, `documented_age_unchecked`, `documented_ages_missing`, `stopped_at_cold_control` |
+| P5 | **By the counting rules** (`docs/counting-rules.md`): the run counts and stands (a stale run that a newer current one replaces does not meet the bar, I6, though it may still stand and give its published value), no thin ages, no jump, and each documented lifetime checked exactly with the age after it, where a check there could change the value (below the run's first miss). A run whose own control did not meet the warm threshold (it may have read some tokens, below the threshold) ended there by the method and primed no sample: it is `stopped_at_cold_control` (naming the run it continues, whose checks it publishes), not `size_not_established`; a size it did record is still judged by P4 | `counting_rules`, `not_standing`, `stale`, `thin_ages`, `ages_jump`, `documented_age_unchecked`, `documented_ages_missing`, `stopped_at_cold_control` |
 
 **A value** is a route, a model and the lifetime the request asked (`options`: `ttl`, `prompt_cache_retention`,
 `prompt_cache_options.ttl`; none asked is the default). The clients' runs of one value are compared, whatever their
@@ -42,18 +42,7 @@ read by.
 
 ## Windows and output limits
 
-A `limits` row's proof is about the input window it bounds: measured since 2026-11-24 on the path that could cap
-it, Pi through Provimux 8.1.8 or later, with a refusal that names or bounds the window. Only a refusal that says the
-input passes the context window bounds it ("Your input exceeds the context window", "prompt is too long: N tokens >
-M maximum", "maximum context length is N tokens"): a rate limit (429), a server error or a refusal of the request for
-another reason bounds nothing (`no_window_refusal`), and so does a 400 that only mentions the window (a parameter it
-refuses: "Unsupported parameter: context window cannot be configured"). The refusal must be the one at the published
-bound: the request whose size `input_refused` is (its `refused_tokens` or `refused_stated` evidence), or the message
-that names `context`. A refusal of a larger request (`refused_n`, `refused_kind`, which prove no number) proves nothing
-about the bound and never makes the row `met`. A walk of `harness/limits.py` through a scratch Provimux
-(`parity.py limits`, client `cliproxyapi`) is that path's request and stands for it; its first row's tags name the
-gateway's version, joined by the walk's own model id (its evidence's `row_model`, `devin/swe-2-1` for the public
-`swe-2-1`). Codes: `not_through_provimux`, `before_2026-11-24`, `old_gateway`, `no_refusal`, `no_window_refusal`. The output limit is published beside it and is not part of the row's proof.
+`limits` rows carry no `proof`: the builder does not judge them. Their proof is a piece of its own, to come.
 
 ## Client versions
 

@@ -611,14 +611,14 @@ class PublishedFile(unittest.TestCase):
 
     def test_cx3_is_held_back_and_h1_stands_stale(self):
         # H1 (2026-11-07) is stale (docs/counting-rules.md, I6), and CX3, newer, is held back: a run that gives no value
-        # retires nothing, so H1 still stands, marked stale, with no retired_by
+        # replaces nothing, so H1 still stands, marked stale, with no replaced_by
         cx3, h1 = self.runs["own-clients-2026-11-24/CX3"], self.runs["harness-2026-11-07/H1"]
         self.assertEqual((cx3["counts"], cx3["why_not"], cx3["thin_ages_s"], cx3["first_miss_s"]),
                          (False, "thin", [150, 300, 450], 600))
         self.assertEqual((cx3["latest"], cx3["stands"]), (True, False))
         self.assertEqual((h1["latest"], h1["stands"], h1["all_warm_through_s"], h1["first_miss_s"]), (False, True, 300, 900))
         self.assertEqual(h1["stale"], "measured on 2026-11-07, before 2026-11-24")
-        self.assertNotIn("retired_by", h1)
+        self.assertNotIn("replaced_by", h1)
         self.assertNotIn("stale", cx3)
         self.assertEqual(cx3["setting_id"], h1["setting_id"])
 
@@ -650,25 +650,27 @@ class PublishedFile(unittest.TestCase):
             if replaced_by_a_sized_run(runs):
                 self.assertFalse(standing or any(c["latest"] for c in runs), key)
                 continue
-            # a stale run a newer run retired (I6) stands no more: a setting whose only runs that count are such has none
-            self.assertEqual(len(standing), 1 if any(c["counts"] and not c.get("retired_by") for c in runs) else 0, key)
+            # a stale run a newer run replaces for the proof (I6) still stands where it did: replacement changes no
+            # published reading
+            self.assertEqual(len(standing), 1 if any(c["counts"] for c in runs) else 0, key)
             self.assertEqual(sum(c["latest"] for c in runs), 1, key)
-        # H1 stands without being the latest (CX3, newer, is held back and retires nothing, I6), and so do the denser
-        # runs a side-by-side window's arm never stands over (I5): the Codex CLI ladders CX1 and CX6 over the windows of
-        # 2026-12-02. Devin's D1p, D2p and H8 did until the stale-run rule (I6): the Pi-through-Provimux arms of that day
-        # count and retire them; every setting has a run that counts
+        # H1 stands without being the latest, and so do the denser runs a side-by-side window's arm never stands over
+        # (docs/counting-rules.md, I5): the Codex CLI ladders CX1 and CX6 over the windows of 2026-12-02, and Devin's
+        # D1p, D2p and H8 over its Pi-through-Provimux arms of that day; every setting has a run that counts. The arms
+        # replace D1p, D2p and H8 for the proof only (I6): those still stand and give their published readings
         self.assertEqual(sorted(c["id"] for c in self.observed["cache"] if c["stands"] and not c["latest"]),
-                         ["harness-2026-11-07/H1", "own-clients-2026-11-24/CX1", "own-clients-2026-11-24/CX6"])
+                         ["devin-harness-2026-11-08/D1p", "devin-harness-2026-11-08/D2p", "harness-2026-11-07/H1",
+                          "harness-2026-11-07/H8", "own-clients-2026-11-24/CX1", "own-clients-2026-11-24/CX6"])
         for rid in ("devin-harness-2026-11-08/D1p", "devin-harness-2026-11-08/D2p", "harness-2026-11-07/H8"):
-            self.assertTrue(self.runs[rid]["retired_by"] and not self.runs[rid]["stands"], rid)
+            self.assertTrue(self.runs[rid]["replaced_by"] and self.runs[rid]["stands"], rid)
         self.assertTrue(all(any(c["counts"] for c in runs) for runs in groups.values()))
 
     def test_the_marked_runs_that_stand(self):
         jump = sorted(c["id"] for c in self.observed["cache"] if c["stands"] and c["unchecked_between_s"])
         # the Sol window of 2026-12-03: Pi direct warm at 5 minutes, a miss at 30, nothing checked between; the Muse
         # Ember window of the same day: Pi through Provimux likewise (12/12 at 5 minutes, 11/12 at 30)
-        # H8 and E1: stale, retired (I6; E1 by the Muse Ember window of 2026-12-03)
-        self.assertEqual(jump, ["meta-24h-2026-11-10/M3",
+        # H8 and E1: stale, replaced for the proof only (I6), and still standing
+        self.assertEqual(jump, ["ember-2026-11-10/E1", "harness-2026-11-07/H8", "meta-24h-2026-11-10/M3",
                                 "parity-2026-12-03-codex-sol-gw/sol-pi", "parity-2026-12-03-muse/ember-gw"])
         self.assertFalse([c["id"] for c in self.observed["cache"] if c["stands"] and c["thin_ages_s"]])
 

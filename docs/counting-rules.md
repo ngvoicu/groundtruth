@@ -132,18 +132,21 @@ are held back and two entries lose their only value (section 7).
   Codex plan's own arm at 24k against CX1.
 - **I6. Stale runs** (the chief's brief of 2026-12-02, the plan's G5). A run is **stale** when it was measured before
   2026-11-24, or went through a gateway older than Provimux 8.1.8 (CLIProxyAPI 8.0.53, Provimux 8.1.7, or a
-  gateway whose version the run does not record). A stale run **no longer stands once a newer run of its setting
-  exists that is not stale itself, counts by the current rules and itself stands** (the chief, 2026-12-02; that it
-  stands, the review of 2026-12-02, T-1338: a parity arm that a denser run of its setting stands over retires
-  nothing, the denser run does), at any size (the size
-  band set aside: a current 24k run retires a stale 11k one). A newer run that is held back retires nothing: no
-  published value goes to unknown because a run that gives none came after one that does (Codex GPT-6.1 Sol through
-  the Codex CLI: H1 stands while CX3 is held back). I4's revival and I5's denser run apply only among the runs that
-  are not retired. The stale run stays in the file as history: `stale` says why it is stale, `retired_by` names the
-  newest current run of its setting that stands, and `stands` is false. (Retiring a run can only let others stand,
-  and bringing one back only take standing from them: the builder sets aside every stale run with a newer current
-  run that counts, then brings back each whose newer current runs all fail to stand, until none changes.) A stale run with no newer current run of its setting
-  still stands, marked `stale`. Test: `test/test_proof.py` (`StaleRuns`).
+  gateway whose version the run does not record). A stale run is **replaced, for the proof only**, once a newer run
+  of its setting exists that is not stale itself, counts by the current rules and itself stands once the replaced
+  runs are set aside, at any size (the size band set aside: a current 24k run replaces a stale 11k one). A newer run
+  that is held back replaces nothing (Codex GPT-6.1 Sol through the Codex CLI: CX3 is held back, H1 is not
+  replaced), and neither does one that a denser current run of its setting stands over (a parity arm, I5).
+  (Replacing a run can only let others stand, and bringing one back only take standing from them: the builder sets
+  aside every stale run with a newer current run that counts, then brings back each whose newer current runs all
+  fail to stand, until none changes.) Replacement **never changes `stands` or `latest`**, which decide what is
+  published: they are computed with no run set aside, so no reading leaves the publication because of it (the
+  chief's brief of 2026-12-03: a stale run may be marked replaced for the proof label, and must not lose its
+  published reading). Only the proof reads the standing with the replaced runs set aside: a replaced run gives
+  `stale` as a reason, and its replacement is judged as the run that stands (the Devin gw arms of 2026-12-02 over
+  H8, D1p and D2p, which still give their published readings). `stale` says why the run is stale and `replaced_by`
+  names the newest current run of its setting that replaces it.
+  Test: `test/test_proof.py` (`StaleRuns`).
 
 A value of 0 counts, so a newer run that ended at its control does replace an older value.
 
@@ -233,9 +236,9 @@ On every cache run, always present (`null`, `[]` or `false` where there is nothi
 | `unchecked_documented_age_s` | As today; from now on always present, `null` where there is none | U1 |
 | `setting_id` | 12 hex digits: the SHA-256 of the canonical JSON of `[options, added_by_proxy or {}]`. New | I1 |
 | `stands` | The run gives its setting's value: the newest of its route, client, model and setting that counts. New | I4 |
-| `stale`, `retired_by` | Only on a stale run: why it is stale, and the newer current run of its setting that retired it (absent when none has) | I6 |
+| `stale`, `replaced_by` | Only on a stale run: why it is stale, and the newer current run of its setting that replaces it for the proof (absent when none does); neither changes `stands` or `latest` | I6 |
 | `tools_missing` | Only where a version the run's client needs is not recorded: `{key: why}` | docs/proof.md |
-| `proof` | Whether the value meets the owner's bar: `met`, `clients_present`, `clients_missing`, `reasons` | docs/proof.md |
+| `proof` | Whether the value meets the owner's bar: `met`, `clients_present`, `clients_missing`, `reasons` (cache runs only; `limits` rows carry none) | docs/proof.md |
 | `latest` | As today: the newest of its route, client, model and setting | |
 | `last_warm_s`, `first_all_cold_s`, `control`, `checks`, `late_excluded` | As today: raw counts, read by no rule here | |
 

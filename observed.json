@@ -3938,7 +3938,7 @@
      "before_2026-11-24: measured on 2026-11-17",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample; the checks published with it are those of logins-2026-11-17/LC4, which it continues",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample; the checks published with it are those of logins-2026-11-17/LC4, which it continues",
      "client_missing: no run through codex-cli meets the bar"
     ]
    }
@@ -4329,9 +4329,9 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-11, before 2026-11-24",
-   "stands": false,
+   "stands": true,
    "latest": true,
-   "retired_by": "parity-2026-12-02-codex/luna-gw",
+   "replaced_by": "parity-2026-12-02-codex/luna-gw",
    "proof": {
     "met": false,
     "clients_present": [
@@ -6611,7 +6611,7 @@
     "reasons": [
      "not_standing: another run of its setting gives the value",
      "old_gateway: through Provimux 8.1.7-pmx.3, older than 8.1.8",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "size_below_realistic: 2,880 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through codex-cli meets the bar",
      "client_missing: no run through pi meets the bar",
@@ -7336,7 +7336,7 @@
    "stale": "through Provimux 8.1.7-pmx.3, older than 8.1.8",
    "stands": false,
    "latest": false,
-   "retired_by": "parity-2026-12-03-codex-sol-gw/sol-gw",
+   "replaced_by": "parity-2026-12-03-codex-sol-gw/sol-gw",
    "proof": {
     "met": false,
     "clients_present": [
@@ -7451,9 +7451,9 @@
    "note": "Continues S1 with 2.5, 5, 10 and 15 minutes, started after S1 was cold at 25 minutes. Not all warm even at 2.5 minutes. Each sample its own session and block, resumed once; a check counts only when one login of the intended kind answered its priming and itself (answered_by holds the labels of the gateway's account markers).",
    "continues": "agent-gateway-2026-11-27/S1",
    "stale": "through Provimux 8.1.7-pmx.3, older than 8.1.8",
-   "stands": false,
+   "stands": true,
    "latest": true,
-   "retired_by": "parity-2026-12-03-codex-sol-gw/sol-gw",
+   "replaced_by": "parity-2026-12-03-codex-sol-gw/sol-gw",
    "proof": {
     "met": false,
     "clients_present": [
@@ -7700,7 +7700,7 @@
    "stale": "measured on 2026-11-08, before 2026-11-24",
    "stands": false,
    "latest": false,
-   "retired_by": "own-clients-2026-11-24/DV3",
+   "replaced_by": "own-clients-2026-11-24/DV3",
    "proof": {
     "met": false,
     "clients_present": [
@@ -7938,9 +7938,9 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "stands": false,
+   "stands": true,
    "latest": false,
-   "retired_by": "parity-2026-12-02-devin/haiku-gw",
+   "replaced_by": "parity-2026-12-02-devin/haiku-gw",
    "proof": {
     "met": false,
     "clients_present": [
@@ -8023,7 +8023,7 @@
    "not_counted": 0,
    "parity_arm": "gw",
    "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model.",
-   "stands": true,
+   "stands": false,
    "latest": true,
    "proof": {
     "met": false,
@@ -8131,7 +8131,7 @@
    "stale": "measured on 2026-11-07, before 2026-11-24",
    "stands": false,
    "latest": false,
-   "retired_by": "own-clients-2026-11-24/DV1",
+   "replaced_by": "own-clients-2026-11-24/DV1",
    "proof": {
     "met": false,
     "clients_present": [
@@ -8385,9 +8385,9 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-07, before 2026-11-24",
-   "stands": false,
+   "stands": true,
    "latest": false,
-   "retired_by": "parity-2026-12-02-devin/opus-gw",
+   "replaced_by": "parity-2026-12-02-devin/opus-gw",
    "proof": {
     "met": false,
     "clients_present": [
@@ -8471,7 +8471,7 @@
    "not_counted": 2,
    "parity_arm": "gw",
    "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 11 of 11 at 4 minutes and 11 of 12 at 5 (one 5-minute check read 1,310 tokens, the gateway's own prompt), cold 0 of 11 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model.",
-   "stands": true,
+   "stands": false,
    "latest": true,
    "proof": {
     "met": false,
@@ -8564,7 +8564,7 @@
    "stale": "measured on 2026-11-08, before 2026-11-24",
    "stands": false,
    "latest": false,
-   "retired_by": "own-clients-2026-11-24/DV2",
+   "replaced_by": "own-clients-2026-11-24/DV2",
    "proof": {
     "met": false,
     "clients_present": [
@@ -8802,9 +8802,9 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-08, before 2026-11-24",
-   "stands": false,
+   "stands": true,
    "latest": false,
-   "retired_by": "parity-2026-12-02-devin/sonnet-gw",
+   "replaced_by": "parity-2026-12-02-devin/sonnet-gw",
    "proof": {
     "met": false,
     "clients_present": [
@@ -8887,7 +8887,7 @@
    "not_counted": 0,
    "parity_arm": "gw",
    "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model.",
-   "stands": true,
+   "stands": false,
    "latest": true,
    "proof": {
     "met": false,
@@ -9627,7 +9627,7 @@
    "stale": "measured on 2026-11-08, before 2026-11-24",
    "stands": false,
    "latest": false,
-   "retired_by": "own-clients-2026-11-24/DV13",
+   "replaced_by": "own-clients-2026-11-24/DV13",
    "proof": {
     "met": false,
     "clients_present": [],
@@ -12043,7 +12043,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -12271,7 +12271,7 @@
    "stale": "measured on 2026-11-08, before 2026-11-24",
    "stands": false,
    "latest": false,
-   "retired_by": "own-clients-2026-11-24/DV10",
+   "replaced_by": "own-clients-2026-11-24/DV10",
    "proof": {
     "met": false,
     "clients_present": [],
@@ -13241,7 +13241,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through devin-cli meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -13928,9 +13928,9 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-10, before 2026-11-24",
-   "stands": false,
+   "stands": true,
    "latest": true,
-   "retired_by": "parity-2026-12-03-muse/ember-gw",
+   "replaced_by": "parity-2026-12-03-muse/ember-gw",
    "proof": {
     "met": false,
     "clients_present": [],
@@ -15371,9 +15371,9 @@
     "pi_provimux": "not recorded by the harness that ran it"
    },
    "stale": "measured on 2026-11-07, before 2026-11-24",
-   "stands": false,
+   "stands": true,
    "latest": true,
-   "retired_by": "parity-2026-12-03-muse/wonder-gw",
+   "replaced_by": "parity-2026-12-03-muse/wonder-gw",
    "proof": {
     "met": false,
     "clients_present": [],
@@ -18624,7 +18624,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -20193,7 +20193,7 @@
      "before_2026-11-24: measured on 2026-11-04",
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25329,7 +25329,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25390,7 +25390,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26605,7 +26605,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26666,7 +26666,7 @@
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-18",
-     "stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed no sample",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -30373,19 +30373,7 @@
    "context": 1000000,
    "note": "the refusal names the window (\"prompt is too long: 1001190 tokens > 1000000 maximum\"); no large request was accepted on purpose (Fable is the dearest model on the plan), so no accepted size; the output limit was not tested",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-claude.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-claude.jsonl"
   },
   {
    "route": "claude-subscription",
@@ -30398,19 +30386,7 @@
    "input_accepted": 998953,
    "note": "the refusal names the window (\"prompt is too long: 1010190 tokens > 1000000 maximum\"); a request of 998,953 tokens just under it was accepted",
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "claude-subscription",
@@ -30423,19 +30399,7 @@
    "input_accepted": 998953,
    "note": "the refusal names the window (\"prompt is too long: 1010190 tokens > 1000000 maximum\"); a request of 998,953 tokens just under it was accepted",
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "claude-subscription",
@@ -30448,19 +30412,7 @@
    "input_accepted": 998953,
    "note": "the refusal names the window (\"prompt is too long: 1010190 tokens > 1000000 maximum\"); a request of 998,953 tokens just under it was accepted",
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -30472,19 +30424,7 @@
    "input_refused": 922300,
    "note": "Codex's own model list gives a 272K default window and an 872K maximum for this model. The refusal gives no count: it held 922,289 filler words, which at 1 token per word plus 11 is 922,300 tokens (the accepted request of this walk: 921,489 words, 921,500 tokens; 1 token per word plus 11 as on this login's GPT-6.1 Terra walk of 2026-11-08, six accepted sizes). The documented maximum input of 922,000 lies between. The walk of 2026-11-11 had accepted 915,011 and refused 922,511",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-codex.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-codex.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -30496,15 +30436,7 @@
    "input_refused": 921886,
    "note": "Walked again on 2026-12-02 through a scratch Provimux 8.1.8-pmx.3 on the Codex CLI login. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,875 filler words, which at 1 token per word plus 11 is 921,886 tokens (the accepted requests of this walk: 921,011 and 921,761 tokens; the one at 921,500 words reported no usage, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit. The walk of 2026-11-17 had accepted 921,500 and refused 922,300",
    "date": "2026-12-02",
-   "source": "results/limits-codex-2026-12-02/gpt-6-luna.jsonl",
-   "proof": {
-    "met": true,
-    "clients_present": [
-     "pi+cliproxyapi"
-    ],
-    "clients_missing": [],
-    "reasons": []
-   }
+   "source": "results/limits-codex-2026-12-02/gpt-6-luna.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -30516,15 +30448,7 @@
    "input_refused": 921886,
    "note": "The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,875 filler words, which at 1 token per word plus 11 is 921,886 tokens (the accepted requests of this walk: 921,011, 921,511 and 921,761 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit",
    "date": "2026-12-02",
-   "source": "results/limits-codex-2026-12-02/gpt-6-sol.jsonl",
-   "proof": {
-    "met": true,
-    "clients_present": [
-     "pi+cliproxyapi"
-    ],
-    "clients_missing": [],
-    "reasons": []
-   }
+   "source": "results/limits-codex-2026-12-02/gpt-6-sol.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -30536,19 +30460,7 @@
    "input_refused": 922300,
    "note": "Codex's own model list gives a 500K default window and an 872K maximum for this model. The refusal gives no count: it held 922,289 filler words, which at 1 token per word plus 11 is 922,300 tokens (the accepted request of this walk: 921,489 words, 921,500 tokens; 1 token per word plus 11 as on this login's GPT-6.1 Terra walk of 2026-11-08, six accepted sizes). The documented maximum input of 922,000 lies between. The walk of 2026-11-13 had accepted 915,011 and refused 922,511",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-codex.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-codex.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -30560,15 +30472,7 @@
    "input_refused": 921886,
    "note": "Walked again on 2026-12-02 through a scratch Provimux 8.1.8-pmx.3 on the Codex CLI login. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,875 filler words, which at 1 token per word plus 11 is 921,886 tokens (the accepted requests of this walk: 921,011, 921,511 and 921,761 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit. The walk of 2026-11-08 had accepted 920,870 and refused 921,886",
    "date": "2026-12-02",
-   "source": "results/limits-codex-2026-12-02/gpt-6.1-terra.jsonl",
-   "proof": {
-    "met": true,
-    "clients_present": [
-     "pi+cliproxyapi"
-    ],
-    "clients_missing": [],
-    "reasons": []
-   }
+   "source": "results/limits-codex-2026-12-02/gpt-6.1-terra.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -30580,15 +30484,7 @@
    "input_refused": 921636,
    "note": "The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,625 filler words, which at 1 token per word plus 11 is 921,636 tokens (the accepted requests of this walk: 921,011 and 921,511 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit",
    "date": "2026-12-02",
-   "source": "results/limits-codex-2026-12-02/gpt-6.2-astra.jsonl",
-   "proof": {
-    "met": true,
-    "clients_present": [
-     "pi+cliproxyapi"
-    ],
-    "clients_missing": [],
-    "reasons": []
-   }
+   "source": "results/limits-codex-2026-12-02/gpt-6.2-astra.jsonl"
   },
   {
    "route": "codex-subscription",
@@ -30600,15 +30496,7 @@
    "input_refused": 921636,
    "note": "The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 921,625 filler words, which at 1 token per word plus 11 is 921,636 tokens (the accepted requests of this walk: 921,011 and 921,511 tokens, each N + 11). The documented maximum input of 922,000 lies above both. A 10,000,000-token output cap was accepted, so the backend named no output limit",
    "date": "2026-12-02",
-   "source": "results/limits-codex-2026-12-02/gpt-6.2-sol.jsonl",
-   "proof": {
-    "met": true,
-    "clients_present": [
-     "pi+cliproxyapi"
-    ],
-    "clients_missing": [],
-    "reasons": []
-   }
+   "source": "results/limits-codex-2026-12-02/gpt-6.2-sol.jsonl"
   },
   {
    "route": "devin",
@@ -30620,20 +30508,7 @@
    "input_refused": 1000300,
    "note": "Devin's own model list says 1,000,000; the refusal names no limit. It held 499,864 filler words, which at 2 tokens per word plus 572 is 1,000,300 tokens (the accepted request of this walk: 499,464 words, 999,500 tokens; 2 tokens per word plus 572 as on the walk of 2026-11-16, two accepted sizes per model). The listed 1,000,000 lies between. The earlier walk had accepted 999,072 and refused 1,004,446",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30645,20 +30520,7 @@
    "input_refused": 1000300,
    "note": "Devin's own model list says 1,000,000; the refusal names no limit. It held 499,864 filler words, which at 2 tokens per word plus 572 is 1,000,300 tokens (the accepted request of this walk: 499,464 words, 999,500 tokens; 2 tokens per word plus 572 as on the walk of 2026-11-16, two accepted sizes per model). The listed 1,000,000 lies between. The earlier walk had accepted 999,072 and refused 1,004,446",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30670,20 +30532,7 @@
    "input_refused": 1000300,
    "note": "Devin's own model list says 1,000,000; the refusal names no limit. It held 499,864 filler words, which at 2 tokens per word plus 572 is 1,000,300 tokens (the accepted request of this walk: 499,464 words, 999,500 tokens; 2 tokens per word plus 572 as on the walk of 2026-11-16, two accepted sizes per model). The listed 1,000,000 lies between. The earlier walk had accepted 999,072 and refused 1,004,446",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30695,20 +30544,7 @@
    "input_refused": 1048876,
    "note": "Devin's own model list says 1,048,576; the refusal names no limit. It held 1,048,463 filler words, which at 1 token per word plus 413 is 1,048,876 tokens (the accepted request of this walk: 1,047,663 words, 1,048,076 tokens; 1 token per word plus 413 as on the walk of 2026-11-16, two accepted sizes, one of them its calibration request). The listed 1,048,576 lies between. The earlier walk had accepted 1,047,489 and refused 1,052,864",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30720,20 +30556,7 @@
    "input_refused": 1048876,
    "note": "Devin's own model list says 1,048,576; the refusal names no limit. It held 1,048,410 filler words, which at 1 token per word plus 466 is 1,048,876 tokens (the accepted request of this walk: 1,047,610 words, 1,048,076 tokens; 1 token per word plus 466 as on the walk of 2026-11-16, two accepted sizes, one of them its calibration request). The listed 1,048,576 lies between. The earlier walk had accepted 1,047,542 and refused 1,052,917",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30745,20 +30568,7 @@
    "input_refused": 1048876,
    "note": "Devin's own model list says 1,048,576; the refusal names no limit. It held 1,048,462 filler words, which at 1 token per word plus 414 is 1,048,876 tokens (the accepted request of this walk: 1,047,662 words, 1,048,076 tokens; 1 token per word plus 414 as on the walk of 2026-11-16, two accepted sizes, one of them its calibration request). The listed 1,048,576 lies between. The earlier walk had accepted 1,047,490 and refused 1,052,865",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30770,20 +30580,7 @@
    "input_refused": 1052845,
    "note": "Devin's own model list says 1,048,576; the refusal names no limit. It held 1,052,451 filler words, which at 1 token per word plus 394 is 1,052,845 tokens (both accepted requests of this model fit: 1,047,076 words, 1,047,470 tokens, and the calibration request of 2026-11-17 00:27, 100,000 words, 100,394 tokens)",
    "date": "2026-11-16",
-   "source": "results/limits-2026-11-16/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-16",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-16/limits.jsonl"
   },
   {
    "route": "devin",
@@ -30795,20 +30592,7 @@
    "input_refused": 922300,
    "note": "Devin's own model list says 1,000,000; the refusal names no limit. It held 921,910 filler words, which at 1 token per word plus 390 is 922,300 tokens (the accepted request of this walk: 921,110 words, 921,500 tokens; 1 token per word plus 390 as on Devin's GPT-6.1 Terra, GPT-6 Astra and Luna walks of 2026-11-16, two accepted sizes each). OpenAI's documented maximum input of 922,000 lies between. The earlier walk had accepted 915,390 and refused 925,390",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30820,20 +30604,7 @@
    "input_refused": 922300,
    "note": "Devin's own model list says 1,000,000; the refusal names no limit. It held 921,910 filler words, which at 1 token per word plus 390 is 922,300 tokens (the accepted request of this walk: 921,110 words, 921,500 tokens; 1 token per word plus 390 as on the walk of 2026-11-16, two accepted sizes per model). OpenAI's documented maximum input of 922,000 lies between. The earlier walk had accepted 911,390 and refused 923,890",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30845,20 +30616,7 @@
    "input_refused": 922300,
    "note": "Devin's own model list says 1,000,000; the refusal names no limit. It held 921,910 filler words, which at 1 token per word plus 390 is 922,300 tokens (the accepted request of this walk: 921,110 words, 921,500 tokens; 1 token per word plus 390 as on the walk of 2026-11-16, two accepted sizes per model). OpenAI's documented maximum input of 922,000 lies between. The earlier walk had accepted 911,390 and refused 923,890",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30870,20 +30628,7 @@
    "input_refused": 922300,
    "note": "Devin's own model list says 1,000,000; the refusal names no limit. It held 921,910 filler words, which at 1 token per word plus 390 is 922,300 tokens (the accepted request of this walk: 921,110 words, 921,500 tokens; 1 token per word plus 390 as on the walk of 2026-11-16, two accepted sizes per model). OpenAI's documented maximum input of 922,000 lies between. The earlier walk had accepted 911,390 and refused 923,890",
    "date": "2026-11-17",
-   "source": "results/logins-2026-11-17/limits-devin.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-17",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_window_refusal: the refusal at the published bound does not say the input passes the context window (HTTP 400: devin upstream error (invalid_argument): There is an issue with this request, pl); only such a refusal, of the request at that bound, bounds it",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/logins-2026-11-17/limits-devin.jsonl"
   },
   {
    "route": "devin",
@@ -30894,20 +30639,7 @@
    "input_read": 300499,
    "note": "no edge found: no request was refused at any size tried, and Devin lists 262,000. Both code words (one before the filler, one after it) came back at 20,493, 200,497 and 300,499 tokens, so the model read those inputs to the end. Requests of up to 930,487 tokens were accepted on 2026-11-13 (results/limits-2026-11-13) with no check that they were read, and a both-ends request then got no answer at 250K and 300K within 5 minutes: those sizes are not in the row",
    "date": "2026-11-16",
-   "source": "results/limits-2026-11-16/swe-2-recall.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-16",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "no_refusal: nothing refused bounds the window (input_accepted is a floor)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-16/swe-2-recall.jsonl"
   },
   {
    "route": "devin",
@@ -30918,19 +30650,7 @@
    "input_read": 282338,
    "note": "no edge found: Devin lists 262,144 and the one request sent above it (282,220 tokens) was accepted; a both-ends request of the same filler (one code word before it, one after it) came back with both words at 282,338 tokens, so the model read that input to the end. No larger request was sent: the walk of results/limits-2026-11-16/devin_walk.py stops at an accepted request above the listed window",
    "date": "2026-11-27",
-   "source": "results/devin-swe-2-1-2026-11-27/swe-2-1-limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "old_gateway: through a gateway whose version is not recorded",
-     "no_refusal: nothing refused bounds the window (input_accepted is a floor)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/devin-swe-2-1-2026-11-27/swe-2-1-limits.jsonl"
   },
   {
    "route": "meta-subscription",
@@ -30942,19 +30662,7 @@
    "input_accepted": 1047604,
    "note": "one window shared by input and output, named by the refusal; the output limit was not tested",
    "date": "2026-11-16",
-   "source": "results/limits-2026-11-16/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-16",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-16/limits.jsonl"
   },
   {
    "route": "meta-subscription",
@@ -30966,19 +30674,7 @@
    "input_accepted": 1047604,
    "note": "one window shared by input and output, named by the refusal; the output limit was not tested",
    "date": "2026-11-16",
-   "source": "results/limits-2026-11-16/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-16",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-16/limits.jsonl"
   },
   {
    "route": "meta-subscription",
@@ -30991,19 +30687,7 @@
    "output_accepted": 1000000,
    "note": "one window shared by input and output; no separate output cap was found",
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openai-api",
@@ -31015,18 +30699,7 @@
    "input_refused": 922276,
    "note": "harness/limits.py straight to api.openai.com with the OpenAI API key, 2026-12-02. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 922,265 filler words, which at 1 token per word plus 11 is 922,276 tokens (the accepted requests of this walk: 600,011 to 921,299 tokens, each N + 11). The documented maximum input of 922,000 lies between. A 10,000,000-token output cap was accepted, so the API named no output limit",
    "date": "2026-12-02",
-   "source": "results/limits-openai-key-2026-12-02/gpt-6.2-astra.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "not_through_provimux: direct is not the path that could cap the window (Pi through Provimux)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-openai-key-2026-12-02/gpt-6.2-astra.jsonl"
   },
   {
    "route": "openai-api",
@@ -31038,18 +30711,7 @@
    "input_refused": 922276,
    "note": "harness/limits.py straight to api.openai.com with the OpenAI API key, 2026-12-02. The refusal gives no count (\"Your input exceeds the context window of this model.\"): it held 922,265 filler words, which at 1 token per word plus 11 is 922,276 tokens (the accepted requests of this walk: 600,011 to 921,299 tokens, each N + 11). The documented maximum input of 922,000 lies between. A 10,000,000-token output cap was accepted, so the API named no output limit",
    "date": "2026-12-02",
-   "source": "results/limits-openai-key-2026-12-02/gpt-6.2-sol.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "not_through_provimux: direct is not the path that could cap the window (Pi through Provimux)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-openai-key-2026-12-02/gpt-6.2-sol.jsonl"
   },
   {
    "route": "openrouter",
@@ -31059,19 +30721,7 @@
    "base_model": "anthropic/claude-haiku-5-5",
    "context": 1000000,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31081,19 +30731,7 @@
    "base_model": "anthropic/claude-opus-5-5",
    "context": 1000000,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31103,19 +30741,7 @@
    "base_model": "anthropic/claude-sonnet-5-5",
    "context": 1000000,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31126,19 +30752,7 @@
    "context": 1048576,
    "note": "OpenRouter's own refusal of a request of 1,200,000 repetitions of \" hello\" (after \"Reply with just OK.\"), which OpenRouter estimated at 1,800,005 tokens of text input, names the endpoint's window (\"maximum context length is 1048576 tokens\"); OpenRouter lists context_length 1,048,576 and top_provider.context_length 1,048,575. The refusal carries OpenRouter's own message and names no upstream (`provider_name` null); no large request was accepted (none was sent near a limit), so no accepted size; the output limit was not tested",
    "date": "2026-11-18",
-   "source": "results/openrouter-2026-11-18/windows.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "not_through_provimux: direct is not the path that could cap the window (Pi through Provimux)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/openrouter-2026-11-18/windows.jsonl"
   },
   {
    "route": "openrouter",
@@ -31148,19 +30762,7 @@
    "base_model": "deepseek/deepseek-v4.1-flash-1017",
    "context": 1048576,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31170,19 +30772,7 @@
    "base_model": "google/gemini-4-argon",
    "context": 1048576,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31192,19 +30782,7 @@
    "base_model": "meta/muse-wonder-1.0",
    "context": 1048576,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31214,19 +30792,7 @@
    "base_model": "moonshotai/kimi-k3.1-pro",
    "context": 1048576,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31237,19 +30803,7 @@
    "context": 1048576,
    "note": "OpenRouter's own refusal of a request of 1,200,000 repetitions of \" hello\" (after \"Reply with just OK.\"), which OpenRouter estimated at 1,800,005 tokens of text input, names the endpoint's window (\"maximum context length is 1048576 tokens\"); OpenRouter lists context_length 1,048,576 and top_provider.context_length 262,144. The refusal carries OpenRouter's own message and names no upstream (`provider_name` null); no large request was accepted (none was sent near a limit), so no accepted size; the output limit was not tested",
    "date": "2026-11-18",
-   "source": "results/openrouter-2026-11-18/windows.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "not_through_provimux: direct is not the path that could cap the window (Pi through Provimux)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/openrouter-2026-11-18/windows.jsonl"
   },
   {
    "route": "openrouter",
@@ -31259,19 +30813,7 @@
    "base_model": "openai/gpt-6.1-sol",
    "context": 1050000,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31281,19 +30823,7 @@
    "base_model": "openai/gpt-6.1-terra",
    "context": 1050000,
    "date": "2026-11-08",
-   "source": "results/limits-2026-11-08/limits.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "before_2026-11-24: measured on 2026-11-08",
-     "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/limits-2026-11-08/limits.jsonl"
   },
   {
    "route": "openrouter",
@@ -31304,19 +30834,7 @@
    "context": 1050000,
    "note": "OpenRouter's own refusal of a request of 1,200,000 repetitions of \" hello\" (after \"Reply with just OK.\"), which OpenRouter estimated at 1,800,005 tokens of text input, names the endpoint's window (\"maximum context length is 1050000 tokens\"); OpenRouter lists context_length 1,050,000 and top_provider.context_length 1,048,576. The refusal carries OpenRouter's own message and names no upstream (`provider_name` null); no large request was accepted (none was sent near a limit), so no accepted size; the output limit was not tested",
    "date": "2026-11-18",
-   "source": "results/openrouter-2026-11-18/windows.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "not_through_provimux: direct is not the path that could cap the window (Pi through Provimux)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/openrouter-2026-11-18/windows.jsonl"
   },
   {
    "route": "openrouter",
@@ -31327,19 +30845,7 @@
    "context": 1050000,
    "note": "OpenRouter's own refusal of a request of 1,200,000 repetitions of \" hello\" (after \"Reply with just OK.\"), which OpenRouter estimated at 1,800,005 tokens of text input, names the endpoint's window (\"maximum context length is 1050000 tokens\"); OpenRouter lists context_length 1,050,000 and top_provider.context_length 1,048,576. The refusal carries OpenRouter's own message and names no upstream (`provider_name` null); no large request was accepted (none was sent near a limit), so no accepted size; the output limit was not tested",
    "date": "2026-11-18",
-   "source": "results/openrouter-2026-11-18/windows.jsonl",
-   "proof": {
-    "met": false,
-    "clients_present": [],
-    "clients_missing": [
-     "pi+cliproxyapi"
-    ],
-    "reasons": [
-     "not_through_provimux: direct is not the path that could cap the window (Pi through Provimux)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
-   }
+   "source": "results/openrouter-2026-11-18/windows.jsonl"
   }
  ],
  "known": [

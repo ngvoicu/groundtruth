@@ -242,7 +242,7 @@ class F4TheMuseDay(unittest.TestCase):
 
 
 class F6TheReplacementStands(unittest.TestCase):
-    def test_a_stale_copy_of_the_codex_luna_window_is_retired_by_cx6(self):
+    def test_a_stale_copy_of_the_codex_luna_window_is_replaced_by_cx6(self):
         manrow = RUNS["parity-2026-12-02-codex/luna-own"]
         old = "results/parity-audit/old-luna.jsonl"
         with tempfile.TemporaryDirectory() as tmp:
@@ -261,13 +261,13 @@ class F6TheReplacementStands(unittest.TestCase):
                                                                     RUNS["own-clients-2026-11-24/CX6"]]})}
         self.assertFalse(got["parity-2026-12-02-codex/luna-own"]["stands"])   # CX6 is denser (D3)
         self.assertTrue(got["own-clients-2026-11-24/CX6"]["stands"])
-        self.assertEqual(got["audit/old-luna"]["retired_by"], "own-clients-2026-11-24/CX6")
-        self.assertFalse(got["audit/old-luna"]["stands"])
+        self.assertEqual(got["audit/old-luna"]["replaced_by"], "own-clients-2026-11-24/CX6")
+        self.assertIn("stale", codes(got["audit/old-luna"]["proof"]))
 
-    def test_a_stale_run_whose_newer_runs_all_fail_to_stand_is_not_retired(self):
+    def test_a_stale_run_whose_newer_runs_all_fail_to_stand_is_not_replaced(self):
         with open(os.path.join(ROOT, bo.OUT)) as f:
             cache = {e["id"]: e for e in json.load(f)["cache"]}
-        retired = {e["id"]: e["retired_by"] for e in cache.values() if e.get("retired_by")}
+        retired = {e["id"]: e["replaced_by"] for e in cache.values() if e.get("replaced_by")}
         self.assertEqual(retired, {
             "gpt6-2026-11-11/G2": "parity-2026-12-02-codex/luna-gw",
             "devin-harness-2026-11-08/D1c": "own-clients-2026-11-24/DV3",
@@ -278,62 +278,26 @@ class F6TheReplacementStands(unittest.TestCase):
             "devin-harness-2026-11-08/D2p": "parity-2026-12-02-devin/sonnet-gw",
             "devin-harness-2026-11-08/D6c": "own-clients-2026-11-24/DV13",
             "devin-harness-2026-11-08/D13c": "own-clients-2026-11-24/DV10",
-            # the windows of 2026-12-03 (Pi through Provimux 8.1.8-pmx.3 and pmx.4) retire the older gateway runs
+            # the windows of 2026-12-03 (Pi through Provimux 8.1.8-pmx.3 and pmx.4) replace the older gateway runs
             "agent-gateway-2026-11-27/S1": "parity-2026-12-03-codex-sol-gw/sol-gw",
             "agent-gateway-2026-11-27/S2": "parity-2026-12-03-codex-sol-gw/sol-gw",
             "ember-2026-11-10/E1": "parity-2026-12-03-muse/ember-gw",
             "harness-2026-11-07/H6": "parity-2026-12-03-muse/wonder-gw"})
         for rid, by in retired.items():
-            self.assertTrue(cache[by]["stands"] and cache[by]["counts"] and not cache[by].get("stale"), (rid, by))
+            # the replacement counts, is current, and meets the proof's standing (no not_standing reason); the
+            # published `stands` is main's, which a denser replaced run may still hold (H8, D1p, D2p)
+            self.assertTrue(cache[by]["counts"] and not cache[by].get("stale"), (rid, by))
+            self.assertNotIn("not_standing", codes(cache[by]["proof"]), (rid, by))
 
 
-class F7LimitsProof(unittest.TestCase):
-    LUNA = "results/limits-codex-2026-12-02/gpt-6-luna.jsonl"
+class F7LimitsCarryNoProof(unittest.TestCase):
+    """The limits proof is a piece of its own: no limits row of the published file carries one."""
 
-    def item(self):
-        return copy.deepcopy(next(x for x in MANIFEST["limits"] if x.get("file") == self.LUNA))
-
-    def test_the_five_codex_rows_meet_the_bar(self):
+    def test_the_published_limits(self):
         with open(os.path.join(ROOT, bo.OUT)) as f:
             limits = json.load(f)["limits"]
-        self.assertEqual(sorted(r["model"] for r in limits if r["proof"]["met"]),
-                         ["gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])
-        self.assertTrue(bo.build_limits({"limits": [self.item()]})[0]["proof"]["met"])
-
-    def test_a_429_at_the_claimed_bound_bounds_nothing(self):
-        item = self.item()
-        bad = item["evidence"][1]["refused_n"]
-        rows = read_rows(self.LUNA)
-        for r in rows:
-            if r.get("n") == bad:
-                r.update(status=429, message="Too many requests")
-        with tempfile.TemporaryDirectory() as root, at_root(root):
-            write_rows(root, self.LUNA, rows)
-            p = bo.build_limits({"limits": [item]})[0]["proof"]
-        self.assertFalse(p["met"])
-        self.assertIn("no_window_refusal", codes(p))
-        self.assertIn("HTTP 429", " ".join(p["reasons"]))
-
-    def test_a_walk_s_namespaced_model_joins_its_start_row(self):
-        item = self.item()
-        bad = item["evidence"][1]["refused_n"]
-        item.update(route="devin", model="swe-2-1")
-        item.pop("base_model", None)
-        item.pop("models_dev", None)
-        rows = read_rows(self.LUNA)
-        for r in rows:
-            r["model"] = "devin/swe-2-1"
-            if r.get("kind") == "start":
-                r["tags"].update(route="devin", login="devin")
-            if r.get("n") == bad:
-                r.update(status=400, message="Your input exceeds the context window of this model.")
-        for ev in item["evidence"]:
-            ev["row_model"] = "devin/swe-2-1"
-        with tempfile.TemporaryDirectory() as root, at_root(root):
-            write_rows(root, self.LUNA, rows)
-            p = bo.build_limits({"limits": [item]})[0]["proof"]
-        self.assertNotIn("old_gateway", codes(p))
-        self.assertEqual(p, {"met": True, "clients_present": ["pi+cliproxyapi"], "clients_missing": [], "reasons": []})
+        self.assertEqual(len(limits), 42)
+        self.assertFalse([r for r in limits if "proof" in r or "met" in r])
 
 
 class G7ThePlannerCountsWhatTheProbeSchedules(unittest.TestCase):

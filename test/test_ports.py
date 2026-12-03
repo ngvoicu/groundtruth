@@ -314,6 +314,42 @@ class CodexRunTrustsNothingSaved(unittest.TestCase):
                     self.assertRaisesRegex(SystemExit, "refused"):
                 arms.run_pi("b", "baseline", "x", "text")
 
+    def test_arm_d_reaches_pi_on_a_legal_scratch_port(self):
+        """The third review: check_port returned None, so arm d built http://127.0.0.1:None and exited before Pi
+        started. On a port from the scratch range it reaches Pi, its base URL on that port."""
+        import argparse
+        import tempfile
+        self.assertEqual(codex_cache_ab.check_port(18530), 18530)
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+            s = self.scratch(home)
+            os.makedirs(os.path.join(s, "pmx"), exist_ok=True)
+            with open(os.path.join(s, "pmx", "client.key"), "w") as f:
+                f.write("fixture-key\n")
+            arms = codex_cache_ab.Arms.__new__(codex_cache_ab.Arms)
+            arms.a, arms.s, arms.n = argparse.Namespace(port=18530, extension="/nowhere/extension"), s, 0
+            seen = []
+
+            class ReachedPi(Exception):
+                pass
+
+            def pi(argv, env, **kw):
+                seen.append((argv, env))
+                raise ReachedPi()
+            with mock.patch.object(codex_cache_ab, "codex_login", side_effect=AssertionError("arm d uses no login")), \
+                    mock.patch.object(codex_cache_ab, "THE_DAY", None), \
+                    mock.patch.object(codex_cache_ab.subprocess, "run", side_effect=pi), \
+                    self.assertRaises(ReachedPi):
+                arms.run_pi("d", "baseline", "x", "text")
+            argv, env = seen[0]
+            self.assertEqual(env["PROVIMUX_BASE_URL"], "http://127.0.0.1:18530")
+            self.assertIn("provimux/" + codex_cache_ab.MODEL, argv)
+            # a port outside the range or a forbidden one still stops arm d before Pi
+            for port in (8317, 8787, 18600):
+                arms.a.port = port
+                with mock.patch.object(codex_cache_ab.subprocess, "run", side_effect=AssertionError("reached Pi")), \
+                        self.assertRaisesRegex(SystemExit, "refused"):
+                    arms.run_pi("d", "baseline", "x", "text")
+
     def test_a_clean_folder_passes_the_check(self):
         import tempfile
         with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):

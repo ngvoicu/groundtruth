@@ -1027,9 +1027,12 @@ def cache_reasons(e):
     if e["client"] not in proof_clients(e["route"]):
         out.append(f"not_a_client_people_use: {e['client']} is not a client people use on {e['route']} (only "
                    f"{', '.join(proof_clients(e['route']))})")
-    if e.get("retired_by"):
-        out.append(f"stale: {e['stale']}; {e['retired_by']} replaces it")
-    elif not e["stands"]:
+    # the proof's own standing (`_proof_stands`: with the stale runs a newer current run replaces set aside, I6); the
+    # published `stands` is computed with none set aside, so a replaced run may still give its published value
+    stands = e.get("_proof_stands", e["stands"])
+    if e.get("replaced_by"):
+        out.append(f"stale: {e['stale']}; {e['replaced_by']} replaces it")
+    elif not stands:
         out.append("not_standing: " + (f"held back ({e['why_not']})" if not e["counts"] else
                                        "another run of its setting gives the value"))
     if e["date"] < PROOF_SINCE:
@@ -1044,12 +1047,13 @@ def cache_reasons(e):
     evidence = e.get("_size_evidence") or {}
     stopped = bool(evidence.get("stopped_at_control"))
     if stopped:
-        # the run's own control read nothing from the cache, so it ended there (the method): it primed no sample, so
+        # the run's own control did not meet the warm threshold (it may have read some tokens: D3's read 448 of 3,032),
+        # so it ended there (the method): it primed no sample, so
         # the size its samples were primed at is not what it lacks; a size it did record is still judged below, and a
         # run it continues answers for its own checks
         cont = (f"; the checks published with it are those of {e['continues']}, which it continues"
                 if e.get("continues") else "")
-        out.append(f"stopped_at_cold_control: its control read nothing from the cache, so it ended there and primed "
+        out.append(f"stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed "
                    f"no sample{cont}")
     if stopped and e.get("prompt_tokens") is None:
         pass
@@ -1110,76 +1114,7 @@ def cache_proofs(entries):
                            not_applicable(route, model, lifetime))
 
 
-# Windows and output limits (the plan, 1.1): measured since PROOF_SINCE through the path that could cap them, Pi through
-# Provimux; a walk of harness/limits.py through a scratch Provimux (client cliproxyapi) is that path's request, and
-# stands for it. A refusal that names or bounds the window counts.
-LIMITS_CLIENT = "pi+cliproxyapi"
-
-
-# A refusal that bounds the window: the provider says the input passes the model's context window ("Your input exceeds
-# the context window", "prompt is too long: N tokens > M maximum", "maximum context length is N tokens"). A rate
-# limit (429), a server error or a refusal of the request for another reason bounds nothing; nor does a refusal that
-# only mentions the context window ("Unsupported parameter: context window cannot be configured for this model"): the
-# message must say the input passes it, or name the window's size as the most a request may hold.
-CONTEXT_REFUSAL = re.compile(
-    r"exceed(?:s|ed)?\s+(?:the\s+|this\s+)?(?:model's\s+)?(?:maximum\s+)?context\s+(?:window|length)"
-    r"|context\s+(?:window|length)\s+(?:of\s+\d+\s+tokens\s+)?(?:was\s+|is\s+|has\s+been\s+)?exceeded"
-    r"|maximum\s+context\s+length\s+is\s+\d+"
-    r"|prompt\s+is\s+too\s+long|input\s+is\s+too\s+long|too\s+many\s+input\s+tokens", re.I)
-# a refusal of a parameter, whatever it names, is no refusal of the input's size
-NOT_A_WINDOW_REFUSAL = re.compile(r"unsupported\s+parameter|unknown\s+parameter|unrecognized\s+(?:request\s+)?"
-                                  r"(?:argument|parameter|field)|cannot\s+be\s+configured|invalid\s+parameter", re.I)
-
-
-def window_refusal(status, message):
-    message = message or ""
-    return (status in (400, 413) and bool(CONTEXT_REFUSAL.search(message))
-            and not NOT_A_WINDOW_REFUSAL.search(message))
-
-
-def refusal_of(row):
-    """(status, message) of a raw limits row's refusal: its own, or its context step's (ctx: [status, message])."""
-    if refused(row):
-        return row.get("status"), row.get("message") or ""
-    ctx = row.get("ctx")
-    if isinstance(ctx, list) and len(ctx) >= 2 and ctx[0] != 200:
-        return ctx[0], str(ctx[1])
-    return None
-
-
-def limits_proofs(rows, starts):
-    """`proof` on every limits row. `starts`: {(source, model): the walk's first row} (its tags name the gateway),
-    joined by the raw model id of the row's evidence (`_row_models`; the walk's own, `devin/swe-2-1`), else by its
-    public one. `_refusals`, where given: the (status, message) of each refusal its window rests on."""
-    own = {}
-    for i, r in enumerate(rows):
-        out = []
-        if r["client"] not in GATEWAY_CLIENTS:
-            out.append(f"not_through_provimux: {r['client']} is not the path that could cap the window (Pi through "
-                       "Provimux)")
-        if (r.get("date") or "") < PROOF_SINCE:
-            out.append(f"before_{PROOF_SINCE}: measured on {r.get('date')}")
-        if r["client"] in GATEWAY_CLIENTS:
-            start = next((starts[(r["source"], m)] for m in [*(r.get("_row_models") or []), r["model"]]
-                          if (r["source"], m) in starts), {})
-            tags = start.get("tags") or {}
-            m = re.match(r"(?:Provimux Version: )?(\S+)", tags.get("provimux") or "")
-            why = gateway_problem({"provimux": m.group(1) if m else None}, r.get("date"))
-            if why:
-                out.append(f"old_gateway: {why}")
-        if r.get("input_refused") is None and r.get("context") is None:
-            out.append("no_refusal: nothing refused bounds the window (input_accepted is a floor)")
-        elif "_refusals" in r and not any(window_refusal(*x) for x in r["_refusals"]):
-            got = "; ".join(sorted({f"HTTP {s}: {(m or '')[:80]}" for s, m in r["_refusals"]})) or "none"
-            out.append(f"no_window_refusal: the refusal at the published bound does not say the input passes the "
-                       f"context window ({got}); only such a refusal, of the request at that bound, bounds it")
-        own[i] = out
-    present = {}
-    for i, r in enumerate(rows):
-        if not own[i]:
-            present.setdefault((r["route"], r["model"]), set()).add(LIMITS_CLIENT)
-    for i, r in enumerate(rows):
-        r["proof"] = proof(own[i], [LIMITS_CLIENT], present.get((r["route"], r["model"]), set()), {})
+# Windows and output limits carry no proof here: their proof is a piece of its own (docs/proof.md).
 
 
 def known_proof(item):
@@ -1362,11 +1297,12 @@ def build_cache(manifest):
     # prompt's size band (a 2.9k run never replaces a 24k one): one setting_id.
     def same_setting(e):
         return (e["route"], e["client"], e["model"], e["setting_id"])
-    # A stale run (from before STALE_BEFORE, or through a gateway older than Provimux STALE_GATEWAY) no longer stands
-    # once a newer run of its request setting exists, at any size, that is not stale itself, counts by the current
-    # rules and itself stands in the end (docs/counting-rules.md, I6): a run that gives no value never retires one that
-    # does, nor does one that another run of its setting stands over. It stays in the file as history: `stale` says
-    # why, `retired_by` names the newest such run.
+    # A stale run (from before STALE_BEFORE, or through a gateway older than Provimux STALE_GATEWAY) is replaced, for the
+    # proof only, once a newer run of its request setting exists, at any size, that is not stale itself, counts by the
+    # current rules and itself stands once the replaced runs are set aside (docs/counting-rules.md, I6): `stale` says
+    # why, `replaced_by` names the newest such run. A run that gives no value, or one another run of its setting stands
+    # over, replaces nothing. Replacement never touches `stands` or `latest`, which decide what is published: those are
+    # computed with no run set aside, and the proof reads its own standing (`_proof_stands`).
     current = {}
     for e in entries:
         e["stale"] = stale_reason(e)
@@ -1386,7 +1322,7 @@ def build_cache(manifest):
                            []).append(e)
 
     def resolve_stands(retired):
-        """Set `stands` and `latest` of every run, the runs in `retired` set aside."""
+        """{run id: whether it stands} with the runs in `retired` set aside, and `latest` of every run."""
         groups = {}
         for e in entries:
             if e["id"] not in retired:
@@ -1398,43 +1334,50 @@ def build_cache(manifest):
                                                    "parity": bool(e.get("parity_arm")),
                                                    "ages": sum(1 for c in e["checks"] if c["total"])}
                                                   for e in runs]) for key, runs in groups.items()}
+        stands, latest = {}, {}
         for e in entries:
             key = same_setting(e)
-            e["stands"] = standing.get(key) == e["id"]
-            e["latest"] = newest[key] is e
+            stands[e["id"]] = standing.get(key) == e["id"]
+            latest[e["id"]] = newest[key] is e
             if e.get("prompt_tokens") is None or counting_rules.size_band(e["prompt_tokens"]) is None:
                 later = [o for o in unsized[key[:3] + (counting_rules.setting_id(e["options"],
                                                                                  e.get("added_by_proxy")),)]
                          if o is not e and o["_started"] > e["_started"]]
-                e["latest"] = e["latest"] and not later
-                e["stands"] = e["stands"] and not any(o["counts"] for o in later)
+                latest[e["id"]] = latest[e["id"]] and not later
+                stands[e["id"]] = stands[e["id"]] and not any(o["counts"] for o in later)
+        return stands, latest
+
+    # What is published: every run, none set aside.
+    stands, latest = resolve_stands(set())
+    for e in entries:
+        e["stands"], e["latest"] = stands[e["id"]], latest[e["id"]]
 
     def newer_current(e):
         return [o for o in current.get(request_setting(e), []) if o["_started"] > e["_started"]] if e["stale"] else []
 
-    # Every stale run with a newer current run that counts is set aside first; then, until nothing changes, one whose
-    # newer current runs all fail to stand comes back (it may then stand over them). Only ever fewer are set aside, so
-    # this ends, and at its end every run set aside has a replacement that stands.
+    # For the proof only: every stale run with a newer current run that counts is set aside first; then, until nothing
+    # changes, one whose newer current runs all fail to stand comes back (it may then stand over them). Only ever fewer
+    # are set aside, so this ends, and at its end every run set aside has a replacement that stands.
     retired = {e["id"] for e in entries if newer_current(e)}
     while True:
-        resolve_stands(retired)
-        back = {e["id"] for e in entries if e["id"] in retired and not any(o["stands"] for o in newer_current(e))}
+        proof_stands, _ = resolve_stands(retired)
+        back = {e["id"] for e in entries if e["id"] in retired
+                and not any(proof_stands[o["id"]] for o in newer_current(e))}
         if not back:
             break
         retired -= back
     for e in entries:
-        standing_newer = [o for o in newer_current(e) if o["stands"]]
-        e["retired_by"] = (max(standing_newer, key=lambda o: o["_started"])["id"]
-                           if e["id"] in retired and standing_newer else None)
+        e["_proof_stands"] = proof_stands[e["id"]]
+        standing_newer = [o for o in newer_current(e) if proof_stands[o["id"]]]
+        if e["id"] in retired and standing_newer:
+            e["replaced_by"] = max(standing_newer, key=lambda o: o["_started"])["id"]
     for e in entries:
         del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"]
         if not e["stale"]:
-            del e["stale"], e["retired_by"]
-        elif not e["retired_by"]:
-            del e["retired_by"]
+            del e["stale"]
     cache_proofs(entries)
     for e in entries:
-        del e["_size_evidence"]
+        del e["_size_evidence"], e["_proof_stands"]
     entries.sort(key=lambda e: (e["route"], e["model"], e["client"], e["date"], e["id"]))
     return entries
 
@@ -1603,41 +1546,9 @@ def build_limits(manifest):
         entry = {"models_dev": None, **{k: v for k, v in item.items() if k not in ("evidence", "file")}, "date": date}
         entry = {k: entry[k] for k in LIMIT_KEYS if k in entry}
         entry["source"] = path
-        # for the proof: the walk's raw model ids, and the refusals its window rests on (those of the evidence that
-        # bounds the input: a refusal at a size, or a message naming the window)
-        entry["_row_models"] = sorted({ev["row_model"] for ev in item["evidence"]})
-        entry["_refusals"] = window_refusals(files[path], item, name)
         out.append(entry)
     out.sort(key=lambda e: (e["route"], e["model"], e["client"]))
-    # the first row of each walk (harness/limits.py): its tags name the client and the gateway's version
-    starts = {(path, r.get("model")): r for path, rows in files.items() for r in rows if r.get("kind") == "start"}
-    limits_proofs(out, starts)
-    for e in out:
-        del e["_row_models"], e["_refusals"]
     return out
-
-
-WINDOW_EVIDENCE = ("refused_tokens", "refused_stated", "refused_n", "refused_kind", "message_has", "ctx_message_has")
-
-
-def window_refusals(rows, item, name):
-    """(status, message) of every refused raw row that backs the published bound itself: the evidence that proves the
-    row's input_refused (the request of that size), and the messages that name its context. A refusal of any other
-    request (a larger one: refused_n or refused_kind, which prove no number) proves nothing about the bound, and a
-    message about max_tokens bounds the output."""
-    got = []
-    for ev in item["evidence"]:
-        if not any(k in ev for k in WINDOW_EVIDENCE):
-            continue
-        text = ev.get("message_has") or ev.get("ctx_message_has") or ""
-        if text and "max_tokens" in text:
-            continue
-        used, proves = check_evidence(rows, {"evidence": [ev]}, name)
-        at_bound = ((item.get("input_refused") is not None and item["input_refused"] in proves.get("input_refused", ()))
-                    or (item.get("context") is not None and item["context"] in proves.get("named", ())))
-        if at_bound:
-            got.extend(x for x in map(refusal_of, used) if x)
-    return got
 
 
 def build_known(manifest):

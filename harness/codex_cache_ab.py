@@ -107,10 +107,13 @@ def h12(s):
 
 
 def check_port(port):
+    """The scratch gateway's port: never 8317 or 8787, and only from PORT_RANGE. Returns it (arm d builds its base URL
+    from what this returns)."""
     if port in FORBIDDEN_PORTS:
         raise SystemExit(f"port {port} is refused (the owner's live gateway, or reserved)")
     if not PORT_RANGE[0] <= port <= PORT_RANGE[1]:
         raise SystemExit(f"port {port} is refused: the scratch gateway uses {PORT_RANGE[0]} to {PORT_RANGE[1]}")
+    return port
 
 
 def invoke_timeout():

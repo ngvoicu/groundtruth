@@ -148,33 +148,30 @@ class TheBar(unittest.TestCase):
         self.assertEqual(p["gw12"]["clients_missing"], ["pi"])
 
 
-class Limits(unittest.TestCase):
-    def rows(self, **kw):
-        r = {"route": "codex-subscription", "client": "cliproxyapi", "model": "gpt-6.2-sol", "input_accepted": 921511,
-             "input_refused": 921636, "date": "2026-12-02", "source": "results/l/gpt-6.2-sol.jsonl", **kw}
-        return [r]
+class LimitsCarryNoProof(unittest.TestCase):
+    """Limits get no proof label in this piece: the builder has no limits proof path, and no limits row carries
+    `proof` (or `met`). Their proof is a piece of its own."""
 
-    def proof(self, rows, tag="Provimux Version: 8.1.8-pmx.3 (based on CLIProxyAPI 8.1.8)"):
-        starts = {(r["source"], r["model"]): {"kind": "start", "tags": {"provimux": tag}} for r in rows}
-        bo.limits_proofs(rows, starts)
-        return rows[0]["proof"]
+    def test_the_build_has_no_limits_proof_path(self):
+        for name in ("limits_proofs", "window_refusal", "window_refusals", "refusal_of", "CONTEXT_REFUSAL",
+                     "NOT_A_WINDOW_REFUSAL", "LIMITS_CLIENT", "WINDOW_EVIDENCE"):
+            self.assertFalse(hasattr(bo, name), name)
 
-    def test_through_provimux_8_1_8_since_2026_11_24_with_a_refusal(self):
-        self.assertEqual(self.proof(self.rows()), {"met": True, "clients_present": ["pi+cliproxyapi"],
-                                                   "clients_missing": [], "reasons": []})
-        self.assertIn("old_gateway", codes(self.proof(self.rows(), tag="Provimux Version: 8.1.7-pmx.3")))
-        self.assertIn("old_gateway", codes(self.proof(self.rows(), tag=None)))
-        self.assertIn("before_2026-11-24", codes(self.proof(self.rows(date="2026-11-17"))))
-        self.assertIn("no_refusal", codes(self.proof(self.rows(input_refused=None))))
-        # only a refusal for the context window bounds it (a rate limit does not)
-        self.assertTrue(self.proof(self.rows(_refusals=[(400, "Your input exceeds the context window")]))["met"])
-        self.assertIn("no_window_refusal", codes(self.proof(self.rows(_refusals=[(429, "Too many requests")]))))
-        self.assertIn("not_through_provimux", codes(self.proof(self.rows(client="direct", route="openai-api"))))
+    def test_build_limits_writes_no_proof(self):
+        with open(os.path.join(ROOT, bo.MANIFEST)) as f:
+            manifest = json.load(f)
+        rows = bo.build_limits(manifest)
+        self.assertTrue(rows)
+        for r in rows:
+            self.assertNotIn("proof", r, r)
+            self.assertNotIn("met", r, r)
+            self.assertLessEqual(set(r), set(bo.LIMIT_KEYS) | {"source"}, r)
 
 
 class StaleRuns(unittest.TestCase):
-    """I6: a run from before 2026-11-24, or through a gateway older than Provimux 8.1.8, stands no more once a newer
-    run of its setting exists that is not stale itself; it stays as history."""
+    """I6: a run from before 2026-11-24, or through a gateway older than Provimux 8.1.8, is replaced for the proof
+    once a newer run of its setting exists that is not stale itself, counts and stands. Replacement never changes
+    `stands` or `latest`: no published reading leaves."""
 
     def build(self, runs):
         with tempfile.TemporaryDirectory() as root:
@@ -196,35 +193,82 @@ class StaleRuns(unittest.TestCase):
 
     LADDER = [(150, True), (150, True), (300, True), (300, True), (450, False), (450, False)]
 
-    def test_a_newer_current_run_that_counts_retires_a_stale_one(self):
+    def test_a_newer_current_run_that_counts_replaces_a_stale_one(self):
         got = self.build([("old", "2026-11-17T10:00:00Z", self.LADDER),
                           ("new", "2026-11-25T10:00:00Z", [(150, True), (150, False)])])   # counts: 0
         self.assertEqual((got["new"]["counts"], got["new"]["stands"]), (True, True))
+        # the old run's size is unknown, so the newer run of its options stands over it by I4, as on main
         self.assertEqual((got["old"]["counts"], got["old"]["stands"]), (True, False))
         self.assertEqual(got["old"]["stale"], "measured on 2026-11-17, before 2026-11-24")
-        self.assertEqual(got["old"]["retired_by"], "new")
-        self.assertIn("stale", bo.cache_reasons(got["old"])[1])
+        self.assertEqual(got["old"]["replaced_by"], "new")
+        self.assertNotIn("retired_by", got["old"])
+        self.assertIn("stale", codes(got["old"]["proof"]))
 
-    def test_a_newer_run_held_back_retires_nothing(self):
-        # no published value goes to unknown because a run that gives none retired one that does (H1 and CX3)
+    def test_a_replaced_run_that_stands_keeps_standing(self):
+        """The four replacements of the review (S1, S2, E1, H6): a stale run of another size band than its
+        replacement stands in its own band and keeps its published reading; only its proof says it is replaced."""
+        e = run("old", client="pi+cliproxyapi", date="2026-11-10", stale="measured on 2026-11-10, before 2026-11-24",
+                replaced_by="new", prompt_tokens=11000)
+        self.assertTrue(e["stands"])
+        p = proofs(e, run("new", client="pi+cliproxyapi", date="2026-12-03"))["old"]
+        self.assertFalse(p["met"])
+        self.assertIn("stale", codes(p))
+        self.assertNotIn("not_standing", codes(p))
+
+    def test_replacement_changes_no_published_reading(self):
+        """The whole manifest, built as it is and built with no run stale: `stands` and `latest`, which decide what
+        providers.dev publishes, are the same on every run."""
+        with open(os.path.join(ROOT, bo.MANIFEST)) as f:
+            manifest = json.load(f)
+        built = {e["id"]: e for e in bo.build_cache(json.loads(json.dumps(manifest)))}
+        stale_reason, bo.stale_reason = bo.stale_reason, lambda e: None
+        try:
+            plain = {e["id"]: e for e in bo.build_cache(json.loads(json.dumps(manifest)))}
+        finally:
+            bo.stale_reason = stale_reason
+        self.assertEqual(built.keys(), plain.keys())
+        for rid, e in built.items():
+            self.assertEqual((e["stands"], e["latest"]), (plain[rid]["stands"], plain[rid]["latest"]), rid)
+        replaced = {rid: e["replaced_by"] for rid, e in built.items() if e.get("replaced_by")}
+        for rid in ("agent-gateway-2026-11-27/S1", "agent-gateway-2026-11-27/S2", "ember-2026-11-10/E1",
+                    "harness-2026-11-07/H6"):
+            self.assertIn(rid, replaced)
+            self.assertIn("stale", codes(built[rid]["proof"]), rid)
+            self.assertTrue(built[replaced[rid]]["stands"], rid)
+        # the three whose per-setting readings the review saw disappear (Codex Sol 0 s, Muse Ember 300 s, Muse Wonder
+        # 7,200 s) stand, as on main
+        for rid in ("agent-gateway-2026-11-27/S2", "ember-2026-11-10/E1", "harness-2026-11-07/H6"):
+            self.assertTrue(built[rid]["stands"] and built[rid]["latest"], rid)
+        # Devin's opus: H8 (stale, denser) still stands and gives the published reading; for the proof the gw arm of
+        # 2026-12-02 that replaces it is the run that stands
+        self.assertTrue(built["harness-2026-11-07/H8"]["stands"])
+        self.assertFalse(built["parity-2026-12-02-devin/opus-gw"]["stands"])
+        self.assertEqual(replaced["harness-2026-11-07/H8"], "parity-2026-12-02-devin/opus-gw")
+        self.assertNotIn("not_standing", codes(built["parity-2026-12-02-devin/opus-gw"]["proof"]))
+        self.assertIn("pi+cliproxyapi", built["parity-2026-12-02-devin/opus-gw"]["proof"]["clients_present"])
+        for e in built.values():
+            self.assertNotIn("_proof_stands", e)
+
+    def test_a_newer_run_held_back_replaces_nothing(self):
+        # no published value goes to unknown because a run that gives none came after one that does (H1 and CX3)
         got = self.build([("old", "2026-11-17T10:00:00Z", self.LADDER),
                           ("new", "2026-11-25T10:00:00Z", [(150, True)])])     # thin: held back
         self.assertEqual((got["new"]["counts"], got["new"]["stands"]), (False, False))
         self.assertTrue(got["old"]["stands"])
         self.assertEqual(got["old"]["stale"], "measured on 2026-11-17, before 2026-11-24")
-        self.assertNotIn("retired_by", got["old"])
+        self.assertNotIn("replaced_by", got["old"])
 
     def test_a_stale_run_alone_still_stands_marked(self):
         got = self.build([("old", "2026-11-17T10:00:00Z", self.LADDER)])
         self.assertTrue(got["old"]["stands"])
         self.assertEqual(got["old"]["stale"], "measured on 2026-11-17, before 2026-11-24")
-        self.assertNotIn("retired_by", got["old"])
+        self.assertNotIn("replaced_by", got["old"])
 
-    def test_a_newer_stale_run_retires_nothing(self):
+    def test_a_newer_stale_run_replaces_nothing(self):
         got = self.build([("old", "2026-11-10T10:00:00Z", self.LADDER),
                           ("newer", "2026-11-20T10:00:00Z", [(150, True)])])
         self.assertTrue(got["old"]["stands"])    # the counting rules' I4: the newest held back, the older stands
-        self.assertNotIn("retired_by", got["old"])
+        self.assertNotIn("replaced_by", got["old"])
 
     def test_a_current_run_is_not_stale(self):
         got = self.build([("new", "2026-11-25T10:00:00Z", self.LADDER)])
@@ -357,7 +401,7 @@ class PublishedFile(unittest.TestCase):
             cls.observed = json.load(f)
 
     def test_every_published_value_carries_its_proof(self):
-        for section in ("cache", "limits", "known"):
+        for section in ("cache", "known"):
             for item in self.observed[section]:
                 p = item["proof"]
                 self.assertLessEqual(PROOF_KEYS, set(p), item)
