@@ -1725,7 +1725,12 @@ class Window:
         if self.end_by is not None:
             # nothing in flight after the day's end: the driver's timeout is the time left (Driver.timeout_s), and a
             # request with less than MIN_LEFT_S left is not sent
-            left = self.end_by - t0
+            # an overnight window: nothing is sent from 20:30 to 08:00 (a request due then stops the window, never
+            # sent), and the time left is the request's own day's (20:30 that day)
+            if self.p.get("overnight") and not in_day_hours(t0, self.p.get("limits")):
+                raise Stop(f"{local(t0):%H:%M} local: outside the day's hours (overnight window): nothing sent")
+            # an overnight window: the time left in the request's own day (20:30 that day)
+            left = (day_end(t0, self.p.get("limits")) if self.p.get("overnight") else self.end_by) - t0
             if left < MIN_LEFT_S:
                 raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
             self.d[arm].time_left = left
@@ -2147,7 +2152,9 @@ class Window:
             ref = self.p["reference"]
             if not self.observable.get(ref):
                 raise Stop(f"the reference arm {ref} has no observable cache (both controls cold)")
-            if sum(1 for a in self.arms if self.observable.get(a)) < 2:
+            # a window of one arm (the Muse 24-hour pair's default: gw alone, Muse Code cannot ask 24 hours) measures
+            # that arm's lifetime and compares nothing; a window of more needs two to compare
+            if len(self.arms) > 1 and sum(1 for a in self.arms if self.observable.get(a)) < 2:
                 raise Stop("fewer than two arms with an observable cache")
             self.run_rounds()
         except Stop as e:
@@ -2294,7 +2301,10 @@ def dry_run(pair, args, say=print):
         end_by = day_end(t0, pair["limits"])
         fit = rounds_that_fit(pair["ages_s"], t0, end_by)
         first_check = t0 + SETUP_S + min(pair["ages_s"])
-        why = daytime_refusal(t0, t0 + plan_s, pair["limits"])
+        why = overnight_refusal(pair, t0, args.rounds) if pair.get("overnight") else \
+            daytime_refusal(t0, t0 + plan_s, pair["limits"])
+        if pair.get("overnight"):
+            fit = args.rounds if not why else 0
         say(f"  at {args.at}: {args.rounds} rounds, the first round primed from about "
             f"{local(t0 + SETUP_S):%H:%M:%S}, the last round's from {local(t0 + plan_s - END_SLACK_S - max(pair['ages_s']) - ROUND_SPREAD_S):%H:%M:%S}; "
             f"first check about {local(first_check):%H:%M:%S}, last check due by {local(t0 + plan_s - END_SLACK_S):%H:%M:%S}, "
@@ -2343,8 +2353,12 @@ def dry_run(pair, args, say=print):
         for a, lo, hi, inside in overnight_times(pair, t0, args.rounds):
             say(f"  overnight: age {DA.label(a)}: checks from {day_of(lo)}{lo:%H:%M} to {day_of(hi)}{hi:%H:%M}"
                 f"{'' if inside else ' (outside 08:00 to 20:30: refused)'}")
-    if pair.get("overnight"):
-        say(f"  --go: {OVERNIGHT_NOT_BUILT}")
+    if pair.get("overnight") and getattr(args, "at", None):
+        hh, mm = (int(x) for x in args.at.split(":"))
+        t0 = local(time.time()).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+        why = overnight_refusal(pair, t0, args.rounds)
+        say(f"  overnight window: one process from the start to the last check, nothing sent from 20:30 to 08:00; "
+            f"--go {'refused: ' + why if why else 'accepted'}")
     blocked = [a for a in pair["arms"] if not_built(pair["route"], a)]
     for a in blocked:
         say(f"  arm {a}: {not_built(pair['route'], a)}")
@@ -2442,6 +2456,43 @@ def keep_awake():
 OVERNIGHT_NOT_BUILT = ("a lifetime whose ages pass the day's end (its checks fall on the next morning, from 08:00) "
                        "needs a window that sends nothing from 20:30 to 08:00 and keeps its sessions overnight: not "
                        "built; refused")
+# Built 2026-12-03 for the Muse 24-hour runs (L24): one process holds the window overnight (`pi -p` arms only: a
+# session is its file, nothing stays open), sends only from 08:00 to 20:30 local on any day, and stops rather than
+# send outside it; every age's checks must fall inside one day's hours (overnight_refusal).
+OVERNIGHT_ARMS = ("own", "pi", "gw")
+
+
+def in_day_hours(t, limits=None):
+    """Whether local time t is inside a day's sending hours (from the first start, 08:00, to the end, 20:30)."""
+    win = allowed_hours(limits)
+    if win is None:
+        return False
+    x = local(t)
+    m = x.hour * 60 + x.minute
+    return win[0] <= m < win[2]
+
+
+def overnight_refusal(pair, t0, rounds=ROUNDS):
+    """An overnight window from t0: it starts in the day's start hours, its primings end that day, and each age's
+    checks fall inside one day's hours (overnight_times); only arms that keep nothing open overnight. The reason to
+    refuse, or None."""
+    win = allowed_hours(pair["limits"])
+    if win is None:
+        return "the route has no hours"
+    a = local(t0)
+    if not win[0] <= a.hour * 60 + a.minute < win[1]:
+        return f"a window starts only from {_hm(win[0])} to {_hm(win[1])} local (it is {a:%H:%M})"
+    held = [x for x in pair["arms"] if x not in OVERNIGHT_ARMS]
+    if held:
+        return f"arm(s) {', '.join(held)} keep a process open between priming and check: not overnight"
+    last_prime = t0 + SETUP_S + (rounds - 1) * ROUND_GAP_S + ROUND_SPREAD_S
+    if last_prime > day_end(t0, pair["limits"]):
+        return f"the primings would end at {local(last_prime):%H:%M}, after the day's end"
+    out = [f"{DA.label(x)} ({lo:%a %H:%M} to {hi:%a %H:%M})"
+           for x, lo, hi, inside in overnight_times(pair, t0, rounds) if not inside]
+    if out:
+        return "checks outside 08:00 to 20:30: " + ", ".join(out)
+    return None
 
 
 def overnight_times(pair, t0, rounds=ROUNDS):
@@ -2501,8 +2552,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         why = not_built(pair["route"], arm)
         if why:
             raise NotBuilt(f"--go: arm {arm}: {why}")
-    if pair.get("overnight"):
-        raise NotBuilt(f"--go: {OVERNIGHT_NOT_BUILT}")
+    overnight = bool(pair.get("overnight"))
     lock = args.tvs_lock or tvs_lock_path()
     if not lock:
         raise SystemExit("--go: the Team vs Solo lock's folder cannot be found (--tvs-lock): refused")
@@ -2514,10 +2564,14 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         t1 = t0 + 300 + 600     # the smoke run: setup and the baselines only, then it ends (run(smoke=True))
     else:
         t1 = t0 + planned_span_s(pair["ages_s"], args.rounds)
-    why = daytime_refusal(t0, t1, pair["limits"])
+    if overnight and not args.smoke:
+        why = overnight_refusal(pair, t0, args.rounds)
+        end_by = day_end(t1, pair["limits"])   # the last check's day; each request: its own day (Window.call)
+    else:
+        why = daytime_refusal(t0, t1, pair["limits"])
+        end_by = day_end(t0, pair["limits"])
     if why:
         raise SystemExit(f"--go: {why}: refused")
-    end_by = day_end(t0, pair["limits"])
     if pair["route"] in NIGHT_ROUTES and crosses_weekly_night(t0, t1):
         raise SystemExit("--go: the window would meet the weekly night (Monday 23:00 to Tuesday 11:30): refused")
     wid = f"{local(t0).strftime('%Y-%m-%dT%H%M')}-{pair['route']}-{pair['model']}"
@@ -2630,7 +2684,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             import parity_upstream as U
             return U.window_rows(os.path.join(gateway.dir, "writable"), w.sent)[0]
         w = Window(pair, drivers, lambda rec: raw.write(json.dumps(rec) + "\n"), clock=clock, guards=guards,
-                   meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by,
+                   meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by, extend=not overnight,
                    accounts_from=accounts_from if gateway else None)
         raw.write(json.dumps({"kind": "gateway", "settings": settings_rec}) + "\n")
         versions = window_versions(pair["arms"], drivers, args.extension, args.cache_keeper,

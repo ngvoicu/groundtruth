@@ -26,8 +26,8 @@
 #            requests, and that is the answer
 #   L24-*    Meta's long setting (`prompt_cache_retention: 24h`, documented on Responses): `gw` asks it, ages 1, 4
 #            and 8 hours, 24 hours and the next age (26 hours) the next morning. Muse Code cannot ask it (its binary
-#            has no such field). Planned for Fri 4 Dec 08:00 to 09:45 with its checks on Sat 5 Dec 08:00 to 11:40,
-#            once a runner holds a window overnight (nothing sent from 20:30 to 08:00): not built, so refused today
+#            has no such field). Fri 4 Dec from 08:00 with checks on Sat 5 Dec to about 11:00: harness/parity.py holds
+#            the window overnight since 2026-12-03 (nothing sent from 20:30 to 08:00)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 for v in $(env | sed -n 's/^\(CONSENSFLOW_[A-Za-z0-9_]*\)=.*/\1/p; s/^\(CF_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
@@ -81,9 +81,14 @@ ENTRIES=(
   "MC-spark|11:35|M|Muse Code ladder, Spark 1.3 (2.5 min to 1 h)|$PROBE --model muse-spark-1.3 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-spark"
   "MC-ember|11:35|M|Muse Code ladder, Ember 1.0 (2.5 min to 1 h)|$PROBE --model muse-ember-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-ember"
   "MC-wonder|11:35|M|Muse Code ladder, Wonder 1.0 (2.5 min to 1 h)|$PROBE --model muse-wonder-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-wonder"
-  "L24-spark|08:00|L|24h asked through the gateway, Spark 1.3 (Fri 4 Dec; checks Sat 5 Dec)|$PAR --model muse-spark-1.3 --lifetime 24h"
-  "L24-ember|08:35|L|24h asked through the gateway, Ember 1.0 (Fri 4 Dec; checks Sat 5 Dec)|$PAR --model muse-ember-1.0 --lifetime 24h"
-  "L24-wonder|09:10|L|24h asked through the gateway, Wonder 1.0 (Fri 4 Dec; checks Sat 5 Dec)|$PAR --model muse-wonder-1.0 --lifetime 24h"
+  # L24 (2026-12-03 evening; the overnight window built that day): one process per window from Friday's primings to
+  # Saturday's checks (1, 4, 8 hours on Friday; 24 and 26 hours on Saturday), nothing sent from 20:30 to 08:00. gw
+  # alone (Muse Code cannot ask 24 hours), thinking off. One per pair of days: a window holds the Muse login's lock of
+  # its start date until its last check, so a second Muse window that day is refused; and no offset keeps a second
+  # window's bursts apart from the first's (24- and 26-hour checks two hours apart). Armed: Spark, Fri 4 Dec 08:00.
+  "L24-spark|08:00|L|24h asked through the gateway, Spark 1.3 (Fri 4 Dec; checks Sat 5 Dec to 10:27)|$PAR --model muse-spark-1.3 --lifetime 24h --pi-thinking off"
+  "L24-ember|08:00|L|24h asked through the gateway, Ember 1.0 (not armed: a pair of days of its own)|$PAR --model muse-ember-1.0 --lifetime 24h --pi-thinking off"
+  "L24-wonder|08:00|L|24h asked through the gateway, Wonder 1.0 (not armed: a pair of days of its own)|$PAR --model muse-wonder-1.0 --lifetime 24h --pi-thinking off"
 )
 
 muse_pinned() {   # the pinned Muse Code folder holds the launcher and the one binary of MUSE_VERSION
