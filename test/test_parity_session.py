@@ -65,7 +65,6 @@ class Stand(unittest.TestCase):
 
 
 class TestKeepWarmRows(Stand):
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_two_keep_warm_rows_one_counted_check_and_a_double_check_not_counted(self):
         double = "gt-t1-session-real-300s-r1"
         g = self.gateway(warms=2, double_check=[double])
@@ -125,7 +124,6 @@ class TestKeepWarmRows(Stand):
         self.assertEqual(len(window_warms), 2 * (len(sess) + 1))      # the samples and the control checked
         self.assertEqual(summary["by_arm"]["session"]["keep_warm"], len(window_warms))
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_the_arm_has_the_owner_s_three_settings_and_nothing_else_of_his(self):
         g = self.gateway()
         d = self.session(g, lifetime="1h")
@@ -146,7 +144,6 @@ class TestKeepWarmRows(Stand):
         self.assertEqual(settings["cacheKeeper"]["keepWarmMinutes"], 120)
         self.assertEqual(S.keep_warm_minutes(300), 30)
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_the_keep_warm_arm_records_pi_cache_keeper_s_refreshes(self):
         with open(self.owner_file, "w") as f:
             json.dump(dict(OWNER, cacheWarming="off"), f)
@@ -188,7 +185,7 @@ class TestOwnerSettings(unittest.TestCase):
 
 
 def setUpModule():
-    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+    mac_rule.allow()  # off macOS the rule passes, commands unwrapped: not about it (test/mac_rule.py)
 
 
 def tearDownModule():

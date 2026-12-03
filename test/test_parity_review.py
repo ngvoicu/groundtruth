@@ -53,7 +53,7 @@ FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.
 
 def setUpModule():
     W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
-    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+    mac_rule.allow()  # off macOS the rule passes, commands unwrapped: not about it (test/mac_rule.py)
 
 
 def tearDownModule():
@@ -137,7 +137,6 @@ class Sessions(Tmp):
 
 
 class TestWatcher(Sessions):
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_the_watcher_kills_every_child_when_the_lock_appears_while_the_window_sleeps(self):
         self.start()
         w = W.Watcher(self.lock, every=0.1).start()
@@ -180,7 +179,6 @@ class ScaledClock(W.Clock):
 
 
 class TestWholeWindowStopped(Tmp):
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_a_round_that_starts_mid_window_ends_it_as_stopped_and_nothing_more_reaches_the_provider(self):
         g, _ = make_client_home(self.tmp)
         clock = ScaledClock()
@@ -570,7 +568,6 @@ class TestUpstream(Tmp):
             f.write(http_log(b, 1))
         self.assertTrue(W.write_upstream(self.tmp, gw, w, say=lambda *x: None)["complete"])
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_a_window_whose_log_lost_a_request_says_upstream_incomplete_and_keeps_its_logs(self):
         g, _ = make_client_home(self.tmp)
         clock = VirtualClock()
@@ -698,7 +695,6 @@ class TestAccounts(Sessions):
         w.judge(rec, pr, cr, pr["t0"] + 300)
         return pr, cr, rec
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_a_check_answered_by_another_account_does_not_count(self):
         pr, cr, rec = self.window(marker="a.aaaaaaaaaaaaaaaaaaaa", check_marker="a.bbbbbbbbbbbbbbbbbbbb")
         self.assertEqual((pr["transport"], cr["transport"]), ("websocket", "websocket"))
@@ -707,13 +703,11 @@ class TestAccounts(Sessions):
         self.assertEqual(rec["outcome"], "not counted")
         self.assertIn("prime and check answered by different accounts", rec["not_counted_because"])
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_one_account_counts_over_the_websocket(self):
         pr, cr, rec = self.window(marker="a.aaaaaaaaaaaaaaaaaaaa")
         self.assertEqual(pr["account"], cr["account"])
         self.assertEqual(rec["outcome"], "counted", rec)
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_an_answer_with_no_marker_does_not_count(self):
         pr, cr, rec = self.window(marker="")
         self.assertIsNone(cr["account"])

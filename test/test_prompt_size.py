@@ -213,7 +213,6 @@ def stand_in_run(test, **gateway):
 
 
 class StandInRun(unittest.TestCase):
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_a_1200_token_baseline_primes_within_3_percent_of_the_target(self):
         rows, gw = stand_in_run(self)
         start, end = rows[0], rows[-1]
@@ -236,7 +235,6 @@ class StandInRun(unittest.TestCase):
         self.assertTrue(all(c["counted"] and c["warm"] for c in checks), checks)
         self.assertEqual(len(gw.requests), 1 + 4 + 3)
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_still_outside_after_one_correction_stops_before_any_sample(self):
         rows, gw = stand_in_run(self, drift=1.2)
         self.assertIn("outside 3% of the target", rows[-1]["reason"])
@@ -375,7 +373,7 @@ class Published(unittest.TestCase):
 
 
 def setUpModule():
-    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+    mac_rule.allow()  # off macOS the rule passes, commands unwrapped: not about it (test/mac_rule.py)
 
 
 def tearDownModule():

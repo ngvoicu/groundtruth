@@ -558,7 +558,7 @@ class CodexRunTrustsNothingSaved(unittest.TestCase):
 
 
 def setUpModule():
-    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+    mac_rule.allow()  # off macOS the rule passes, commands unwrapped: not about it (test/mac_rule.py)
 
 
 def tearDownModule():

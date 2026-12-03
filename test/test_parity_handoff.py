@@ -128,7 +128,6 @@ class TestNoRefreshToken(Base):
                     # Codex's token says when it ends; the setup-token token does not (Anthropic gives a year)
                     self.assertEqual(bool(rec["expired"]), kind == "codex")
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_through_the_gateway_s_own_start(self):
         """Gateway.up writes the hand-off's file in its auth folder; the stand-in gateway reads it and says whether a
         refresh token was there (it never was)."""
@@ -186,7 +185,7 @@ sys.path.insert(0, sys.argv[1])
 import handoff as H, parity as W
 sys.path.insert(0, os.path.join(os.path.dirname(sys.argv[1]), "test"))
 import mac_rule
-mac_rule.allow()  # off macOS, ports.require_mac passes: the gateway is a stand-in (test/mac_rule.py)
+mac_rule.allow()  # off macOS the rule passes, commands unwrapped: the gateway is a stand-in (test/mac_rule.py)
 g, scratch, keep = sys.argv[2], sys.argv[3], sys.argv[4] == "keep"
 lock = W.NightLock(g, "codex", time.time()).take(W.launcher_identity())
 os.makedirs(scratch, mode=0o700)
@@ -280,7 +279,6 @@ class TestFullStandInWindow(Base):
     copied settings, the upstream record (P4) and the gateway down; then the secret scan over everything the window
     left, with the login's every value known to it."""
 
-    @unittest.skipUnless(mac_rule.ON_MAC, "its stand-ins run under sandbox-exec, which is macOS's")
     def test_no_token_in_any_log_line(self):
         clock = VirtualClock()
         up = StandInUpstream(clock=clock)
@@ -466,7 +464,7 @@ class TestLoginClaude(unittest.TestCase):
 
 
 def setUpModule():
-    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+    mac_rule.allow()  # off macOS the rule passes, commands unwrapped: not about it (test/mac_rule.py)
 
 
 def tearDownModule():

@@ -173,11 +173,12 @@ class Point2Logs(Owner):
         # hour, so the copy's rule refuses nothing
         with open(os.path.join(repo, "harness", "day.py"), "a") as f:
             f.write("\n\ndef refusal(t0, t1=None, who='the run'):\n    return None\n")
-        # and, off macOS, the rule that the harness runs only there passes for it: its client is a stand-in
-        # (test/mac_rule.py)
+        # and, off macOS, the rule that the harness runs only there passes for it, its commands unwrapped: its client
+        # is a stand-in (test/mac_rule.py)
         if not mac_rule.ON_MAC:
             with open(os.path.join(repo, "harness", "ports.py"), "a") as f:
-                f.write("\n\ndef require_mac(who):\n    return None\n")
+                f.write("\n\ndef require_mac(who):\n    return None\n\n\ndef sandboxed(argv, profile, who):\n"
+                        "    return list(argv)\n")
         night.make_night_dir(DATE)
         for p in (night.everyday_path(DATE), night.reviewed_path(DATE)):
             write(p, "fixture")
@@ -518,7 +519,7 @@ class Point8Owner(Owner):
 
 
 def setUpModule():
-    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+    mac_rule.allow()  # off macOS the rule passes, commands unwrapped: not about it (test/mac_rule.py)
 
 
 def tearDownModule():

@@ -46,7 +46,7 @@ FORMER_BUDGETS = {"codex-subscription": {"week_points": 10.0, "start_below": 60.
 
 def setUpModule():
     W.OWNER_LIMITS.update({k: dict(v) for k, v in FORMER_BUDGETS.items()})
-    mac_rule.allow()  # off macOS, ports.require_mac passes: these tests are not about it (test/mac_rule.py)
+    mac_rule.allow()  # off macOS the rule passes, commands unwrapped: not about it (test/mac_rule.py)
 
 
 def tearDownModule():
