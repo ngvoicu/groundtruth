@@ -210,7 +210,7 @@ class PiNoThinkingLevel(unittest.TestCase):
         self.assertEqual(pair["effort"], "low")
         self.assertIsNone(W.pi_effort(pair))
         self.assertEqual(W.thinking_note(pair), "own arm --reasoning-effort low; " + W.PI_NO_LEVEL)
-        self.assertIn("Pi's default, effort medium, from the second request (first request none)", W.PI_NO_LEVEL)
+        self.assertIn("Pi's default, effort medium, once pi-provimux has learned the model's levels", W.PI_NO_LEVEL)
         plain = W.apply_pi_thinking(self.pair(), None)
         self.assertEqual(W.pi_effort(plain), "low")
         self.assertIsNone(W.thinking_note(plain))

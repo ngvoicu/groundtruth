@@ -246,8 +246,9 @@ def limits_of(plan, route):
     return out
 
 
-PI_NO_LEVEL = ("Pi arms: no level asked (no --thinking, no defaultThinkingLevel); Pi's default, effort medium, from "
-               "the second request (first request none): the counts are the end line's efforts_sent")
+PI_NO_LEVEL = ("Pi arms: no level asked (no --thinking, no defaultThinkingLevel); Pi's default, effort medium, once "
+               "pi-provimux has learned the model's levels (2026-12-03: from the window's third Pi request, the first "
+               "two none): the counts are the end line's efforts_sent")
 PI_OFF = "Pi arms thinking off (--thinking off, defaultThinkingLevel off): no reasoning field on any request"
 
 
