@@ -4,8 +4,8 @@
     python3 harness/scan_secrets.py results/<run folder> && git add results/<run folder>
 
 It collects every secret-looking value this machine uses for the measurements (the client's key file, the
-management key file and the login files when their variables name them, key and token fields of the CLIProxyAPI
-config, and the value of CACHE_PROBE_KEY when it is set: a contributor's own key) and looks for them in the folder, plus the usual token
+management key file, the login files and key and token fields of the CLIProxyAPI config, each when its variable
+names it, and the value of CACHE_PROBE_KEY when it is set: a contributor's own key) and looks for them in the folder, plus the usual token
 shapes, any e-mail address but office@providers.dev, home folder paths, pi session files
 (a session file stores pi's whole system prompt, with the names and paths of the owner's skills; they stay local), and
 an own client's state folder and session files (Claude Code, Codex CLI, Devin CLI, Muse Code: harness/clients.py; a
@@ -29,16 +29,18 @@ in both modes; any `sk-...` shape is found whatever its source.
     python3 harness/scan_secrets.py --own-clients --git .                    # the own-client night: no proxy file read
     python3 harness/scan_secrets.py --own-clients results/own-clients-<date> # its results with their console logs
 
-The scan opens no file under the home folder unless a variable names it. These have no default: unset or empty, the
+The scan opens no file under the home folder, and no gateway file, unless a variable names it. These have no default: unset or empty, the
 source is not read (a named file that does not exist is skipped), and every other check still runs:
   SCAN_CLIENT_KEYS   the gateway's client keys (JSON)
   SCAN_KEYS_FILE     the management key file (NAME=value lines)
   SCAN_LOGINS        a glob of the gateway's login files (JSON)
+  SCAN_CONFIG        the gateway's config (its key, token, secret and password fields)
   SCAN_FINGERPRINTS  the fingerprints of child-only values
 The owner restores his full protection with (README, CONTRIBUTING):
   export SCAN_CLIENT_KEYS=~/.pi/agent/cliproxyapi.json
   export SCAN_KEYS_FILE=~/.cli-proxy-api/keys.txt
   export SCAN_LOGINS='~/.cli-proxy-api/*.json'
+  export SCAN_CONFIG=/opt/homebrew/etc/cliproxyapi.conf
   export SCAN_FINGERPRINTS=~/.groundtruth/fingerprints.json
 
 --own-clients reads no proxy or pi file (the night uses neither): its sources are the key variables of the shell and
@@ -66,10 +68,10 @@ def named(var):
 
 
 # No default: only a file named explicitly is read (never a path under the home folder unless named).
-OPT_IN = ("SCAN_CLIENT_KEYS", "SCAN_KEYS_FILE", "SCAN_LOGINS", "SCAN_FINGERPRINTS")
+OPT_IN = ("SCAN_CLIENT_KEYS", "SCAN_KEYS_FILE", "SCAN_LOGINS", "SCAN_CONFIG", "SCAN_FINGERPRINTS")
 CLIENT_KEYS = named("SCAN_CLIENT_KEYS")
 KEYS_FILE = named("SCAN_KEYS_FILE")
-CONFIG = os.environ.get("SCAN_CONFIG", "/opt/homebrew/etc/cliproxyapi.conf")
+CONFIG = named("SCAN_CONFIG")
 LOGINS = named("SCAN_LOGINS")
 FINGERPRINTS = named("SCAN_FINGERPRINTS")
 # Where harness/probe.py leaves a child-only value's fingerprint (remember): SCAN_FINGERPRINTS, or this file. The scan
@@ -168,10 +170,10 @@ def collect():
             for line in f:
                 if "=" in line:
                     add(line.split("=", 1)[1].strip(), " " + line.split("=", 1)[0].strip())
-    if os.path.exists(CONFIG):
+    if CONFIG and os.path.isfile(CONFIG):
         # key, token, secret and password fields, without needing a YAML parser
         where[0] = "config"
-        for m in re.finditer(r"^\s*-?\s*([\w-]*(?:key|token|secret|password)[\w-]*):\s*[\"']?([^\"'\s#]+)", open(CONFIG).read(), re.I | re.M):
+        for m in re.finditer(r"^\s*-?\s*([\w-]*(?:key|token|secret|password)[\w-]*):\s*[\"']?([^\"'\s#]+)", config_text(), re.I | re.M):
             add(m.group(2), " " + m.group(1))
     for name in KEY_ENVS:
         where[0] = f"environment variable {name}"
@@ -185,6 +187,11 @@ def collect():
             pass
     client_home_tokens(secrets)
     return secrets
+
+
+def config_text():
+    with open(CONFIG) as f:
+        return f.read()
 
 
 def client_home_tokens(secrets):

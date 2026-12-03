@@ -1,6 +1,7 @@
-"""harness/scan_secrets.py opens no file under the home folder unless a variable names it: SCAN_CLIENT_KEYS,
-SCAN_KEYS_FILE, SCAN_LOGINS and SCAN_FINGERPRINTS have no default. Every run here points HOME at a scratch folder
-holding decoys at the old default paths, and records every file the scan opens (an audit hook), so a read shows.
+"""harness/scan_secrets.py opens no file under the home folder, and no gateway file, unless a variable names it:
+SCAN_CLIENT_KEYS, SCAN_KEYS_FILE, SCAN_LOGINS, SCAN_CONFIG and SCAN_FINGERPRINTS have no default. Every run here points
+HOME at a scratch folder holding decoys at the old default paths (the config's decoy, in the scratch folder, is given
+only through SCAN_CONFIG: the real one is never touched), and records every file the scan opens (an audit hook).
 
     python3 -m unittest discover -s test -p "test_*.py"
 """
@@ -19,6 +20,10 @@ CANARY = "gwclient_" + "Q7x" * 8
 MGMT = "mgmtkey_" + "R5w" * 8
 LOGIN = "logintok_" + "T3v" * 8
 CHILD = "childonly_" + "Z9y" * 8
+CONF = "confkey_" + "M8n" * 8
+# The config's old default, outside HOME: never opened without SCAN_CONFIG (checked, never read here).
+OLD_CONFIG = "/opt/homebrew/etc/cliproxyapi.conf"
+OPT_IN = ("SCAN_CLIENT_KEYS", "SCAN_KEYS_FILE", "SCAN_LOGINS", "SCAN_CONFIG", "SCAN_FINGERPRINTS")
 TOKEN = "sk-" + "A1b2" * 6
 # Runs the scan with an audit hook that writes every path opened to the file named by OPENED_LOG.
 RUNNER = """
@@ -59,21 +64,22 @@ class HomeSources(unittest.TestCase):
         write(self.login, json.dumps({"access_token": LOGIN}))
         self.fp = os.path.join(self.home, ".groundtruth", "fingerprints.json")
         write(self.fp, json.dumps([fingerprint(CHILD, "META_API_KEY")]))
+        self.config = os.path.join(self.tmp, "etc", "cliproxyapi.conf")
+        write(self.config, "remote-management:\n  secret-key: \"%s\"\n" % CONF)
         self.tree = os.path.join(self.tmp, "tree")
         write(os.path.join(self.tree, "results", "run", "a.json"),
-              json.dumps({"note": " ".join("x=" + v for v in (CANARY, MGMT, LOGIN, CHILD))}))
+              json.dumps({"note": " ".join("x=" + v for v in (CANARY, MGMT, LOGIN, CHILD, CONF))}))
         self.opened = os.path.join(self.tmp, "opened.log")
 
     def tearDown(self):
         self._tmp.cleanup()
 
     def scan(self, *args, **extra):
-        missing = os.path.join(self.tmp, "missing")
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("GIT_", "SCAN_")) and k not in ("CACHE_PROBE_KEY", "META_API_KEY",
                                                                     "CLAUDE_CODE_OAUTH_TOKEN", "GROUNDTRUTH_CLIENT_HOME")}
-        # The four opt-in sources are unset unless a test names them; the config, outside HOME, points nowhere.
-        env.update(HOME=self.home, OPENED_LOG=self.opened, SCAN_CONFIG=missing)
+        # The five opt-in sources are unset unless a test names them.
+        env.update(HOME=self.home, OPENED_LOG=self.opened)
         env.update(extra)
         open(self.opened, "w").close()  # this run's opens only
         r = subprocess.run([sys.executable, "-B", "-c", RUNNER, SCAN, *(args or (self.tree,))],
@@ -91,9 +97,10 @@ class HomeSources(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("against 0 credentials: CLEAN", r.stdout)
         self.assertNotOpened(opened, self.home)
+        self.assertNotOpened(opened, self.config)
+        self.assertNotIn(OLD_CONFIG, opened)
         self.assertTrue(any(p.startswith(self.tree + os.sep) for p in opened))  # the hook does see the scan's reads
-        self.assertIn("not read (no variable names them): SCAN_CLIENT_KEYS, SCAN_KEYS_FILE, SCAN_LOGINS, "
-                      "SCAN_FINGERPRINTS", r.stderr)
+        self.assertIn("not read (no variable names them): " + ", ".join(OPT_IN), r.stderr)
 
     def test_own_clients_mode_opens_nothing_under_home_either(self):
         r, opened = self.scan("--own-clients", self.tree)
@@ -104,21 +111,25 @@ class HomeSources(unittest.TestCase):
         cases = {"SCAN_CLIENT_KEYS": (self.decoy, "client key file.api-keys[]"),
                  "SCAN_KEYS_FILE": (self.keys, "management key file MGMT_KEY"),
                  "SCAN_LOGINS": (os.path.join(self.home, ".cli-proxy-api", "*.json"), "login file (codex).access_token"),
+                 "SCAN_CONFIG": (self.config, "config secret-key"),
                  "SCAN_FINGERPRINTS": (self.fp, "the value of META_API_KEY")}
         for var, (path, finding) in cases.items():
             with self.subTest(var=var):
                 r, opened = self.scan(**{var: path})
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn(finding, r.stdout)
-                for value in (CANARY, MGMT, LOGIN, CHILD):
+                for value in (CANARY, MGMT, LOGIN, CHILD, CONF):
                     self.assertNotIn(value, r.stdout + r.stderr)  # a value is never printed
-                # only the named source is opened under HOME
-                self.assertEqual(sorted({p for p in opened if p.startswith(self.home + os.sep)}),
+                # only the named source is opened, of the five
+                sources = (self.home + os.sep, self.config)
+                self.assertEqual(sorted({p for p in opened if p.startswith(sources)}),
                                  sorted(glob.glob(os.path.realpath(path))))
+                self.assertNotIn(OLD_CONFIG, opened)
                 self.assertNotIn(var, r.stderr)
         # all four named, with a tilde: everything is found again
         r, opened = self.scan(SCAN_CLIENT_KEYS="~/.pi/agent/cliproxyapi.json", SCAN_KEYS_FILE="~/.cli-proxy-api/keys.txt",
-                              SCAN_LOGINS="~/.cli-proxy-api/*.json", SCAN_FINGERPRINTS="~/.groundtruth/fingerprints.json")
+                              SCAN_LOGINS="~/.cli-proxy-api/*.json", SCAN_FINGERPRINTS="~/.groundtruth/fingerprints.json",
+                              SCAN_CONFIG=self.config)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         for finding in [f for _, f in cases.values()]:
             self.assertIn(finding, r.stdout)
@@ -127,7 +138,7 @@ class HomeSources(unittest.TestCase):
     def test_named_files_that_are_absent_are_skipped(self):
         gone = os.path.join(self.tmp, "nonexistent")
         r, _ = self.scan(SCAN_CLIENT_KEYS=gone, SCAN_KEYS_FILE=gone, SCAN_LOGINS=gone + "/*.json",
-                         SCAN_FINGERPRINTS=gone)
+                         SCAN_FINGERPRINTS=gone, SCAN_CONFIG=gone)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_the_probe_still_leaves_fingerprints_without_the_variable(self):
@@ -144,9 +155,24 @@ class HomeSources(unittest.TestCase):
         self.assertEqual(json.loads(text)[0]["sha256"], fingerprint(CHILD, "")["sha256"])
 
     def test_empty_variables_open_nothing_either(self):
-        r, opened = self.scan(SCAN_CLIENT_KEYS="", SCAN_KEYS_FILE="", SCAN_LOGINS="", SCAN_FINGERPRINTS="")
+        r, opened = self.scan(**{v: "" for v in OPT_IN})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotOpened(opened, self.home)
+        self.assertNotIn(OLD_CONFIG, opened)
+
+    def test_the_key_variables_still_count_as_credentials(self):
+        # With every SCAN_* unset, a key variable of the shell is still a credential the scan looks for (not a file).
+        for var in ("CACHE_PROBE_KEY", "META_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            with self.subTest(var=var):
+                value = "envonly_" + var.lower().replace("_", "") + "_" + "K2j" * 6
+                tree = os.path.join(self.tmp, "envcase", var)
+                write(os.path.join(tree, "a.txt"), "v=" + value)
+                r, opened = self.scan(tree, **{var: value})
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("against 1 credentials", r.stdout)
+                self.assertIn("environment variable " + var, r.stdout)
+                self.assertNotIn(value, r.stdout + r.stderr)
+                self.assertNotOpened(opened, self.home)
 
     def test_git_mode_without_the_variables_opens_nothing_under_home(self):
         subprocess.run(["git", "init", "-q", self.tree], check=True, capture_output=True)

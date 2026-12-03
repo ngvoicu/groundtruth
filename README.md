@@ -371,13 +371,14 @@ Small samples (2 to 5 per age), one account per route, dated: treat them as obse
 
 Before the first commit in a clone, install the check that blocks credentials, home-folder paths and session files:
 `git config core.hooksPath scripts` (relative: every worktree of the clone runs its own `scripts/pre-commit`).
-The scan opens no file under your home folder unless a variable names it: without them every other check still runs.
-The owner restores his full protection (the gateway's keys and logins, and the fingerprints of child-only values) with:
+The scan opens no file under your home folder, and no gateway file, unless a variable names it: without them every
+other check still runs. The owner restores his full protection (the gateway's keys, config and logins, and the fingerprints of child-only values) with:
 
 ```bash
 export SCAN_CLIENT_KEYS=~/.pi/agent/cliproxyapi.json      # the gateway's client keys
 export SCAN_KEYS_FILE=~/.cli-proxy-api/keys.txt           # the management key file
 export SCAN_LOGINS='~/.cli-proxy-api/*.json'              # the gateway's login files
+export SCAN_CONFIG=/opt/homebrew/etc/cliproxyapi.conf     # the gateway's config (its keys)
 export SCAN_FINGERPRINTS=~/.groundtruth/fingerprints.json # the fingerprints harness/probe.py leaves
 ```
 
