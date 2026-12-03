@@ -35,11 +35,14 @@ G="${GROUNDTRUTH_CLIENT_HOME:-$HOME/groundtruth-clients}"
 export GROUNDTRUTH_CLIENT_HOME="$G"
 OWN=results/own-clients-2026-12-03
 OUT=results/muse-2026-12-03
-# Released code only. Pi's extensions: the npm packages pi-provimux 105.0.12 and pi-cache-keeper 0.12.1 (npm's latest
-# on 2026-12-02), installed as Pi installs a package into a folder of their own (the one of 2026-12-02).
-pinned() { echo "$G/pi-extensions-2026-12-02/$1/node_modules/$1"; }
-# The scratch gateways: a copy of Homebrew's Provimux 8.1.8-pmx.3 (3ff7e74d3), not the one on PATH.
-PMX="$G/bin/provimux-v8.1.8-pmx.3"
+# Released code only, the released pair of 2026-12-02. Pi's extensions: the npm packages pi-provimux 105.0.13 and
+# pi-cache-keeper 0.12.1 (npm's latest on 2026-12-02 after that release), installed as Pi installs a package
+# (npm install <pkg>@<version> --prefix <folder> --legacy-peer-deps) into a folder of their own for this day.
+pinned() { echo "$G/pi-extensions-2026-12-03/$1/node_modules/$1"; }
+# The scratch gateways: Provimux 8.1.8-pmx.4 (0bff7cce1), a copy of the darwin_aarch64 binary from the GitHub release
+# v8.1.8-pmx.4, its archive checked against the release's checksums.txt (sha256 0f3935f6...c8f9df); not Homebrew's,
+# not the one on PATH, not a checkout.
+PMX="$G/bin/provimux-v8.1.8-pmx.4"
 # Muse Code pinned too: a copy of its launcher and of the 1.4.25-R9361.1 binary (the installed one on 2026-12-02), in a
 # folder of its own that goes first on PATH. With MUSE_NO_AUTO_UPDATE=1 (harness/clients.py) the launcher runs that
 # binary and never updates it, whatever the owner's own Muse Code does during the day.
@@ -70,7 +73,7 @@ muse_pinned() {   # the pinned Muse Code folder holds the launcher and the one b
 }
 
 versions() {   # mode: dry prints, go writes $OUT/versions.json; reads local files and runs `--version`, sends nothing
-  local mode=$1 muse pmx pp ck
+  local mode=$1 muse pmx pmxsum pp ck
   if muse_pinned; then
     local t; t=$(mktemp -d "${TMPDIR:-/tmp}/muse-version.XXXXXX")
     muse=$(env -i PATH="$MUSEPATH:/usr/bin:/bin" HOME="$t" TMPDIR="$t" XDG_CONFIG_HOME="$t/config" XDG_DATA_HOME="$t/data" \
@@ -80,11 +83,12 @@ versions() {   # mode: dry prints, go writes $OUT/versions.json; reads local fil
     rm -rf "${t:?}"
   else muse="not pinned: $MUSEPATH is missing or not $MUSE_VERSION"; fi
   pmx=$("$PMX" -version 2>&1 | sed -n 's/.*Provimux Version: \([^ ]*\).*Commit: \([0-9a-f]*\).*/\1 (\2)/p' | head -1)
+  pmxsum=$(shasum -a 256 "$PMX" 2>/dev/null | cut -d' ' -f1)
   pp=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['version'])" "$(pinned pi-provimux)/package.json" 2>/dev/null)
   ck=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['version'])" "$(pinned pi-cache-keeper)/package.json" 2>/dev/null)
   local json
-  json=$(python3 -c 'import json,sys; print(json.dumps(dict(zip(["muse_code","provimux","pi_provimux","pi_cache_keeper"], sys.argv[1:])), indent=1))' \
-         "${muse:-unknown}" "${pmx:-unknown}" "${pp:-unknown}" "${ck:-unknown}")
+  json=$(python3 -c 'import json,sys; print(json.dumps(dict(zip(["muse_code","provimux","provimux_sha256","pi_provimux","pi_cache_keeper"], sys.argv[1:])), indent=1))' \
+         "${muse:-unknown}" "${pmx:-unknown}" "${pmxsum:-unknown}" "${pp:-unknown}" "${ck:-unknown}")
   if [ "$mode" = dry ]; then echo "$json"
   else mkdir -p "$OUT" && echo "$json" > "$OUT/versions.json" && echo "written: $OUT/versions.json"; fi
 }
