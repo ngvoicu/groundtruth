@@ -261,6 +261,12 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   Pi through Provimux: its first control was warm; 10 of 12 at 5 minutes and 10 of 12 at 30, against Pi direct's
   12 of 12 and 10 of 12 and the Codex CLI's 8 of 12 and 10 of 12 in the same rounds. Every 30-second control warm at
   the first try. Three runs in `observed.json`.
+- `muse-2026-12-03/`: the Muse subscription side by side (Muse Code, Pi through Provimux 8.1.8-pmx.4, Pi's long
+  session), about 35,000 tokens, 5 and 30 minutes, Pi's arms with no reasoning field. Muse Code caches at most its own
+  ~32k system prompt, never the conversation (cold controls on all three models, as run H5 of 2026-11-07 recorded),
+  so the windows took Pi through Provimux as reference. Ember: 12 of 12 at 5 minutes and 11 of 12 at 30 (complete).
+  Wonder: 9 of 11 and 6 of 11, misses that do not follow age (stopped by a 429, 43 of 48 samples counted). Spark
+  stopped before any sample. Two runs in `observed.json`; the attempts before 12:02 are superseded.
 
 ## The limits rows of observed.json (2026-11-17)
 

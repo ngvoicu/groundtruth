@@ -352,10 +352,11 @@ class Published(unittest.TestCase):
         self.assertEqual(len(runs), 6)
         for e in runs:
             self.assertIsInstance(e["prompt_tokens"], int, e["id"])
-        # A parity window's arms carry the window's size (from 2026-11-30); every other run none.
+        # A parity window's arms carry the window's size (from 2026-11-30); every other run none. On the Muse
+        # subscription the vendor floor raised it: Muse Code's own prompt is about 32,400 tokens (2026-12-03).
+        sizes = {"claude-subscription": 32000, "meta-subscription": 35000}
         parity = [e for e in self.cache if e.get("parity_arm")]
-        self.assertTrue(parity and all(e["prompt_tokens"] == (32000 if e["route"] == "claude-subscription" else 24000)
-                                       for e in parity))
+        self.assertTrue(parity and all(e["prompt_tokens"] == sizes.get(e["route"], 24000) for e in parity))
         # A run of harness/probe.py: the median of its primings as the provider counted them (from 2026-12-01, where
         # the client reported a count of 1,000 tokens or more); the TypeScript probe's runs none.
         others = [e for e in self.cache if e not in runs and e not in parity]

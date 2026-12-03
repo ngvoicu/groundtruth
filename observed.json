@@ -11810,6 +11810,69 @@
    "latest": true
   },
   {
+   "id": "parity-2026-12-03-muse/ember-gw",
+   "route": "meta-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "muse-ember-1.0",
+   "models_dev": null,
+   "base_model": "meta/muse-ember-1.0",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-03",
+   "source": "results/muse-2026-12-03/muse-ember.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 11,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 1800,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": [
+    300,
+    1800
+   ],
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 35000,
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Muse subscription (docs/cache-parity.md; results/muse-2026-12-03): Muse Code (own), Pi through a scratch Provimux 8.1.8-pmx.4 (gw) and Pi's long session through it (session) in the same rounds, one Muse login for every arm, Pi's extensions pi-provimux 105.0.13 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 35,000 tokens (the realistic 24k block plus the client's own prompt), no lifetime asked, checked once at 5 or 30 minutes. Muse Code at --reasoning-effort low; Pi's arms send no reasoning field (--pi-thinking none: pi-provimux registers the Muse models with no thinking level). The window's reference is gw (--reference gw), not Muse Code: Muse Code's 30-second controls were cold (it caches at most its own ~32k system prompt, never the conversation, as run H5 of 2026-11-07 recorded), so it was not sampled and has no run here. Two ages only: a floor, not the value. Complete: 48 samples, all counted. Warm 12 of 12 at 5 minutes and 11 of 12 at 30; the session arm 12 of 12 and 12 of 12 (same as gw at 5 minutes, undecided at 30).",
+   "stands": true,
+   "latest": true
+  },
+  {
    "id": "cpa-8.0.53/M3",
    "route": "meta-subscription",
    "client": "cliproxyapi",
@@ -12823,6 +12886,66 @@
    "added_by_proxy": {
     "prompt_cache_retention": "24h"
    },
+   "stands": true,
+   "latest": true
+  },
+  {
+   "id": "parity-2026-12-03-muse/wonder-gw",
+   "route": "meta-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "muse-wonder-1.0",
+   "models_dev": null,
+   "base_model": "meta/muse-wonder-1.0",
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-03",
+   "source": "results/muse-2026-12-03/muse-wonder.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 9,
+     "total": 11
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 6,
+     "total": 11
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 300,
+   "tested_from_s": 300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 35000,
+   "not_counted": 2,
+   "parity_arm": "gw",
+   "note": "A cache-parity window on the Muse subscription (docs/cache-parity.md; results/muse-2026-12-03): Muse Code (own), Pi through a scratch Provimux 8.1.8-pmx.4 (gw) and Pi's long session through it (session) in the same rounds, one Muse login for every arm, Pi's extensions pi-provimux 105.0.13 and pi-cache-keeper 0.12.1, each sample its own new session primed at about 35,000 tokens (the realistic 24k block plus the client's own prompt), no lifetime asked, checked once at 5 or 30 minutes. Muse Code at --reasoning-effort low; Pi's arms send no reasoning field (--pi-thinking none: pi-provimux registers the Muse models with no thinking level). The window's reference is gw (--reference gw), not Muse Code: Muse Code's 30-second controls were cold (it caches at most its own ~32k system prompt, never the conversation, as run H5 of 2026-11-07 recorded), so it was not sampled and has no run here. Two ages only: a floor, not the value. Incomplete: stopped at 13:55 EET in its last round by an HTTP 429 on the session arm (retry-after about 4 hours); 43 of 48 samples counted. Warm 9 of 11 at 5 minutes and 6 of 11 at 30; the session arm 9 of 10 and 6 of 11. The cold checks read nothing (0 or 1,908 of about 34,700) at 5 minutes as at 30, on both Pi arms: misses that do not follow age.",
    "stands": true,
    "latest": true
   },
