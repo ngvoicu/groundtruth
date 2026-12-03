@@ -169,3 +169,63 @@ class MusePairs(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoThinkingLevel(unittest.TestCase):
+    """--effort none (2026-12-03): pi-provimux registers the Muse models through a Meta login with no thinking
+    levels and refuses `pi -p --thinking low` on them before sending anything; the Muse windows ask no level on any
+    arm: no --thinking and no defaultThinkingLevel for Pi, no --reasoning-effort for Muse Code."""
+
+    def pair(self):
+        return W.pair_plan(W.load_plan(), "meta-subscription", "muse-spark-1.3")
+
+    def test_none_asks_no_level_and_other_routes_are_refused(self):
+        self.assertEqual(self.pair()["effort"], "low")
+        self.assertIsNone(W.apply_effort(self.pair(), "none")["effort"])
+        self.assertEqual(W.apply_effort(self.pair(), None)["effort"], "low")
+        other = {"route": "codex-subscription", "arms": ["own", "gw"], "effort": "low"}
+        with self.assertRaises(SystemExit):
+            W.apply_effort(other, "none")
+
+    def test_pi_gw_arm_passes_no_thinking(self):
+        gw = mock.Mock(base_url="http://127.0.0.1:18599", key="k")
+        seen = {}
+
+        def run(argv, **kw):
+            seen["argv"] = argv
+            return mock.Mock(returncode=1, stderr="")
+        for effort, expect in ((None, False), ("low", True)):
+            with self.subTest(effort=effort):
+                d = W.PiDriver("gw", "meta-subscription", "muse-spark-1.3", effort, tempfile.mkdtemp(), {}, gw, "/ext")
+                with open(os.path.join(d.agent, "settings.json")) as f:
+                    settings = json.load(f)
+                self.assertEqual("defaultThinkingLevel" in settings, expect)
+                with mock.patch.object(W.subprocess, "run", run):
+                    d.baseline("sid")
+                self.assertEqual("--thinking" in seen["argv"], expect)
+
+    def test_session_arm_and_muse_code_ask_no_level(self):
+        import parity_session as S
+        import clients as C
+        settings, _ = S.session_settings({}, None)
+        self.assertNotIn("defaultThinkingLevel", settings)
+        self.assertEqual(S.session_settings({}, "low")[0]["defaultThinkingLevel"], "low")
+        gw = mock.Mock(base_url="http://127.0.0.1:18599", key="k")
+        d = S.SessionDriver("session", "meta-subscription", "muse-spark-1.3", None, tempfile.mkdtemp(), gw, settings,
+                            [], [], sandbox=False)
+        with mock.patch.object(S.subprocess, "Popen", side_effect=RuntimeError("argv")) as p:
+            with self.assertRaises(RuntimeError):
+                d._start("sid")
+        self.assertNotIn("--thinking", p.call_args[0][0])
+        self.assertNotIn("--reasoning-effort", C.Muse("muse-spark-1.3", None).command("f", session="s"))
+        self.assertIn("--reasoning-effort", C.Muse("muse-spark-1.3", "low").command("f", session="s"))
+
+    def test_dry_run_says_no_level(self):
+        pair = W.apply_effort(self.pair(), "none")
+        out = []
+        args = argparse.Namespace(rounds=W.ROUNDS, small=False, at="13:00", port=0)
+        try:
+            W.dry_run(pair, args, say=out.append)
+        except Exception:  # noqa: BLE001 - only the first lines matter here
+            pass
+        self.assertTrue(any("none asked on any arm" in line for line in out))

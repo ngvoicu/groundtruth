@@ -70,7 +70,8 @@ def session_settings(owner, effort, lifetime=None, keep_warm=False, longest_age_
     if keep_warm:
         put("keepWarmMinutes", keep_warm_minutes(longest_age_s), "the keep-warm row (decision 6)")
     s["cacheKeeper"] = ck
-    s["defaultThinkingLevel"] = effort
+    if effort is not None:   # None: no thinking level asked (parity.py --effort none)
+        s["defaultThinkingLevel"] = effort
     s["quietStartup"] = True
     return s, changes
 
@@ -189,7 +190,8 @@ class SessionDriver:
             exts += ["-e", e]
         argv = [self.pi, "--mode", "rpc", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates",
                 "--no-context-files", "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sid,
-                "--model", f"provimux/{W.gateway_model(self.route, self.model)}", "--thinking", self.effort]
+                "--model", f"provimux/{W.gateway_model(self.route, self.model)}",
+                *(["--thinking", self.effort] if self.effort is not None else [])]
         if self.sandbox:
             argv = ["sandbox-exec", "-p", W.sandbox_profile(self.s)] + argv
         try:

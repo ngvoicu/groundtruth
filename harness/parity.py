@@ -245,6 +245,21 @@ def limits_of(plan, route):
     return out
 
 
+def apply_effort(pair, effort):
+    """--effort: the level every arm asks instead of the plan's; `none` asks none (pair["effort"] None). Not asking is
+    built for Pi's arms and Muse Code only (2026-12-03: pi-provimux registers the Muse models through a Meta
+    login with no levels, and refuses `pi -p --thinking low` on them before sending anything)."""
+    if not effort:
+        return pair
+    if effort == "none":
+        if pair["route"] != "meta-subscription":
+            raise SystemExit(f"--effort none: built for the Muse subscription's arms only, not {pair['route']}'s")
+        pair["effort"] = None
+    else:
+        pair["effort"] = effort
+    return pair
+
+
 def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
     """Everything a window of one pair needs, from the plan file and the owner's rule of ages."""
     if route not in plan["routes"]:
@@ -1521,8 +1536,9 @@ class PiDriver(Driver):
             os.makedirs(os.path.join(scratch, d), mode=0o700, exist_ok=True)
         os.makedirs(self.agent, mode=0o700, exist_ok=True)
         with open(os.path.join(self.agent, "settings.json"), "w") as f:
-            json.dump({"cacheWarming": "off", "transport": "sse", "defaultThinkingLevel": effort,
-                       "quietStartup": True}, f)
+            # effort None: no thinking level asked (--effort none): no defaultThinkingLevel, no --thinking
+            json.dump({"cacheWarming": "off", "transport": "sse", "quietStartup": True,
+                       **({"defaultThinkingLevel": effort} if effort is not None else {})}, f)
         if arm == "pi":
             var = next(iter(credential_env))
             with open(os.path.join(self.agent, "models.json"), "w") as f:
@@ -1550,7 +1566,7 @@ class PiDriver(Driver):
         exts += ["-e", os.path.join(HERE, "parity_recorder.ts")]
         argv = ["pi", "-p", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates", "--no-context-files",
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sid, "--model", model,
-                "--thinking", self.effort, text]
+                *(["--thinking", self.effort] if self.effort is not None else []), text]
         if sys.platform == "darwin":
             argv = ["sandbox-exec", "-p", sandbox_profile(self.s)] + argv
         try:
@@ -2037,6 +2053,7 @@ class Window:
                     **{k: self.p[k] for k in ("route", "model", "lifetime", "effort", "arms", "reference", "ages_s",
                                               "documented_s", "expected", "size")},
                     "real_tokens": self.p.get("real_tokens", REAL_TOKENS),
+                    **({"thinking": "none asked on any arm (--effort none)"} if self.p.get("effort", "") is None else {}),
                     "rounds": self.rounds, "small": self.small, "round_gap_s": self.gap, "extend": self.extend,
                     "drivers": {a: self.d[a].shown() for a in self.arms}})
         reason = "done"
@@ -2153,6 +2170,7 @@ def dry_run(pair, args, say=print):
     est = requests_estimate(pair, args.rounds, args.small)
     say(f"parity, dry run: {pair['route']} {pair['model']} lifetime {pair['lifetime'] or 'default'} at the {pair['size']} "
         f"size; nothing is sent")
+    say(f"  thinking level: {pair['effort'] if pair.get('effort') is not None else 'none asked on any arm'}")
     say(f"  arms: {', '.join(pair['arms'])} (reference {pair['reference']}); small sizes for "
         f"{', '.join(pair['small_arms']) or 'none'}{'' if args.small else ' (not in this window: --small)'}")
     say(f"  ages: {', '.join(f'{a}s' for a in pair['ages_s'])} (documented lifetimes "
@@ -2693,11 +2711,14 @@ def main(argv=None):
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--go", action="store_true")
+    ap.add_argument("--effort", help="the thinking level every arm asks, instead of the plan's; `none`: no level asked "
+                    "on any arm (Pi: no --thinking and no defaultThinkingLevel; Muse Code: no --reasoning-effort)")
     a = ap.parse_args(argv)
     if a.port:
         check_port(a.port)
     pair = pair_plan(load_plan(a.plan), a.route, a.model, a.lifetime, a.size,
                      a.arms.split(",") if a.arms else None)
+    apply_effort(pair, a.effort)
     if a.dry_run:
         return dry_run(pair, a)
     return go(pair, a)

@@ -772,7 +772,9 @@ class Muse(Client):
 
     def command(self, prompt_file, resume=None, session=None, files=None):
         # A session id that exists is continued: the check names its priming's id.
-        return ["muse", "exec", "--json", "--model", self.model, "--reasoning-effort", self.effort,
+        # effort None (parity.py --effort none): no --reasoning-effort, Muse Code's own default
+        return ["muse", "exec", "--json", "--model", self.model,
+                *(["--reasoning-effort", self.effort] if self.effort is not None else []),
                 "--session-id", resume or session, "--prompt-file", prompt_file]
 
     def parse(self, stdout, stderr, code, files, expect=None):
