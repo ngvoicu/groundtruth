@@ -8,7 +8,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "harness"))
+sys.path.insert(0, HERE)
 import clients as C  # noqa: E402
+import day_clock  # noqa: E402
 import probe  # noqa: E402
 
 SHARED, BLOCK = 18000, 7000  # the client's own prompt, and a sample's block
@@ -201,6 +203,9 @@ class Loop(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
+    def setUp(self):
+        day_clock.pin(self, probe)  # the day rule reads 10:00, whatever the hour the tests run
+
     def test_an_own_client_needs_its_state_folder(self):
         for harness in ("claude", "codex", "devin", "muse"):
             with self.subTest(harness=harness), self.assertRaisesRegex(SystemExit, "client-home"):
@@ -223,6 +228,9 @@ class Main(unittest.TestCase):
 
 
 class WorkFolder(unittest.TestCase):
+    def setUp(self):
+        day_clock.pin(self, probe)  # the day rule reads 10:00, whatever the hour the tests run
+
     def test_a_working_folder_inside_a_checkout_is_refused(self):
         # Review finding 1: a repository-local TMPDIR put the client's working folder inside the checkout.
         import tempfile

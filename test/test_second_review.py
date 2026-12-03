@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "harness"))
 sys.path.insert(0, HERE)
 import clients as C  # noqa: E402
+import day_clock  # noqa: E402
 import night  # noqa: E402
 import probe  # noqa: E402
 import scan_secrets as ss  # noqa: E402
@@ -77,6 +78,7 @@ class Owner(unittest.TestCase):
                   mock.patch.object(probe, "ROOT", self.repo), mock.patch.object(ss, "remember")):
             p.start()
             self.addCleanup(p.stop)
+        day_clock.pin(self, probe)  # the day rule reads 10:00, whatever the hour the tests run (test/day_clock.py)
 
     def client_home(self, base=None, folder_mode=0o700):
         base = base or os.path.join(self.user, "groundtruth-clients")

@@ -40,6 +40,9 @@ REAL_HOOK_PROBLEM = getattr(night, "hook_problem", None)
 WORKER = """import json, os, sys
 sys.path.insert(0, os.environ["HARNESS"])
 import clients as C, probe
+sys.path.insert(0, os.path.join(os.path.dirname(os.environ["HARNESS"]), "test"))
+import day_clock
+probe.DAY = day_clock.Pinned()  # the day rule reads 10:00, whatever the hour the tests run
 probe.shutil.which = lambda name: None  # no caffeinate here
 probe.ROOT = os.environ["FIXTURE_REPO"]
 C.CONFINED = False
