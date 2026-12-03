@@ -210,7 +210,7 @@ class PiNoThinkingLevel(unittest.TestCase):
         self.assertEqual(pair["effort"], "low")
         self.assertIsNone(W.pi_effort(pair))
         self.assertEqual(W.thinking_note(pair), "own arm --reasoning-effort low; " + W.PI_NO_LEVEL)
-        self.assertIn("Pi's default, effort medium, once pi-provimux has learned the model's levels", W.PI_NO_LEVEL)
+        self.assertIn("Pi's default, effort medium", W.thinking_note(pair))
         plain = W.apply_pi_thinking(self.pair(), None)
         self.assertEqual(W.pi_effort(plain), "low")
         self.assertIsNone(W.thinking_note(plain))
@@ -318,56 +318,6 @@ class GatewayReference(unittest.TestCase):
             pair2 = W.pair_plan(TP.PLAN, "codex-subscription", "gpt-6.2-sol", arms=arms)
             end2 = W.Window(pair2, drivers_(), base.rows.append, clock=base.clock, rounds=2, say=lambda *a: None).run()
             self.assertIn("the reference arm own has no observable cache", end2["reason"])
-        finally:
-            base.tearDown()
-
-
-class PiThinkingOff(unittest.TestCase):
-    """--pi-thinking off (found after 2026-12-03): with no level asked, pi-provimux registers a Muse model with no
-    levels only until its first answer, then Pi sends its default level (medium) on every later request. `off` is the
-    one level allowed before and maps to no field after; a request that still carries an effort stops the window."""
-
-    def pair(self):
-        return W.apply_pi_thinking(W.pair_plan(W.load_plan(), "meta-subscription", "muse-spark-1.3"), "off")
-
-    def test_pi_arms_ask_off(self):
-        pair = self.pair()
-        self.assertEqual(W.pi_effort(pair), "off")
-        self.assertEqual(pair["effort"], "low")
-        self.assertIn("Pi arms thinking off", W.thinking_note(pair))
-        gw = mock.Mock(base_url="http://127.0.0.1:18599", key="k")
-        d = W.PiDriver("gw", "meta-subscription", "muse-spark-1.3", "off", tempfile.mkdtemp(), {}, gw, "/ext")
-        with open(os.path.join(d.agent, "settings.json")) as f:
-            self.assertEqual(json.load(f)["defaultThinkingLevel"], "off")
-        seen = {}
-
-        def run(argv, **kw):
-            seen["argv"] = argv
-            return mock.Mock(returncode=1, stderr="")
-        with mock.patch.object(W.subprocess, "run", run):
-            d.baseline("sid")
-        self.assertEqual(seen["argv"][seen["argv"].index("--thinking") + 1], "off")
-        with self.assertRaises(SystemExit):
-            W.apply_pi_thinking({"route": "codex-subscription", "effort": "low"}, "off")
-
-    def test_a_request_with_an_effort_stops_the_window(self):
-        import test_parity as TP
-
-        class Medium(TP.StandInClient):   # Pi after pi-provimux learned the model: its default level on the wire
-            def _post(self, *a, **k):
-                return dict(super()._post(*a, **k), efforts=["medium"])
-
-        base = TP.Base("run")
-        base.setUp()
-        try:
-            pair = W.pair_plan(TP.PLAN, "codex-subscription", "gpt-6.2-sol", arms=["own", "gw"])
-            pair["pi_effort"] = "off"
-            b = {"own": 17200, "gw": 1300}
-            drivers = {"own": TP.StandInClient("own", base.provider, base.clock, b["own"]),
-                       "gw": Medium("gw", base.provider, base.clock, b["gw"])}
-            end = W.Window(pair, drivers, base.rows.append, clock=base.clock, rounds=2, say=lambda *a: None).run()
-            self.assertIn("gw: a request carried reasoning effort ['medium'] with --pi-thinking off", end["reason"])
-            self.assertEqual(end["efforts_sent"], {"gw": {"medium": 1}})
         finally:
             base.tearDown()
 

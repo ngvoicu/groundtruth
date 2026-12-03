@@ -616,18 +616,20 @@ class Sizing(Base):
             def prime(self, sid, words):
                 out = super().prime(sid, words)
                 if self.primes == 2:
-                    first = out["usage"]["input"]
+                    first = out["usage"]["input"] + 200
                     out = dict(out, calls=2, first_input=first, usage=dict(out["usage"], input=first + 1600))
                 return out
         b = {"own": 17200, "pi": 1200, "gw": 1300}
         drivers = {a: StandInClient(a, self.provider, self.clock, b[a]) for a in ("own", "pi")}
-        drivers["gw"] = ToolCall("gw", self.provider, self.clock, b["gw"], (3.0, 2.3))
+        drivers["gw"] = ToolCall("gw", self.provider, self.clock, b["gw"], (2.44,))
         pair = W.pair_plan(PLAN, "codex-subscription", "gpt-6.2-sol", arms=["own", "pi", "gw"])
         end = W.Window(pair, drivers, self.rows.append, clock=self.clock, rounds=2, say=lambda *a: None).run()
         self.assertEqual(end["reason"], "done")
         sizing = [r for r in self.rows if r["kind"] == "sizing" and r["arm"] == "gw"]
         self.assertEqual([x.get("calls") for x in sizing], [None, 2, None])
-        # the two-request priming: its first request's size corrected nothing wrong; the third priming is in size
+        self.assertEqual(sizing[1]["last_request_tokens"] - sizing[1]["priming_tokens"], 1600)
+        self.assertEqual(sizing[1]["tokens_per_word"], sizing[0]["tokens_per_word"])
+        self.assertEqual(sizing[2]["words"], sizing[1]["words"])
         self.assertLessEqual(sizing[2]["off"], 0.03)
         self.assertTrue(end["observable"]["gw"])
 
