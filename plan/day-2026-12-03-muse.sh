@@ -71,6 +71,13 @@ ENTRIES=(
   "M1r|13:10|M|Re-run, Pi no level: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --pi-thinking none --reference gw"
   "M2r|14:15|M|Re-run, Pi no level: parity at 24k, Muse Ember 1.0, 5 and 30 min|$PAR --model muse-ember-1.0 --pi-thinking none --reference gw"
   "M3r|15:20|M|Re-run, Pi no level: parity at 24k, Muse Wonder 1.0, 5 and 30 min|$PAR --model muse-wonder-1.0 --pi-thinking none --reference gw"
+  # The evening of 2026-12-03 (owner, 16:10: "measure everything, even now"), after Meta's 429 of 13:55 (retry-after
+  # 14,681 s, lifted about 18:00): Spark again, reference gw. Pi's arms ask thinking `off` (--pi-thinking off): under
+  # `none` pi-provimux learned the model's levels after its first answer and Pi sent its default, medium, on every later
+  # request (recorder rows of M2r and M3r); `off` sends no reasoning field, and a request with one stops the window.
+  # The sizing reads a priming's own request (a priming answered with a tool call is primed again: M1r 12:02).
+  "CHK|18:01|M|The account check before M1e: one gw baseline through the scratch gateway (smoke, arm gw only)|$PAR --model muse-spark-1.3 --pi-thinking off --arms gw --reference gw --smoke"
+  "M1e|18:05|M|Evening re-run, Pi thinking off: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --pi-thinking off --reference gw"
   "MC-spark|11:35|M|Muse Code ladder, Spark 1.3 (2.5 min to 1 h)|$PROBE --model muse-spark-1.3 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-spark"
   "MC-ember|11:35|M|Muse Code ladder, Ember 1.0 (2.5 min to 1 h)|$PROBE --model muse-ember-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-ember"
   "MC-wonder|11:35|M|Muse Code ladder, Wonder 1.0 (2.5 min to 1 h)|$PROBE --model muse-wonder-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-wonder"

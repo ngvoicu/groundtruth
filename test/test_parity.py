@@ -605,5 +605,46 @@ api-keys:
             shutil.rmtree(g, ignore_errors=True)
 
 
+
+class Sizing(Base):
+    """A priming is sized by its own request. 2026-12-03, Spark 12:02: the session arm's corrected priming was 35,013
+    tokens, then the model answered it with a tool call and Pi sent a second request (36,646 in): the window read the
+    last request's input, 4.7% off, and stopped."""
+
+    def test_a_priming_of_two_requests_is_primed_again_not_a_stop(self):
+        class ToolCall(StandInClient):   # gw's first corrected priming takes two requests
+            def prime(self, sid, words):
+                out = super().prime(sid, words)
+                if self.primes == 2:
+                    first = out["usage"]["input"]
+                    out = dict(out, calls=2, first_input=first, usage=dict(out["usage"], input=first + 1600))
+                return out
+        b = {"own": 17200, "pi": 1200, "gw": 1300}
+        drivers = {a: StandInClient(a, self.provider, self.clock, b[a]) for a in ("own", "pi")}
+        drivers["gw"] = ToolCall("gw", self.provider, self.clock, b["gw"], (3.0, 2.3))
+        pair = W.pair_plan(PLAN, "codex-subscription", "gpt-6.2-sol", arms=["own", "pi", "gw"])
+        end = W.Window(pair, drivers, self.rows.append, clock=self.clock, rounds=2, say=lambda *a: None).run()
+        self.assertEqual(end["reason"], "done")
+        sizing = [r for r in self.rows if r["kind"] == "sizing" and r["arm"] == "gw"]
+        self.assertEqual([x.get("calls") for x in sizing], [None, 2, None])
+        # the two-request priming: its first request's size corrected nothing wrong; the third priming is in size
+        self.assertLessEqual(sizing[2]["off"], 0.03)
+        self.assertTrue(end["observable"]["gw"])
+
+    def test_the_first_guess_is_the_tokens_per_word_a_pi_arm_measured(self):
+        b = {"own": 17200, "pi": 1200, "gw": 1300}
+        tpw = {"pi": (2.44,), "gw": (2.44,)}   # Muse's tokenizer: 2.3 puts the first control ~6% over
+        drivers = {a: StandInClient(a, self.provider, self.clock, b[a], tpw.get(a, (2.3,))) for a in b}
+        pair = W.pair_plan(PLAN, "codex-subscription", "gpt-6.2-sol", arms=["own", "pi", "gw"])
+        W.Window(pair, drivers, self.rows.append, clock=self.clock, rounds=1, say=lambda *a: None).run()
+        sizing = {r["arm"]: [] for r in self.rows if r["kind"] == "sizing"}
+        for r in self.rows:
+            if r["kind"] == "sizing":
+                sizing[r["arm"]].append(r)
+        self.assertEqual(len(sizing["pi"]), 2)     # 2.3 first: ~6% over, primed again
+        self.assertEqual(len(sizing["gw"]), 1)     # pi's 2.44 first: in size at once
+        self.assertLessEqual(sizing["gw"][0]["off"], 0.03)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -247,17 +247,24 @@ def limits_of(plan, route):
 
 
 PI_NO_LEVEL = "Pi arms no reasoning field (no --thinking, no defaultThinkingLevel)"
+PI_OFF = "Pi arms thinking off (--thinking off, defaultThinkingLevel off): no reasoning field on any request"
 
 
 def apply_pi_thinking(pair, pi_thinking):
     """--pi-thinking none: Pi's arms ask no thinking level (pair["pi_effort"] None); the own arm keeps the plan's
     (Muse Code `--reasoning-effort low`). 2026-12-03: through a Meta login pi-provimux registers the Muse models
-    with no levels and refuses `pi -p --thinking low` on them before sending anything."""
+    with no levels and refuses `pi -p --thinking low` on them before sending anything.
+
+    --pi-thinking off: Pi's arms ask `off`. Found after the day of 2026-12-03: with no level asked, pi-provimux
+    registers the model with no levels only until its first answer; it then saves the gateway's list (reasoning, the
+    levels off to max) and Pi applies its own default, medium, on every later request (the recorder's rows: 102 of 104
+    Ember requests `reasoning.effort` medium). `off` is the one level allowed before that and maps to no reasoning
+    field after it."""
     if not pi_thinking:
         return pair
-    if pi_thinking != "none" or pair["route"] != "meta-subscription":
-        raise SystemExit("--pi-thinking: `none` only, and on the Muse subscription only")
-    pair["pi_effort"] = None
+    if pi_thinking not in ("none", "off") or pair["route"] != "meta-subscription":
+        raise SystemExit("--pi-thinking: `none` or `off`, and on the Muse subscription only")
+    pair["pi_effort"] = None if pi_thinking == "none" else "off"
     return pair
 
 
@@ -279,6 +286,11 @@ def apply_reference(pair, reference, why):
     return pair
 
 
+def efforts_of(r):
+    """The reasoning efforts a driver's result says its requests carried, keep-warm requests included."""
+    return list(r.get("efforts") or []) + [e for k in r.get("keep_warm") or [] for e in k.get("efforts") or []]
+
+
 def pi_effort(pair):
     """The level Pi's arms ask: the plan's, or None under --pi-thinking none."""
     return pair["pi_effort"] if "pi_effort" in pair else pair["effort"]
@@ -288,10 +300,10 @@ def thinking_note(pair):
     """The start line's and the dry run's record of what each side asks, under --pi-thinking none (else None)."""
     if "pi_effort" not in pair:
         return None
-    return f"own arm --reasoning-effort {pair['effort']}; {PI_NO_LEVEL}"
+    return f"own arm --reasoning-effort {pair['effort']}; {PI_NO_LEVEL if pair['pi_effort'] is None else PI_OFF}"
 
 
-def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
+def pair_plan(plan, route, model, lifetime=None, size="real", arms=None, reference=None):
     """Everything a window of one pair needs, from the plan file and the owner's rule of ages."""
     if route not in plan["routes"]:
         raise SystemExit(f"plan: no route {route}")
@@ -307,7 +319,9 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None):
     asked = None if key == "default" else key
     # a lifetime may have its own reference (the Muse subscription's 24h: Muse Code cannot ask it, so the gateway's
     # arm, which asks it, is the reference)
-    reference = m.get("reference") or lt.get("reference") or r["reference"]
+    # --reference (apply_reference, which also asks why) stands for the plan's here: a window of that arm alone (the
+    # account check of 2026-12-03's evening: one gw baseline) need not carry the plan's reference
+    reference = reference or m.get("reference") or lt.get("reference") or r["reference"]
     documented = list(lt.get("documented_s", r.get("documented_s", ())))
     ages, documented = pair_ages(route, model, lt.get("ages_s", r.get("ages_s")), asked, documented)
     # The lifetime's arms; without --arms, its default_arms where it has them (the Claude plan's meter-bound windows
@@ -1632,6 +1646,10 @@ class PiDriver(Driver):
         out = {"ok": code == 0 and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
                "model_ok": model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(resps), "limit_headers": lim,
+               # the first request's input: a priming's own size when the turn took more requests (Window.size_arm)
+               "first_input": (norm_usage(answers[0].get("usage")) or {}).get("input") if answers else None,
+               # the reasoning effort each request carried, as Pi built it (the recorder's `effort`; null: no field)
+               "efforts": [r.get("effort") for r in reqs],
                # through the gateway: the account markers of the answers, or none (which never counts); straight to the
                # provider: the login or key the arm was given
                "account": (("gw:" + ",".join(h12(a) for a in sorted(acc))) if acc else None) if self.arm == "gw"
@@ -1739,6 +1757,9 @@ class Window:
             raise Stop(r["stop"])
         if r.get("limit_sign"):
             raise Stop(f"{arm}: a limit, quota or wait sign in an answer")
+        if arm != "own" and self.p.get("pi_effort") == "off" and any(e is not None for e in efforts_of(r)):
+            raise Stop(f"{arm}: a request carried reasoning effort {sorted({str(e) for e in efforts_of(r) if e is not None})}"
+                       " with --pi-thinking off: stopped")
         why = self.tier_changed(r)
         if why:
             raise Stop(f"{arm}: {why}")
@@ -1798,8 +1819,11 @@ class Window:
     def size_arm(self, arm):
         target = self.sizes["target"]
         b = self.baseline[arm]
-        tpw = TOKENS_PER_WORD
-        checked, primes, cold = 0, 0, 0
+        # the first guess: the tokens per word a Pi arm of this window measured already (the same model's tokenizer
+        # and the same random block; 2026-12-03, Muse: 2.44, so 2.3 put every first control ~6% over), else 2.3
+        prior = [v for a, v in self.tpw.items() if a != "own" and a != arm]
+        tpw = prior[-1] if prior and arm != "own" else TOKENS_PER_WORD
+        checked, primes, cold, sized = 0, 0, 0, 0
         while True:
             primes += 1
             if primes > 3:
@@ -1810,15 +1834,29 @@ class Window:
             if not pr.get("ok") or not pr.get("usage"):
                 continue
             got = pr["usage"]["input"]
-            tpw = max((got - b) / float(words), 0.01)
-            self.tpw[arm] = tpw
+            calls = pr.get("calls") or 1
+            # The priming's own size is its first request's input. A turn of more requests (the model answered the
+            # priming with a tool call, 2026-12-03 Spark 12:02: 35,013 then 36,646 in) reports the last request's
+            # input, which is not the block's size: that priming neither corrects the tokens per word (unless its
+            # first request's input is known) nor stands as a control (a sample's priming of more requests is not
+            # counted either); the arm is primed again.
+            first = pr.get("first_input") if calls > 1 else got
+            if first:
+                tpw = max((first - b) / float(words), 0.01)
+                self.tpw[arm] = tpw
             off = off_by(got, target)
             self.write({"kind": "sizing", "arm": arm, "control": primes, "words": words, "priming_tokens": got,
-                        "target": target, "off": round(off, 4), "tokens_per_word": round(tpw, 4)})
+                        "target": target, "off": round(off, 4), "tokens_per_word": round(tpw, 4),
+                        **({"calls": calls, "first_request_tokens": first} if calls > 1 else {})})
+            if calls > 1:
+                if hasattr(self.d[arm], "abandon"):
+                    self.d[arm].abandon(sid)
+                continue
+            sized += 1
             if off > SIZE_TOLERANCE:
                 if hasattr(self.d[arm], "abandon"):   # a long session's priming that is never checked: ended now
                     self.d[arm].abandon(sid)
-                if primes >= 2:
+                if sized >= 2:
                     raise Stop(f"{arm}: its priming is {got} tokens, {off * 100:.1f}% off the target {target} after "
                                "the corrected length: stopped before any sample is primed")
                 continue
@@ -2960,15 +2998,16 @@ def main(argv=None):
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--go", action="store_true")
-    ap.add_argument("--pi-thinking", choices=("none",), help="`none`: Pi's arms ask no thinking level (no --thinking, "
-                    "no defaultThinkingLevel); the own arm keeps the plan's. The Muse subscription only")
+    ap.add_argument("--pi-thinking", choices=("none", "off"), help="`none`: Pi's arms ask no thinking level (no "
+                    "--thinking, no defaultThinkingLevel: Pi's default medium once pi-provimux has the model's levels); "
+                    "`off`: they ask off (no reasoning field); the own arm keeps the plan's. The Muse subscription only")
     ap.add_argument("--reference", help="the window's reference arm instead of the plan's (with --reference-why)")
     ap.add_argument("--reference-why", help="why the reference is not the plan's: recorded in the start line")
     a = ap.parse_args(argv)
     if a.port:
         check_port(a.port)
     pair = pair_plan(load_plan(a.plan), a.route, a.model, a.lifetime, a.size,
-                     a.arms.split(",") if a.arms else None)
+                     a.arms.split(",") if a.arms else None, reference=a.reference)
     apply_pi_thinking(pair, a.pi_thinking)
     apply_reference(pair, a.reference, a.reference_why)
     if a.dry_run:

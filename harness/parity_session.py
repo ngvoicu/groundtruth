@@ -297,6 +297,10 @@ class SessionDriver:
         kinds = sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")}
                        | {c.get("auth_kind") for q in reqs for c in q["created"] if c.get("auth_kind")})
         out = {"ok": ok and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
+               # the first request's input: a priming's own size when the turn took more requests (Window.size_arm)
+               "first_input": (W.norm_usage(answers[0].get("usage")) or {}).get("input") if answers else None,
+               # the reasoning effort each request carried, as Pi built it (the recorder's `effort`; null: no field)
+               "efforts": [r["request"].get("effort") for r in reqs],
                "model_ok": W.model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(answers), "transport": "sse" if resps else ("websocket" if answers else None),
                "limit_headers": lim, "auth_kinds": kinds,
@@ -358,7 +362,7 @@ class SessionDriver:
         warm = []
         for k in ph["keep-warm"]:
             kr = self._result([k], sid)
-            warm.append({"t": k.get("t"), "usage": kr["usage"], "account": kr["account"],
+            warm.append({"t": k.get("t"), "usage": kr["usage"], "account": kr["account"], "efforts": kr["efforts"],
                          "limit_headers": kr["limit_headers"], "model_ok": kr["model_ok"],
                          "same_account": kr["account"] == r.get("account")})
         r["keep_warm"] = warm
