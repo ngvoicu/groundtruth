@@ -234,3 +234,64 @@ class PiNoThinkingLevel(unittest.TestCase):
         except Exception:  # noqa: BLE001 - only the first lines matter here
             pass
         self.assertTrue(any("own arm --reasoning-effort low; Pi arms no reasoning field" in line for line in out))
+
+
+class GatewayReference(unittest.TestCase):
+    """--reference gw --reference-why ... (2026-12-03): Muse Code caches its own system prompt but never the
+    conversation (run H5 of 2026-11-07), so the Muse windows compare against the gateway's arm; Muse Code's cold
+    controls are recorded (`no observable cache`), not a reason to stop the window."""
+
+    WHY = "Muse Code caches its own system prompt but never the conversation"
+
+    def test_the_override_needs_a_reason_and_an_arm_of_the_window(self):
+        pair = W.pair_plan(W.load_plan(), "meta-subscription", "muse-spark-1.3")
+        self.assertEqual(pair["reference"], "own")
+        with self.assertRaises(SystemExit):
+            W.apply_reference(dict(pair), "gw", None)
+        with self.assertRaises(SystemExit):
+            W.apply_reference(dict(pair), "pi", self.WHY)
+        with self.assertRaises(SystemExit):
+            W.apply_reference(dict(pair), None, self.WHY)
+        self.assertEqual(W.apply_reference(dict(pair), None, None)["reference"], "own")
+        out = W.apply_reference(dict(pair), "gw", self.WHY)
+        self.assertEqual((out["reference"], out["reference_why"]), ("gw", self.WHY))
+
+    def test_a_cold_own_arm_is_recorded_and_the_window_goes_on_against_gw(self):
+        import test_parity as TP
+
+        class Cold(TP.StandInClient):   # the own client: its checks never read the conversation back
+            def check(self, sid, primed):
+                out = super().check(sid, primed)
+                out["usage"] = dict(out["usage"], cache_read=0)
+                return out
+
+        base = TP.Base("run")
+        base.setUp()
+        try:
+            arms = ["own", "pi", "gw"]   # as the Muse window: the cold own arm and two Pi arms that cache
+            pair = W.pair_plan(TP.PLAN, "codex-subscription", "gpt-6.2-sol", arms=arms)
+            W.apply_reference(pair, "gw", self.WHY)
+            b = {"own": 17200, "pi": 1200, "gw": 1300}
+
+            def drivers_():
+                d = {a: TP.StandInClient(a, base.provider, base.clock, b[a]) for a in ("pi", "gw")}
+                d["own"] = Cold("own", base.provider, base.clock, b["own"])
+                return d
+            drivers = drivers_()
+            w = W.Window(pair, drivers, base.rows.append, clock=base.clock, rounds=2, say=lambda *a: None)
+            end = w.run()
+            start = [r for r in base.rows if r["kind"] == "start"][0]
+            self.assertEqual((start["reference"], start["reference_why"]), ("gw", self.WHY))
+            self.assertEqual(end["observable"], {"own": False, "pi": True, "gw": True})
+            self.assertNotIn("observable cache", end["reason"])
+            samples = base.samples()
+            self.assertTrue(samples)
+            self.assertEqual({s["arm"] for s in samples}, {"pi", "gw"})   # own's cold controls: recorded, not sampled
+            self.assertTrue(all(k.startswith("pi|") for k in end["comparisons"]))   # compared against gw
+            # the plan's own reference stops the window, as before
+            base.rows.clear()
+            pair2 = W.pair_plan(TP.PLAN, "codex-subscription", "gpt-6.2-sol", arms=arms)
+            end2 = W.Window(pair2, drivers_(), base.rows.append, clock=base.clock, rounds=2, say=lambda *a: None).run()
+            self.assertIn("the reference arm own has no observable cache", end2["reason"])
+        finally:
+            base.tearDown()

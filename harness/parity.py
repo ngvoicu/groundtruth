@@ -260,6 +260,24 @@ def apply_pi_thinking(pair, pi_thinking):
     return pair
 
 
+def apply_reference(pair, reference, why):
+    """--reference ARM --reference-why TEXT: the window's reference instead of the plan's, with the reason, recorded in
+    the start line (`reference_why`). The plan's reference stays a compared arm; an arm whose controls are both cold is
+    recorded as `no observable cache` and left out of the rounds (only the reference's stops the window). 2026-12-03,
+    Muse Code caches its own system prompt but never the conversation (run H5 of 2026-11-07, and the day's
+    controls), so the Muse windows compare against the gateway's arm."""
+    if not reference:
+        if why:
+            raise SystemExit("--reference-why: only with --reference")
+        return pair
+    if not why or not why.strip():
+        raise SystemExit("--reference: say why (--reference-why)")
+    if reference not in pair["arms"]:
+        raise SystemExit(f"--reference {reference}: not one of the window's arms ({', '.join(pair['arms'])})")
+    pair["reference"], pair["reference_why"] = reference, why.strip()
+    return pair
+
+
 def pi_effort(pair):
     """The level Pi's arms ask: the plan's, or None under --pi-thinking none."""
     return pair["pi_effort"] if "pi_effort" in pair else pair["effort"]
@@ -2066,6 +2084,7 @@ class Window:
                                               "documented_s", "expected", "size")},
                     "real_tokens": self.p.get("real_tokens", REAL_TOKENS),
                     **({"thinking": thinking_note(self.p)} if thinking_note(self.p) else {}),
+                    **({"reference_why": self.p["reference_why"]} if self.p.get("reference_why") else {}),
                     "rounds": self.rounds, "small": self.small, "round_gap_s": self.gap, "extend": self.extend,
                     "drivers": {a: self.d[a].shown() for a in self.arms}})
         reason = "done"
@@ -2183,6 +2202,8 @@ def dry_run(pair, args, say=print):
     say(f"parity, dry run: {pair['route']} {pair['model']} lifetime {pair['lifetime'] or 'default'} at the {pair['size']} "
         f"size; nothing is sent")
     say(f"  thinking level: {thinking_note(pair) or pair['effort']}")
+    if pair.get("reference_why"):
+        say(f"  reference: {pair['reference']}, instead of the plan's: {pair['reference_why']}")
     say(f"  arms: {', '.join(pair['arms'])} (reference {pair['reference']}); small sizes for "
         f"{', '.join(pair['small_arms']) or 'none'}{'' if args.small else ' (not in this window: --small)'}")
     say(f"  ages: {', '.join(f'{a}s' for a in pair['ages_s'])} (documented lifetimes "
@@ -2725,12 +2746,15 @@ def main(argv=None):
     mode.add_argument("--go", action="store_true")
     ap.add_argument("--pi-thinking", choices=("none",), help="`none`: Pi's arms ask no thinking level (no --thinking, "
                     "no defaultThinkingLevel); the own arm keeps the plan's. The Muse subscription only")
+    ap.add_argument("--reference", help="the window's reference arm instead of the plan's (with --reference-why)")
+    ap.add_argument("--reference-why", help="why the reference is not the plan's: recorded in the start line")
     a = ap.parse_args(argv)
     if a.port:
         check_port(a.port)
     pair = pair_plan(load_plan(a.plan), a.route, a.model, a.lifetime, a.size,
                      a.arms.split(",") if a.arms else None)
     apply_pi_thinking(pair, a.pi_thinking)
+    apply_reference(pair, a.reference, a.reference_why)
     if a.dry_run:
         return dry_run(pair, a)
     return go(pair, a)

@@ -50,6 +50,10 @@ MUSE_VERSION=1.4.25-R9361.1
 MUSEPATH="$G/bin/muse-$MUSE_VERSION.path"
 PAR="python3 harness/parity.py --route meta-subscription --extension $(pinned pi-provimux) --cache-keeper $(pinned pi-cache-keeper) --provimux $PMX"
 PROBE="python3 harness/probe.py --harness muse --client-home $G --out $OWN"
+# The re-runs' reference: the gateway's arm, and why (a text with spaces: passed apart from $cmd, which the
+# entries word-split; the entries that name `--reference` get it)
+REF_WHY="Muse Code caches its own system prompt but never the conversation (run H5 of 2026-11-07; today its controls were cold, at 0 or only its own ~32k prefix: all three models at low, Spark and Ember also at high): its cold controls are recorded, the window compares against gw"
+refwhy() { case "$1" in *"--reference "*) printf '%s\n' --reference-why "$REF_WHY" ;; esac; }
 MC_AGES="10m,15m,20m,30m,60m"   # with 2.5, 5 and 7.5 minutes, always added (6 checks each: --edge)
 
 # id | start | group | what | the command (without --go / --dry-run)
@@ -62,11 +66,11 @@ ENTRIES=(
   # The re-runs of 2026-12-03: M0-M3 at 08:00-10:30 stopped in ~10 s (gw: no baseline): pi-provimux 105.0.13
   # registers the Muse models through a Meta login with no thinking levels (only `off`) and refused `pi -p --thinking
   # low` before sending anything. The re-runs: own arm --reasoning-effort low as planned; Pi arms no reasoning field
-  # (--pi-thinking none: no --thinking, no defaultThinkingLevel); one at a time, by hand.
+  # (--pi-thinking none: no --thinking, no defaultThinkingLevel); reference gw (REF_WHY); one at a time, by hand.
   "M0r|13:00|M|Re-run, Pi no level: smoke, Muse Spark 1.3|$PAR --model muse-spark-1.3 --pi-thinking none --smoke"
-  "M1r|13:10|M|Re-run, Pi no level: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --pi-thinking none"
-  "M2r|14:15|M|Re-run, Pi no level: parity at 24k, Muse Ember 1.0, 5 and 30 min|$PAR --model muse-ember-1.0 --pi-thinking none"
-  "M3r|15:20|M|Re-run, Pi no level: parity at 24k, Muse Wonder 1.0, 5 and 30 min|$PAR --model muse-wonder-1.0 --pi-thinking none"
+  "M1r|13:10|M|Re-run, Pi no level: parity at 24k, Muse Spark 1.3, 5 and 30 min|$PAR --model muse-spark-1.3 --pi-thinking none --reference gw"
+  "M2r|14:15|M|Re-run, Pi no level: parity at 24k, Muse Ember 1.0, 5 and 30 min|$PAR --model muse-ember-1.0 --pi-thinking none --reference gw"
+  "M3r|15:20|M|Re-run, Pi no level: parity at 24k, Muse Wonder 1.0, 5 and 30 min|$PAR --model muse-wonder-1.0 --pi-thinking none --reference gw"
   "MC-spark|11:35|M|Muse Code ladder, Spark 1.3 (2.5 min to 1 h)|$PROBE --model muse-spark-1.3 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-spark"
   "MC-ember|11:35|M|Muse Code ladder, Ember 1.0 (2.5 min to 1 h)|$PROBE --model muse-ember-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-ember"
   "MC-wonder|11:35|M|Muse Code ladder, Wonder 1.0 (2.5 min to 1 h)|$PROBE --model muse-wonder-1.0 --ages $MC_AGES --edge 2.5m,5m,7.5m --label MC-wonder"
@@ -115,9 +119,10 @@ run_entry() {   # mode (dry or go), the entry
   case "$cmd" in
     VERSIONS) versions "$mode" ;;
     *harness/parity.py*)
-             if [ "$mode" = dry ]; then PATH="$MUSEPATH:$PATH" $cmd --dry-run --at "$at" 2>&1 \
-                                         | grep -E "arms:|ages:|requests|scratch gateway|credential|gateway rules|^  at |overnight|--go|refused|REFUSED"
-             else PATH="$MUSEPATH:$PATH" $cmd --go; fi ;;
+             local why=(); while IFS= read -r w; do why+=("$w"); done < <(refwhy "$cmd")
+             if [ "$mode" = dry ]; then PATH="$MUSEPATH:$PATH" $cmd ${why[@]+"${why[@]}"} --dry-run --at "$at" 2>&1 \
+                                         | grep -E "arms:|reference:|thinking level|ages:|requests|scratch gateway|credential|gateway rules|^  at |overnight|--go|refused|REFUSED"
+             else PATH="$MUSEPATH:$PATH" $cmd ${why[@]+"${why[@]}"} --go; fi ;;
     *harness/probe.py*)
              if [ "$mode" = dry ]; then
                [ -d "$G/muse-code/meta-login" ] || echo "  credential: <client-home>/muse-code/meta-login is not there yet (plan/muse-login.md): --go would be refused"
