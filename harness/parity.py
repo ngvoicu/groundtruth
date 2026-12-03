@@ -1539,6 +1539,9 @@ class PiDriver(Driver):
         exts = []
         if self.arm == "gw":
             env.update(PROVIMUX_BASE_URL=self.gateway.base_url, PROVIMUX_API_KEY=self.gateway.key, PROVIMUX_FAST="false")
+            # pi-provimux 105.0.12 and later register no model offline without a saved list (none in a fresh agent
+            # folder): this arm reads the scratch gateway's /v1/models at start, as the session arm does
+            env.pop("PI_OFFLINE", None)
             exts += ["-e", self.extension]
             model = f"provimux/{gateway_model(self.route, self.model)}"
         else:
