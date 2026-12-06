@@ -1,0 +1,12 @@
+node_modules
+.artifacts
+*.tgz
+certs
+*.pem
+*.key
+*.csr
+*.srl
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
