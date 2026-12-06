@@ -555,9 +555,9 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 		const model = booted.modelRuntime.getModel("provimux", SINGLE_ALIAS)!;
 		await booted.session.setModel(model);
 
-		// Also inspect Keeper's RouteReader directly to prove unattributed_ordinary clears prior attribution without advancing clock
+		// Also inspect Keeper's RouteReader + PeriodClock directly to prove unattributed_ordinary clears prior attribution without advancing clock
 		const { mod: routeReaderMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "route-reader.ts"));
-		const keeperClockBefore = { provenCleared: false };
+		const { mod: cacheClockMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "cache-clock.ts"));
 
 		// 3a. Normal attributed turn establishes proven answer + attribution
 		fake.enqueueAnthropicResponse({
@@ -571,6 +571,14 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 		await booted.session.prompt("turn 1 attributed");
 		await waitUntil(() => observer.outcomes.length === 1, { label: "attributed outcome" });
 		assert.equal(observer.outcomes[0].kind, "attributed");
+		const branchAfterTurn1 = [...booted.session.sessionManager.getBranch()];
+		const keeperStatusAfterAttr = booted.statuses.get("cache-keeper") ?? "";
+		assert.doesNotMatch(
+			keeperStatusAfterAttr,
+			/the route is unknown/,
+			`expected attributed turn 1 status to have known route, got: "${keeperStatusAfterAttr}"`,
+		);
+		await new Promise((r) => setTimeout(r, 15));
 
 		// 3b. Missing X-Provimux-Request-Id fails closed -> unattributed_ordinary (reason: "uncorrelated")
 		modeRef.mode = "strip-req-id";
@@ -602,8 +610,25 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 			`expected Keeper status to clear billing attribution after unattributed_ordinary, got: "${keeperStatusAfterUnattr}"`,
 		);
 
-		// Confirm via RouteReader state transition directly using the two real bridge events
-		const rrState = {
+		// Confirm via RouteReader + PeriodClock state transition using the two real bridge outcomes
+		const modelKey = `provimux/${SINGLE_ALIAS}`;
+		const rrState: {
+			config: { modelData: boolean };
+			modelDataOn: () => boolean;
+			profile: { start: { at: string } };
+			effectiveRetention: () => string;
+			answerRequest?: {
+				transcript: unknown[];
+				payload: Record<string, unknown>;
+				model: typeof model;
+				at: number;
+				answeredAt: number;
+				tier: "long";
+				sentSeq: number;
+				answeredSeq: number;
+			};
+			period?: { taken: boolean; fixed: { model: string }; clock: any };
+		} = {
 			config: { modelData: true },
 			modelDataOn: () => true,
 			profile: { start: { at: new Date().toISOString() } },
@@ -622,22 +647,97 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 		rr.applyConfirmedOutcome(observer.outcomes[0]);
 		const provenAfter1 = rr.provenAnswerOf(model);
 		assert.ok(provenAfter1?.account, "expected proven answer set after attributed turn");
-		const seqAfter1 = rr.lastAttributedAt ?? provenAfter1.completedAt;
+		const reportAfter1 = rr.reports.get(modelKey);
+		assert.ok(reportAfter1, "expected RouteReader report after attributed turn");
+
+		const servedAfter1 = rr.servedModel(model);
+		const factsAfter1 = cacheClockMod.startFacts(servedAfter1, branchAfterTurn1, "long");
+		assert.equal(typeof factsAfter1.answeredAt, "number", "expected numeric turn 1 answeredAt from session branch");
+		assert.ok(
+			typeof factsAfter1.lifetime?.ms === "number" && factsAfter1.lifetime.ms > 0,
+			`expected positive turn 1 cache lifetime from readings/branch, got ${JSON.stringify(factsAfter1.lifetime)}`,
+		);
+		const originalAnswerAt: number = factsAfter1.answeredAt;
+		const lifetimeMs: number = factsAfter1.lifetime.ms;
+		const unattrCompletedMs = Date.parse(unattr.completedAt);
+		assert.ok(
+			Number.isFinite(unattrCompletedMs) && unattrCompletedMs > originalAnswerAt,
+			`expected unattributed outcome completedAt (${unattr.completedAt}) to be strictly later than turn 1 answeredAt (${originalAnswerAt})`,
+		);
+
+		const clockStart = cacheClockMod.PeriodClock.start({
+			facts: factsAfter1,
+			api: model.api,
+			cache: { tier: "long", markers: [{ at: "system[0].cache_control", tier: "long", implied: true }], mixed: false },
+			dataMs: lifetimeMs,
+			defaultMs: 5 * 60 * 1000,
+			longMs: lifetimeMs,
+			routeKey: reportAfter1.identity,
+		});
+		assert.ok(
+			"clock" in clockStart,
+			`expected PeriodClock to start on attributed turn 1: ${"declined" in clockStart ? clockStart.declined.reason : ""}`,
+		);
+		const periodClock = clockStart.clock;
+		let clockHitCalls = 0;
+		const origClockHit = periodClock.hit.bind(periodClock);
+		periodClock.hit = (sentAt: number) => {
+			clockHitCalls++;
+			origClockHit(sentAt);
+		};
+
+		rrState.answerRequest = {
+			transcript: [],
+			payload: {},
+			model,
+			at: originalAnswerAt,
+			answeredAt: originalAnswerAt,
+			tier: "long",
+			sentSeq: 1,
+			answeredSeq: 2,
+		};
+		rrState.period = { taken: true, fixed: { model: modelKey }, clock: periodClock };
+
+		const periodViewArg = {
+			clock: periodClock,
+			on: true,
+			routeKey: reportAfter1.identity,
+			dataMs: lifetimeMs,
+			requested: "long" as const,
+		};
+		const viewBeforeUnattr = cacheClockMod.cacheView(servedAfter1, branchAfterTurn1, periodViewArg);
+		assert.equal(viewBeforeUnattr.regime, "period");
+		assert.equal(viewBeforeUnattr.answeredAt, originalAnswerAt);
+		assert.equal(viewBeforeUnattr.sendBy, originalAnswerAt + lifetimeMs);
+		assert.equal(viewBeforeUnattr.goneBy, originalAnswerAt + lifetimeMs);
+		assert.equal(viewBeforeUnattr.unknown, undefined);
+
 		rr.applyConfirmedOutcome(unattr);
 		assert.equal(rr.provenAnswerOf(model), undefined, "unattributed_ordinary must clear proven answer");
+		assert.equal(rr.answeredBy.get(modelKey), undefined, "unattributed_ordinary must clear answeredBy attribution");
+		assert.equal(rr.liveNamed, undefined, "unattributed_ordinary must clear liveNamed attribution");
+		assert.equal(rr.unattributedKeys.has(modelKey), true);
+		const reportAfter2 = rr.reports.get(modelKey);
+		assert.equal(reportAfter2?.seq, reportAfter1.seq + 1, "unattributed_ordinary must record a new route report");
+		assert.match(reportAfter2?.identity ?? "", /^unattributed ordinary turn \(uncorrelated\)/);
 		assert.equal(
-			rr.answeredBy.get(`provimux/${SINGLE_ALIAS}`),
-			undefined,
-			"unattributed_ordinary must clear answeredBy attribution",
+			rrState.answerRequest.answeredAt,
+			originalAnswerAt,
+			"unattributed_ordinary must not advance state.answerRequest.answeredAt",
 		);
-		assert.equal(rr.unattributedKeys.has(`provimux/${SINGLE_ALIAS}`), true);
+		assert.equal(rrState.answerRequest.at, originalAnswerAt, "unattributed_ordinary must not advance answerRequest.at");
+		assert.equal(clockHitCalls, 0, "unattributed_ordinary must not invoke PeriodClock.hit()");
+
+		const viewAfterUnattr = cacheClockMod.cacheView(servedAfter1, branchAfterTurn1, periodViewArg);
+		assert.equal(viewAfterUnattr.regime, "period");
+		assert.equal(viewAfterUnattr.answeredAt, originalAnswerAt, "PeriodClock answeredAt must stay at turn 1 timestamp");
 		assert.equal(
-			rr.lastAttributedAt ?? seqAfter1,
-			seqAfter1,
-			"unattributed_ordinary must not advance attribution clock",
+			viewAfterUnattr.goneBy,
+			viewBeforeUnattr.goneBy,
+			"unattributed_ordinary must not advance PeriodClock goneBy expiry",
 		);
-		keeperClockBefore.provenCleared = true;
-		assert.equal(keeperClockBefore.provenCleared, true);
+		assert.equal(viewAfterUnattr.sendBy, undefined, "unattributed_ordinary must withhold sendBy after route change");
+		assert.equal(viewAfterUnattr.unknown, "the route changed");
 
 		// 3c. SSE EOF right AFTER `event: provimux.answered_attempt` and BEFORE `message_stop` -> 0 confirmed outcomes!
 		modeRef.mode = "eof-after-answered";

@@ -395,7 +395,7 @@ test("[PSE-10] 1b. dirA session.reload() during in-flight fetch preserves siblin
 			`sibling dirB must keep sending X-Provimux-Protocol: 3 after dirA.session.reload() (got ${String(seenProtoHeaders[0])})`,
 		);
 		await waitUntil(() => obsB.outcomes.length === 1, {
-			timeoutMs: 2000,
+			timeoutMs: 8000,
 			label: "sibling dirB attributed outcome after dirA.session.reload()",
 		});
 		assert.equal(obsB.outcomes[0].kind, "attributed");

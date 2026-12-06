@@ -27,9 +27,11 @@ To avoid leaving files in your extension working trees, pack from a clean `git a
 
 ```bash
 mkdir -p .artifacts
+ART_DIR="$(pwd -P)/.artifacts"
 TMP_PACK="$(mktemp -d)"
 git -C /path/to/gateway-repo archive HEAD | tar -xf - -C "$TMP_PACK"
-(cd "$TMP_PACK" && npm pack --pack-destination "$(pwd -P)/../.artifacts")
+(cd "$TMP_PACK" && npm pack --pack-destination "$ART_DIR")
+rm -rf "${TMP_PACK:?}"
 ```
 
 Repeat for `pi-cache-keeper` into `.artifacts/`.
@@ -71,7 +73,7 @@ Test files execute sequentially (`--test-concurrency=1`) because the TLS vendor 
 
 ## 5. Run the `$0` Live Canary (`PDEV_SOURCE=live`)
 
-Checks read-only static JSON on `https://providers.dev/api/v2` while keeping **all 9 vendor LLM hosts mapped to `127.0.0.1`** and recording every Node socket connect via `src/harness/preload.mjs`:
+Checks read-only static JSON on `https://providers.dev/api/v2` while disabling external DNS inside the container (`--dns 127.0.0.1`), pinning `providers.dev` to its host-resolved IPv4 via `--add-host`, keeping **all 9 vendor LLM hosts mapped to `127.0.0.1`**, refusing any target other than `tests/06-live-site-canary.test.ts`, and recording every Node socket connect via `src/harness/preload.mjs`:
 
 ```bash
 PI_PROVIMUX_TGZ=.artifacts/pi-provimux-105.1.1.tgz \
@@ -83,7 +85,7 @@ npm run test:live-site
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PDEV_SOURCE` | `local` | `local` (`--network none` + `siteWorker`) or `live` (Docker bridge, `providers.dev` live, all 9 vendor hosts still mapped to `127.0.0.1`). |
+| `PDEV_SOURCE` | `local` | `local` (`--network none` + `siteWorker`) or `live` (`06-live-site-canary.test.ts` only; Docker bridge with `--dns 127.0.0.1`, `providers.dev` pinned via `--add-host`, all 9 vendor hosts still mapped to `127.0.0.1`). |
 | `PROVIMUX_BIN` | `.artifacts/provimux-linux-arm64` | Host path to the Linux `provimux` binary mounted read-only at `/opt/bin/provimux`. |
 | `SITE_DIR` | *(unset)* | Host path to the `site` checkout containing `scripts/serve-local.ts` and `data/published/`, mounted read-only at `/opt/site`. |
 | `PI_PROVIMUX_TGZ` | *(unset)* | Host path to the packed `pi-provimux` `.tgz` tarball (or unpacked dir); alias: `E2E_GATEWAY_EXT`. |

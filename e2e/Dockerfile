@@ -25,4 +25,4 @@ RUN node -e '\
 COPY src ./src
 COPY tests ./tests
 
-CMD ["node", "--test", "tests/*.test.ts"]
+CMD ["node", "--test", "--test-concurrency=1", "tests/*.test.ts"]

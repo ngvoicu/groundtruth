@@ -35,6 +35,22 @@ const FLAGSHIP_SHARDS = [
 	"devin",
 ] as const;
 
+const BLOCKED_EXTERNAL_HOSTS = ["registry.npmjs.org", "raw.githubusercontent.com", "models.router-for.me"] as const;
+
+const UPDATER_HOST_PATTERNS = [
+	"registry.npmjs.org",
+	"antigravity-hub-auto-updater",
+	"raw.githubusercontent.com",
+	"models.router-for.me",
+] as const;
+
+const UPDATER_SUCCESS_PATTERNS = [
+	/fetched latest antigravity version/i,
+	/updated grok cli client version from npm/i,
+	/completed from https?:\/\/raw\.githubusercontent\.com/i,
+	/completed from https?:\/\/models\.router-for\.me/i,
+] as const;
+
 function isLoopbackIp(ip: string): boolean {
 	const lower = ip.toLowerCase();
 	return lower === "::1" || lower.startsWith("127.") || lower.startsWith("::ffff:127.");
@@ -62,6 +78,29 @@ test("[PSE-11] live https://providers.dev/api/v2 $0 canary: ETag/304, strict par
 		liveResolved.some((e) => !isLoopbackIp(e.address)),
 		`expected ${PROVIDERS_DEV_HOST} to resolve to a live IP, got ${JSON.stringify(liveResolved)}`,
 	);
+
+	// 1b. Confirm external DNS is disabled (--dns 127.0.0.1) so neither Go provimux nor Node
+	//     can resolve non-providers.dev external hosts (e.g. background updaters).
+	const resolvLines = fs
+		.readFileSync("/etc/resolv.conf", "utf8")
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line.startsWith("nameserver"));
+	assert.ok(resolvLines.length >= 1, "expected at least one nameserver entry in /etc/resolv.conf");
+	for (const line of resolvLines) {
+		const parts = line.split(/\s+/);
+		assert.equal(parts[1], "127.0.0.1", `expected --dns 127.0.0.1 confinement in /etc/resolv.conf, got: ${line}`);
+	}
+	for (const host of BLOCKED_EXTERNAL_HOSTS) {
+		await assert.rejects(
+			() => dns.lookup(host, { all: true }),
+			(err: NodeJS.ErrnoException) =>
+				err instanceof Error &&
+				typeof err.code === "string" &&
+				["EAI_AGAIN", "ENOTFOUND", "ECONNREFUSED", "EAI_FAIL", "EAI_NONAME"].includes(err.code),
+			`expected non-providers.dev DNS lookup for ${host} to fail under --dns 127.0.0.1`,
+		);
+	}
 
 	const sandbox = createSandbox("pi-e2e-live-canary-");
 	try {
@@ -277,6 +316,24 @@ test("[PSE-11] live https://providers.dev/api/v2 $0 canary: ETag/304, strict par
 			[],
 			`live canary must make 0 vendor LLM calls: ${JSON.stringify(anyVendorHostHit)}`,
 		);
+
+		// 5. Inspect real provimux Go child logs: confirm background updaters never reached external hosts.
+		const pmxLogLines = pmx.getLogs().split(/\r?\n/).filter(Boolean);
+		for (const pattern of UPDATER_SUCCESS_PATTERNS) {
+			const hit = pmxLogLines.find((line) => pattern.test(line));
+			assert.equal(hit, undefined, `provimux background updater succeeded unexpectedly: ${hit}`);
+		}
+		const updaterHostLines = pmxLogLines.filter((line) => {
+			const lower = line.toLowerCase();
+			return UPDATER_HOST_PATTERNS.some((host) => lower.includes(host));
+		});
+		for (const line of updaterHostLines) {
+			assert.match(
+				line,
+				/connection refused|no such host|server misbehaving|127\.0\.0\.1:53|dial udp|failed to (?:fetch|refresh)|fetch failed/i,
+				`expected provimux updater log line to reflect blocked DNS lookup, got: ${line}`,
+			);
+		}
 	} finally {
 		await sandbox.dispose();
 	}
