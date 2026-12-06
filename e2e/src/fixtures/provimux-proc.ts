@@ -99,6 +99,7 @@ export interface ProvimuxProcessOptions {
 	claudeOAuthAccounts?: ClaudeOAuthAccountSpec[];
 	codexOAuthAccounts?: CodexOAuthAccountSpec[];
 	claudeApiKeys?: ClaudeApiKeyGroupSpec[];
+	codexApiKeys?: ClaudeApiKeyGroupSpec[];
 	geminiApiKeys?: GeminiApiKeyGroupSpec[];
 	openaiCompatibility?: OpenAICompatGroupSpec[];
 	oauthModelAliases?: Record<string, ModelAliasRow[]>;
@@ -298,6 +299,7 @@ export function renderProvimuxV8Config(params: {
 	onlyVirtualModels: { enabled: boolean; keep: readonly string[] };
 	debug: boolean;
 	claudeApiKeys: readonly ClaudeApiKeyGroupSpec[];
+	codexApiKeys: readonly ClaudeApiKeyGroupSpec[];
 	geminiApiKeys: readonly GeminiApiKeyGroupSpec[];
 	openaiCompatibility: readonly OpenAICompatGroupSpec[];
 	oauthModelAliases: Record<string, readonly ModelAliasRow[]>;
@@ -354,12 +356,38 @@ export function renderProvimuxV8Config(params: {
 	}
 
 	const hasApiKeys =
-		params.claudeApiKeys.length > 0 || params.geminiApiKeys.length > 0 || params.openaiCompatibility.length > 0;
+		params.claudeApiKeys.length > 0 ||
+		params.codexApiKeys.length > 0 ||
+		params.geminiApiKeys.length > 0 ||
+		params.openaiCompatibility.length > 0;
 	if (hasApiKeys) {
 		lines.push("api-keys:");
 		if (params.claudeApiKeys.length > 0) {
 			lines.push("  claude:");
 			for (const group of params.claudeApiKeys) {
+				lines.push(`    - name: ${yamlStr(group.name)}`);
+				if (group.priority !== undefined) lines.push(`      priority: ${group.priority}`);
+				if (group.prefix) lines.push(`      prefix: ${yamlStr(group.prefix)}`);
+				if (group.baseUrl) lines.push(`      base-url: ${yamlStr(group.baseUrl)}`);
+				if (group.fixedModels !== undefined) {
+					lines.push(`      fixed-models: ${group.fixedModels ? "true" : "false"}`);
+				}
+				if (group.models && group.models.length > 0) {
+					lines.push("      models:");
+					lines.push(...renderModelRows("        ", group.models));
+				}
+				if (group.excludedModels && group.excludedModels.length > 0) {
+					lines.push("      excluded-models:");
+					for (const ex of group.excludedModels) lines.push(`        - ${yamlStr(ex)}`);
+				}
+				lines.push("      keys:");
+				lines.push(...renderApiKeysList("        ", group.keys));
+			}
+		}
+
+		if (params.codexApiKeys.length > 0) {
+			lines.push("  codex:");
+			for (const group of params.codexApiKeys) {
 				lines.push(`    - name: ${yamlStr(group.name)}`);
 				if (group.priority !== undefined) lines.push(`      priority: ${group.priority}`);
 				if (group.prefix) lines.push(`      prefix: ${yamlStr(group.prefix)}`);
@@ -604,6 +632,7 @@ export class ProvimuxProcess {
 			onlyVirtualModels,
 			debug: opts.debug ?? true,
 			claudeApiKeys: opts.claudeApiKeys ?? [],
+			codexApiKeys: opts.codexApiKeys ?? [],
 			geminiApiKeys: opts.geminiApiKeys ?? [],
 			openaiCompatibility: opts.openaiCompatibility ?? [],
 			oauthModelAliases: opts.oauthModelAliases ?? {},

@@ -6,7 +6,7 @@ E2E_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 GT_ROOT="$(cd "$E2E_DIR/.." && pwd)"
 
 GO_IMAGE="${GO_IMAGE:-golang:1.26.10}"
-PROVIMUX_REF="${PROVIMUX_REF:-v8.1.15-pmx.2}"
+PROVIMUX_REF="${PROVIMUX_REF:-v8.1.17-pmx.1}"
 OUT_BIN="${OUT_BIN:-$E2E_DIR/.artifacts/provimux-linux-arm64}"
 FORCE_REBUILD="${FORCE_REBUILD:-0}"
 PROVIMUX_REPO="${PROVIMUX_REPO:-}"

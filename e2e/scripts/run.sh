@@ -131,7 +131,7 @@ if [[ ${#TEST_ARGS[@]} -eq 0 ]]; then
 fi
 
 set +e
-docker "${DOCKER_ARGS[@]}" "$IMAGE_NAME" node --test "${TEST_ARGS[@]}"
+docker "${DOCKER_ARGS[@]}" "$IMAGE_NAME" node --test --test-concurrency=1 "${TEST_ARGS[@]}"
 RC=$?
 set -e
 exit "$RC"

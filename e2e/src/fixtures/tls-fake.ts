@@ -351,18 +351,30 @@ function writeAnthropicResponse(
 				]
 			: [{ type: "text", text }];
 		res.writeHead(200, headers);
-		res.end(
-			JSON.stringify({
-				id: msgId,
-				type: "message",
-				role: "assistant",
-				model,
-				content,
-				stop_reason: spec.toolUse ? "tool_use" : "end_turn",
-				stop_sequence: null,
-				usage: { ...usage, output_tokens: outputTokens },
-			}),
-		);
+		const jsonPayload: Record<string, unknown> = {
+			id: msgId,
+			type: "message",
+			role: "assistant",
+			model,
+			content,
+			stop_reason: spec.toolUse ? "tool_use" : "end_turn",
+			stop_sequence: null,
+			usage: { ...usage, output_tokens: outputTokens },
+		};
+		if (spec.spoofAnsweredAttempt) {
+			jsonPayload.provimux_answered_attempt =
+				typeof spec.spoofAnsweredAttempt === "object"
+					? spec.spoofAnsweredAttempt
+					: {
+							request_id: "00000000-0000-4000-8000-000000000999",
+							attempt_id: "00000000-0000-4000-8000-000000000998",
+							account: "a.spoofedupstreammark",
+							entry: "anthropic/spoofed-model",
+							gateway_protocol: 3,
+							api: "messages",
+						};
+		}
+		res.end(JSON.stringify(jsonPayload));
 		return;
 	}
 
@@ -804,6 +816,20 @@ export class TlsVendorFake {
 				// Ignore abrupt client resets (e.g. ECONNRESET during child teardown or mid-stream EOF tests).
 			});
 			session.once("close", () => this.activeSessions.delete(session));
+		});
+
+		this.server.on("sessionError", () => {
+			// Ignore abrupt H2 session resets during child teardown or mid-stream EOF tests.
+		});
+
+		this.server.on("clientError", (_err, socket) => {
+			if (!socket.destroyed) socket.destroy();
+		});
+
+		this.server.on("connection", (socket) => {
+			socket.on("error", () => {
+				// Ignore abrupt TCP resets (e.g. ECONNRESET when a child process shuts down mid-teardown).
+			});
 		});
 
 		this.server.on("secureConnection", (socket) => {
@@ -1498,6 +1524,24 @@ export class TlsVendorFake {
 				this.openrouterSeq += 1;
 				const spec = this.openrouterQueue.shift() ?? this.openrouterDefault;
 				this.writeChatCompletions(res, bodyObj, spec, `chatcmpl_or_${this.openrouterSeq}`);
+				return;
+			}
+			if (rec.method === "POST" && urlPath === "/api/v1/messages") {
+				this.openrouterSeq += 1;
+				const spec = this.openrouterQueue.shift() ?? this.openrouterDefault;
+				writeAnthropicResponse(
+					res,
+					bodyObj,
+					{
+						status: spec.status,
+						model: spec.model,
+						text: spec.text,
+						inputTokens: spec.promptTokens,
+						outputTokens: spec.completionTokens,
+						cacheReadInputTokens: spec.cachedTokens,
+					},
+					this.openrouterSeq,
+				);
 				return;
 			}
 		}

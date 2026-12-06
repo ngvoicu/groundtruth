@@ -213,6 +213,9 @@ test("4. preload.mjs denies and records non-loopback connects while permitting l
 	const netLogPath = path.join(sandbox.workDir, "net-connects.jsonl");
 	const echoPort = await allocatePort();
 	const echoServer = net.createServer((sock) => {
+		sock.on("error", () => {
+			// Ignore TCP RST when the test client immediately destroys the probe socket.
+		});
 		sock.end("ok");
 	});
 	await new Promise<void>((resolve, reject) => {
