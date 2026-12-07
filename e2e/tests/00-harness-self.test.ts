@@ -177,7 +177,8 @@ test("1. outside-container guard rejects missing sentinel, non-Linux platform, a
 });
 
 test("2. port guard hard-refuses 8317 and 8787 and allocates safe loopback ports", async () => {
-	for (const forbidden of [8317, 8787]) {
+	const blocked = [8317, 8787] as const;
+	for (const forbidden of blocked) {
 		assert.throws(
 			() => assertAllowedPort(forbidden),
 			(err: unknown) => err instanceof SandboxViolationError && err.code === "FORBIDDEN_PORT",
@@ -191,8 +192,9 @@ test("2. port guard hard-refuses 8317 and 8787 and allocates safe loopback ports
 	const port = await allocatePort();
 	try {
 		assert.ok(port >= 18510 && port <= 65535, `unexpected allocated port ${port}`);
-		assert.notEqual(port, 8317);
-		assert.notEqual(port, 8787);
+		for (const forbidden of blocked) {
+			assert.notEqual(port, forbidden);
+		}
 	} finally {
 		releasePort(port);
 	}
