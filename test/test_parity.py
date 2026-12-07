@@ -659,9 +659,9 @@ class Overnight(Base):
 
     def test_checks_on_the_next_morning_are_sent_and_none_in_the_night(self):
         import datetime as dt
-        self.clock.t = dt.datetime(2026, 12, 4, 8, 0).timestamp()
+        self.clock.t = dt.datetime(2026, 12, 4, 8, 0, tzinfo=W.TZ).timestamp()
         self.provider.ttl = 10 ** 6
-        end_by = W.day_end(dt.datetime(2026, 12, 5, 12, 0).timestamp())
+        end_by = W.day_end(dt.datetime(2026, 12, 5, 12, 0, tzinfo=W.TZ).timestamp())
         drivers = {"gw": StandInClient("gw", self.provider, self.clock, 1300)}
         w = W.Window(self.pair([3600, 86400]), drivers, self.rows.append, clock=self.clock, rounds=2, extend=False,
                      end_by=end_by, say=lambda *a: None)
@@ -669,17 +669,17 @@ class Overnight(Base):
         self.assertEqual(end["reason"], "done")
         sent = [r for r in self.rows if r["kind"] == "request"]
         for r in sent:
-            t = dt.datetime.fromisoformat(r["t"]).astimezone()
+            t = dt.datetime.fromisoformat(r["t"]).astimezone(W.TZ)
             self.assertTrue((8, 0) <= (t.hour, t.minute) < (20, 30), r["t"])
-        self.assertEqual({dt.datetime.fromisoformat(r["t"]).astimezone().day for r in sent if r["role"] == "check"},
+        self.assertEqual({dt.datetime.fromisoformat(r["t"]).astimezone(W.TZ).day for r in sent if r["role"] == "check"},
                          {4, 5})
 
     def test_a_check_due_in_the_night_stops_the_window_unsent(self):
         import datetime as dt
-        self.clock.t = dt.datetime(2026, 12, 4, 19, 0).timestamp()
+        self.clock.t = dt.datetime(2026, 12, 4, 19, 0, tzinfo=W.TZ).timestamp()
         drivers = {"gw": StandInClient("gw", self.provider, self.clock, 1300)}
         w = W.Window(self.pair([7200]), drivers, self.rows.append, clock=self.clock, rounds=1, extend=False,
-                     end_by=W.day_end(dt.datetime(2026, 12, 5, 12, 0).timestamp()), say=lambda *a: None)
+                     end_by=W.day_end(dt.datetime(2026, 12, 5, 12, 0, tzinfo=W.TZ).timestamp()), say=lambda *a: None)
         end = w.run()
         self.assertIn("outside the day's hours", end["reason"])
         checks = [r for r in self.rows if r["kind"] == "request" and r["role"] == "check"]

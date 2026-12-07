@@ -142,26 +142,26 @@ class MusePairs(unittest.TestCase):
         self.assertEqual(both["arms"], ["own", "gw"])
         # the overnight window (built 2026-12-03): from Friday 08:00, every age's checks inside a day's hours
         import datetime as dt
-        fri8 = dt.datetime(2026, 12, 4, 8, 0).timestamp()
+        fri8 = dt.datetime(2026, 12, 4, 8, 0, tzinfo=W.TZ).timestamp()
         self.assertIsNone(W.overnight_refusal(p, fri8))
         times = {a: (lo, hi) for a, lo, hi, _ in W.overnight_times(p, fri8)}
         self.assertEqual(times[86400][0].strftime("%a %H:%M"), "Sat 08:03")
         self.assertEqual(times[93600][1].strftime("%a %H:%M"), "Sat 10:26")
         # from 13:00 the 8-hour checks would fall at 21:00: refused
-        self.assertIn("8h", W.overnight_refusal(p, dt.datetime(2026, 12, 4, 13, 0).timestamp()))
+        self.assertIn("8h", W.overnight_refusal(p, dt.datetime(2026, 12, 4, 13, 0, tzinfo=W.TZ).timestamp()))
         # an arm that keeps a process open overnight: refused
         held = dict(p, arms=["gw", "session"])
         self.assertIn("session", W.overnight_refusal(held, fri8))
-        self.assertTrue(W.in_day_hours(dt.datetime(2026, 12, 5, 8, 0).timestamp()))
-        self.assertFalse(W.in_day_hours(dt.datetime(2026, 12, 4, 20, 30).timestamp()))
-        self.assertFalse(W.in_day_hours(dt.datetime(2026, 12, 5, 7, 59).timestamp()))
+        self.assertTrue(W.in_day_hours(dt.datetime(2026, 12, 5, 8, 0, tzinfo=W.TZ).timestamp()))
+        self.assertFalse(W.in_day_hours(dt.datetime(2026, 12, 4, 20, 30, tzinfo=W.TZ).timestamp()))
+        self.assertFalse(W.in_day_hours(dt.datetime(2026, 12, 5, 7, 59, tzinfo=W.TZ).timestamp()))
         # --go at a time whose checks fall in the night: refused before anything is made
         g = tempfile.mkdtemp()
         lock = os.path.join(tempfile.mkdtemp(), "real-run.lock")
 
         class At21:
             def time(self):
-                return dt.datetime(2026, 12, 4, 13, 0).timestamp()
+                return dt.datetime(2026, 12, 4, 13, 0, tzinfo=W.TZ).timestamp()
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}):
             with self.assertRaises(SystemExit) as e:
                 W.go(p, argparse.Namespace(tvs_lock=lock, smoke=False, rounds=W.ROUNDS, small=False), clock=At21())
