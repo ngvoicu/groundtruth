@@ -25,6 +25,12 @@ jobs:
       # Discovery's file (harness/discover.py): its schema, providers.dev's ListedFile or stricter: no field outside
       # it, no identity (e-mail, credential, file name) anywhere. An absent file passes (no discovery yet).
       - run: python3 harness/listed_schema.py listed.json
+      # The working-day benchmark (docs/benchmark/working-day.md, section 3.6): every scenario and run folder by its
+      # validator (the schemas, the sums priced again, the script, the clock, the outcomes, the pins, the words, one
+      # level, no identity), every run's record a fresh report of its raw files, and workday.json a fresh build.
+      - run: python3 harness/workday_schema.py --all
+      - run: for d in results/workday/*/; do if [ -f "$d/manifest.json" ]; then python3 harness/workday_report.py "$d" --check || exit 1; fi; done
+      - run: python3 scripts/build_workday.py --check
       # The pre-commit scan, for a pull request whose author did not install it: credentials, e-mail addresses,
       # home-folder paths, session files. The tree as committed, as the hook checks it.
       - run: git checkout-index -a --prefix="$RUNNER_TEMP/tree/" && python3 harness/scan_secrets.py "$RUNNER_TEMP/tree"

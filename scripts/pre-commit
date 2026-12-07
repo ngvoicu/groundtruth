@@ -24,4 +24,14 @@ python3 "$root/harness/scan_secrets.py" "$tmp"
 # absent file passes. A tree from before discovery has neither.
 if [ -f "$tmp/harness/listed_schema.py" ]; then (cd "$tmp" && python3 harness/listed_schema.py listed.json); fi
 python3 "$root/harness/scan_secrets.py" --git "$root"
+# The working-day benchmark (docs/benchmark/working-day.md, section 3.6), as staged: every scenario and run folder by
+# its validator, every run's run.json and requests.jsonl a fresh report of its raw files, and workday.json a fresh
+# build of them all. A tree from before the benchmark has none of it.
+if [ -f "$tmp/harness/workday_schema.py" ]; then
+  (cd "$tmp" && python3 harness/workday_schema.py --all)
+  for d in "$tmp"/results/workday/*/; do
+    if [ -f "$d/manifest.json" ]; then (cd "$tmp" && python3 harness/workday_report.py "$d" --check); fi
+  done
+  (cd "$tmp" && python3 scripts/build_workday.py --check)
+fi
 (cd "$tmp" && python3 scripts/build_observed.py --check)
