@@ -29,6 +29,12 @@ in both modes; any `sk-...` shape is found whatever its source.
     python3 harness/scan_secrets.py --own-clients --git .                    # the own-client night: no proxy file read
     python3 harness/scan_secrets.py --own-clients results/own-clients-<date> # its results with their console logs
 
+    python3 harness/scan_secrets.py --credentials <file> [--credentials <file>…] <folder>   # a working-day run
+
+--credentials takes its secrets from the named files only (the run's own credential files: <client-home>/keys.env,
+or the plan's login), and reads no other source: no proxy file, no pi file, no environment variable, no fingerprint.
+A file of NAME=value lines gives its values, a JSON file every string in it, any other file its whole content.
+
 The scan opens no file under the home folder, and no gateway file, unless a variable names it. These have no default: unset or empty, the
 source is not read (a named file that does not exist is skipped), and every other check still runs:
   SCAN_CLIENT_KEYS   the gateway's client keys (JSON)
@@ -358,6 +364,49 @@ def collect_own():
     return secrets
 
 
+def collect_files(paths):
+    """A run's sources: only the credential files named (--credentials). NAME=value lines give their values, a JSON
+    file every string in it, any other file its whole content. A file that is missing gives nothing."""
+    secrets = {}
+
+    def add(value, origin):
+        if isinstance(value, str):
+            value = value.strip().strip('"')
+            if len(value) >= 16 and " " not in value:
+                secrets.setdefault(value, origin)
+
+    def walk(node, origin):
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v, origin)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, origin)
+        else:
+            add(node, origin)
+
+    for path in paths:
+        origin = f"the run's credential file {os.path.basename(path)}"
+        try:
+            with open(path, errors="ignore") as f:
+                text = f.read()
+        except OSError:
+            continue
+        try:
+            walk(json.loads(text), origin)
+            continue
+        except ValueError:
+            pass
+        lines = [x for x in text.splitlines() if x.strip() and not x.lstrip().startswith("#")]
+        if lines and all("=" in x for x in lines):
+            for x in lines:
+                name, _, value = x.partition("=")
+                add(value, f"{origin}, {name.strip()}")
+        else:
+            add(text, origin)
+    return secrets
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -366,8 +415,16 @@ def main():
         del sys.argv[1]
         if len(sys.argv) < 2:
             sys.exit(__doc__)
-    secrets = collect_own() if own else collect()
-    known = fingerprints()
+    creds = []
+    while len(sys.argv) > 2 and sys.argv[1] == "--credentials":
+        creds.append(sys.argv[2])
+        del sys.argv[1:3]
+    if creds and own:
+        sys.exit("--credentials and --own-clients do not go together")
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    secrets = collect_files(creds) if creds else collect_own() if own else collect()
+    known = [] if creds else fingerprints()
     client_home = os.environ.get("GROUNDTRUTH_CLIENT_HOME")
     paths = {p for p in (client_home, client_home and os.path.realpath(client_home)) if p and len(p) > 4}
     hits = files = 0
@@ -419,7 +476,7 @@ def main():
                 print(f"{path}: {', '.join(found)}")
     if not files:
         sys.exit("nothing was scanned")
-    unset = [v for v in OPT_IN if not os.environ.get(v) and not (own and v != "SCAN_FINGERPRINTS")]
+    unset = [] if creds else [v for v in OPT_IN if not os.environ.get(v) and not (own and v != "SCAN_FINGERPRINTS")]
     if unset:
         print("not read (no variable names them): " + ", ".join(unset), file=sys.stderr)
     print(f"{files} files scanned against {len(secrets)} credentials: {'CLEAN' if not hits else str(hits) + ' file(s) with findings'}")

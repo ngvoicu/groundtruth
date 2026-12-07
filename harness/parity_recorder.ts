@@ -2,6 +2,8 @@
 // model request of one Pi process, what the request carried and what the answer said, to the file named by GT_RECORD
 // (one JSON object per line). As harness/codex_cache_ab_recorder.ts, plus:
 // - Anthropic Messages answers (message_start / message_delta / message_stop): the usage with cache read and write;
+// - the cache lifetime an Anthropic Messages request asks (`cache_ttl`, its cache_control breakpoints' ttl), by which
+//   a write is priced when the answer does not split its writes by lifetime;
 // - the run's boundaries (`agent_start`, `settled`) and Pi's warming decisions (`warming`), so that a long session's
 //   requests between two runs (keep-warm) are told from a run's own, in the order Pi made them, in one file.
 // It never records a header's value except as "equal to the session id" (true/false), a hash of the ChatGPT account
@@ -31,6 +33,34 @@ function get(headers: Record<string, unknown>, name: string): string | undefined
 }
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 12);
+
+/** The lifetime an Anthropic Messages request asks of its cache: the `ttl` of each `cache_control` breakpoint, read
+ * only where the API places one: a `system[]` block, a `messages[].content[]` block, a `tools[]` item itself. Never
+ * inside a tool's `input_schema` or a tool call's input, where `cache_control` is a property's name and no breakpoint.
+ * The lifetime the request carried, as R5 prices a write when the answer gives no split: a string when every
+ * breakpoint that carries one says the same and none lacks it, null when none carries one (the API's default), the
+ * distinct values (null for a breakpoint without one) when they differ. */
+export function cacheTtl(payload: unknown): string | (string | null)[] | null {
+	const seen = new Set<string | null>();
+	const p = (payload ?? {}) as { system?: unknown; messages?: unknown; tools?: unknown };
+	const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+	const breakpoint = (block: unknown): void => {
+		const cc = block && typeof block === "object" ? (block as { cache_control?: unknown }).cache_control : undefined;
+		if (cc && typeof cc === "object") {
+			const ttl = (cc as { ttl?: unknown }).ttl;
+			seen.add(typeof ttl === "string" ? ttl : null);
+		}
+	};
+	for (const b of list(p.system)) breakpoint(b);
+	for (const m of list(p.messages)) {
+		const content = m && typeof m === "object" ? (m as { content?: unknown }).content : undefined;
+		for (const b of list(content)) breakpoint(b);
+	}
+	for (const t of list(p.tools)) breakpoint(t);
+	if (seen.size === 0) return null;
+	if (seen.size === 1) return [...seen][0] ?? null;
+	return [...seen].sort((a, b) => String(a).localeCompare(String(b)));
+}
 
 // biome-ignore lint/suspicious/noExplicitAny: the extension API is loaded by Pi
 export default function (pi: any): void {
@@ -76,6 +106,7 @@ export default function (pi: any): void {
 			previous_response_id: p.previous_response_id ? "<set>" : null,
 			input_items: Array.isArray(p.input) ? p.input.length : null,
 			prompt_cache_options: p.prompt_cache_options ?? null,
+			cache_ttl: cacheTtl(p),
 			bytes: s.length,
 		});
 		return replaced ? p : undefined;

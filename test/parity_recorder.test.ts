@@ -73,4 +73,54 @@ test("a marker inside `response` (the stand-in's shape) is still read", () => {
 	assert.equal(r.provimux_account, "codex-login-2");
 });
 
+// An Anthropic Messages request asks its cache's lifetime per breakpoint (cache_control.ttl). The recorder left it
+// out, so a 1-hour write whose answer gave no split by lifetime was priced at 5 minutes (R5 takes the request's
+// lifetime before the entry's default).
+test("an Anthropic request's cache_control.ttl is recorded", () => {
+	rmSync(OUT, { force: true });
+	const on = load();
+	const ctx = { sessionManager: { getSessionId: () => "s-1" } };
+	const oneHour = { type: "ephemeral", ttl: "1h" };
+	const send = (payload: unknown) => on.get("before_provider_request")?.({ payload }, ctx);
+	send({
+		model: "claude-opus-5-5",
+		system: [{ type: "text", text: "x", cache_control: oneHour }],
+		messages: [{ role: "user", content: [{ type: "text", text: "y", cache_control: oneHour }] }],
+	});
+	send({ model: "claude-opus-5-5", messages: [{ role: "user", content: [{ type: "text", text: "y", cache_control: { type: "ephemeral" } }] }] });
+	send({ model: "claude-opus-5-5", system: [{ type: "text", text: "x", cache_control: oneHour }], messages: [{ role: "user", content: [{ type: "text", text: "y", cache_control: { type: "ephemeral" } }] }] });
+	send({ model: "gpt-6.2-astra", input: [], prompt_cache_options: { ttl: "30m" } });
+	const rows = readFileSync(OUT, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+	assert.deepEqual(
+		rows.map((r) => r.cache_ttl),
+		["1h", null, ["1h", null], null],
+	);
+	assert.ok(rows.every((r) => !JSON.stringify(r).includes('"text"'))); // never the body
+});
+
+// A breakpoint is read only where Anthropic's API places one: system[] blocks, messages[].content[] blocks, tools[]
+// items. A tool's input_schema with a property named cache_control (and a tool call's input) made the recorder say
+// ["1h", null] for a request with one real 1-hour breakpoint, and its write was priced at 5 minutes.
+test("a property named cache_control inside a tool's schema or input is no breakpoint", () => {
+	rmSync(OUT, { force: true });
+	const on = load();
+	const ctx = { sessionManager: { getSessionId: () => "s-1" } };
+	const send = (payload: unknown) => on.get("before_provider_request")?.({ payload }, ctx);
+	send({
+		model: "claude-opus-5-5",
+		system: [{ type: "text", text: "x", cache_control: { type: "ephemeral", ttl: "1h" } }],
+		tools: [{ name: "configure", input_schema: { type: "object", properties: { cache_control: { type: "object" } } } }],
+		messages: [
+			{ role: "user", content: [{ type: "text", text: "y" }] },
+			{ role: "assistant", content: [{ type: "tool_use", id: "t", name: "configure", input: { cache_control: { type: "ephemeral" } } }] },
+		],
+	});
+	send({ model: "claude-opus-5-5", tools: [{ name: "t", input_schema: {}, cache_control: { type: "ephemeral", ttl: "1h" } }] });
+	const rows = readFileSync(OUT, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+	assert.deepEqual(
+		rows.map((r) => r.cache_ttl),
+		["1h", "1h"],
+	);
+});
+
 test.after(() => rmSync(dir, { recursive: true, force: true }));
