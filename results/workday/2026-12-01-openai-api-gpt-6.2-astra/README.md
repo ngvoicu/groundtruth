@@ -16,10 +16,14 @@ Codex on the organisation's keys. GPT-6.2 Sol ran the side session.
 `notes.json`. The day was first published in pi-cache-keeper's `docs/live-tests.md` ("A measured working day").
 
 **What is here, and from where.**
-- `<arm>/steps.jsonl`, `<arm>/main-recorder.jsonl`, `<arm>/side-recorder.jsonl`, `<arm>/settings.json`, the
-  extension's log (`cache-keeper.jsonl`, `cached-compaction.jsonl`) and `K/models.json`: byte for byte as published
-  with pi-cache-keeper's record of the day (`docs/working-day-2026-12-01/`). K's and KP's `settings.json` are as they
-  stood after 13:35; `manifest.json` holds them as written before the first message.
+- `<arm>/steps.jsonl`, `<arm>/settings.json`, the extension's log (`cache-keeper.jsonl`, `cached-compaction.jsonl`)
+  and `K/models.json`: byte for byte as published with pi-cache-keeper's record of the day
+  (`docs/working-day-2026-12-01/`). K's and KP's `settings.json` are as they stood after 13:35; `manifest.json` holds
+  them as written before the first message.
+- `<arm>/main-recorder.jsonl`, `<arm>/side-recorder.jsonl`: imported from pi-cache-keeper's record
+  (`docs/working-day-2026-12-01/`) with three fields scrubbed to match `docs/benchmark/working-day.md` (sections
+  3.5–3.6) and the parity results: `response_id` hashed to `sha12:<sha256[:12]>`, `provimux_account` relabelled to
+  `account-1`, and numeric `limit_headers` values cleared while keeping `header_names`.
 - `<arm>/main-events.jsonl`, `<arm>/side-events.jsonl`: Pi's events of the day, reduced by
   `scripts/import_working_day_2026_12_01.py` to what the report reads: the compactions (with the summary request's
   usage, without the summary) and the refused `/compact`. The rest held the work's files and output.
