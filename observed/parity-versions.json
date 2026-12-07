@@ -203,6 +203,88 @@
     "pi_cache_keeper": "results/muse-2026-12-03/versions.json (\"0.12.1\"), as the window's start line (drivers.session.extensions) records it",
     "muse_code": "results/muse-2026-12-03/versions.json (\"Muse Code 1.4.25 (1.4.25-R9361.1)\"): its release number"
    }
+  },
+  "results/parity-2026-12-05-claude/claude-opus-5m.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "claude_code": "2.1.335"
+   },
+   "from": {
+    "pi": "results/parity-2026-12-05-claude/versions.json (\"1.7.0\", isolated bundle SHA-256 e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774 verified by the launcher before the job ran)",
+    "claude_code": "results/parity-2026-12-05-claude/versions.json (\"2.1.335\", checked via .claude-version inside the pinned launcher folder before the window ran)"
+   }
+  },
+  "results/parity-2026-12-05-claude/claude-fable-1h.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.4",
+    "pi_provimux": "105.0.13",
+    "claude_code": "2.1.335"
+   },
+   "from": {
+    "pi": "results/parity-2026-12-05-claude/versions.json (\"1.7.0\", isolated bundle SHA-256 e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774 verified by the launcher before the job ran)",
+    "provimux": "the window's gateway line and scratch gateway console log (<G>/parity/2026-12-05T1750-claude-subscription-claude-fable-5-2/pmx/console.log): \"Provimux Version: 8.1.8-pmx.4 (based on CLIProxyAPI 8.1.8) by providers.dev, Commit: 0bff7cce1, BuiltAt: 2026-12-02T07:15:46Z\"",
+    "pi_provimux": "results/parity-2026-12-05-claude/versions.json (\"105.0.13\", pinned package.json version verified by the launcher before the job ran)",
+    "claude_code": "results/parity-2026-12-05-claude/versions.json (\"2.1.335\", checked via .claude-version inside the pinned launcher folder before the window ran)"
+   }
+  },
+  "results/parity-2026-12-05-claude/claude-haiku-5m.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "claude_code": "2.1.335"
+   },
+   "from": {
+    "pi": "results/parity-2026-12-05-claude/versions.json (\"1.7.0\", isolated bundle SHA-256 e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774 verified by the launcher before the job ran)",
+    "claude_code": "results/parity-2026-12-05-claude/versions.json (\"2.1.335\", checked via .claude-version inside the pinned launcher folder before the window ran)"
+   }
+  },
+  "results/parity-2026-12-05-claude/claude-fable-5m.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "claude_code": "2.1.335"
+   },
+   "from": {
+    "pi": "results/parity-2026-12-05-claude/versions.json (\"1.7.0\", isolated bundle SHA-256 e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774 verified by the launcher before the job ran)",
+    "claude_code": "results/parity-2026-12-05-claude/versions.json (\"2.1.335\", checked via .claude-version inside the pinned launcher folder before the window ran)"
+   }
+  },
+  "results/parity-2026-12-05-claude/claude-sonnet-1h.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.4",
+    "pi_provimux": "105.0.13",
+    "claude_code": "2.1.335"
+   },
+   "from": {
+    "pi": "results/parity-2026-12-05-claude/versions.json (\"1.7.0\", isolated bundle SHA-256 e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774 verified by the launcher before the job ran)",
+    "provimux": "the window's gateway line and scratch gateway console log (<G>/parity/2026-12-06T0845-claude-subscription-claude-sonnet-5-5/pmx/console.log): \"Provimux Version: 8.1.8-pmx.4 (based on CLIProxyAPI 8.1.8) by providers.dev, Commit: 0bff7cce1, BuiltAt: 2026-12-02T07:15:46Z\"",
+    "pi_provimux": "results/parity-2026-12-05-claude/versions.json (\"105.0.13\", pinned package.json version verified by the launcher before the job ran)",
+    "claude_code": "results/parity-2026-12-05-claude/versions.json (\"2.1.335\", checked via .claude-version inside the pinned launcher folder before the window ran)"
+   }
+  },
+  "results/parity-2026-12-05-claude/claude-sonnet-5m.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "claude_code": "2.1.335"
+   },
+   "from": {
+    "pi": "results/parity-2026-12-05-claude/versions.json (\"1.7.0\", isolated bundle SHA-256 e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774 verified by the launcher before the job ran)",
+    "claude_code": "results/parity-2026-12-05-claude/versions.json (\"2.1.335\", checked via .claude-version inside the pinned launcher folder before the window ran)"
+   }
+  },
+  "results/parity-2026-12-05-claude/claude-haiku-1h.jsonl": {
+   "versions": {
+    "pi": "1.7.0",
+    "provimux": "8.1.8-pmx.4",
+    "pi_provimux": "105.0.13",
+    "claude_code": "2.1.335"
+   },
+   "from": {
+    "pi": "results/parity-2026-12-05-claude/versions.json (\"1.7.0\", isolated bundle SHA-256 e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774 verified by the launcher before the job ran)",
+    "provimux": "the window's gateway line and scratch gateway console log (<G>/parity/2026-12-06T1110-claude-subscription-claude-haiku-5-5/pmx/console.log): \"Provimux Version: 8.1.8-pmx.4 (based on CLIProxyAPI 8.1.8) by providers.dev, Commit: 0bff7cce1, BuiltAt: 2026-12-02T07:15:46Z\"",
+    "pi_provimux": "results/parity-2026-12-05-claude/versions.json (\"105.0.13\", pinned package.json version verified by the launcher before the job ran)",
+    "claude_code": "results/parity-2026-12-05-claude/versions.json (\"2.1.335\", checked via .claude-version inside the pinned launcher folder before the window ran)"
+   }
   }
  }
 }

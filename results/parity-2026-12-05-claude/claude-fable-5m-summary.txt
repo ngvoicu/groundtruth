@@ -1,0 +1,21 @@
+window B4 claude-subscription claude-fable-5-2 lifetime 5m start 2026-12-06T06:02:00+00:00 arms ['own', 'pi'] reference own ages [240, 300, 390] real_tokens 32000 rounds 12
+effort low; efforts_sent (OpenAI reasoning.effort field) {"pi": {"none": 76}}
+gateway settings "default settings"
+sizes {'target': 32000, 'real': 32000, 'vendor_floor': 26000, 'baselines': {'own': 23405, 'pi': 2500}}
+control own: warm True age 30.1s at 06:02:51Z, read 30279 of 32079
+control pi: warm True age 30.1s at 06:03:32Z, read 31938 of 31964
+per arm, size and age (warm/counted; reads min-median-max; real_age_s min-max):
+  own  real   4.0 min ( 240s): 12/12  reads 30083-30172-30263  real_age 240.1-244.8s  cold rounds []
+  own  real   5.0 min ( 300s): 12/12  reads 30060-30139-30256  real_age 300.0-300.8s  cold rounds []
+  own  real   6.5 min ( 390s):  0/12  reads 21118-21118-21118  real_age 390.0-403.0s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  pi   real   4.0 min ( 240s): 12/12  reads 31767-32047-32130  real_age 240.1-246.7s  cold rounds []
+  pi   real   5.0 min ( 300s): 12/12  reads 31920-31999-32142  real_age 300.0-300.8s  cold rounds []
+  pi   real   6.5 min ( 390s):  0/12  reads 2373-2373-2373  real_age 390.1-405.1s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+comparisons against own (harness/parity_rule.py, in the window's end row):
+  pi|real|240: n 12 b 0 c 0 p 1.0 same
+  pi|real|300: n 12 b 0 c 0 p 1.0 same
+  pi|real|390: n 12 b 0 c 0 p 1.0 same
+cache writes over window: 1h 0 tokens, 5m 2,096,566 tokens
+end done stopped False outcomes {'counted': 72} observable {'own': True, 'pi': True}
+requests 152 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('own', 'prime'): 38, ('own', 'control'): 1, ('pi', 'prime'): 38, ('pi', 'control'): 1, ('own', 'check'): 36, ('pi', 'check'): 36}
+meter readings omitted from public projection (no plan quota numbers published)

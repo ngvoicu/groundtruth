@@ -1,0 +1,30 @@
+window B7 claude-subscription claude-sonnet-5-5 lifetime 1h start 2026-12-06T06:45:02+00:00 arms ['own', 'pi', 'gw'] reference own ages [3300, 3600, 3900] real_tokens 32000 rounds 12
+effort low; efforts_sent (OpenAI reasoning.effort field) {"gw": {"none": 75}, "pi": {"none": 76}}
+gateway settings {"copied": ["routing.session-affinity"], "provimux": {"commit": "0bff7cce1", "version": "8.1.8-pmx.4"}, "sha12": "e9d5db61638a"}
+sizes {'target': 32000, 'real': 32000, 'vendor_floor': 24000, 'baselines': {'own': 21854, 'pi': 2504, 'gw': 2658}}
+control own: warm True age 30.1s at 06:45:58Z, read 30262 of 32066
+control pi: warm True age 30.1s at 06:46:37Z, read 31947 of 31973
+control gw: warm True age 30.1s at 06:47:08Z, read 31017 of 31989
+per arm, size and age (warm/counted; reads min-median-max; real_age_s min-max):
+  own  real  55.0 min (3300s): 12/12  reads 30056-30125-30317  real_age 3300.1-3323.0s  cold rounds []
+  own  real  60.0 min (3600s):  9/12  reads 19559-30181-30286  real_age 3600.0-3615.9s  cold rounds [4, 7, 8]
+  own  real  65.0 min (3900s):  0/12  reads 19559-19559-19559  real_age 3900.0-3915.3s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  pi   real  55.0 min (3300s): 12/12  reads 31789-32009-32088  real_age 3300.0-3315.6s  cold rounds []
+  pi   real  60.0 min (3600s): 11/12  reads 2375-32016-32261  real_age 3600.0-3618.5s  cold rounds [8]
+  pi   real  65.0 min (3900s):  0/12  reads 2375-2375-2375  real_age 3900.0-3911.0s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  gw   real  55.0 min (3300s): 12/12  reads 30943-31067-31251  real_age 3300.1-3320.7s  cold rounds []
+  gw   real  60.0 min (3600s): 11/12  reads 1483-30995-31142  real_age 3600.0-3609.4s  cold rounds [8]
+  gw   real  65.0 min (3900s):  0/12  reads 1483-1483-1483  real_age 3900.1-3907.0s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+comparisons against own (harness/parity_rule.py, in the window's end row):
+  gw|real|3300: n 12 b 0 c 0 p 1.0 same
+  gw|real|3600: n 12 b 0 c 2 p 0.5 undecided next_stage 24
+  gw|real|3900: n 12 b 0 c 0 p 1.0 same
+  pi|real|3300: n 12 b 0 c 0 p 1.0 same
+  pi|real|3600: n 12 b 0 c 2 p 0.5 undecided next_stage 24
+  pi|real|3900: n 12 b 0 c 0 p 1.0 same
+cache writes over window: 1h 3,788,899 tokens, 5m 0 tokens
+end done stopped False outcomes {'counted': 108} observable {'own': True, 'pi': True, 'gw': True}
+requests 227 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('own', 'prime'): 38, ('own', 'control'): 1, ('pi', 'prime'): 38, ('pi', 'control'): 1, ('gw', 'prime'): 37, ('gw', 'control'): 1, ('own', 'check'): 36, ('pi', 'check'): 36, ('gw', 'check'): 36}
+upstream 75 rows; by arm and status {('gw', 200): 75}
+changed by the gateway ['added:context_management', 'added:diagnostics', 'added:header:x-app', 'added:header:x-claude-code-session-id', 'added:header:x-client-request-id', 'added:metadata', 'added:tools[mcp__boost_weasel__almost_write]', 'added:tools[mcp__boost_weasel__brass_bash]', 'added:tools[mcp__boost_weasel__glove_read]', 'added:tools[mcp__boost_weasel__horror_edit]', 'added:tools[mcp__boost_weasel__lunar_pi_deferred_placeholder]', 'removed:header:accept-language', 'removed:header:sec-fetch-mode', 'removed:header:x-session-affinity', 'removed:tools[__pi_deferred_placeholder__]', 'removed:tools[bash]', 'removed:tools[edit]', 'removed:tools[read]', 'removed:tools[write]', 'replaced:header:anthropic-beta', 'replaced:header:user-agent', 'replaced:header:x-stainless-package-version', 'replaced:header:x-stainless-runtime-version', 'replaced:messages', 'replaced:system']
+meter readings omitted from public projection (no plan quota numbers published)

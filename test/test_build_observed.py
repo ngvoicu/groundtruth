@@ -676,14 +676,40 @@ class PublishedFile(unittest.TestCase):
 
 
     def test_the_claude_parity_windows_of_2026_11_30(self):
-        for model in ("opus", "fable"):
+        for model, stands in (("opus", True), ("fable", False)):
             for arm, client in (("own", "claude-code"), ("pi", "pi"), ("gw", "pi+cliproxyapi")):
                 c = self.runs[f"parity-2026-11-29/{model}-{arm}"]
                 self.assertEqual((c["client"], c["all_warm_through_s"], c["first_miss_s"], c["tested_from_s"],
                                   c["unchecked_documented_age_s"], c["unchecked_between_s"], c["stands"]),
-                                 (client, 3600, 3900, 3300, None, None, True), c["id"])
+                                 (client, 3600, 3900, 3300, None, None, stands), c["id"])
         self.assertEqual(self.runs["parity-2026-11-29/fable-own"]["not_counted"], 7)
         self.assertEqual(self.runs["parity-2026-11-29/opus-own"]["not_counted"], 0)
+
+    def test_the_claude_parity_weekend_of_2026_12_05(self):
+        for model in ("opus", "fable", "sonnet", "haiku"):
+            for arm, client in (("own", "claude-code"), ("pi", "pi")):
+                c = self.runs[f"parity-2026-12-05-claude/{model}-5m-{arm}"]
+                self.assertEqual((c["client"], c["all_warm_through_s"], c["first_miss_s"], c["tested_from_s"],
+                                  c["unchecked_documented_age_s"], c["unchecked_between_s"], c["stands"],
+                                  c["not_counted"], c["late_excluded"]),
+                                 (client, 300, 390, 240, None, None, True, 0, 0), c["id"])
+                self.assertIn("pi+cliproxyapi", c["proof"]["not_applicable"], c["id"])
+        for model, warm_thru, first_miss in (("fable", 3600, 3900), ("sonnet", 3300, 3600), ("haiku", 3600, 3900)):
+            for arm, client in (("own", "claude-code"), ("pi", "pi"), ("gw", "pi+cliproxyapi")):
+                c = self.runs[f"parity-2026-12-05-claude/{model}-1h-{arm}"]
+                self.assertEqual((c["client"], c["all_warm_through_s"], c["first_miss_s"], c["tested_from_s"],
+                                  c["unchecked_documented_age_s"], c["unchecked_between_s"], c["stands"],
+                                  c["not_counted"], c["late_excluded"]),
+                                 (client, warm_thru, first_miss, 3300, None, None, True, 0, 0), c["id"])
+        self.assertEqual(
+            {arm: [(x["age_s"], x["warm"], x["total"]) for x in self.runs[f"parity-2026-12-05-claude/sonnet-1h-{arm}"]["checks"]]
+             for arm in ("own", "pi", "gw")},
+            {
+                "own": [(3300, 12, 12), (3600, 9, 12), (3900, 0, 12)],
+                "pi": [(3300, 12, 12), (3600, 11, 12), (3900, 0, 12)],
+                "gw": [(3300, 12, 12), (3600, 11, 12), (3900, 0, 12)],
+            },
+        )
 
 
 if __name__ == "__main__":

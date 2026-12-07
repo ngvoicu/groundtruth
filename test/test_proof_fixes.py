@@ -80,7 +80,7 @@ class F1TheSizeHasTwoBounds(unittest.TestCase):
         for model in ("haiku", "opus", "sonnet"):
             p = cache[f"parity-2026-12-02-devin/{model}-gw"]["proof"]
             self.assertEqual((p["met"], p["clients_missing"]), (False, ["devin-cli"]), model)
-        self.assertEqual(sum(e["proof"]["met"] for e in cache.values()), 12)
+        self.assertEqual(sum(e["proof"]["met"] for e in cache.values()), 26)
 
 
 class F2TheSizeARunRecords(unittest.TestCase):

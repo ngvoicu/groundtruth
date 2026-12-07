@@ -267,6 +267,16 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   so the windows took Pi through Provimux as reference. Ember: 12 of 12 at 5 minutes and 11 of 12 at 30 (complete).
   Wonder: 9 of 11 and 6 of 11, misses that do not follow age (stopped by a 429, 43 of 48 samples counted). Spark
   stopped before any sample. Two runs in `observed.json`; the attempts before 12:02 are superseded.
+- `parity-2026-12-05-claude/`: the Claude subscription weekend (2026-12-05 and 2026-12-06; Claude Code 2.1.335, Pi
+  1.7.0 direct, and — for 1-hour windows — Pi through Provimux 8.1.8-pmx.4 with pi-provimux 105.0.13), about 32,000
+  tokens, 12 rounds each, 612 of 612 samples counted. Five-minute windows (`B1` Opus 5.5, `B6` Haiku 5.5, `B4` Fable
+  5.2, `B8` Sonnet 5.5; `own` and `pi`): all 12/12 warm at 4 and 5 minutes, 0/12 at 6.5 (`same`). One-hour windows
+  (`own`, `pi`, `gw`): `B2` Fable 5.2 (superseding incomplete 2026-11-30) and `B9` Haiku 5.5 both 12/12 warm at 55 and
+  60 minutes, 0/12 at 65 (`same`); `B7` Sonnet 5.5 12/12 at 55 minutes, 9/12 (`own`), 11/12 (`pi`), and 11/12 (`gw`) at
+  60 minutes (`all_warm_through_s = 3300`, parity comparisons `undecided` at 60 min: `n=12, b=0, c=2, p=0.5`), and 0/12
+  at 65. The measuring account stayed on included plan usage throughout (usage credits were disabled); the usage-credits
+  cache case remains unmeasured. Seventeen runs in
+  `observed.json`.
 
 ## The limits rows of observed.json (2026-11-17)
 

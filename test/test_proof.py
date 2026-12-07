@@ -411,9 +411,15 @@ class PublishedFile(unittest.TestCase):
 
     def test_the_claude_plan_s_hour_and_the_openai_key_s_30_minutes_meet_the_bar(self):
         runs = {c["id"]: c for c in self.observed["cache"]}
-        for model in ("opus", "fable"):
+        for arm in ("own", "pi", "gw"):
+            self.assertTrue(runs[f"parity-2026-11-29/opus-{arm}"]["proof"]["met"], ("opus", arm))
+            self.assertFalse(runs[f"parity-2026-11-29/fable-{arm}"]["proof"]["met"], ("fable-old", arm))
+        for model in ("fable", "sonnet", "haiku"):
             for arm in ("own", "pi", "gw"):
-                self.assertTrue(runs[f"parity-2026-11-29/{model}-{arm}"]["proof"]["met"], (model, arm))
+                self.assertTrue(runs[f"parity-2026-12-05-claude/{model}-1h-{arm}"]["proof"]["met"], (model, "1h", arm))
+        for model in ("opus", "fable", "sonnet", "haiku"):
+            for arm in ("own", "pi"):
+                self.assertTrue(runs[f"parity-2026-12-05-claude/{model}-5m-{arm}"]["proof"]["met"], (model, "5m", arm))
         for model in ("sol", "astra", "terra"):
             for arm in ("pi", "gw"):
                 self.assertTrue(runs[f"parity-2026-11-30-openai-key/{model}-{arm}"]["proof"]["met"], (model, arm))

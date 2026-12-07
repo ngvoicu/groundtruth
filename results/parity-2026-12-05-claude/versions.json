@@ -1,0 +1,10 @@
+{
+ "claude_code": "2.1.335",
+ "claude_code_launcher_sha256": "b76fab0438c7eecafb5461d11bec1fa038268f393795bed932f3b124bb12d27c",
+ "pi": "1.7.0",
+ "pi_bundle_sha256": "e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774",
+ "provimux": "8.1.8-pmx.4 (0bff7cce1)",
+ "provimux_sha256": "bf325eb6ba1197d173852281343d94a263b2c699d9be8454f38cc887ea7051fd",
+ "pi_provimux": "105.0.13",
+ "pi_cache_keeper": "0.12.1"
+}

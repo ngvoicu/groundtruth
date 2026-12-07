@@ -2971,6 +2971,193 @@
    "base_model": "anthropic/claude-fable-5-2",
    "options": {},
    "note": "A cache-parity window on the Devin login (docs/cache-parity.md; results/parity-2026-12-02-devin): the Devin CLI and Pi through a scratch Provimux 8.1.8-pmx.3 (pi-provimux 105.0.12, pinned) side by side in the same 12 rounds, each sample its own new session primed at about 24,000 tokens, checked once at 4, 5 or 6.5 minutes (around the 5 minutes Devin serves from Anthropic). Warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5. The Devin CLI's arm is not published: none of its checks counted, as no answer was shown to be from the requested model."
+  },
+  {
+   "id": "parity-2026-12-05-claude/opus-5m-own",
+   "file": "results/parity-2026-12-05-claude/claude-opus-5m.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-opus-5-5",
+   "base_model": "anthropic/claude-opus-5-5",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B1, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 19,758-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
+  },
+  {
+   "id": "parity-2026-12-05-claude/opus-5m-pi",
+   "file": "results/parity-2026-12-05-claude/claude-opus-5m.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-opus-5-5",
+   "base_model": "anthropic/claude-opus-5-5",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B1, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,373-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/fable-1h-own",
+   "file": "results/parity-2026-12-05-claude/claude-fable-1h.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-fable-5-2",
+   "base_model": "anthropic/claude-fable-5-2",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B2, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Complete (108 of 108 samples counted), superseding parity-2026-11-29/fable-own which stopped on HTTP 429 in round 7. Every cache write was 1 hour (0 tokens 5m); warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Claude Code's shared 20,991-token prefix). By the parity rule Pi and Pi through Provimux are the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/fable-1h-pi",
+   "file": "results/parity-2026-12-05-claude/claude-fable-1h.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-fable-5-2",
+   "base_model": "anthropic/claude-fable-5-2",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B2, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Complete (108 of 108 samples counted), superseding parity-2026-11-29/fable-pi. Every cache write was 1 hour (0 tokens 5m); warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Pi's shared 2,373-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/fable-1h-gw",
+   "file": "results/parity-2026-12-05-claude/claude-fable-1h.jsonl",
+   "arm": "gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-fable-5-2",
+   "base_model": "anthropic/claude-fable-5-2",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B2, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13, routing.session-affinity copied) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Complete (108 of 108 samples counted; 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request), superseding parity-2026-11-29/fable-gw. Every cache write was 1 hour (0 tokens 5m); warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only the shared 1,475-token prefix). By the parity rule Pi through Provimux is the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/haiku-5m-own",
+   "file": "results/parity-2026-12-05-claude/claude-haiku-5m.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-haiku-5-5",
+   "base_model": "anthropic/claude-haiku-5-5",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B6, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 20,488-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
+  },
+  {
+   "id": "parity-2026-12-05-claude/haiku-5m-pi",
+   "file": "results/parity-2026-12-05-claude/claude-haiku-5m.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-haiku-5-5",
+   "base_model": "anthropic/claude-haiku-5-5",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B6, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,374-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/fable-5m-own",
+   "file": "results/parity-2026-12-05-claude/claude-fable-5m.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-fable-5-2",
+   "base_model": "anthropic/claude-fable-5-2",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B4, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 21,118-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
+  },
+  {
+   "id": "parity-2026-12-05-claude/fable-5m-pi",
+   "file": "results/parity-2026-12-05-claude/claude-fable-5m.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-fable-5-2",
+   "base_model": "anthropic/claude-fable-5-2",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B4, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,373-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/sonnet-1h-own",
+   "file": "results/parity-2026-12-05-claude/claude-sonnet-1h.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-sonnet-5-5",
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted. Warm 12 of 12 at 55 minutes, 9 of 12 at 60 minutes (misses in rounds 4, 7 and 8 at 3606.9, 3608.4 and 3615.9 s reading only Claude Code's shared 19,559-token prefix; the 9 checks at 3600.0–3601.1 s all hit), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule both Pi direct and Pi through Provimux are same at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/sonnet-1h-pi",
+   "file": "results/parity-2026-12-05-claude/claude-sonnet-1h.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-sonnet-5-5",
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted. Warm 12 of 12 at 55 minutes, 11 of 12 at 60 minutes (one miss in round 8 at 3618.5 s reading only Pi's shared 2,375-token prefix; all 3 arms missed round 8), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule same as Claude Code at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/sonnet-1h-gw",
+   "file": "results/parity-2026-12-05-claude/claude-sonnet-1h.jsonl",
+   "arm": "gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-sonnet-5-5",
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13, routing.session-affinity copied) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 minutes, 11 of 12 at 60 minutes (one miss in round 8 at 3605.1 s reading only the shared 1,483-token prefix; all 3 arms missed round 8), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule same as Claude Code at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/sonnet-5m-own",
+   "file": "results/parity-2026-12-05-claude/claude-sonnet-5m.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-sonnet-5-5",
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B8, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 19,684-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
+  },
+  {
+   "id": "parity-2026-12-05-claude/sonnet-5m-pi",
+   "file": "results/parity-2026-12-05-claude/claude-sonnet-5m.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-sonnet-5-5",
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {"ttl": "5m"},
+   "note": "A cache-parity window on the Claude subscription (B8, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,375-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/haiku-1h-own",
+   "file": "results/parity-2026-12-05-claude/claude-haiku-1h.jsonl",
+   "arm": "own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-haiku-5-5",
+   "base_model": "anthropic/claude-haiku-5-5",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B9, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Claude Code's shared 20,362-token prefix). By the parity rule Pi and Pi through Provimux are the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/haiku-1h-pi",
+   "file": "results/parity-2026-12-05-claude/claude-haiku-1h.jsonl",
+   "arm": "pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-haiku-5-5",
+   "base_model": "anthropic/claude-haiku-5-5",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B9, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Pi's shared 2,374-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
+  },
+  {
+   "id": "parity-2026-12-05-claude/haiku-1h-gw",
+   "file": "results/parity-2026-12-05-claude/claude-haiku-1h.jsonl",
+   "arm": "gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-haiku-5-5",
+   "base_model": "anthropic/claude-haiku-5-5",
+   "options": {"ttl": "1h"},
+   "note": "A cache-parity window on the Claude subscription (B9, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13, routing.session-affinity copied) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only the shared 1,484-token prefix). By the parity rule Pi through Provimux is the same as Claude Code at every age (n 12, b 0, c 0)."
   }
  ],
  "excluded": [
