@@ -33,7 +33,7 @@ method is named in the plan, never left out without a word.
 - **owner** (2026-11-26): only models released in the **31 days before the night** (the night's date is the plan's
   only clock: a model released on the night's date minus 31 days or later is inside). The release date is read, in
   order, from: providers.dev's entry on the route (`release_date`); for a login's own id, the `released` of its row
-  in the login's own listing on providers.dev (`/data/listings/<provider>.json`, as `/api/v1/listings/<provider>`;
+  in the login's own listing on providers.dev (`offers` in `/api/v2/readings/<provider>`;
   "listed release"); the lab's own model's date where exactly one is known. Never a model released earlier.
   - The lab's date: the lab's own entry on providers.dev, else the lab's own listing row (`released`; the listings
     read are those of every lab that is some entry's canonical lab, and of every owner the logins' listings name),
@@ -48,10 +48,11 @@ method is named in the plan, never left out without a word.
 - **owner** (2026-11-26): of those models, only the **values no source gives yet**. A value is given, and never
   measured, when one of these states it, read from providers.dev's published dataset (the entry of the model on the
   route):
-  - models.dev, or the provider's own documentation as providers.dev records it: the entry's documented value
-    (`cache_lifetime.short.documented_s` for a cache lifetime, `input_window.documented_tokens` for a window,
-    `max_output` for an output limit);
-  - Pi's catalog, as providers.dev publishes it (`providers_dev.pi.values`: `prompt_cache.short`, `context_window`);
+  - models.dev, or the provider's own documentation as providers.dev records it: the reading's documented value
+    (`cache.profiles[short_profile].documented.documented` for a cache lifetime,
+    `comparison.input_window.documented` for a window, `limits.max_output` for an output limit);
+  - Pi's catalog, as providers.dev publishes it (`cache.profiles[short_profile].documented.pi`,
+    `comparison.input_window.pi`);
   - our own measurements: a published run that counts for the route (`observed.json`), or a run of a night still
     waiting for its audit or its publication ("waiting").
   A value that no source gives is **new**, and only new values are planned. The older states (in doubt, source moved,

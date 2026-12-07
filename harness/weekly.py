@@ -1072,7 +1072,7 @@ class World:
     def site(self):
         if self.site_data:
             return P.load_site(self.site_data)
-        # Every file asked for as gzip; a model missing from its shard reads the index again once, then stops.
+        # Every /api/v2/* response asked for as gzip; a version skew or missing model retries once past caches.
         return P.fetch_site()
 
     def discover(self):
@@ -1563,7 +1563,7 @@ def main(argv=None):
     ap.add_argument("--login-cap", type=int, default=LOGIN_CAP,
                     help=f"cache runs per login at most (default {LOGIN_CAP}, the owner's cap; more only on his word)")
     ap.add_argument("--value", action="append", help="<route>:<model>:<quantity>, only these values")
-    ap.add_argument("--site-data", help="a copy of providers.dev's published data folder")
+    ap.add_argument("--site-data", help="a copy of providers.dev's published v2 data folder")
     a = ap.parse_args(argv)
     date = a.date or night_date(now_local())
     head = a.what[0]

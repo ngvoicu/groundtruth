@@ -2,7 +2,7 @@
 """What a weekly Monday night measures, and in what order (docs/weekly-night.md; Provimux's design
 `.github/provimux/design/model-lists.md`, section 9.2, with the owner's decisions of 2026-11-22 over it).
 
-    python3 harness/plan.py --date 2026-11-30 --site-data <providers.dev data folder>      # the plan, printed
+    python3 harness/plan.py --date 2026-11-30 --site-data <providers.dev v2 data folder>   # the plan, printed
     python3 harness/plan.py --date 2026-11-30 --site-data <folder> --json                  # as JSON
     python3 harness/plan.py --date 2026-11-30 --site-data <folder> --write-values          # plan/values.json
 
@@ -113,57 +113,265 @@ def norm(model):
     return base_id(model.lower()).replace(".", "-").replace("_", "-")
 
 
-# --- providers.dev's dataset ----------------------------------------------------------------------------------------
+# --- providers.dev's v2 dataset -------------------------------------------------------------------------------------
+
+V2_BASE = "/api/v2"
+V2_PAGE_LIMIT = 200
+_REQUEST_OPTIONS = ("caching:auto", "caching:other", "cache:explicit", "cache:implicit")
+_FACT_KEYS = ("billing_mode", "api", "service_tier", "batch", "region", "cache_hint", "request_option",
+              "input_tokens", "at")
+
 
 def _num(x):
     return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
 
 
-def _pi(entry, field):
-    """pi.dev's value and standing for one field of an entry (providers.dev's verdict: agrees, differs, silent)."""
-    for v in ((entry.get("providers_dev") or {}).get("pi") or {}).get("values") or []:
-        if v.get("field") == field:
-            return v.get("pi"), v.get("standing")
-    return None, None
+def _tests_fact(when, key):
+    if key == "input_tokens":
+        return "context_tokens_gt" in when
+    if key == "at":
+        return "date_range" in when or "utc_window" in when
+    return key in when
 
 
-def summarize_entry(row, full=None):
-    """What the plan needs of one providers.dev entry: its index row (`row`) and, for the night's own providers, its
-    full record (`full`: pi.dev's values, the cache-write price)."""
-    full = full or {}
-    short = (row.get("cache_lifetime") or {}).get("short") or {}
-    win = row.get("input_window") or {}
-    cache_pi, cache_standing = _pi(full, "prompt_cache.short")
-    win_pi, win_standing = _pi(full, "context_window")
-    text = ((full.get("cost") or {}).get("text") or {})
-    write = _num(((text.get("input") or {}).get("cache") or {}).get("write"))
+def _match_fact(when, facts, key):
+    if key == "input_tokens":
+        return facts["input_tokens"] > when["context_tokens_gt"]
+    if key != "at":
+        return facts[key] == when[key]
+    at = facts["at"]
+    day = at[:10]
+    dr = when.get("date_range")
+    if dr and ((dr.get("from") is not None and day < dr["from"]) or
+               (dr.get("until") is not None and day >= dr["until"])):
+        return False
+    uw = when.get("utc_window")
+    if not uw:
+        return True
+    instant = dt.datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+    minute = instant.hour * 60 + instant.minute
+    return instant.isoweekday() in uw["days"] and uw["start"] <= minute < uw["end"]
+
+
+def _match_when(when, facts):
+    missing = False
+    for key in _FACT_KEYS:
+        if not _tests_fact(when, key):
+            continue
+        if key not in facts:
+            missing = True
+        elif not _match_fact(when, facts, key):
+            return False
+    return None if missing else True
+
+
+def _representatives(key, predicates):
+    if key == "batch":
+        return (False, True)
+    if key == "input_tokens":
+        return sorted({0} | {w["context_tokens_gt"] + 1 for w in predicates if "context_tokens_gt" in w})
+    literals = []
+    seen = set()
+    for w in predicates:
+        if key in w and w[key] not in seen:
+            seen.add(w[key])
+            literals.append(w[key])
+    if key == "request_option":
+        other = next((opt for opt in _REQUEST_OPTIONS if opt not in seen), None)
+        return literals if other is None else literals + [other]
+    other = "_"
+    while other in seen:
+        other += "_"
+    return literals + [other]
+
+
+def _select_from(table, start, facts, project):
+    """Evaluate a v2 decision table as providers.dev's src/core/v2/rules.ts does: first matching rule wins; an
+    omitted fact yields a value only when every representative branch produces the same projected value."""
+    for i in range(start, len(table)):
+        row = table[i]
+        when = row.get("when") or {}
+        result = _match_when(when, facts)
+        if result is False:
+            continue
+        if result is True:
+            return project(row.get("value"))
+        key = next(name for name in _FACT_KEYS if name not in facts and _tests_fact(when, name))
+        if key == "at":
+            return None
+        predicates = [r.get("when") or {} for r in table[i:]]
+        outcome = None
+        have = False
+        for rep in _representatives(key, predicates):
+            candidate = _select_from(table, i, {**facts, key: rep}, project)
+            if have and ((type(candidate) is bool) != (type(outcome) is bool) or candidate != outcome):
+                return None
+            outcome = candidate
+            have = True
+        return outcome
+    return None
+
+
+def _base_facts(reading, generated_at=None):
+    """Default request facts matching providers.dev's v2 EntrySummary projection (src/core/v2/entries.ts)."""
+    facts = {"service_tier": "standard", "batch": False, "input_tokens": 0, "region": "global", "cache_hint": "none"}
+    if isinstance(generated_at, str) and generated_at:
+        facts["at"] = generated_at
+    rec = reading.get("recommended_api")
+    if isinstance(rec, str) and rec:
+        facts["api"] = rec
+    if reading.get("access") == "subscription":
+        facts["billing_mode"] = "included"
+    if reading.get("provider") in ("alibaba", "alibaba-cn"):
+        facts["request_option"] = "cache:implicit"
+    return facts
+
+
+def _write_price(card, profile):
+    """Short-profile cache-write price from a v2 text rate card (src/core/v2/pricing.ts: writePrice)."""
+    if not isinstance(card, dict):
+        return None
+    writes = card.get("cache_write")
+    if not isinstance(writes, dict):
+        return None
+    if profile is not None and profile in writes:
+        return _num(writes[profile])
+    return _num(writes.get("*"))
+
+
+def summarize_entry(row, reading=None, generated_at=None):
+    """What the plan needs of one providers.dev v2 entry: its summary (`row`, from `/api/v2/entries` or `index.json`)
+    and, for the night's own providers, its reading (`reading`, `entry: true` from `/api/v2/readings/{provider}`,
+    carrying cache profiles, pi.dev comparisons, and full text pricing rules including cache-write rates)."""
+    if reading is None:
+        limits = row.get("limits") or {}
+        price = row.get("price") or {}
+        return {
+            "provider": row["provider"], "model": row["model"], "type": row.get("type"),
+            "release_date": row.get("release_date"), "canonical_id": row.get("canonical_id"),
+            "price_in": _num(price.get("input")), "price_out": _num(price.get("output")), "price_write": None,
+            "context": _num(limits.get("context")), "input": _num(limits.get("input_cap")),
+            "cache": {"documented": None, "status": None, "pi": None, "pi_standing": None},
+            "window": {"documented": None, "status": None, "pi": None, "pi_standing": None},
+            "output": {"documented": _num(limits.get("max_output")), "status": None, "pi": None, "pi_standing": None,
+                       "unavailable": True},
+        }
+    limits = reading.get("limits") or {}
+    cache = reading.get("cache") or {}
+    short_id = cache.get("short_profile")
+    short_prof = (cache.get("profiles") or {}).get(short_id) if isinstance(short_id, str) else None
+    cdoc = (short_prof or {}).get("documented") or {}
+    wdoc = ((reading.get("comparison") or {}).get("input_window")) or {}
+    rates = (((reading.get("pricing") or {}).get("rates") or {}).get("text")) or []
+    facts = _base_facts(reading, generated_at)
+    price_in = _select_from(rates, 0, facts, lambda c: _num(c.get("input")) if isinstance(c, dict) else None)
+    price_out = _select_from(rates, 0, facts, lambda c: _num(c.get("output")) if isinstance(c, dict) else None)
+    price_write = _select_from(rates, 0, facts, lambda c: _write_price(c, short_id))
     return {
-        "provider": row["provider"], "model": row["model"], "type": row.get("type"),
-        "release_date": row.get("release_date"), "canonical_id": row.get("canonical_id"),
-        "price_in": _num(row.get("price_in")), "price_out": _num(row.get("price_out")), "price_write": write,
-        "context": _num(row.get("context")), "input": _num(row.get("input")),
-        "cache": {"documented": _num(short.get("documented_s")), "status": short.get("documented_status"),
-                  "pi": _num(cache_pi), "pi_standing": cache_standing},
-        "window": {"documented": _num(win.get("documented_tokens")), "status": win.get("documented_status"),
-                   "pi": _num(win_pi), "pi_standing": win_standing},
-        # providers.dev publishes no verdict on the output limit before its 1.4.0.
-        "output": {"documented": _num(row.get("max_output")), "status": None, "pi": None, "pi_standing": None,
+        "provider": reading["provider"], "model": reading["model"], "type": reading.get("type"),
+        "release_date": reading.get("release_date"), "canonical_id": reading.get("canonical_id"),
+        "price_in": price_in, "price_out": price_out, "price_write": price_write,
+        "context": _num(limits.get("context")), "input": _num(limits.get("input_cap")),
+        "cache": {"documented": _num(cdoc.get("documented")), "status": cdoc.get("status"),
+                  "pi": _num(cdoc.get("pi")), "pi_standing": cdoc.get("pi_standing")},
+        "window": {"documented": _num(wdoc.get("documented")), "status": wdoc.get("status"),
+                   "pi": _num(wdoc.get("pi")), "pi_standing": wdoc.get("pi_standing")},
+        "output": {"documented": _num(limits.get("max_output")), "status": None, "pi": None, "pi_standing": None,
                    "unavailable": True},
     }
 
 
-def load_site(folder):
-    """providers.dev's dataset from a copy of its published `data` folder (index.json, entries/<provider>/<n>.json,
-    and listings/<provider>.json where there is one)."""
-    with open(os.path.join(folder, "index.json")) as f:
-        index = json.load(f)
+def _check_snapshot(label, doc, header=None, expected_version=None):
+    """Verify contract_version == 2 and snapshot dataset_version agreement between body, header, and meta."""
+    if not isinstance(doc, dict):
+        raise SiteDataError(f"providers.dev: {label} is not a JSON object")
+    snap = doc.get("meta") if isinstance(doc.get("meta"), dict) else doc
+    cv = snap.get("contract_version")
+    if cv is not None and cv != 2:
+        raise SiteDataError(f"providers.dev: {label} has contract_version {cv!r}; expected 2")
+    body_ver = snap.get("dataset_version")
+    if body_ver and header and body_ver != header:
+        raise Inconsistent(f"providers.dev: {label} body is of dataset {body_ver}, header of {header}")
+    got = body_ver or header
+    if expected_version and got and got != expected_version:
+        raise Inconsistent(f"providers.dev: {label} is of dataset {got}, meta of {expected_version}")
+    return got
 
-    def listing(provider):
-        path = os.path.join(folder, "listings", f"{provider}.json")
-        return _read_json(path) if os.path.isfile(path) else None
-    # A copy on disk is read once: a model missing from its shard there is an error at once (SiteDataError).
-    return site_from(index, lambda provider, shard: _read_json(os.path.join(folder, "entries", provider,
-                                                                            f"{shard}.json")), listing)
+
+def _v2_root(folder):
+    """Resolve a published v2 snapshot folder (`data/published/v2`, parent `data/published`, or
+    `dist/data/v2/<generation>` containing `readings/`)."""
+    if (not os.path.isfile(os.path.join(folder, "meta.json"))
+            and not os.path.isdir(os.path.join(folder, "readings"))
+            and os.path.isdir(os.path.join(folder, "v2"))):
+        return os.path.join(folder, "v2")
+    return folder
+
+
+def _load_json_strict(path, label):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise SiteDataError(f"providers.dev: could not read {label}: {e}") from None
+
+
+def load_site(folder):
+    """providers.dev's v2 dataset from a local copy of its published snapshot folder (`data/published/v2` with
+    `meta.json`, optional `index.json`, and `readings/<provider>.json`; parent `data/published`; or
+    `dist/data/v2/<generation>` containing `readings/*.json`). Read once: any missing model or skewed file fails at
+    once with SiteDataError."""
+    root = _v2_root(folder)
+    meta_path = os.path.join(root, "meta.json")
+    readings_dir = os.path.join(root, "readings")
+    if os.path.isfile(meta_path):
+        meta = _load_json_strict(meta_path, "meta.json")
+        if meta.get("contract_version") != 2:
+            raise SiteDataError(f"providers.dev: meta.json has contract_version {meta.get('contract_version')!r}; "
+                                "expected 2")
+        version = _check_snapshot("meta.json", meta)
+        summaries = None
+        index_path = os.path.join(root, "index.json")
+        if os.path.isfile(index_path):
+            index = _load_json_strict(index_path, "index.json")
+            _check_snapshot("index.json", index, expected_version=version)
+            summaries = index.get("entries")
+            if not isinstance(summaries, list):
+                raise SiteDataError("providers.dev: index.json is missing its entries list")
+
+        def read_local(provider):
+            label = f"readings/{provider}.json"
+            doc = _load_json_strict(os.path.join(readings_dir, f"{provider}.json"), label)
+            _check_snapshot(label, doc, expected_version=version)
+            return doc
+        return site_from(meta, summaries, read_local)
+
+    if os.path.isdir(readings_dir):
+        files = sorted(glob.glob(os.path.join(readings_dir, "*.json")))
+        if not files:
+            raise SiteDataError(f"providers.dev: {readings_dir} holds no readings/*.json files")
+        docs = {}
+        version = None
+        generated_at = None
+        for path in files:
+            name = os.path.basename(path)
+            provider = name[:-len(".json")]
+            label = f"readings/{name}"
+            doc = _load_json_strict(path, label)
+            snap = doc.get("meta") if isinstance(doc, dict) and isinstance(doc.get("meta"), dict) else {}
+            if snap.get("contract_version") != 2:
+                raise SiteDataError(f"providers.dev: {label} has contract_version {snap.get('contract_version')!r}; "
+                                    "expected 2")
+            got = _check_snapshot(label, doc, expected_version=version)
+            if version is None:
+                version = got
+                generated_at = snap.get("generated_at")
+            docs[provider] = doc
+        meta = {"contract_version": 2, "dataset_version": version, "generated_at": generated_at,
+                "directory": {"providers": sorted(docs)}}
+        return site_from(meta, None, docs.get)
+
+    raise SiteDataError(f"providers.dev: {folder} is not a v2 snapshot folder (expected meta.json or readings/)")
 
 
 # --- reading providers.dev itself -----------------------------------------------------------------------------------
@@ -176,8 +384,9 @@ class SiteDataError(SystemExit):
 
 
 class Inconsistent(SiteDataError):
-    """The index and a shard disagree: a model the index places in a shard is not there, or the two are of different
-    dataset versions. Read again with a fresh index (read_site); a copy on disk can't be read again."""
+    """Meta, entries, and a provider reading disagree: a model is missing, an asset is temporarily unavailable, or two
+    responses belong to different dataset versions. Read again once past caches (read_site); a copy on disk stops at
+    once."""
 
 
 def decode_body(data, encoding=None):
@@ -193,16 +402,13 @@ def decode_body(data, encoding=None):
 
 
 def fetch_json(path, fresh=False, base=SITE, urlopen=None):
-    """(document, X-Dataset-Version or None) of one of providers.dev's data files. Asks for gzip (urllib alone sends
-    `Accept-Encoding: identity`, and providers.dev's Worker then inflates the file for us) and reads a plain answer the
-    same. `fresh`: past every cache (a query of its own and `Cache-Control: no-cache`): the index is cached up to 5
-    minutes, and a shard read after a publication must be matched by an index read after it too."""
-    import time
+    """(document, X-Dataset-Version or None) of one providers.dev `/api/v2/*` endpoint. Asks for gzip (urllib alone
+    sends `Accept-Encoding: identity`) and reads a plain answer the same. `fresh`: sends `Cache-Control: no-cache` and
+    `Pragma: no-cache` without adding a query parameter (`/api/v2/*` rejects unknown query parameters with HTTP 400)."""
     import urllib.request
     url = base + path
     headers = {"User-Agent": "groundtruth", "Accept-Encoding": "gzip"}
     if fresh:
-        url += ("&" if "?" in url else "?") + f"fresh={time.time_ns()}"
         headers.update({"Cache-Control": "no-cache", "Pragma": "no-cache"})
     req = urllib.request.Request(url, headers=headers)
     with (urlopen or ports.open_url)(req, timeout=120) as r:
@@ -212,53 +418,92 @@ def fetch_json(path, fresh=False, base=SITE, urlopen=None):
     return json.loads(decode_body(data, encoding)), version
 
 
-def read_site(read_index, read_shard, listing_reader=None):
-    """site_from over providers.dev itself, never on part of its data. `read_index(fresh)` gives (index, its
-    X-Dataset-Version or None); `read_shard(provider, shard, fresh)` gives (shard, its X-Dataset-Version or None).
+def read_site(read_meta, read_entries, read_reading):
+    """site_from over providers.dev `/api/v2/*`, never on part of a snapshot. `read_meta(fresh)` returns
+    `(meta, X-Dataset-Version or None)`; `read_entries(fresh, version)` returns the full list of entry summaries (all
+    pages checked against `version`); `read_reading(provider, fresh)` returns `(doc_or_None, X-Dataset-Version or None)`.
 
-    A shard can change at any publication (entries move between shards with the catalog) while the index is cached up
-    to 5 minutes: an index read before a publication and a shard after it lose models. So a model missing from the
-    shard the index names, or a shard of another dataset version than the index, reads everything again once, index
-    and shards past every cache; still missing or mismatched: SiteDataError naming the model and the shard."""
+    If meta, entries, or any provider reading disagree on `dataset_version` or on which models exist (e.g. across a
+    publication rollover while a response was cached), reads everything again once with `fresh=True`; still skewed or
+    incomplete raises SiteDataError naming the model or resource."""
     first = None
     for fresh in (False, True):
-        index, header = read_index(fresh)
-        version = index.get("dataset_version") or header
-
-        def shard(provider, n, fresh=fresh, version=version):
-            doc, got = read_shard(provider, n, fresh)
-            if version and got and got != version:
-                raise Inconsistent(f"providers.dev: shard entries/{provider}/{n}.json is of dataset {got}, the index of "
-                                   f"{version}")
-            return doc
         try:
-            return site_from(index, shard, listing_reader)
+            meta, header = read_meta(fresh)
+            if not isinstance(meta, dict):
+                raise SiteDataError("providers.dev: /api/v2/meta is not a JSON object")
+            if meta.get("contract_version") != 2:
+                raise SiteDataError(f"providers.dev: /api/v2/meta has contract_version "
+                                    f"{meta.get('contract_version')!r}; expected 2")
+            version = _check_snapshot("/api/v2/meta", meta, header)
+            summaries = read_entries(fresh, version)
+
+            def reading(provider, fresh=fresh, version=version):
+                doc, got = read_reading(provider, fresh)
+                if doc is None:
+                    return None
+                _check_snapshot(f"/api/v2/readings/{provider}", doc, got, version)
+                return doc
+            return site_from(meta, summaries, reading)
         except Inconsistent as e:
             if fresh:
-                raise SiteDataError(f"{e} (still, with the index and the shard read again past every cache; first: "
-                                    f"{first}): the plan stops rather than go on with part of the data") from None
+                raise SiteDataError(f"{e} (still, read again past caches; first: {first}): the plan stops rather than "
+                                    "go on with part of the data") from None
             first = e
 
 
 def fetch_site(get=fetch_json):
-    """providers.dev's dataset from the site (read_site), every file asked for as gzip (`get`: fetch_json)."""
+    """providers.dev's dataset from `/api/v2/*` (meta, paginated entries, per-provider readings), every request asking
+    for gzip (`get`: fetch_json)."""
     import urllib.error
+    import urllib.parse
 
-    def read_shard(provider, n, fresh):
+    def get_checked(path, fresh, allow_404=False):
         try:
-            return get(f"/data/entries/{provider}/{n}.json", fresh)
+            return get(path, fresh)
         except urllib.error.HTTPError as e:
             e.close()
-            if e.code == 404:  # a shard gone with a publication: the model is missing from it, as above
-                return {}, None
+            if allow_404 and e.code == 404:
+                return None, None
+            if e.code == 503:
+                raise Inconsistent(f"providers.dev: {path} answered HTTP 503 (snapshot incomplete)") from None
             raise
 
-    def listing(provider):  # a provider with no listing (404), or one not read: no row, no date from it
-        try:
-            return get(f"/data/listings/{provider}.json")[0]
-        except (OSError, ValueError):
-            return None
-    return read_site(lambda fresh: get("/data/index.json", fresh), read_shard, listing)
+    def read_meta(fresh):
+        return get_checked(f"{V2_BASE}/meta", fresh)
+
+    def read_entries(fresh, version):
+        out = []
+        offset = 0
+        total = None
+        while True:
+            path = f"{V2_BASE}/entries?limit={V2_PAGE_LIMIT}&offset={offset}"
+            doc, header = get_checked(path, fresh)
+            _check_snapshot(path, doc, header, version)
+            page = doc.get("data")
+            if not isinstance(page, list):
+                raise SiteDataError(f"providers.dev: {path} is missing its data list")
+            out.extend(page)
+            page_total = doc.get("total")
+            if isinstance(page_total, int) and not isinstance(page_total, bool):
+                if total is not None and page_total != total:
+                    raise Inconsistent(f"providers.dev: {path} total changed from {total} to {page_total}")
+                total = page_total
+            next_offset = doc.get("next_offset")
+            if next_offset is None:
+                break
+            if not isinstance(next_offset, int) or isinstance(next_offset, bool) or next_offset <= offset:
+                raise SiteDataError(f"providers.dev: {path} returned invalid next_offset {next_offset!r}")
+            offset = next_offset
+        if total is not None and len(out) != total:
+            raise Inconsistent(f"providers.dev: /api/v2/entries returned {len(out)} rows, expected total {total}")
+        return out
+
+    def read_reading(provider, fresh):
+        encoded = urllib.parse.quote(provider, safe="")
+        return get_checked(f"{V2_BASE}/readings/{encoded}", fresh, allow_404=True)
+
+    return read_site(read_meta, read_entries, read_reading)
 
 
 def _read_json(path):
@@ -270,15 +515,22 @@ def _read_json(path):
 
 
 def listing_rows(doc):
-    """A provider's listing (`/data/listings/<provider>.json`, as `/api/v1/listings/<provider>`: {meta, data: {models:
-    [...]}}) as the plan needs it: each row's id, its `released` day (None when it states none or not a whole day),
-    its canonical id and owner."""
+    """A provider's listing rows from `/api/v2/readings/{provider}` (`{meta, data: {readings: [{offers: [...]}]}}` or
+    unwrapped `{readings: [...]}`), ordered by each offer's `position`: each row's id, its `released` day (None when
+    it states none or not a whole day), its canonical id and owner."""
     data = doc.get("data") if isinstance(doc, dict) and isinstance(doc.get("data"), dict) else doc
-    models = data.get("models") if isinstance(data, dict) else None
-    rows = []
-    for m in models if isinstance(models, list) else []:
-        if not isinstance(m, dict) or not isinstance(m.get("id"), str):
+    readings = data.get("readings") if isinstance(data, dict) else None
+    offers = []
+    for r in readings if isinstance(readings, list) else []:
+        if not isinstance(r, dict):
             continue
+        for m in r.get("offers") if isinstance(r.get("offers"), list) else []:
+            if isinstance(m, dict) and isinstance(m.get("id"), str):
+                offers.append(m)
+    offers.sort(key=lambda m: m["position"] if isinstance(m.get("position"), int) and not isinstance(m["position"], bool)
+                else 0)
+    rows = []
+    for m in offers:
         day = parse_day(m.get("released"))
         rows.append({"id": m["id"], "released": day.isoformat() if day else None,
                      "canonical": m.get("canonical") if isinstance(m.get("canonical"), str) else None,
@@ -286,49 +538,106 @@ def listing_rows(doc):
     return rows
 
 
-def listing_providers(index, entries, login_rows=()):
-    """The listings the plan reads: the logins' own (openai-codex, devin), every lab that is a provider of
-    providers.dev and the lab of some entry's canonical id, and every owner a login's listing names."""
-    known = {p.get("id") if isinstance(p, dict) else p for p in index.get("providers") or []}
+def listing_providers(meta_or_providers, entries, login_rows=()):
+    """The lab readings read for listings: every provider in providers.dev's v2 directory (`meta.directory.providers`)
+    that is the lab of some entry's canonical id or an owner named by a login's listing, excluding the logins
+    themselves."""
+    if isinstance(meta_or_providers, dict):
+        raw = ((meta_or_providers.get("directory") or {}).get("providers")) or []
+    else:
+        raw = meta_or_providers or []
+    known = {p for p in raw if isinstance(p, str)}
     labs = {(e.get("canonical_id") or "").split("/", 1)[0] for e in entries.values() if "/" in (e.get("canonical_id")
                                                                                                or "")}
     owners = {r["owner"] for r in login_rows if r.get("owner")}
     return sorted((labs | owners) & known - set(LOGIN_PROVIDERS))
 
 
-def site_from(index, shard_reader, listing_reader=None):
-    """The plan's view of providers.dev: every entry's summary (by `provider/model`), with the full records of the
-    night's own providers read through `shard_reader(provider, shard)`; and, with `listing_reader(provider)` (a
-    listing's document, or None), the listings' rows of the logins and of the labs (listing_providers).
+def site_from(meta, summaries, reading_reader):
+    """The plan's view of providers.dev from v2 `meta`, `summaries` (all `/api/v2/entries` rows, or None when loading
+    from a directory of `readings/*.json` alone), and `reading_reader(provider)` (a `/api/v2/readings/{provider}`
+    document, or None when 404).
 
-    A model the index places in a shard that is not there is never taken as a record without values (Pi's window, the
-    cache-write price): Inconsistent, naming the model and the shard (read_site reads again once)."""
-    shards = {}
+    Every entry of the night's own providers (`PROVIDER_ROUTE`) is matched against its `entry: true` reading in
+    `readings/{provider}`; a model present in one and absent from the other, or a missing directory reading, raises
+    Inconsistent (read_site retries once past caches; load_site stops at once)."""
+    version = meta.get("dataset_version")
+    generated_at = meta.get("generated_at")
+    directory = ((meta.get("directory") or {}).get("providers")) or []
+    known = {p for p in directory if isinstance(p, str)}
+    readings_cache = {}
+    entry_readings = {}
+
+    def get_reading(provider):
+        if provider not in readings_cache:
+            doc = reading_reader(provider)
+            data = doc.get("data") if isinstance(doc, dict) and isinstance(doc.get("data"), dict) else doc
+            if not isinstance(data, dict) or not isinstance(data.get("readings"), list):
+                readings_cache[provider] = None
+                entry_readings[provider] = {}
+            else:
+                readings_cache[provider] = data
+                entry_readings[provider] = {
+                    r["model"]: r for r in data["readings"]
+                    if isinstance(r, dict) and r.get("entry") is True and isinstance(r.get("model"), str)
+                }
+        return readings_cache[provider]
+
     entries = {}
-    for row in index.get("entries") or []:
-        full = None
-        if row.get("provider") in PROVIDER_ROUTE:
-            key = (row["provider"], row.get("shard", 0))
-            if key not in shards:
-                shards[key] = shard_reader(*key) or {}
-            full = shards[key].get(row["model"])
-            if not isinstance(full, dict):
-                raise Inconsistent(f"providers.dev: {row['provider']}/{row['model']} is in the index "
-                                   f"(dataset {index.get('dataset_version')}) but not in the shard it names, "
-                                   f"entries/{key[0]}/{key[1]}.json")
-        entries[f"{row['provider']}/{row['model']}"] = summarize_entry(row, full)
+    if summaries is not None:
+        seen_route = {}
+        for row in summaries:
+            p, m = row["provider"], row["model"]
+            if p in PROVIDER_ROUTE:
+                if get_reading(p) is None:
+                    raise Inconsistent(f"providers.dev: {p}/{m} is in /api/v2/entries (dataset {version}) but "
+                                       f"readings/{p} is missing")
+                full = entry_readings[p].get(m)
+                if full is None:
+                    raise Inconsistent(f"providers.dev: {p}/{m} is in /api/v2/entries (dataset {version}) but not in "
+                                       f"readings/{p}")
+                seen_route.setdefault(p, set()).add(m)
+                entries[f"{p}/{m}"] = summarize_entry(row, full, generated_at)
+            else:
+                entries[f"{p}/{m}"] = summarize_entry(row)
+        for p in PROVIDER_ROUTE:
+            if p in known and get_reading(p) is None:
+                raise Inconsistent(f"providers.dev: {p} is in meta directory (dataset {version}) but readings/{p} is "
+                                   "missing")
+            if p in readings_cache and readings_cache[p] is not None:
+                extra = sorted(set(entry_readings[p]) - seen_route.get(p, set()))
+                if extra:
+                    raise Inconsistent(f"providers.dev: {p}/{extra[0]} is in readings/{p} (dataset {version}) but not "
+                                       "in /api/v2/entries")
+    else:
+        for p in sorted(known):
+            rdata = get_reading(p)
+            if rdata is None:
+                raise Inconsistent(f"providers.dev: {p} is in meta directory (dataset {version}) but readings/{p}.json "
+                                   "is missing")
+            for m, full in entry_readings[p].items():
+                entries[f"{p}/{m}"] = summarize_entry(full, full, generated_at)
+
     listings = {}
-    if listing_reader:
-        for p in LOGIN_PROVIDERS:
-            rows = listing_rows(listing_reader(p))
+    for p in LOGIN_PROVIDERS:
+        if p in known or p in readings_cache:
+            rdata = get_reading(p)
+            if rdata is None:
+                raise Inconsistent(f"providers.dev: {p} is in meta directory (dataset {version}) but readings/{p} is "
+                                   "missing")
+            rows = listing_rows(rdata)
             if rows:
                 listings[p] = rows
-        for p in listing_providers(index, entries, [r for p in listings for r in listings[p]]):
-            rows = listing_rows(listing_reader(p))
-            if rows:
-                listings[p] = rows
-    return {"dataset": index.get("dataset_version"), "generated_at": index.get("generated_at"), "entries": entries,
-            "listings": listings}
+    login_rows = [r for p in listings for r in listings[p]]
+    for p in listing_providers(known, entries, login_rows):
+        rdata = get_reading(p)
+        if rdata is None:
+            raise Inconsistent(f"providers.dev: {p} is in meta directory (dataset {version}) but readings/{p} is "
+                               "missing")
+        rows = listing_rows(rdata)
+        if rows:
+            listings[p] = rows
+    return {"dataset": version, "generated_at": generated_at, "entries": entries, "listings": listings}
 
 
 def listed_release(site, provider, model):
@@ -543,11 +852,12 @@ def stated(e, quantity):
 
 
 def given_by(e, quantity):
-    """The sources that already give a value, read from providers.dev's entry on the route (`e`): its documented value
-    (`documented`: models.dev's, or the provider's own documentation as providers.dev records it: for a cache lifetime
-    `cache_lifetime.short.documented_s`, for a window `input_window.documented_tokens`, for an output limit
-    `max_output`) and Pi's catalog (`pi`: the value providers.dev publishes from Pi, `prompt_cache.short` or
-    `context_window`). A value of 0 is a value (a provider that documents no caching). [] when none gives it."""
+    """The sources that already give a value, read from providers.dev's v2 reading on the route (`e`): its documented
+    value (`documented`: models.dev's, or the provider's own documentation as providers.dev records it: for a cache
+    lifetime `cache.profiles[short_profile].documented.documented`, for a window `comparison.input_window.documented`,
+    for an output limit `limits.max_output`) and Pi's catalog (`pi`: the value providers.dev publishes from Pi,
+    `cache.profiles[short_profile].documented.pi` or `comparison.input_window.pi`). A value of 0 is a value (a
+    provider that documents no caching). [] when none gives it."""
     if e is None:
         return []
     q = e[quantity]
@@ -895,7 +1205,7 @@ def load(path, default=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="The weekly night's plan")
     ap.add_argument("--date", required=True)
-    ap.add_argument("--site-data", required=True, help="a copy of providers.dev's published data folder")
+    ap.add_argument("--site-data", required=True, help="a copy of providers.dev's published v2 data folder")
     ap.add_argument("--observed", default=os.path.join(ROOT, "observed.json"))
     ap.add_argument("--values", default=os.path.join(ROOT, "plan", "values.json"))
     ap.add_argument("--listed", default=os.path.join(ROOT, "listed.json"))

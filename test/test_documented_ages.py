@@ -198,6 +198,51 @@ class TheGap(unittest.TestCase):
         self.assertEqual(f1["unchecked_documented_age_s"], 3600)
         self.assertEqual((f1["all_warm_through_s"], f1["first_all_cold_s"]), (3300, 3900))  # its numbers unchanged
 
+    def test_site_data_reads_v2_cache_selections(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ev_dir = os.path.join(folder, "v2", "evaluations", "claude-subscription")
+            os.makedirs(ev_dir)
+            with open(os.path.join(ev_dir, "0.json"), "w") as f:
+                json.dump({
+                    "claude-fable-5-2": {"cache": [], "limits": [], "cache_selections": [
+                        {"retention_profile": "long", "evaluation_ids": ["x/F1"], "chosen": False,
+                         "lifetime_s": 3300, "safe_s": 3600, "basis": "measured"}]},
+                    "claude-other": {"cache": [], "limits": [], "cache_selections": []},
+                }, f)
+            obs_path = os.path.join(folder, "observed.json")
+            with open(obs_path, "w") as f:
+                json.dump({"cache": [
+                    {"id": "x/F1", "route": "claude-subscription", "client": "pi+cliproxyapi",
+                     "model": "claude-fable-5-2", "options": {}, "written_ttl": "1h", "checks": F1_CHECKS,
+                     "latest": True, "unchecked_documented_age_s": 3600},
+                ]}, f)
+            loaded = gaps.load_site_evaluations(folder, {"claude-subscription"})
+            self.assertEqual(
+                gaps.site_view(loaded, {"id": "x/F1", "route": "claude-subscription", "model": "claude-fable-5-2"}),
+                "long: this client 55m (not chosen); the entry's safe value 1h (measured)",
+            )
+            self.assertEqual(
+                gaps.site_view(loaded, {"id": "x/F1", "route": "claude-subscription", "model": "claude-other"}),
+                "the run is not among the entry's evaluations",
+            )
+            self.assertEqual(
+                gaps.site_view(loaded, {"id": "x/F1", "route": "claude-subscription", "model": "missing"}),
+                "not on providers.dev",
+            )
+            out = io.StringIO()
+            with redirect_stdout(out):
+                gaps.main(["--observed", obs_path, "--site-data", folder, "--json"])
+            data = json.loads(out.getvalue())
+            self.assertEqual(data["documented"][0]["providers_dev"],
+                             "long: this client 55m (not chosen); the entry's safe value 1h (measured)")
+            # Also accepts a single /api/v2/entries/{p}/{m}?expand=evaluations envelope
+            env = {"meta": {"contract_version": 2}, "data": {"evaluations": loaded[("claude-subscription",
+                                                                                    "claude-fable-5-2")]}}
+            self.assertEqual(
+                gaps.site_view(env, {"id": "x/F1", "route": "claude-subscription", "model": "claude-fable-5-2"}),
+                "long: this client 55m (not chosen); the entry's safe value 1h (measured)",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
