@@ -563,12 +563,113 @@ class Arms(unittest.TestCase):
         self.assertTrue(W.guard_arms(["C", "K", "KP"], [], "claude-subscription")[1])
         self.assertTrue(W.guard_arms(["C", "K", "KP"], [], "codex-subscription")[1])
         self.assertTrue(W.guard_arms(["A", "KP", "C"], [], "openai-api")[1])
-        self.assertFalse(W.guard_arms(["A", "KP"], [], "anthropic-api")[1])
+        self.assertTrue(W.guard_arms(["A", "N", "K", "KP", "C"], [], "anthropic-api")[1])
+        self.assertFalse(W.guard_arms(["A", "KP"], [], "openrouter")[1])
         self.assertTrue(W.guard_arms(["A", "K", "C"], [], "anthropic-api")[1])
         self.assertEqual(WA.pi_model({"through": "direct"}, "codex-subscription", "gpt-6.2-sol"),
                          "openai-codex/gpt-6.2-sol")
         self.assertEqual(WA.pi_model({"through": "direct"}, "claude-subscription", "claude-opus-5-5"),
                          "anthropic/claude-opus-5-5")
+        self.assertEqual(WA.pi_model({"through": "provimux"}, "anthropic-api", "claude-opus-5-5"),
+                         "provimux/claude-opus-5-5")
+
+    def test_anthropic_api_kp_gateway_config_and_offline_dry_run(self):
+        from unittest import mock
+        import workday_price as WP
+        from test_workday_price import load_examples_fixture
+
+        _, _, lookup, _ = load_examples_fixture()
+        opus = lookup[("anthropic", "claude-opus-5-5")]
+        haiku = lookup[("anthropic", "claude-haiku-5-5")]
+        snap_meta = {"contract_version": 2, "dataset_version": "snap-ant", "generated_at": "2026-12-07T11:32:03Z"}
+
+        def fake_view(spec):
+            versions = {
+                "@earendil-works/pi-coding-agent": "1.7.0",
+                "pi-cached-compaction": "0.4.0",
+                "pi-cache-keeper": "0.12.0",
+                "pi-provimux": "0.5.0",
+                "@anthropic-ai/claude-code": "2.1.334",
+            }
+            if "@" in spec[1:]:
+                name, ver = spec.rsplit("@", 1)
+                return {"version": ver, "dist.integrity": f"sha512-{name}-{ver}"}
+            return {"dist-tags": {"latest": versions[spec]}}
+
+        fake_releases = [{
+            "tag_name": "v8.1.17-pmx.1", "draft": False, "prerelease": False,
+            "published_at": "2026-12-06T12:00:00Z",
+            "assets": [{
+                "name": f"provimux_{WA.platform_asset()}",
+                "digest": "sha256:" + "a" * 64,
+                "browser_download_url": "https://github.com/ngvoicu/provimux/releases/download/v8.1.17-pmx.1/"
+                                        f"provimux_{WA.platform_asset()}",
+            }],
+        }]
+
+        with tempfile.TemporaryDirectory() as root:
+            g = os.path.join(root, "client-home")
+            os.makedirs(g, mode=0o700)
+            keys = os.path.join(g, "keys.env")
+            with open(keys, "w") as f:
+                f.write('ANTHROPIC_API_KEY="sk-test-ant-key"\n')
+            os.chmod(keys, 0o600)
+            cred = W.P.credential_env("anthropic-api", g)
+            self.assertEqual(cred, {"GT_KEY": "sk-test-ant-key"})
+
+            gw_run = os.path.join(root, "gw-run")
+            gw = WA.scratch_gateway(gw_run, "anthropic-api", cred, "/tmp/provimux", port=18555)
+            gw.key = "gt-client-key"
+            cfg = gw.config_text()
+            self.assertIn('api-keys:\n  claude:\n    - name: "parity-claude"\n'
+                          '      base-url: "https://api.anthropic.com"\n'
+                          '      keys:\n        - api-key: "sk-test-ant-key"\n', cfg)
+            self.assertNotIn("https://api.anthropic.com/v1", cfg)
+            self.assertNotIn("live-lists: false", cfg)
+            self.assertNotIn("published-lists: false", cfg)
+            self.assertIn("  port: 18555\n", cfg)
+
+            site_dir = os.path.join(root, "site", "v2")
+            os.makedirs(os.path.join(site_dir, "readings"))
+            with open(os.path.join(site_dir, "meta.json"), "w") as f:
+                json.dump({**snap_meta, "directory": {"providers": ["anthropic"], "pi_routes": []}}, f)
+            with open(os.path.join(site_dir, "readings", "anthropic.json"), "w") as f:
+                json.dump({"meta": snap_meta, "data": {"provider": "anthropic", "readings": [opus, haiku]}}, f)
+
+            work_parent = os.path.join(root, "work")
+            os.makedirs(work_parent)
+            args = W.parser().parse_args([
+                "--scenario", "working-day-1.0",
+                "--route", "anthropic-api",
+                "--model", "claude-opus-5-5",
+                "--side-model", "claude-haiku-5-5",
+                "--arms", "A,N,K,KP,C",
+                "--start", "08:30",
+                "--dry-run",
+                "--ceiling-usd", "500",
+                "--port", "18555",
+                "--workdir", work_parent,
+                "--client-home", g,
+                "--site-data", os.path.join(root, "site"),
+            ])
+            plan = W.make_plan(
+                args, DAY1, now=at(7, 30, day=13),
+                resolve=lambda sc, arms, route, wanted: WA.resolve_pins(
+                    sc, arms, route, wanted, view=fake_view, releases=lambda: fake_releases),
+                snap=lambda route, models: WP.snapshot(route, models, site_data=args.site_data),
+            )
+            self.assertEqual(plan["arms"], ["A", "N", "K", "KP", "C"])
+            self.assertEqual(plan["port"], 18555)
+            lines = []
+            with mock.patch.object(W.P, "tvs_lock_path", return_value=os.path.join(root, "no-tvs.lock")):
+                checks = W.dry_run(args, DAY1, plan=plan, out=lines.append)
+            by_name = {n: (ok, w) for n, ok, w in checks}
+            self.assertTrue(by_name["arms"][0], by_name["arms"])
+            self.assertEqual(by_name["arms"][1], "A, N, K, KP, C")
+            self.assertTrue(all(ok for _, ok, _ in checks), [c for c in checks if not c[1]])
+            out = "\n".join(lines)
+            self.assertIn("provimux@8.1.17-pmx.1", out)
+            self.assertNotIn("--go would refuse", out)
 
 
 class Environments(unittest.TestCase):

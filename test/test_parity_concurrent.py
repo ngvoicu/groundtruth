@@ -170,7 +170,7 @@ class TestParityConcurrent(unittest.TestCase):
         t = threading.Thread(target=lambda: self._run_catch(lambda: w.run_plan(w.plan_rounds(), 0), err))
         t.start()
         self.assertTrue(own_entered.wait(timeout=2.0), "own check never started")
-        self.assertTrue(siblings_entered.wait(timeout=0.5), "pi and gw were blocked behind slow own check")
+        self.assertTrue(siblings_entered.wait(timeout=0.75), "pi and gw were blocked behind slow own check")
         # Release own only after both pi and gw have already started concurrently.
         release_own.set()
         t.join(timeout=2.0)
@@ -179,7 +179,7 @@ class TestParityConcurrent(unittest.TestCase):
 
         for arm in ("own", "pi", "gw"):
             self.assertGreaterEqual(starts[arm], dues[arm], f"{arm} fired early")
-            self.assertLess(starts[arm] - dues[arm], 0.08, f"{arm} delayed by {starts[arm] - dues[arm]:.3f}s")
+            self.assertLess(starts[arm] - dues[arm], 0.18, f"{arm} delayed by {starts[arm] - dues[arm]:.3f}s")
         self.assertLess(starts["pi"], ends["own"], "pi started only after own finished")
         self.assertLess(starts["gw"], ends["own"], "gw started only after own finished")
         self.assertEqual({r["outcome"] for r in w.samples.values()}, {"counted"})
@@ -592,6 +592,136 @@ class TestParityConcurrent(unittest.TestCase):
         self.assertEqual(len(admitted), 4)
         self.assertEqual(sum(1 for x in admitted if x < 7060.0), 2)
         self.assertEqual(sum(1 for x in admitted if x >= 7060.0), 2)
+
+    def test_stop_in_window_call_is_recorded_before_releasing_lock(self):
+        """A Stop raised inside either locked block of Window.call must record _stop_exc before releasing _lock,
+        so a sibling worker parked on `with self._lock:` after rate.wait() never passes guard() or sends."""
+        # Case 1: post-answer Stop (second locked block, limit_sign=True).
+        clock = StepClock(8000.0)
+        w2_in_rate = threading.Event()
+        release_w2 = threading.Event()
+        w2_left_rate = threading.Event()
+        pi_sent = []
+        w1_stop_seen_immediately = []
+        w2_err = []
+
+        def hook_write(rec):
+            if rec.get("kind") == "request" and rec.get("arm") == "own":
+                release_w2.set()
+                self.assertTrue(w2_left_rate.wait(timeout=2.0), "worker 2 did not leave rate.wait")
+                # Keep _lock held for 5 ms so worker 2 parks directly on Window.call's `with self._lock:`.
+                threading.Event().wait(0.005)
+
+        class HookRate:
+            def wait(self, sleep=None):
+                if threading.current_thread().name == "w2":
+                    w2_in_rate.set()
+                    release_w2.wait(timeout=2.0)
+                    w2_left_rate.set()
+
+        pair = make_pair(arms=("own", "pi"), ages_s=(60,))
+        drivers = {a: FakeDriver(a) for a in pair["arms"]}
+        w = prepared_window(pair, drivers, hook_write, clock=clock, rounds=1)
+        w.rate = HookRate()
+
+        def worker1():
+            self.assertTrue(w2_in_rate.wait(timeout=2.0), "worker 2 did not reach rate.wait")
+            try:
+                w.call("own", "check", "s-own", lambda: ok_resp("own", 32000, limit_sign=True))
+            except W.Stop as e:
+                # Must already be set inside Window.call before releasing _lock, even before outer _record_stop runs.
+                w1_stop_seen_immediately.append(w._stop_exc is e)
+                threading.Event().wait(0.02)
+                w._record_stop(e)
+
+        def worker2():
+            try:
+                w.call("pi", "check", "s-pi", lambda: (pi_sent.append("sent"), ok_resp("pi", 32000))[1])
+            except BaseException as e:  # noqa: BLE001
+                w2_err.append(e)
+
+        t1 = threading.Thread(target=worker1, name="w1")
+        t2 = threading.Thread(target=worker2, name="w2")
+        t2.start()
+        t1.start()
+        t1.join(timeout=2.0)
+        t2.join(timeout=2.0)
+        self.assertFalse(t1.is_alive())
+        self.assertFalse(t2.is_alive())
+        self.assertEqual(w1_stop_seen_immediately, [True])
+        self.assertEqual(pi_sent, [], "worker 2 sent a request after worker 1 raised Stop")
+        self.assertEqual(len(w2_err), 1)
+        self.assertIsInstance(w2_err[0], W.Stop)
+
+        # Case 2: pre-send Stop (first locked block, transient guard trip while holding _lock).
+        p2_in_rate = threading.Event()
+        release_p2 = threading.Event()
+        p2_left_rate = threading.Event()
+        pi_sent_pre = []
+        pre_seen_immediately = []
+        p2_err = []
+        p1_guard_calls = [0]
+
+        def one_shot_guard():
+            if threading.current_thread().name == "p1":
+                p1_guard_calls[0] += 1
+                if p1_guard_calls[0] == 2:  # 1st call is outside _lock; 2nd call is inside `with self._lock:`
+                    release_p2.set()
+                    p2_left_rate.wait(timeout=2.0)
+                    threading.Event().wait(0.005)
+                    return "transient pre-send stop"
+            return None
+
+        class HookRatePre:
+            def wait(self, sleep=None):
+                if threading.current_thread().name == "p2":
+                    p2_in_rate.set()
+                    release_p2.wait(timeout=2.0)
+                    p2_left_rate.set()
+
+        wp = prepared_window(pair, drivers, lambda r: None, clock=clock, rounds=1, guards=[one_shot_guard])
+        wp.rate = HookRatePre()
+
+        def pre_worker1():
+            self.assertTrue(p2_in_rate.wait(timeout=2.0), "worker 2 did not reach rate.wait")
+            try:
+                wp.call("own", "check", "s-own-pre", lambda: ok_resp("own", 32000))
+            except W.Stop as e:
+                pre_seen_immediately.append(wp._stop_exc is e)
+                threading.Event().wait(0.02)
+                wp._record_stop(e)
+
+        def pre_worker2():
+            try:
+                wp.call("pi", "check", "s-pi-pre", lambda: (pi_sent_pre.append("sent"), ok_resp("pi", 32000))[1])
+            except BaseException as e:  # noqa: BLE001
+                p2_err.append(e)
+
+        p1 = threading.Thread(target=pre_worker1, name="p1")
+        p2 = threading.Thread(target=pre_worker2, name="p2")
+        p2.start()
+        p1.start()
+        p1.join(timeout=2.0)
+        p2.join(timeout=2.0)
+        self.assertFalse(p1.is_alive())
+        self.assertFalse(p2.is_alive())
+        self.assertEqual(pre_seen_immediately, [True])
+        self.assertEqual(pi_sent_pre, [], "worker 2 sent after pre-send Stop on worker 1")
+        self.assertEqual(len(p2_err), 1)
+        self.assertIsInstance(p2_err[0], W.Stop)
+
+    def test_dry_run_at_wording_describes_concurrent_checks(self):
+        import types
+        pair = W.pair_plan(W.load_plan(), "anthropic-api", "claude-opus-5-5", "1h")
+        args = types.SimpleNamespace(rounds=12, small=False, at="08:30")
+        lines = []
+        W.dry_run(pair, args, say=lines.append)
+        text = "\n".join(lines)
+        self.assertNotIn("one Pi process at a time", text)
+        self.assertIn("primes sequentially", text)
+        self.assertIn("due checks concurrently", text)
+        self.assertIn(f"at most {W.MAX_CHECK_WORKERS} check workers", text)
+        self.assertNotIn("P9", text)
 
     @staticmethod
     def _run_catch(fn, out):

@@ -1816,57 +1816,65 @@ class Window:
         self.guard()
         self.rate.wait(sleep=self._sleep)
         with self._lock:
-            self.guard()
-            t0 = self.clock.time()
-            if self.end_by is not None:
-                # nothing in flight after the day's end: the driver's timeout is the time left (Driver.timeout_s), and a
-                # request with less than MIN_LEFT_S left is not sent
-                # an overnight window: nothing is sent from 20:30 to 08:00 (a request due then stops the window, never
-                # sent), and the time left is the request's own day's (20:30 that day)
-                if self.p.get("overnight") and not in_day_hours(t0, self.p.get("limits")):
-                    raise Stop(f"{local(t0):%H:%M} local: outside the day's hours (overnight window): nothing sent")
-                # an overnight window: the time left in the request's own day (20:30 that day)
-                left = (day_end(t0, self.p.get("limits")) if self.p.get("overnight") else self.end_by) - t0
-                if left < MIN_LEFT_S:
-                    raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
-                self.d[arm].time_left = left
-            # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
-            s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
-                                           "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
-                                           "expected": {"prime": 0, "check": 0}})
-            if self.meter:
-                self.meter.before_send(arm, role, t0)   # its ledger row, on disk before it is sent
+            try:
+                self.guard()
+                t0 = self.clock.time()
+                if self.end_by is not None:
+                    # nothing in flight after the day's end: the driver's timeout is the time left (Driver.timeout_s), and a
+                    # request with less than MIN_LEFT_S left is not sent
+                    # an overnight window: nothing is sent from 20:30 to 08:00 (a request due then stops the window, never
+                    # sent), and the time left is the request's own day's (20:30 that day)
+                    if self.p.get("overnight") and not in_day_hours(t0, self.p.get("limits")):
+                        raise Stop(f"{local(t0):%H:%M} local: outside the day's hours (overnight window): nothing sent")
+                    # an overnight window: the time left in the request's own day (20:30 that day)
+                    left = (day_end(t0, self.p.get("limits")) if self.p.get("overnight") else self.end_by) - t0
+                    if left < MIN_LEFT_S:
+                        raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
+                    self.d[arm].time_left = left
+                # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
+                s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
+                                               "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
+                                               "expected": {"prime": 0, "check": 0}})
+                if self.meter:
+                    self.meter.before_send(arm, role, t0)   # its ledger row, on disk before it is sent
+            except Stop as e:
+                self._record_stop(e)
+                raise
         r = fn()
         with self._lock:
-            r["t0"] = t0
-            made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
-            for e in efforts_of(r):
-                tally = self.efforts_sent.setdefault(arm, {})
-                tally[str(e) if e is not None else "none"] = tally.get(str(e) if e is not None else "none", 0) + 1
-            self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + made
-            s["requests"] += made
-            if r.get("calls"):
-                s["expected"]["check" if role in ("check", "control") else "prime"] += 1
-            if self.meter:
-                self.meter.after_send(arm, role, made, self.clock.time())   # what the client reports, beyond the one
-            # a long session's requests between its priming and its check (Pi's warmer, pi-cache-keeper's keep-warm):
-            # each its own row, before the check's; they count against the meter, never as the check
-            for k in r.get("keep_warm") or []:
-                self._emit({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": "keep-warm",
-                            "sample": sid, **{x: v for x, v in k.items()}})
-                self.see(arm, k.get("limit_headers"))
-            self._emit({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": role, "sample": sid,
-                        "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0", "keep_warm")}})
-            self.see(arm, r.get("limit_headers"))
-            if r.get("stop"):
-                raise Stop(r["stop"])
-            if r.get("limit_sign"):
-                raise Stop(f"{arm}: a limit, quota or wait sign in an answer")
-            why = self.tier_changed(r)
-            if why:
-                raise Stop(f"{arm}: {why}")
-            self.guard()      # stopped from outside while this request ran (the watcher): nothing more is sent
-            return r
+            try:
+                r["t0"] = t0
+                made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
+                for e in efforts_of(r):
+                    tally = self.efforts_sent.setdefault(arm, {})
+                    tally[str(e) if e is not None else "none"] = tally.get(str(e) if e is not None else "none", 0) + 1
+                self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + made
+                s["requests"] += made
+                if r.get("calls"):
+                    s["expected"]["check" if role in ("check", "control") else "prime"] += 1
+                if self.meter:
+                    self.meter.after_send(arm, role, made, self.clock.time())   # what the client reports, beyond the one
+                # a long session's requests between its priming and its check (Pi's warmer, pi-cache-keeper's keep-warm):
+                # each its own row, before the check's; they count against the meter, never as the check
+                for k in r.get("keep_warm") or []:
+                    self._emit({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": "keep-warm",
+                                "sample": sid, **{x: v for x, v in k.items()}})
+                    self.see(arm, k.get("limit_headers"))
+                self._emit({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": role, "sample": sid,
+                            "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0", "keep_warm")}})
+                self.see(arm, r.get("limit_headers"))
+                if r.get("stop"):
+                    raise Stop(r["stop"])
+                if r.get("limit_sign"):
+                    raise Stop(f"{arm}: a limit, quota or wait sign in an answer")
+                why = self.tier_changed(r)
+                if why:
+                    raise Stop(f"{arm}: {why}")
+                self.guard()      # stopped from outside while this request ran (the watcher): nothing more is sent
+                return r
+            except Stop as e:
+                self._record_stop(e)
+                raise
 
     def see(self, arm, headers):
         """One answer's headers to the meter. Its last reading is that answer's whenever the answer carries one, and a
@@ -2514,7 +2522,8 @@ def dry_run(pair, args, say=print):
             f"planned end {local(t0 + plan_s):%H:%M:%S}; the day ends {local(end_by):%H:%M}; "
             f"rounds that fit: {fit}; --go {'refused: ' + why if why else 'accepted'}")
         say(f"  processes: the runner, {'one scratch gateway, ' if any(a in GATEWAY_ARMS for a in pair['arms']) else ''}"
-            f"one Pi process at a time (`pi -p`, ended after each request); long-session processes: "
+            f"primes sequentially and due checks concurrently (at most {MAX_CHECK_WORKERS} check workers; "
+            f"`pi -p`, ended after each request); long-session processes: "
             f"{len(session_arms(pair['arms']))} arm(s), at most {MAX_OPEN_SESSIONS} open")
     if win is None:
         lo, hi = pair["limits"]["night_hours"]
@@ -2569,8 +2578,11 @@ def dry_run(pair, args, say=print):
 
 
 # A key route's scratch gateway (P9): the key as one group of Provimux's `api-keys` (the provider group and its base
-# url). Built for the OpenAI key; the Anthropic and OpenRouter keys still wait for theirs.
-KEY_UPSTREAM = {"openai-api": ("codex", "https://api.openai.com/v1")}
+# url). Built for the OpenAI and Anthropic keys; OpenRouter still waits for its own.
+KEY_UPSTREAM = {
+    "openai-api": ("codex", "https://api.openai.com/v1"),
+    "anthropic-api": ("claude", "https://api.anthropic.com"),
+}
 
 # The window's `versions` line (docs/cache-parity.md, "The versions of a window"): the version number of every client
 # its arms run, never empty, so that the builder can say what sent each arm's requests (scripts/build_observed.py,
@@ -2847,7 +2859,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         lt = pair["lifetime"]
         # a lifetime asked with prompt_cache_options.ttl (the OpenAI key's `12h`): the recorder adds the field to
         # every request of Pi's arms (GT_CACHE_TTL); Provimux passes a caller's ttl on an API key (its 1554d56)
-        ttl_env = {"GT_CACHE_TTL": lt} if pair["route"] in KEY_UPSTREAM and lt else {}
+        ttl_env = {"GT_CACHE_TTL": lt} if pair["route"] == "openai-api" and lt else {}
         # a lifetime Pi's arms ask with `prompt_cache_retention` (Meta's `24h`, on Responses): the recorder adds the
         # field (GT_CACHE_RETENTION), and Provimux keeps a caller's own value (its meta executor)
         if pair.get("ask"):

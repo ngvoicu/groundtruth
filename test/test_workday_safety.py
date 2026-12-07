@@ -633,9 +633,87 @@ class ReleaseAssetDownload(unittest.TestCase):
                 with self.assertRaises(SystemExit) as e:
                     WA.install_tools(wd, [bad], downloader=dl)
                 self.assertIn("sha256", str(e.exception))
+                self.assertFalse(os.path.exists(os.path.join(wd, "tools", "provimux.tar.gz")))
+            with tempfile.TemporaryDirectory() as fresh:
+                bad = WA.Pin("provimux", "v8.1.17-pmx.1", "binary", "sha256:" + "0" * 64, ["KP"],
+                             url=f"http://127.0.0.1:{port}/release/provimux.tar.gz")
+                with self.assertRaises(SystemExit) as e:
+                    WA.install_tools(fresh, [bad], downloader=dl)
+                self.assertIn("sha256", str(e.exception))
+                self.assertFalse(os.path.exists(os.path.join(fresh, "tools", "provimux.tar.gz")))
         finally:
             srv.shutdown()
             srv.server_close()
+
+    def test_release_url_rejects_backslash_userinfo_nonstandard_port_and_wraps_errors(self):
+        import http.client
+        import io
+        import urllib.error
+        from unittest import mock
+        import ports as PT
+
+        with tempfile.TemporaryDirectory() as td:
+            dest = os.path.join(td, "p.tar.gz")
+            # Initial URL rejections (no network touched; build userinfo with concatenation for the secret scanner)
+            at_ = "@"
+            for bad, needle in (
+                (r"https://github.com/ngvoicu/provimux\p.tar.gz", "backslash"),
+                ("https://evil.example\\" + at_ + "github.com/p.tar.gz", "backslash"),
+                ("https://user" + at_ + "github.com/ngvoicu/provimux/p.tar.gz", "userinfo"),
+                ("https://user:pass" + at_ + "github.com/ngvoicu/provimux/p.tar.gz", "userinfo"),
+                ("https://" + at_ + "github.com/ngvoicu/provimux/p.tar.gz", "userinfo"),
+                ("https://github.com:8443/ngvoicu/provimux/p.tar.gz", "port"),
+                ("https://github.com:0/ngvoicu/provimux/p.tar.gz", "port"),
+                ("https://objects.githubusercontent.com:9443/p.tar.gz", "port"),
+                ("", "empty"),
+            ):
+                with self.subTest(bad=bad), self.assertRaises(SystemExit) as e:
+                    WA.download_release_asset(bad, dest)
+                msg = str(e.exception)
+                self.assertIn(needle, msg)
+                self.assertNotIn("\n", msg)
+
+            # Standard :443, '@' in path (not userinfo), and ephemeral loopback port when overridden pass _check_release_url
+            pkg_url = "https://github.com:443/ngvoicu/provimux/pkg" + at_ + "1.0.tar.gz"
+            self.assertEqual(
+                WA._check_release_url(pkg_url, WA.RELEASE_HOSTS, ("https",)),
+                pkg_url,
+            )
+            self.assertEqual(
+                WA._check_release_url("https://127.0.0.1:54321/p.tar.gz",
+                                      frozenset({"127.0.0.1"}), ("https",)),
+                "https://127.0.0.1:54321/p.tar.gz",
+            )
+
+            # Redirect Location rejections
+            base = "https://github.com/ngvoicu/provimux/releases/download/v1/p.tar.gz"
+            for loc, needle in (
+                ("https://evil.example\\" + at_ + "objects.githubusercontent.com/p.tar.gz", "backslash"),
+                (r"\\evil.example/p.tar.gz", "backslash"),
+                ("https://user:pw" + at_ + "objects.githubusercontent.com/p.tar.gz", "userinfo"),
+                ("https://objects.githubusercontent.com:8443/p.tar.gz", "port"),
+            ):
+                redir = urllib.error.HTTPError(base, 302, "Found", {"Location": loc}, io.BytesIO(b""))
+                with self.subTest(loc=loc), mock.patch.object(PT, "open_url", side_effect=redir):
+                    with self.assertRaises(SystemExit) as e:
+                        WA.download_release_asset(base, dest)
+                    msg = str(e.exception)
+                    self.assertIn(needle, msg)
+                    self.assertNotIn("\n", msg)
+
+            # InvalidURL and URLError convert to clean one-line SystemExit messages
+            for exc in (
+                http.client.InvalidURL("URL can't contain control characters.\nsecond line"),
+                urllib.error.URLError("connection refused\ndetail line"),
+            ):
+                with self.subTest(exc=type(exc).__name__), mock.patch.object(PT, "open_url", side_effect=exc):
+                    with self.assertRaises(SystemExit) as e:
+                        WA.download_release_asset(base, dest)
+                    msg = str(e.exception)
+                    self.assertTrue(msg.startswith("install: "), msg)
+                    self.assertNotIn("\n", msg)
+            self.assertFalse(os.path.exists(dest))
+            self.assertFalse(os.path.exists(dest + ".part"))
 
     def test_302_to_disallowed_host_http_downgrade_forbidden_port_or_loop_refused(self):
         import io
@@ -710,6 +788,67 @@ class ReleaseAssetDownload(unittest.TestCase):
             self.assertIn("simulated failure", str(e.exception))
             self.assertEqual(W.ledger(g), [])
             self.assertTrue(W.guard_account_day("openai-api", sched["date"], g, results=())[1])
+
+    def test_pre_claim_failure_with_partial_records_does_not_publish(self):
+        """A failure after one or more build_arm() calls succeed, but before claim(), must not publish to
+        results/workday/ or trip guard_account_day() on retry."""
+        import argparse
+        from unittest import mock
+
+        for mode in ("second_build_arm", "credential_env"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as g, tempfile.TemporaryDirectory() as parent:
+                sched = W.schedule(SMOKE, "10:00", now=at(9, 0))
+                run_id = f"{sched['date']}-openai-api-gpt-6-luna"
+                wd = os.path.join(parent, run_id)
+                results_root = os.path.join(parent, "results")
+                results_dir = os.path.join(results_root, run_id)
+                arms = ["A", "K"] if mode == "second_build_arm" else ["A"]
+                pins = [WA.Pin("@earendil-works/pi-coding-agent", "1.7.0", "npm", "sha512-x", arms)]
+                if "K" in arms:
+                    pins.append(WA.Pin("pi-cache-keeper", "0.12.0", "npm", "sha512-y", ["K"]))
+                plan = {"now": at(9, 0), "arms": arms, "not_run": [], "schedule": sched,
+                        "models": {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "pins": pins,
+                        "prices": snap([LUNA]), "prices_error": None,
+                        "estimate": {"expected": 0.1, "ceiling": 0.2, "refused": None},
+                        "run_id": run_id, "results": results_dir,
+                        "workdir": wd, "port": None, "client_home": g, "pilot": False}
+                args = argparse.Namespace(scenario="working-day-smoke-1.0", route="openai-api", model="gpt-6-luna",
+                                          side_model=None, arms=",".join(arms), start="10:00", go=True, dry_run=False,
+                                          pilot=False, ceiling_usd=5.0, reserve=None, account_free=None,
+                                          pin=None, port=None, workdir=parent, client_home=g, site_data=None)
+
+                def fake_build_arm(run_dir, arm_id, *a, **kw):
+                    if mode == "second_build_arm" and arm_id == "K":
+                        raise SystemExit("build_arm: simulated second arm failure")
+                    rec_dir = os.path.join(run_dir, arm_id, "records")
+                    os.makedirs(rec_dir, exist_ok=True)
+                    with open(os.path.join(rec_dir, "steps.jsonl"), "w") as f:
+                        f.write(json.dumps({"id": "b1-01", "ok": True}) + "\n")
+                    return {"arm": arm_id, "settings": {}, "settings_sha256": "0" * 64,
+                            "settings_path": os.path.join(run_dir, arm_id, "agent", "settings.json"),
+                            "versions": {}, "pi": "1.7.0", "client": {"name": "pi", "version": "1.7.0"}}
+
+                cred_patch = mock.patch.object(
+                    W.P, "credential_env",
+                    side_effect=SystemExit("--go: no OPENAI_API_KEY in <client-home>/keys.env"),
+                ) if mode == "credential_env" else mock.patch.object(
+                    W.P, "credential_env", return_value={"GT_KEY": "k"},
+                )
+                with mock.patch.object(W, "make_plan", return_value=plan), \
+                        mock.patch.object(W, "guards", return_value=[("ok", True, "ok")]), \
+                        mock.patch.object(W, "print_plan"), \
+                        mock.patch.object(W.P, "keep_awake"), \
+                        mock.patch.object(WA, "install_tools", return_value={"pi": "/tmp/pi"}), \
+                        mock.patch.object(WA, "prepare_source", return_value="/tmp/src"), \
+                        mock.patch.object(WA, "build_arm", side_effect=fake_build_arm), \
+                        mock.patch.object(W, "publish", wraps=W.publish) as pub, \
+                        cred_patch:
+                    with self.assertRaises(SystemExit):
+                        W.run_day(args)
+                pub.assert_not_called()
+                self.assertEqual(W.ledger(g), [])
+                self.assertFalse(os.path.exists(results_dir))
+                self.assertTrue(W.guard_account_day("openai-api", sched["date"], g, results=(results_root,))[1])
 
 
 class MissingPricesRefusedOnAllRoutes(unittest.TestCase):

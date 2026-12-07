@@ -42,12 +42,24 @@ class TestKeyGateway(unittest.TestCase):
         W.gateway_down(self.tmp)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "pmx", "config.yaml")))
 
-    def test_the_openai_key_arms_are_built_and_the_other_keys_still_wait(self):
-        for arm in ("pi", "gw", "session"):
-            self.assertIsNone(W.not_built("openai-api", arm), arm)
-        for route in ("anthropic-api", "openrouter"):
-            self.assertIn("P9", W.not_built(route, "gw"))
-            self.assertIn("P9", W.not_built(route, "session"))
+    def test_the_anthropic_key_is_one_claude_group_on_the_api(self):
+        g = W.Gateway(self.tmp, 18555, settings="requests:\n  payload: {}\n",
+                      upstream_key=W.KEY_UPSTREAM["anthropic-api"] + ("sk-test-ant-123",))
+        g.key = "client"
+        text = g.config_text()
+        self.assertIn('api-keys:\n  claude:\n    - name: "parity-claude"\n      base-url: "https://api.anthropic.com"\n'
+                      '      keys:\n        - api-key: "sk-test-ant-123"\n', text)
+        self.assertNotIn("https://api.anthropic.com/v1", text)
+        self.assertTrue(text.endswith("requests:\n  payload: {}\n"))
+        self.assertEqual(text.count("api-keys:"), 2)                    # access.api-keys and the provider root
+
+    def test_the_openai_and_anthropic_key_arms_are_built_and_openrouter_still_waits(self):
+        for route in ("openai-api", "anthropic-api"):
+            for arm in ("pi", "gw", "session"):
+                self.assertIsNone(W.not_built(route, arm), (route, arm))
+        self.assertIsNone(W.not_built("anthropic-api", "session-keepwarm"))
+        self.assertIn("P9", W.not_built("openrouter", "gw"))
+        self.assertIn("P9", W.not_built("openrouter", "session"))
 
     def test_the_12h_pair_of_the_plan(self):
         plan = W.load_plan()

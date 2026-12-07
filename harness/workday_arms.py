@@ -395,16 +395,24 @@ def client_version_problem(binary, pin, env, runner=None):
 
 
 def _check_release_url(url, allowed_hosts, allowed_schemes):
-    """Ensure a release asset URL (initial or redirect target) uses an allowed scheme, an allowlisted host, and no
-    forbidden port (ports.check_url)."""
+    """Ensure a release asset URL (initial or redirect target) uses an allowed scheme, an allowlisted host, a
+    standard port on production https URLs, no backslash or userinfo, and no forbidden port (ports.check_url)."""
+    if not isinstance(url, str) or not url:
+        raise SystemExit(f"install: {url!r} is refused: empty URL")
+    if "\\" in url:
+        raise SystemExit(f"install: {url!r} is refused: backslash in URL is not allowed")
     PT.check_url(url, "install")
     parts = urllib.parse.urlsplit(url)
+    if "@" in parts.netloc or parts.username is not None or parts.password is not None:
+        raise SystemExit(f"install: {url!r} is refused: userinfo in URL is not allowed")
     scheme = (parts.scheme or "").lower()
     if scheme not in allowed_schemes:
         raise SystemExit(f"install: {url!r} is refused: scheme {scheme!r} is not allowed")
     host = (parts.hostname or "").lower().rstrip(".")
     if not host or host not in allowed_hosts:
         raise SystemExit(f"install: {url!r} is refused: host {host!r} is not in the GitHub release allowlist")
+    if scheme == "https" and (allowed_hosts == RELEASE_HOSTS or host in RELEASE_HOSTS) and parts.port not in (None, 443):
+        raise SystemExit(f"install: {url!r} is refused: non-standard port {parts.port} is not allowed")
     return url
 
 
@@ -415,8 +423,8 @@ def download_release_asset(url, dest, timeout=120, max_redirects=MAX_RELEASE_RED
     hop runs through `ports.check_url` and `ports.open_url` so forbidden-port guards are never bypassed."""
     cur = _check_release_url(url, allowed_hosts, allowed_schemes)
     for hop in range(max_redirects + 1):
-        req = urllib.request.Request(cur, headers={"User-Agent": "groundtruth"})
         try:
+            req = urllib.request.Request(cur, headers={"User-Agent": "groundtruth"})
             with PT.open_url(req, timeout=timeout) as r:
                 tmp = dest + ".part"
                 try:
@@ -437,10 +445,21 @@ def download_release_asset(url, dest, timeout=120, max_redirects=MAX_RELEASE_RED
                     raise SystemExit(f"install: HTTP {code} redirect without Location from {cur!r}") from None
                 if hop >= max_redirects:
                     raise SystemExit(f"install: too many redirects (>{max_redirects}) downloading {url!r}") from None
-                nxt = urllib.parse.urljoin(cur, loc.strip())
+                raw_loc = loc.strip()
+                if "\\" in raw_loc:
+                    raise SystemExit(f"install: {raw_loc!r} is refused: backslash in redirect Location") from None
+                try:
+                    nxt = urllib.parse.urljoin(cur, raw_loc)
+                except ValueError as err:
+                    msg = " ".join(str(err).splitlines()).strip() or type(err).__name__
+                    raise SystemExit(f"install: invalid redirect Location {raw_loc!r}: {msg}") from None
                 cur = _check_release_url(nxt, allowed_hosts, allowed_schemes)
                 continue
             raise SystemExit(f"install: HTTP {code} downloading {cur!r}") from None
+        except (urllib.error.URLError, PT.http.client.InvalidURL) as e:
+            detail = getattr(e, "reason", e)
+            msg = " ".join(str(detail).splitlines()).strip() or type(e).__name__
+            raise SystemExit(f"install: {cur!r} failed: {msg}") from None
 
 
 def install_tools(run_dir, pins, downloader=None):
@@ -484,6 +503,10 @@ def install_tools(run_dir, pins, downloader=None):
             (downloader or download_release_asset)(pin.url, tgz, timeout=120)
             got = "sha256:" + sha256_file(tgz)
             if got != pin.integrity:
+                try:
+                    os.unlink(tgz)
+                except FileNotFoundError:
+                    pass
                 raise SystemExit("install: provimux's download does not match the release's sha256")
             dest = os.path.join(tools, f"provimux-{pin.version}")
             os.makedirs(dest, exist_ok=True)

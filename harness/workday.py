@@ -1541,6 +1541,7 @@ def run_day(args):
     night = P.NightLock(g, SUBSCRIPTION_ROUTES[args.route], time.time()).take(P.launcher_identity()) if sub else None
     gateway = meter = None
     records = {}
+    claimed = False
     log = os.path.join(wd, "day.log")
     try:
         os.makedirs(wd, mode=0o700)
@@ -1570,6 +1571,7 @@ def run_day(args):
         # day against a retry), right before bringing up a scratch gateway or sending anything.
         claim(g, {"date": sched["date"], "route": args.route, "run": plan["run_id"], "workdir": wd,
                   "scenario": scenario["_name"], "kind": "pilot" if pilot_mode else "run", "claimed": iso(time.time())})
+        claimed = True
         if plan["port"] is not None:
             gateway = WA.scratch_gateway(wd, args.route, credential, tools["provimux"], plan["port"], login).up()
             say(f"KP's scratch Provimux up on {plan['port']}", log=log)
@@ -1624,7 +1626,7 @@ def run_day(args):
         published = None
         if pilot_mode:
             write_pilot(g, plan, args, scenario, meter, wd)
-        elif records:
+        elif claimed and records:
             published = publish(wd, plan, records, g, args.route)
     if published is False:
         raise SystemExit("the day is over, but nothing was copied into results/ and nothing is published: the secret "
