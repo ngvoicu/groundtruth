@@ -528,42 +528,47 @@ class OnlyOnTheMac(unittest.TestCase):
             self.assertEqual(ports.sandboxed(["pi"], "P", "x"), ["sandbox-exec", "-p", "P", "pi"])
 
     def test_every_arm(self):
-        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
-            s = os.path.join(home, "s")
-            with contextlib.redirect_stdout(io.StringIO()):
-                codex_cache_ab.setup(argparse.Namespace(scratch=s, dry_base_url=None))
-            arms = codex_cache_ab.Arms.__new__(codex_cache_ab.Arms)
-            arms.a, arms.s, arms.n = argparse.Namespace(port=18530, extension="/nowhere"), s, 0
-            with mock.patch.object(codex_cache_ab, "codex_login", return_value=("tok", "acct", None)):
-                self.refused(lambda: arms.run_pi("b", "baseline", "x", "text"))   # codex_cache_ab's Pi arms
-            self.refused(lambda: codex_cache_ab.gateway_up(argparse.Namespace(port=18530, scratch=s)))
-            argv = ["ab", "run", "--scratch", s, "--outfile", os.path.join(home, "raw.jsonl"), "--arms", "abcdef"]
-            with mock.patch.object(sys, "argv", argv):
-                self.refused(codex_cache_ab.main)
-            # parity: the scratch gateway, Pi's arms, the session arm, the vendors' clients, --go and limits --go
-            self.refused(lambda: parity.Gateway(os.path.join(home, "g"), 18530).up())
-            self.assertFalse(os.path.exists(os.path.join(home, "g", "pmx")))   # nothing written first
-            pd = parity.PiDriver("pi", "openrouter", "m", "low", os.path.join(home, "p"), {"K": "v"})
-            with mock.patch.object(pd, "timeout_s", return_value=60, create=True):
-                self.refused(lambda: pd._run("sid", "baseline", "text"))
-            import parity_session
-            sd = parity_session.SessionDriver("session", "devin", "swe-2-1", "low", os.path.join(home, "q"),
-                                              argparse.Namespace(base_url="http://127.0.0.1:18530", key="k"), {}, [],
-                                              [])
-            self.assertTrue(sd.sandbox)
-            self.refused(lambda: clients.confine(["codex"], {}, [home]))
-            self.refused(lambda: parity.go({"route": "devin", "arms": ["pi"]}, argparse.Namespace()))
-            self.refused(lambda: parity.limits_mode(["--route", "devin", "--model", "m", "--format", "chat", "--lo",
-                                                     "1", "--hi", "2", "--out", home, "--go"],
-                                                    run=lambda *a, **k: None))
-        with mock.patch.object(sys, "argv", ["agent_gateway.py", "--model", "m", "--login", "codex", "--ages", "5",
-                                             "--scratch", "/nowhere", "--gateway-port", "18530", "--extension",
-                                             "/nowhere", "--outfile", "/nowhere/o", "--budget", "1", "--price-in",
-                                             "1", "--price-cached", "1", "--price-write", "1", "--price-out", "1"]):
-            try:
-                self.refused(agent_gateway.main)
-            finally:
-                agent_gateway.GATEWAY = None
+        import datetime as dt
+        import time
+        tz = parity.TZ or dt.datetime.now().astimezone().tzinfo
+        noon = dt.datetime(2026, 12, 2, 12, 0, tzinfo=tz).timestamp()
+        with mock.patch.object(time, "time", return_value=noon):
+            with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": home}):
+                s = os.path.join(home, "s")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    codex_cache_ab.setup(argparse.Namespace(scratch=s, dry_base_url=None))
+                arms = codex_cache_ab.Arms.__new__(codex_cache_ab.Arms)
+                arms.a, arms.s, arms.n = argparse.Namespace(port=18530, extension="/nowhere"), s, 0
+                with mock.patch.object(codex_cache_ab, "codex_login", return_value=("tok", "acct", None)):
+                    self.refused(lambda: arms.run_pi("b", "baseline", "x", "text"))   # codex_cache_ab's Pi arms
+                self.refused(lambda: codex_cache_ab.gateway_up(argparse.Namespace(port=18530, scratch=s)))
+                argv = ["ab", "run", "--scratch", s, "--outfile", os.path.join(home, "raw.jsonl"), "--arms", "abcdef"]
+                with mock.patch.object(sys, "argv", argv):
+                    self.refused(codex_cache_ab.main)
+                # parity: the scratch gateway, Pi's arms, the session arm, the vendors' clients, --go and limits --go
+                self.refused(lambda: parity.Gateway(os.path.join(home, "g"), 18530).up())
+                self.assertFalse(os.path.exists(os.path.join(home, "g", "pmx")))   # nothing written first
+                pd = parity.PiDriver("pi", "openrouter", "m", "low", os.path.join(home, "p"), {"K": "v"})
+                with mock.patch.object(pd, "timeout_s", return_value=60, create=True):
+                    self.refused(lambda: pd._run("sid", "baseline", "text"))
+                import parity_session
+                sd = parity_session.SessionDriver("session", "devin", "swe-2-1", "low", os.path.join(home, "q"),
+                                                  argparse.Namespace(base_url="http://127.0.0.1:18530", key="k"), {}, [],
+                                                  [])
+                self.assertTrue(sd.sandbox)
+                self.refused(lambda: clients.confine(["codex"], {}, [home]))
+                self.refused(lambda: parity.go({"route": "devin", "arms": ["pi"]}, argparse.Namespace()))
+                self.refused(lambda: parity.limits_mode(["--route", "devin", "--model", "m", "--format", "chat", "--lo",
+                                                         "1", "--hi", "2", "--out", home, "--go"],
+                                                        run=lambda *a, **k: None))
+            with mock.patch.object(sys, "argv", ["agent_gateway.py", "--model", "m", "--login", "codex", "--ages", "5",
+                                                 "--scratch", "/nowhere", "--gateway-port", "18530", "--extension",
+                                                 "/nowhere", "--outfile", "/nowhere/o", "--budget", "1", "--price-in",
+                                                 "1", "--price-cached", "1", "--price-write", "1", "--price-out", "1"]):
+                try:
+                    self.refused(agent_gateway.main)
+                finally:
+                    agent_gateway.GATEWAY = None
 
 
 class DevinLimitsFile(unittest.TestCase):

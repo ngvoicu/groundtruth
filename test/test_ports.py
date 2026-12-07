@@ -305,15 +305,21 @@ class NoDefault(unittest.TestCase):
             dirs[:] = [x for x in dirs if x not in cls.SKIP]
             for name in files:
                 path = os.path.join(d, name)
-                if name.endswith(cls.CODE) or os.access(path, os.X_OK):
+                if not os.path.isfile(path):
+                    continue
+                if name.endswith(cls.CODE):
                     yield path
                     continue
+                executable = os.access(path, os.X_OK)
                 try:
                     with open(path, "rb") as f:
-                        if f.read(2) == b"#!":
-                            yield path
+                        head = f.read(4096) if executable else f.read(2)
+                        if not executable and head == b"#!":
+                            head += f.read(4094)
                 except OSError:
-                    pass
+                    continue
+                if (executable or head.startswith(b"#!")) and b"\x00" not in head:
+                    yield path
 
     @classmethod
     def refuses_first(cls, path):
@@ -391,6 +397,30 @@ class NoDefault(unittest.TestCase):
             with open(os.path.join(root, "results", "x", "run.sh"), "w") as f:
                 f.write(f'#!/bin/bash\n# old\necho "{self.REFUSAL}" >&2; exit 1\nB=http://127.0.0.1:8317/v1\n')
             self.assertEqual([x.split(":")[0] for x in self.found(root)], [os.path.join("results", "x", "late.py")])
+
+    def test_executable_binary_skipped_and_extensionless_text_script_caught(self):
+        import stat
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "e2e", ".artifacts"))
+            binary = os.path.join(root, "e2e", ".artifacts", "tool-bin")
+            with open(binary, "wb") as f:
+                f.write(b"\x7fELF\x02\x01\x01\x00" + b"http://127.0.0.1:8317\n")
+            os.chmod(binary, os.stat(binary).st_mode | stat.S_IXUSR)
+
+            shebang = os.path.join(root, "run-shebang")
+            with open(shebang, "w") as f:
+                f.write("#!/bin/sh\ncurl http://127.0.0.1:8317/v1\n")
+            os.chmod(shebang, os.stat(shebang).st_mode | stat.S_IXUSR)
+
+            plain = os.path.join(root, "run-plain")
+            with open(plain, "w") as f:
+                f.write("GATEWAY_PORT=8317\n")
+            os.chmod(plain, os.stat(plain).st_mode | stat.S_IXUSR)
+
+            scanned = {os.path.relpath(p, root) for p in self.code_files(root)}
+            self.assertEqual(scanned, {"run-shebang", "run-plain"})
+            self.assertEqual({x.split(":")[0] for x in self.found(root)}, {"run-plain", "run-shebang"})
 
     def test_the_historical_scripts_refuse_before_anything(self):
         import subprocess
