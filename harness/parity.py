@@ -61,6 +61,8 @@ The window's raw file (`<G>/parity/<window>/raw.jsonl`) and its console say equa
 never a token, a key, a session id or a line of any configuration.
 """
 import argparse
+import concurrent.futures
+import contextlib
 import datetime as dt
 import hashlib
 import heapq
@@ -108,6 +110,7 @@ DAY_FIRST_START = (8, 0)                # a window starts from 08:00 ...
 DAY_LAST_START = (20, 0)                # ... to 20:00 local ...
 DAY_END = (20, 30)                      # ... and is planned to end by 20:30 (Team vs Solo's rounds start at 22:00)
 MAX_OPEN_SESSIONS = 24                  # long-session processes open at once in a window (the chief, 2026-11-29)
+MAX_CHECK_WORKERS = 12                  # bounded concurrency for due checks (prevents serial head-of-line blocking)
 CONTROL_AGE_S = 30
 ROUNDS = 12
 REQUEST_TIMEOUT_S = 600                 # one client invocation at most; capped by the time left in the day
@@ -1100,6 +1103,7 @@ class Meter:
         self.sent = 0               # requests sent, as the request rows add them up
         self.projection = None
         self.planned = None         # the window's own projected cost (points), the largest it projected
+        self._lock = threading.RLock()
 
     # the ledger ------------------------------------------------------------------------------------------------------
     def rows(self):
@@ -1122,19 +1126,24 @@ class Meter:
         """One ledger row, on disk (synced) when this returns."""
         if not self.ledger:
             return
-        os.makedirs(os.path.dirname(self.ledger), mode=0o700, exist_ok=True)
-        fd = os.open(self.ledger, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        try:
-            os.write(fd, (json.dumps(row) + "\n").encode())
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        data = (json.dumps(row) + "\n").encode()
+        with self._lock:
+            os.makedirs(os.path.dirname(self.ledger), mode=0o700, exist_ok=True)
+            fd = os.open(self.ledger, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(fd, view):]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
 
     def _request_row(self, arm, role, n, t, **more):
-        self.sent += n
-        self._append({"kind": "request", "route": self.route, "model": self.model, "window": self.window, "arm": arm,
-                      "role": role, "requests": n, "week": self.week(t), "reset_at": self.first_reset_at,
-                      "at": now_iso(t), **more})
+        with self._lock:
+            self.sent += n
+            self._append({"kind": "request", "route": self.route, "model": self.model, "window": self.window, "arm": arm,
+                          "role": role, "requests": n, "week": self.week(t), "reset_at": self.first_reset_at,
+                          "at": now_iso(t), **more})
 
     def before_send(self, arm, role, t):
         """The request's ledger row, on disk before the request is sent."""
@@ -1231,10 +1240,11 @@ class Meter:
 
     def take_fresh(self, reading, reset_at, t):
         """The reading taken before the window's setup: the window's first."""
-        self.fresh = {"reading": reading, "reset_at": reset_at, "t": t}
-        if reading is not None:
-            self.first = self.last = float(reading)
-            self.reset_at = self.first_reset_at = reset_at
+        with self._lock:
+            self.fresh = {"reading": reading, "reset_at": reset_at, "t": t}
+            if reading is not None:
+                self.first = self.last = float(reading)
+                self.reset_at = self.first_reset_at = reset_at
 
     def before_start(self, t0, t1, smoke=False):
         """Refusals before anything is read or sent: the route's window count, a meter header not known (then only the
@@ -1268,48 +1278,50 @@ class Meter:
 
     def see(self, headers, t):
         """One answer's headers: the reading, and a stop when it passes a limit."""
-        self.requests += 1
-        v, reset = self.read(headers, t)
-        if v is None:
+        with self._lock:
+            self.requests += 1
+            v, reset = self.read(headers, t)
+            if v is None:
+                return None
+            if reset is not None:
+                self.reset_at = reset
+            if self.first is None:
+                self.first = v
+                self.first_reset_at = reset
+            self.last = v
+            lim = self.limits
+            if "start_below" in lim and v >= lim["start_below"]:
+                return f"meter at {v:g}%: the owner's ceiling is {lim['start_below']:g}%"
+            if "week_points" in lim and self.spent_this_week(t) + (v - self.first) >= lim["week_points"]:
+                return f"meter: the week's share of {lim['week_points']:g} points is used"
             return None
-        if reset is not None:
-            self.reset_at = reset
-        if self.first is None:
-            self.first = v
-            self.first_reset_at = reset
-        self.last = v
-        lim = self.limits
-        if "start_below" in lim and v >= lim["start_below"]:
-            return f"meter at {v:g}%: the owner's ceiling is {lim['start_below']:g}%"
-        if "week_points" in lim and self.spent_this_week(t) + (v - self.first) >= lim["week_points"]:
-            return f"meter: the week's share of {lim['week_points']:g} points is used"
-        return None
 
     def project(self, remaining, t, target=REAL_TOKENS):
         """Before the controls and before every block of rounds: what the rest of the window would cost (`remaining`:
         {tokens: requests}, window_requests' shape, priced by price()), against the period's share and the ceiling.
         The rate is the plan's (points a request of REAL_TOKENS) or what the window has seen so far, the larger.
         Returns a reason to stop, or None."""
-        lim = self.limits
-        if "week_points" not in lim and "start_below" not in lim:
+        with self._lock:
+            lim = self.limits
+            if "week_points" not in lim and "start_below" not in lim:
+                return None
+            if self.first is None:
+                return f"{self.route}: no meter could be read, so the owner's limits cannot be kept: nothing primed"
+            rate = self.prior or 0.0
+            if self.requests and self.last > self.first:
+                rate = max(rate, (self.last - self.first) / self.requests * REAL_TOKENS / float(target))
+            ahead = price(remaining, rate)
+            spent = max(0.0, self.last - self.first)
+            self.planned = round(max(self.planned or 0.0, spent + ahead), 2)
+            self.projection = round(self.spent_this_week(t) + spent + ahead, 2)
+            self.projected_reading = round(self.last + ahead, 2)
+            if "week_points" in lim and self.projection > lim["week_points"]:
+                return (f"meter: the window would bring the week to about {self.projection:.1f} points, past the owner's "
+                        f"{lim['week_points']:g}: nothing primed")
+            if "start_below" in lim and self.projected_reading >= lim["start_below"]:
+                return (f"meter: the window would bring the meter to about {self.projected_reading:.1f}%, at or past the "
+                        f"owner's ceiling of {lim['start_below']:g}%: nothing primed")
             return None
-        if self.first is None:
-            return f"{self.route}: no meter could be read, so the owner's limits cannot be kept: nothing primed"
-        rate = self.prior or 0.0
-        if self.requests and self.last > self.first:
-            rate = max(rate, (self.last - self.first) / self.requests * REAL_TOKENS / float(target))
-        ahead = price(remaining, rate)
-        spent = max(0.0, self.last - self.first)
-        self.planned = round(max(self.planned or 0.0, spent + ahead), 2)
-        self.projection = round(self.spent_this_week(t) + spent + ahead, 2)
-        self.projected_reading = round(self.last + ahead, 2)
-        if "week_points" in lim and self.projection > lim["week_points"]:
-            return (f"meter: the window would bring the week to about {self.projection:.1f} points, past the owner's "
-                    f"{lim['week_points']:g}: nothing primed")
-        if "start_below" in lim and self.projected_reading >= lim["start_below"]:
-            return (f"meter: the window would bring the meter to about {self.projected_reading:.1f}%, at or past the "
-                    f"owner's ceiling of {lim['start_below']:g}%: nothing primed")
-        return None
 
     def small_done(self, model):
         """Whether a window of this route and model already primed its small rows (the Codex plan: once, Sol)."""
@@ -1342,16 +1354,17 @@ class Meter:
         """The window's row. `after`: the meter read again after the window, (reading, reset time)."""
         if not self.ledger:
             return
-        a, a_reset = after if after else (None, None)
-        if a is not None:
-            self.last = float(a)
-        spent, reset_at, inside = self.charge(t, a, a_reset)
-        self._append({"route": self.route, "model": self.model, "window": self.window,
-                      "week": self.week(t), "first": self.first, "last": self.last, "after": a,
-                      "reset_at": reset_at, "reset_inside": inside, "spent": spent, "planned": self.planned,
-                      "fresh": (self.fresh or {}).get("reading"), "requests": self.requests,
-                      "requests_sent": self.sent, "primed": primed, "small": bool(small),
-                      "smoke": bool(smoke), "at": now_iso(t)})
+        with self._lock:
+            a, a_reset = after if after else (None, None)
+            if a is not None:
+                self.last = float(a)
+            spent, reset_at, inside = self.charge(t, a, a_reset)
+            self._append({"route": self.route, "model": self.model, "window": self.window,
+                          "week": self.week(t), "first": self.first, "last": self.last, "after": a,
+                          "reset_at": reset_at, "reset_inside": inside, "spent": spent, "planned": self.planned,
+                          "fresh": (self.fresh or {}).get("reading"), "requests": self.requests,
+                          "requests_sent": self.sent, "primed": primed, "small": bool(small),
+                          "smoke": bool(smoke), "at": now_iso(t)})
 
 
 def codex_usage(url, login, timeout=20, now=None):
@@ -1387,6 +1400,8 @@ class Clock:
     def __init__(self):
         self.wake = threading.Event()
         self.reason = None
+        self._waiters = []
+        self._waiters_lock = threading.Lock()
 
     def time(self):
         return time.time()
@@ -1400,6 +1415,10 @@ class Clock:
     def interrupt(self, reason):
         self.reason = reason
         self.wake.set()
+        with self._waiters_lock:
+            waiters = list(self._waiters)
+        for notify in waiters:
+            notify()
 
 
 class Rate:
@@ -1407,19 +1426,22 @@ class Rate:
 
     def __init__(self, rules, clock):
         self.rules, self.clock, self.sent = [tuple(r) for r in (rules or [])], clock, []
+        self._lock = threading.Lock()
 
-    def wait(self):
-        while self.rules:
-            now = self.clock.time()
-            need = 0.0
-            for n, per in self.rules:
-                recent = [t for t in self.sent if t > now - per]
-                if len(recent) >= n:
-                    need = max(need, recent[-n] + per - now)
-            if need <= 0:
-                break
-            self.clock.sleep(need + 0.01)
-        self.sent.append(self.clock.time())
+    def wait(self, sleep=None):
+        wait_fn = sleep or self.clock.sleep
+        while True:
+            with self._lock:
+                now = self.clock.time()
+                need = 0.0
+                for n, per in self.rules:
+                    recent = [t for t in self.sent if t > now - per]
+                    if len(recent) >= n:
+                        need = max(need, recent[-n] + per - now)
+                if need <= 0:
+                    self.sent.append(now)
+                    return
+            wait_fn(need + 0.01)
 
 
 # --- the arms -------------------------------------------------------------------------------------------------------
@@ -1579,6 +1601,7 @@ class PiDriver(Driver):
         self.extension = extension
         self.env_extra = dict(env_extra or {})
         self.n = 0
+        self._lock = threading.Lock()
         self.agent = os.path.join(scratch, f"agent-{arm}")
         for d in ("home", "tmp", "sessions", "work", "records"):
             os.makedirs(os.path.join(scratch, d), mode=0o700, exist_ok=True)
@@ -1596,8 +1619,10 @@ class PiDriver(Driver):
     def _run(self, sid, role, text):
         import clients as C
         from agent_gateway import LIMIT_WORDS
-        self.n += 1
-        recf = os.path.join(self.s, "records", f"{sid}-{self.n:03d}-{role}.jsonl")
+        with self._lock:
+            self.n += 1
+            n = self.n
+        recf = os.path.join(self.s, "records", f"{sid}-{n:03d}-{role}.jsonl")
         env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
         env.update(HOME=os.path.join(self.s, "home"), TMPDIR=os.path.join(self.s, "tmp"), PI_CODING_AGENT_DIR=self.agent,
                    PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1", GT_RECORD=recf, **self.env_extra)
@@ -1710,9 +1735,78 @@ class Window:
         self.answers = {}           # sample id -> (its priming's result, its check's result, the check's time)
         self.broken = {}            # arms with samples and not one counted (broken_arms)
         self.efforts_sent = {}      # arm -> {effort or "none": requests}: what Pi's requests carried (the recorder)
+        self._lock = threading.RLock()
+        self._cond = threading.Condition(self._lock)
+        self._stop_exc = None
+        self._fatal_exc = None
+
+    def _emit(self, rec):
+        with self._lock:
+            self.write(rec)
+
+    def _check_stopped(self):
+        with self._lock:
+            if self._fatal_exc is not None:
+                raise self._fatal_exc
+            if self._stop_exc is not None:
+                raise self._stop_exc
+
+    def _record_stop(self, exc):
+        with self._lock:
+            if self._stop_exc is None:
+                self._stop_exc = exc
+            self._cond.notify_all()
+
+    def _record_fatal(self, exc):
+        with self._lock:
+            if self._fatal_exc is None:
+                self._fatal_exc = exc
+            self._cond.notify_all()
+
+    @contextlib.contextmanager
+    def _watch_clock(self):
+        lock = getattr(self.clock, "_waiters_lock", None)
+        if lock is None:
+            yield
+            return
+
+        def notify():
+            with self._lock:
+                self._cond.notify_all()
+
+        with lock:
+            self.clock._waiters.append(notify)
+        try:
+            yield
+        finally:
+            with lock:
+                try:
+                    self.clock._waiters.remove(notify)
+                except ValueError:
+                    pass
+
+    def _sleep(self, s):
+        if not isinstance(self.clock, Clock):
+            self._check_stopped()
+            self.clock.sleep(s)
+            self._check_stopped()
+            return
+        scale = getattr(self.clock, "scale", 1.0)
+        target = self.clock.time() + max(0.0, s)
+        with self._watch_clock():
+            with self._lock:
+                while True:
+                    self._check_stopped()
+                    if self.clock.reason or self.clock.wake.is_set():
+                        raise Stop(self.clock.reason or "stopped")
+                    rem = target - self.clock.time()
+                    if rem <= 0:
+                        return
+                    self._cond.wait(timeout=min(rem * scale, 30.0))
 
     # every request passes here
     def guard(self):
+        self._check_stopped()
         for g in self.guards:
             why = g()
             if why:
@@ -1720,56 +1814,59 @@ class Window:
 
     def call(self, arm, role, sid, fn):
         self.guard()
-        self.rate.wait()
-        t0 = self.clock.time()
-        if self.end_by is not None:
-            # nothing in flight after the day's end: the driver's timeout is the time left (Driver.timeout_s), and a
-            # request with less than MIN_LEFT_S left is not sent
-            # an overnight window: nothing is sent from 20:30 to 08:00 (a request due then stops the window, never
-            # sent), and the time left is the request's own day's (20:30 that day)
-            if self.p.get("overnight") and not in_day_hours(t0, self.p.get("limits")):
-                raise Stop(f"{local(t0):%H:%M} local: outside the day's hours (overnight window): nothing sent")
-            # an overnight window: the time left in the request's own day (20:30 that day)
-            left = (day_end(t0, self.p.get("limits")) if self.p.get("overnight") else self.end_by) - t0
-            if left < MIN_LEFT_S:
-                raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
-            self.d[arm].time_left = left
-        # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
-        s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
-                                       "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
-                                       "expected": {"prime": 0, "check": 0}})
-        if self.meter:
-            self.meter.before_send(arm, role, t0)   # its ledger row, on disk before it is sent
+        self.rate.wait(sleep=self._sleep)
+        with self._lock:
+            self.guard()
+            t0 = self.clock.time()
+            if self.end_by is not None:
+                # nothing in flight after the day's end: the driver's timeout is the time left (Driver.timeout_s), and a
+                # request with less than MIN_LEFT_S left is not sent
+                # an overnight window: nothing is sent from 20:30 to 08:00 (a request due then stops the window, never
+                # sent), and the time left is the request's own day's (20:30 that day)
+                if self.p.get("overnight") and not in_day_hours(t0, self.p.get("limits")):
+                    raise Stop(f"{local(t0):%H:%M} local: outside the day's hours (overnight window): nothing sent")
+                # an overnight window: the time left in the request's own day (20:30 that day)
+                left = (day_end(t0, self.p.get("limits")) if self.p.get("overnight") else self.end_by) - t0
+                if left < MIN_LEFT_S:
+                    raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
+                self.d[arm].time_left = left
+            # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
+            s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
+                                           "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
+                                           "expected": {"prime": 0, "check": 0}})
+            if self.meter:
+                self.meter.before_send(arm, role, t0)   # its ledger row, on disk before it is sent
         r = fn()
-        r["t0"] = t0
-        made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
-        for e in efforts_of(r):
-            tally = self.efforts_sent.setdefault(arm, {})
-            tally[str(e) if e is not None else "none"] = tally.get(str(e) if e is not None else "none", 0) + 1
-        self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + made
-        s["requests"] += made
-        if r.get("calls"):
-            s["expected"]["check" if role in ("check", "control") else "prime"] += 1
-        if self.meter:
-            self.meter.after_send(arm, role, made, self.clock.time())   # what the client reports, beyond the one
-        # a long session's requests between its priming and its check (Pi's warmer, pi-cache-keeper's keep-warm):
-        # each its own row, before the check's; they count against the meter, never as the check
-        for k in r.get("keep_warm") or []:
-            self.write({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": "keep-warm", "sample": sid,
-                        **{x: v for x, v in k.items()}})
-            self.see(arm, k.get("limit_headers"))
-        self.write({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": role, "sample": sid,
-                    "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0", "keep_warm")}})
-        self.see(arm, r.get("limit_headers"))
-        if r.get("stop"):
-            raise Stop(r["stop"])
-        if r.get("limit_sign"):
-            raise Stop(f"{arm}: a limit, quota or wait sign in an answer")
-        why = self.tier_changed(r)
-        if why:
-            raise Stop(f"{arm}: {why}")
-        self.guard()      # stopped from outside while this request ran (the watcher): nothing more is sent
-        return r
+        with self._lock:
+            r["t0"] = t0
+            made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
+            for e in efforts_of(r):
+                tally = self.efforts_sent.setdefault(arm, {})
+                tally[str(e) if e is not None else "none"] = tally.get(str(e) if e is not None else "none", 0) + 1
+            self.requests_by_arm[arm] = self.requests_by_arm.get(arm, 0) + made
+            s["requests"] += made
+            if r.get("calls"):
+                s["expected"]["check" if role in ("check", "control") else "prime"] += 1
+            if self.meter:
+                self.meter.after_send(arm, role, made, self.clock.time())   # what the client reports, beyond the one
+            # a long session's requests between its priming and its check (Pi's warmer, pi-cache-keeper's keep-warm):
+            # each its own row, before the check's; they count against the meter, never as the check
+            for k in r.get("keep_warm") or []:
+                self._emit({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": "keep-warm",
+                            "sample": sid, **{x: v for x, v in k.items()}})
+                self.see(arm, k.get("limit_headers"))
+            self._emit({"kind": "request", "arm": arm, "client": self.d[arm].client, "role": role, "sample": sid,
+                        "t": now_iso(t0), **{k: v for k, v in r.items() if k not in ("handle", "t0", "keep_warm")}})
+            self.see(arm, r.get("limit_headers"))
+            if r.get("stop"):
+                raise Stop(r["stop"])
+            if r.get("limit_sign"):
+                raise Stop(f"{arm}: a limit, quota or wait sign in an answer")
+            why = self.tier_changed(r)
+            if why:
+                raise Stop(f"{arm}: {why}")
+            self.guard()      # stopped from outside while this request ran (the watcher): nothing more is sent
+            return r
 
     def see(self, arm, headers):
         """One answer's headers to the meter. Its last reading is that answer's whenever the answer carries one, and a
@@ -1777,13 +1874,14 @@ class Window:
         the projections, before blocks of rounds); a Stop when the reading passes a limit."""
         if not self.meter:
             return
-        before = self.meter.last
-        why = self.meter.see(headers, self.clock.time())
-        if self.meter.last is not None and self.meter.last != before:
-            self.write({"kind": "meter-reading", "t": now_iso(self.clock.time()), "reading_first": self.meter.first,
-                        "reading_last": self.meter.last, "from": arm})
-        if why:
-            raise Stop(why)
+        with self._lock:
+            before = self.meter.last
+            why = self.meter.see(headers, self.clock.time())
+            if self.meter.last is not None and self.meter.last != before:
+                self._emit({"kind": "meter-reading", "t": now_iso(self.clock.time()), "reading_first": self.meter.first,
+                            "reading_last": self.meter.last, "from": arm})
+            if why:
+                raise Stop(why)
 
     def tier_changed(self, r):
         """A 1-hour pair whose answer wrote for 5 minutes and not for 1 hour: the plan's overage (5.3), where the run
@@ -1917,36 +2015,37 @@ class Window:
         return rec
 
     def judge(self, rec, pr, cr, t_check):
-        self.answers[rec["sample"]] = (pr, cr, t_check)
-        why = []
-        for name, x in (("prime", pr), ("check", cr)):
-            if x.get("calls") != 1:
-                why.append(f"{name}: {x.get('calls')} model requests")
-            if not x.get("usage"):
-                why.append(f"{name}: no answer")
-            if not x.get("model_ok"):
-                why.append(f"{name}: the answer is not shown to be {self.p['model']}")
-            if not x.get("transport_ok", True):
-                why.append(f"{name}: not over the arm's transport")
-            if rec["arm"] in GATEWAY_ARMS and not str(x.get("account") or "").startswith("gw:"):
-                why.append(f"{name}: no account named on the answer")
-        if pr.get("account") != cr.get("account"):
-            why.append("prime and check answered by different accounts")
-        age = round(t_check - pr["t0"], 1)
-        late = age > rec["age_s"] * 1.1 + 90
-        if late:
-            why.append("late")
-        tokens = (pr.get("usage") or {}).get("input")
-        if tokens and off_by(tokens, rec["target_tokens"]) > SIZE_TOLERANCE:
-            why.append(f"priming {tokens} tokens, outside 3% of {rec['target_tokens']}")
-        rec.update(real_age_s=age, priming_tokens=tokens, warm=self.warm(rec["arm"], pr, cr),
-                   check_cache_read=(cr.get("usage") or {}).get("cache_read"))
-        if "keep_warm" in cr:   # the long session: what kept it warm between priming and check, apart from the check
-            rec["keep_warm"] = {"requests": len(cr["keep_warm"]),
-                                "hit": sum(1 for k in cr["keep_warm"] if (k.get("usage") or {}).get("cache_read")),
-                                **(cr.get("warmer") or {})}
-        rec["outcome"] = "counted" if not why else "not counted"
-        rec["not_counted_because"] = why
+        with self._lock:
+            self.answers[rec["sample"]] = (pr, cr, t_check)
+            why = []
+            for name, x in (("prime", pr), ("check", cr)):
+                if x.get("calls") != 1:
+                    why.append(f"{name}: {x.get('calls')} model requests")
+                if not x.get("usage"):
+                    why.append(f"{name}: no answer")
+                if not x.get("model_ok"):
+                    why.append(f"{name}: the answer is not shown to be {self.p['model']}")
+                if not x.get("transport_ok", True):
+                    why.append(f"{name}: not over the arm's transport")
+                if rec["arm"] in GATEWAY_ARMS and not str(x.get("account") or "").startswith("gw:"):
+                    why.append(f"{name}: no account named on the answer")
+            if pr.get("account") != cr.get("account"):
+                why.append("prime and check answered by different accounts")
+            age = round(t_check - pr["t0"], 1)
+            late = age > rec["age_s"] * 1.1 + 90
+            if late:
+                why.append("late")
+            tokens = (pr.get("usage") or {}).get("input")
+            if tokens and off_by(tokens, rec["target_tokens"]) > SIZE_TOLERANCE:
+                why.append(f"priming {tokens} tokens, outside 3% of {rec['target_tokens']}")
+            rec.update(real_age_s=age, priming_tokens=tokens, warm=self.warm(rec["arm"], pr, cr),
+                       check_cache_read=(cr.get("usage") or {}).get("cache_read"))
+            if "keep_warm" in cr:   # the long session: what kept it warm between priming and check, apart from the check
+                rec["keep_warm"] = {"requests": len(cr["keep_warm"]),
+                                    "hit": sum(1 for k in cr["keep_warm"] if (k.get("usage") or {}).get("cache_read")),
+                                    **(cr.get("warmer") or {})}
+            rec["outcome"] = "counted" if not why else "not counted"
+            rec["not_counted_because"] = why
 
     def run_rounds(self):
         """The window's rounds; then, when a comparison is short of counted rounds (fewer than 11 of 12: the chief's
@@ -2081,11 +2180,115 @@ class Window:
         if why:
             raise Stop(why)
 
+    def _execute_check(self, t, sid, pr):
+        try:
+            # Never launch a check early: wait until clock.time() >= due (t = pr["t0"] + age_s).
+            while True:
+                self._check_stopped()
+                tc = self.clock.time()
+                if tc >= t:
+                    break
+                self._sleep(t - tc)
+            with self._lock:
+                rec = self.samples[sid]
+            arm = rec["arm"]
+            cr = self.call(arm, "check", sid, lambda: self.d[arm].check(sid, pr))
+            self.judge(rec, pr, cr, tc)
+        except Stop as e:
+            self._record_stop(e)
+        except BaseException as e:
+            self._record_fatal(e)
+
+    def _run_plan_concurrent(self, plan, first):
+        """Dispatch due checks concurrently at their exact due time on a bounded worker pool while primes run in
+        sequence on the calling thread. A check is queued only after its own prime returns; on stop, no new checks or
+        primes are dispatched and all in-flight worker threads join before returning."""
+        due = []          # (due time, seq, sample id, prime result)
+        seq = 0
+        primes_done = False
+        scale = getattr(self.clock, "scale", 1.0)
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=MAX_CHECK_WORKERS,
+                                                     thread_name_prefix="parity-check")
+
+        def dispatch():
+            try:
+                while True:
+                    ready = []
+                    with self._lock:
+                        if self._stop_exc is not None or self._fatal_exc is not None:
+                            return
+                        if self.clock.reason or self.clock.wake.is_set():
+                            self._record_stop(Stop(self.clock.reason or "stopped"))
+                            return
+                        now = self.clock.time()
+                        while due and due[0][0] <= now:
+                            ready.append(heapq.heappop(due))
+                        if not ready:
+                            if not due:
+                                if primes_done:
+                                    return
+                                self._cond.wait()
+                            else:
+                                wait_s = due[0][0] - now
+                                self._cond.wait(timeout=min(max(0.0, wait_s * scale), 30.0))
+                            continue
+                    for t, _, sid, pr in ready:
+                        with self._lock:
+                            if self._stop_exc is not None or self._fatal_exc is not None:
+                                return
+                        pool.submit(self._execute_check, t, sid, pr)
+            except BaseException as e:
+                self._record_fatal(e)
+
+        with self._watch_clock():
+            dispatcher = threading.Thread(target=dispatch, name="parity-dispatch", daemon=True)
+            dispatcher.start()
+            try:
+                start = self.clock.time()
+                for i, items in enumerate(plan):
+                    rnd = first + i
+                    begin = start + i * self.gap
+                    self._sleep(max(0.0, begin - self.clock.time()))
+                    for arm, size, target, age in items:
+                        with self._lock:
+                            self._check_stopped()
+                            rec = self.samples[self.sid(arm, size, f"{age}s", f"r{rnd}")]
+                            words = words_for(target, self.baseline[arm], self.tpw[arm])
+                            rec["words"] = words
+                            rec["prime_sent"] = True   # from here on, the sample was primed or its priming was tried
+                        sid = rec["sample"]
+                        pr = self.call(arm, "prime", sid, lambda a=arm, s=sid, w=words: self.d[a].prime(s, w))
+                        with self._lock:
+                            self.primed_any = True
+                            if not pr.get("ok"):
+                                rec.update(outcome="not counted",
+                                           not_counted_because=[f"prime failed ({pr.get('error_kind')})"])
+                                continue
+                            rec["primed"] = now_iso(pr["t0"])
+                            seq += 1
+                            heapq.heappush(due, (pr["t0"] + age, seq, sid, pr))
+                            self._cond.notify_all()
+            except Stop as e:
+                self._record_stop(e)
+            except BaseException as e:
+                self._record_fatal(e)
+            finally:
+                with self._lock:
+                    primes_done = True
+                    self._cond.notify_all()
+                dispatcher.join()
+                pool.shutdown(wait=True)
+        self._check_stopped()
+
     def run_plan(self, plan, first):
         self.project(self.plan_requests(plan), first)
-        for i, items in enumerate(plan):
-            for arm, size, target, age in items:
-                self.new_sample(first + i, arm, size, target, age)
+        with self._lock:
+            for i, items in enumerate(plan):
+                for arm, size, target, age in items:
+                    self.new_sample(first + i, arm, size, target, age)
+        if isinstance(self.clock, Clock):
+            self._run_plan_concurrent(plan, first)
+            return
         due = []          # (due time, sample id, prime result)
         start = self.clock.time()
         for i, items in enumerate(plan):
@@ -2586,7 +2789,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     night = None
     if pair["route"] in LOGIN_CLIENT:
         night = NightLock(g, LOGIN_CLIENT[pair["route"]], t0).take(launcher_identity())
-    gateway = watcher = upstream = reader = None
+    gateway = watcher = upstream = reader = raw = None
     drivers = {}
     w = None
     login = None
@@ -2673,6 +2876,13 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                                         args.extension, extra)
         raw = open(os.path.join(scratch, "raw.jsonl"), "a", buffering=1)
         os.chmod(raw.name, 0o600)
+        raw_lock = threading.Lock()
+
+        def write_raw(rec):
+            line = json.dumps(rec) + "\n"
+            with raw_lock:
+                raw.write(line)
+                raw.flush()
         guards = [lambda: watcher.reason,
                   lambda: "a Team vs Solo round took its lock" if os.path.lexists(lock) else None,
                   lambda: None if night is None or night.still_ours() else "the login's night lock is no longer ours",
@@ -2683,13 +2893,13 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             # the gateway's own record of its answers, read in memory (the log stays private, in the scratch folder)
             import parity_upstream as U
             return U.window_rows(os.path.join(gateway.dir, "writable"), w.sent)[0]
-        w = Window(pair, drivers, lambda rec: raw.write(json.dumps(rec) + "\n"), clock=clock, guards=guards,
+        w = Window(pair, drivers, write_raw, clock=clock, guards=guards,
                    meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by, extend=not overnight,
                    accounts_from=accounts_from if gateway else None)
-        raw.write(json.dumps({"kind": "gateway", "settings": settings_rec}) + "\n")
+        write_raw({"kind": "gateway", "settings": settings_rec})
         versions = window_versions(pair["arms"], drivers, args.extension, args.cache_keeper,
                                    settings_rec.get("provimux") if isinstance(settings_rec, dict) else None, scratch)
-        raw.write(json.dumps({"kind": "versions", "versions": versions}) + "\n")
+        write_raw({"kind": "versions", "versions": versions})
         say("versions: " + ", ".join(f"{k} {v}" for k, v in sorted(versions.items())))
         summary = w.run(smoke=smoke)
         result = "stopped" if watcher.reason else ("done" if summary["reason"] in ("done",)
@@ -2704,10 +2914,10 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 upstream = {"complete": False, "why": f"not written ({type(e).__name__})"}
             if not upstream["complete"]:
                 result += ", upstream incomplete"
-        raw.write(json.dumps({"kind": "result", "result": result, "reason": summary["reason"],
-                              "upstream": None if upstream is None else
-                              {k: v for k, v in upstream.items() if k in ("complete", "why", "not_split")},
-                              "watcher": {"tripped": bool(watcher.reason), "killed": watcher.killed}}) + "\n")
+        write_raw({"kind": "result", "result": result, "reason": summary["reason"],
+                   "upstream": None if upstream is None else
+                   {k: v for k, v in upstream.items() if k in ("complete", "why", "not_split")},
+                   "watcher": {"tripped": bool(watcher.reason), "killed": watcher.killed}})
         say(f"window: {result}")
         return 0 if result == "done" else 1
     finally:
@@ -2731,6 +2941,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                     say(f"upstream record: not written ({type(e).__name__}); the gateway's log stays private")
             # the request log is never deleted: it stays, private, in the scratch folder under <G>
             say(gateway.down())
+        if raw is not None:
+            raw.close()
         if night:
             night.release()
 
