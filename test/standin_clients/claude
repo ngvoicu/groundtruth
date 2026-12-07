@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""A stand-in for Claude Code in print mode with --output-format stream-json (test/test_workday_arm_c.py). Sends
+nothing anywhere. It prints what Claude Code prints for one turn: the init event, a rate_limit_event, two assistant
+messages (the first in two blocks, as a tool use and its text), the tool's result, the result; for `/compact` a
+compact_boundary. STANDIN_REFUSE in the environment: the key is refused before any request. Every call is noted in
+$CLAUDE_CONFIG_DIR/calls.jsonl with its arguments and the names (never the values) of its environment."""
+import json
+import os
+import sys
+
+argv = sys.argv[1:]
+prompt = sys.stdin.read()
+state = os.environ.get("CLAUDE_CONFIG_DIR") or "."
+with open(os.path.join(state, "calls.jsonl"), "a") as f:
+    f.write(json.dumps({"argv": argv, "env": sorted(os.environ), "home": os.environ.get("HOME"),
+                        "cwd": os.getcwd(), "prompt": prompt}) + "\n")
+if argv[:1] == ["--version"]:
+    print("2.1.334 (Claude Code)")
+    sys.exit(0)
+sid = argv[argv.index("--session-id") + 1] if "--session-id" in argv else argv[argv.index("--resume") + 1]
+model = argv[argv.index("--model") + 1]
+
+
+def out(d):
+    print(json.dumps(d), flush=True)
+
+
+out({"type": "system", "subtype": "init", "session_id": sid, "model": model, "cwd": os.getcwd(), "tools": ["Bash"]})
+if os.environ.get("STANDIN_REFUSE"):
+    out({"type": "result", "subtype": "success", "is_error": True, "session_id": sid,
+         "result": "Invalid API key · Fix external API key"})
+    sys.exit(1)
+out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "seven_day",
+                                                     "utilization": 0.42, "resetsAt": 1797000000},
+     "session_id": sid})
+n = sum(1 for _ in open(os.path.join(state, "calls.jsonl")))
+if prompt.strip() == "/compact":
+    out({"type": "system", "subtype": "compact_boundary", "session_id": sid,
+         "compact_metadata": {"trigger": "manual", "pre_tokens": 5000}})
+    out({"type": "result", "subtype": "success", "is_error": False, "session_id": sid, "result": "",
+         "usage": {"input_tokens": 0, "output_tokens": 0}})
+    sys.exit(0)
+u1 = {"input_tokens": 3, "cache_read_input_tokens": 1000 * n, "cache_creation_input_tokens": 500,
+      "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 500}, "output_tokens": 1}
+out({"type": "assistant", "session_id": sid, "message": {"id": f"msg_{n}a", "model": model, "usage": u1,
+                                                          "content": [{"type": "text", "text": "Looking."}]}})
+out({"type": "assistant", "session_id": sid, "message": {"id": f"msg_{n}a", "model": model,
+                                                          "usage": dict(u1, output_tokens=40),
+                                                          "content": [{"type": "tool_use", "name": "Bash"}]}})
+out({"type": "user", "session_id": sid, "message": {"content": [{"type": "tool_result", "content": "ok"}]}})
+u2 = {"input_tokens": 5, "cache_read_input_tokens": 1000 * n + 500, "cache_creation_input_tokens": 200,
+      "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 200}, "output_tokens": 30}
+out({"type": "assistant", "session_id": sid, "message": {"id": f"msg_{n}b", "model": model, "usage": u2,
+                                                          "content": [{"type": "text", "text": "Done."}]}})
+out({"type": "result", "subtype": "success", "is_error": False, "session_id": sid, "result": f"done: {prompt[:20]}",
+     "usage": {"input_tokens": 8, "output_tokens": 70}})

@@ -1,0 +1,789 @@
+"""The working-day runner's safety rules (harness/workday.py, harness/workday_arms.py, harness/scan_secrets.py): the
+dollar ceiling held during the day, nothing dispatched from 20:30, the secret scan from the run's own credentials only
+and before anything is copied into results/, the public filter, a provider's failure as a failed step, and Pi loading
+only the run's pinned packages. Each test is a case the review found. Nothing here sends a model request, touches the
+network, or reads the owner's ~/.pi, ~/.claude or ~/.codex.
+
+    python3 -m unittest discover -s test -p "test_workday_safety.py"
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(REPO, "harness"))
+sys.path.insert(0, HERE)
+import day as D  # noqa: E402
+import workday as W  # noqa: E402
+import workday_arms as WA  # noqa: E402
+from test_workday import ASTRA, DAY1, LUNA, RUN1, SMOKE, at, run1_prices, snap  # noqa: E402
+
+SCAN = os.path.join(REPO, "harness", "scan_secrets.py")
+
+
+def rows(path):
+    with open(path) as f:
+        return [json.loads(x) for x in f if x.strip()]
+
+
+class Steps:
+    """A stand-in session: every step it is given is sent, and costs `usd` (what the priced spend then reads)."""
+    sent = []
+    spent = [0.0]
+    usd = 0.30
+    aborted = []
+
+    def __init__(self, arm, name, model, env, arm_dir, run_dir, pi, thinking, say=print, day=None):
+        self.arm, self.name, self.compactions = arm, name, []
+
+    def step(self, kind, text):
+        Steps.sent.append((self.arm, self.name, kind))
+        Steps.spent[0] += Steps.usd
+        return None, "ok", True
+
+    def context(self):
+        return {"context": 1000}
+
+    def abort(self):
+        Steps.aborted.append(self)
+
+    def close(self):
+        pass
+
+
+def a_day(wd, clock, ceiling=None, spend=None, session_class=Steps, start="10:00", now0=None, private=None):
+    sched = W.schedule(SMOKE, start, now=now0 or at(9, 59))
+    os.makedirs(os.path.join(wd, "A", "records"), exist_ok=True)
+    os.makedirs(os.path.join(wd, "A", "agent"), exist_ok=True)
+    open(os.path.join(wd, "A", "agent", "settings.json"), "w").write("{}")
+    records = {"A": {"settings_sha256": WA.sha256_file(os.path.join(wd, "A", "agent", "settings.json"))}}
+    return W.Day(SMOKE, sched, wd, {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "openai-api", {"pi": "/tmp/pi"},
+                 {"GT_KEY": "k"}, None, records, day=D.Day(sched["t0"], now=clock), session_class=session_class,
+                 clock=clock, sleep=lambda s: None, ceiling_usd=ceiling, spend=spend, private=private)
+
+
+# --- 1. the dollar ceiling stops a running day ------------------------------------------------------------------------
+
+class Ceiling(unittest.TestCase):
+    def test_nan_inf_zero_and_a_negative_ceiling_are_refused(self):
+        est = {"ceiling": 0.18, "expected": 0.18, "per_arm": {}}
+        for bad in ("nan", "inf", "-inf", "0", "-5", "NaN"):
+            with self.assertRaises(SystemExit, msg=bad):
+                W.parser().parse_args(["--scenario", "x", "--route", "openai-api", "--model", "m", "--go",
+                                       "--ceiling-usd", bad])
+            self.assertFalse(W.guard_ceiling("openai-api", float(bad), est, go=True)[1], bad)
+        self.assertEqual(W.parser().parse_args(["--scenario", "x", "--route", "openai-api", "--model", "m", "--go",
+                                                "--ceiling-usd", "45"]).ceiling_usd, 45.0)
+        with tempfile.TemporaryDirectory() as wd, self.assertRaises(SystemExit):
+            a_day(wd, lambda: at(10, 0), ceiling=float("nan"))
+
+    def test_the_day_stops_at_the_ceiling_recorded_as_a_stop_with_no_further_sends(self):
+        Steps.sent, Steps.spent, Steps.aborted = [], [0.0], []
+        clock = [at(9, 59)]
+        with tempfile.TemporaryDirectory() as wd:
+            d = a_day(wd, lambda: clock[0], ceiling=1.00, spend=lambda: Steps.spent[0])
+            d.sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+            d.run_arm("A")
+            got = rows(os.path.join(wd, "A", "records", "steps.jsonl"))
+        # $0.30 a step: sent at 0.00, 0.30, 0.60 and 0.90, all below $1; at 1.20 nothing more is sent
+        self.assertEqual(len(Steps.sent), 4)
+        self.assertIn("ceiling", d.stop_reason)
+        self.assertEqual([r["id"] for r in got if "skipped" not in r], ["b1-01", "s-01", "b1-02", "b1-04"])
+        self.assertTrue(all(r["skipped"] == "the day stopped at its dollar ceiling" for r in got if "skipped" in r))
+        self.assertEqual(len(got), len(SMOKE["steps"]))
+
+    def test_spend_between_steps_stops_the_day_and_unpriced_spend_too(self):
+        with tempfile.TemporaryDirectory() as wd:
+            spent = [0.2]
+            d = a_day(wd, lambda: at(10, 0), ceiling=1.00, spend=lambda: spent[0])
+            d.sleep = lambda s: spent.__setitem__(0, spent[0] + 0.5)     # a keeper's refreshes while idle
+            d.spend_poll()
+            self.assertIn("reaches --ceiling-usd", d.stop_reason)
+        with tempfile.TemporaryDirectory() as wd:
+            def broken():
+                raise SystemExit("no cache_write price")
+            d = a_day(wd, lambda: at(10, 0), ceiling=1.00, spend=broken)
+            self.assertIsNotNone(d.admit())
+            self.assertIn("could not be priced", d.stop_reason)
+
+    def test_the_spend_so_far_is_priced_as_the_report_prices_it(self):
+        with tempfile.TemporaryDirectory() as wd:
+            for sub in ("records", "agent"):
+                os.makedirs(os.path.join(wd, "K", sub))
+            for f in ("main-recorder.jsonl", "side-recorder.jsonl", "main-events.jsonl", "side-events.jsonl"):
+                shutil.copy(os.path.join(RUN1, "K", f), os.path.join(wd, "K", "records", f))
+            shutil.copy(os.path.join(RUN1, "K", "cache-keeper.jsonl"), os.path.join(wd, "K", "agent"))
+            usd = W.priced_spend(wd, ["K"], DAY1, ASTRA, "openai-api", run1_prices())
+        self.assertAlmostEqual(usd, 7.394934, places=4)          # run 1's K, as its run.json has it
+
+    def test_a_client_s_own_compaction_of_unknown_cost_does_not_stop_the_count(self):
+        with tempfile.TemporaryDirectory() as wd:
+            rec = os.path.join(wd, "C", "records")
+            os.makedirs(rec)
+            t = at(10, 0)
+            with open(os.path.join(rec, "main-recorder.jsonl"), "w") as f:
+                f.write(json.dumps({"t": WA.iso_ms(t), "ev": "request", "model": "gpt-6-luna"}) + "\n")
+                f.write(json.dumps({"t": WA.iso_ms(t + 5), "ev": "answer", "type": "response.completed",
+                                    "usage": {"input_tokens": 100000, "output_tokens": 0,
+                                              "input_tokens_details": {"cached_tokens": 0}}}) + "\n")
+            with open(os.path.join(rec, "main-events.jsonl"), "w") as f:
+                f.write(json.dumps({"at": t + 60, "type": "native_compaction", "client": "codex", "reason": "codex",
+                                    "tokensBefore": None, "usage": None}) + "\n")
+            usd = W.priced_spend(wd, ["C"], SMOKE, {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "openai-api",
+                                 snap([LUNA]))
+        self.assertAlmostEqual(usd, 0.01, places=6)       # 100,000 uncached tokens at $0.10 a million
+
+
+# --- 2. nothing is dispatched at or after 20:30 -----------------------------------------------------------------------
+
+class FakePi:
+    """Pi in RPC mode as a stand-in process: every command written is kept; a prompt is answered with `turn`."""
+
+    def __init__(self, turn=None):
+        self.written = []
+        self.turn = turn or []
+        r, w = os.pipe()
+        self.stdout = os.fdopen(r, "rb")
+        self._out = os.fdopen(w, "wb", buffering=0)
+        me = self
+
+        class In:
+            def write(self, b):
+                cmd = json.loads(b.decode())
+                me.written.append(cmd)
+                if "id" not in cmd:
+                    return
+                answer = [{"type": "response", "id": cmd["id"], "command": cmd["type"], "success": True,
+                           "data": {}}]
+                for ev in answer + (me.turn if cmd["type"] == "prompt" else []):
+                    me._out.write((json.dumps(ev) + "\n").encode())
+
+            def flush(self):
+                pass
+
+            def close(self):
+                me._out.close()
+        self.stdin = In()
+
+    def __call__(self, argv, **k):
+        return self
+
+    def wait(self, timeout=None):
+        return 0
+
+    def terminate(self):
+        pass
+
+
+def pi_session(root, fake, day=None):
+    d = os.path.join(root, "A")
+    for sub in ("records", "sessions", "work"):
+        os.makedirs(os.path.join(d, sub), exist_ok=True)
+    return WA.PiSession("A", "main", "openai/gpt-6-luna", {}, d, root, "/tmp/pi", "medium", say=lambda *a: None,
+                        day=day, popen=fake)
+
+
+class TheDaysEnd(unittest.TestCase):
+    def test_the_gate_reads_the_time_when_the_command_is_written_not_before(self):
+        """20:29:54: the day's check passes (6 s left); by the time the prompt would be written it is 20:30:01."""
+        reads = [at(20, 29, 54), at(20, 29, 54)]
+        clock = lambda: reads.pop(0) if reads else at(20, 30, 1)  # noqa: E731
+        fake = FakePi()
+        with tempfile.TemporaryDirectory() as wd:
+            d = a_day(wd, clock, session_class=lambda *a, **k: pi_session(wd, fake, k.get("day")),
+                      start="20:00", now0=at(19, 0))
+            d.sched = dict(d.sched, end=at(20, 30))
+            sess = d.open_session("A", "main")
+            d.send("A", sess, SMOKE["steps"][0], os.path.join(wd, "A", "records", "steps.jsonl"))
+            sess.close()
+            got = rows(os.path.join(wd, "A", "records", "steps.jsonl"))
+        self.assertEqual([c for c in fake.written if c.get("type") == "prompt"], [])
+        self.assertEqual(len(got), 1)
+        self.assertIn("day's end", got[0]["skipped"])
+        self.assertNotIn("t_sent", got[0])
+
+    def test_pi_writes_no_prompt_past_the_end_whatever_was_checked_before(self):
+        clock = [at(20, 29, 54)]
+        day = D.Day(at(10, 0), now=lambda: clock[0])
+        fake = FakePi()
+        with tempfile.TemporaryDirectory() as wd:
+            sess = pi_session(wd, fake, day)
+            self.assertTrue(day.may_send())          # what a caller saw at 20:29:54
+            clock[0] = at(20, 30, 0)
+            with self.assertRaises(WA.NotSent):
+                sess.step("message", "Read the README.")
+            with self.assertRaises(WA.NotSent):
+                sess.step("compact", None)
+            sess.close()
+        self.assertEqual(fake.written, [])
+
+    def test_the_vendor_s_client_is_not_started_past_the_end(self):
+        clock = [at(20, 30, 1)]
+        started = []
+        with tempfile.TemporaryDirectory() as wd:
+            d = os.path.join(wd, "C")
+            for sub in ("records", "work", "state"):
+                os.makedirs(os.path.join(d, sub))
+            s = WA.ClaudeCodeSession("C", "main", "claude-opus-5-5", {}, d, wd, "/tmp/claude", "medium",
+                                     say=lambda *a: None, day=D.Day(at(10, 0), now=lambda: clock[0]),
+                                     popen=lambda *a, **k: started.append(a), probe=lambda p: None,
+                                     clock=lambda: clock[0])
+            with self.assertRaises(WA.NotSent):
+                s.step("message", "hello")
+            s.close()
+        self.assertEqual(started, [])
+
+    def test_the_watchdog_aborts_a_session_that_opens_after_its_sweep(self):
+        Steps.aborted = []
+        clock = [at(20, 30, 0)]
+        with tempfile.TemporaryDirectory() as wd:
+            d = a_day(wd, lambda: clock[0], start="20:00", now0=at(19, 0))
+            d.sched = dict(d.sched, end=at(20, 30))
+            d.stop_at_end()                              # the sweep, with no session open yet
+            late = d.open_session("A", "main")
+        self.assertEqual(Steps.aborted, [late])
+
+    def test_an_aborted_pi_session_never_writes_another_prompt(self):
+        fake = FakePi()
+        with tempfile.TemporaryDirectory() as wd:
+            sess = pi_session(wd, fake, D.Day(at(10, 0), now=lambda: at(12, 0)))
+            sess.abort()
+            with self.assertRaises(WA.NotSent):
+                sess.step("message", "one more")
+            sess.close()
+        self.assertEqual([c["type"] for c in fake.written], ["abort"])
+
+
+# --- 3. the scan never touches ~/.pi -----------------------------------------------------------------------------------
+
+def scan_env(home, **extra):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SCAN_", "GIT_")) and k not in
+           ("CACHE_PROBE_KEY", "META_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GROUNDTRUTH_CLIENT_HOME")}
+    gone = os.path.join(home, "gone")
+    env.update(HOME=home, SCAN_KEYS_FILE=gone, SCAN_CONFIG=gone, SCAN_LOGINS=gone + "/*.json",
+               SCAN_FINGERPRINTS=gone + "/f.json")
+    env.update(extra)
+    return env
+
+
+class ScanNoPi(unittest.TestCase):
+    VALUE = "proxyvalue" + "Z9" * 8
+
+    def test_no_default_file_under_dot_pi_is_read(self):
+        # HOME is a folder of the test's own: its .pi holds a value the scanned file carries
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, ".pi", "agent"))
+            with open(os.path.join(home, ".pi", "agent", "cliproxyapi.json"), "w") as f:
+                json.dump({"api-keys": [self.VALUE]}, f)
+            run = os.path.join(home, "run")
+            os.makedirs(run)
+            with open(os.path.join(run, "a.json"), "w") as f:
+                json.dump({"note": self.VALUE}, f)
+            r = subprocess.run([sys.executable, SCAN, run], capture_output=True, text=True, env=scan_env(home))
+        self.assertNotIn("client key file", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_the_run_s_scan_takes_its_secrets_from_its_own_credential_files_only(self):
+        with tempfile.TemporaryDirectory() as home:
+            g = os.path.join(home, "g")
+            os.makedirs(g)
+            with open(os.path.join(g, "keys.env"), "w") as f:
+                f.write(f"OPENAI_API_KEY={self.VALUE}\n")
+            run = os.path.join(home, "run")
+            os.makedirs(run)
+            other = "envvalue" + "Q7" * 8
+            with open(os.path.join(run, "a.json"), "w") as f:
+                json.dump({"note": other}, f)
+            env = scan_env(home, CACHE_PROBE_KEY=other)
+            r = subprocess.run([sys.executable, SCAN, "--credentials", os.path.join(g, "keys.env"), run],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stdout)      # the shell's variable is not the run's credential
+            with open(os.path.join(run, "a.json"), "w") as f:
+                json.dump({"note": self.VALUE}, f)
+            r = subprocess.run([sys.executable, SCAN, "--credentials", os.path.join(g, "keys.env"), run],
+                               capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("the run's credential file keys.env, OPENAI_API_KEY", r.stdout)
+        self.assertNotIn(self.VALUE, r.stdout + r.stderr)
+
+    def test_the_runner_hands_the_scan_the_run_s_credential_files_only(self):
+        seen = {}
+
+        def runner(argv, **k):
+            seen["argv"], seen["env"] = argv, k["env"]
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        with tempfile.TemporaryDirectory() as g:
+            W.scan("/tmp/x", g, "openai-api", runner=runner)
+            self.assertEqual(seen["argv"][2:], ["--credentials", os.path.join(g, "keys.env"), "/tmp/x"])
+            W.scan("/tmp/x", g, "claude-subscription", runner=runner)
+            self.assertEqual(seen["argv"][3], os.path.join(g, "claude-code", "oauth-token"))
+        self.assertFalse(any(k.startswith("SCAN_") for k in seen["env"]))
+
+
+# --- 4. scan before copying, and the public filter ---------------------------------------------------------------------
+
+def a_run(root, text):
+    wd, g = os.path.join(root, "work"), os.path.join(root, "g")
+    os.makedirs(os.path.join(wd, "A", "records"))
+    os.makedirs(g, mode=0o700)
+    with open(os.path.join(wd, "manifest.json"), "w") as f:
+        json.dump({"id": "r"}, f)
+    with open(os.path.join(wd, "A", "records", "steps.jsonl"), "w") as f:
+        f.write(json.dumps({"id": "b1-01", "answer": text}) + "\n")
+    dest = os.path.join(root, "results", "r")
+    return wd, g, {"results": dest, "run_id": "2026-12-02-openai-api-m"}
+
+
+class ScanBeforeCopy(unittest.TestCase):
+    def test_a_finding_stops_the_copy_and_is_named_privately(self):
+        with tempfile.TemporaryDirectory() as root:
+            wd, g, plan = a_run(root, "fine")
+            os.makedirs(plan["results"])
+            open(os.path.join(plan["results"], "manifest.json"), "w").write("{}")   # the early copy
+            seen = []
+
+            def scanner(folder, g_, route):
+                seen.append((folder, sorted(os.listdir(plan["results"]))))
+                return False, f"{folder}/A/steps.jsonl: something shaped like a token"
+            self.assertFalse(W.publish(wd, plan, {"A": {}}, g, "openai-api", scanner=scanner))
+            self.assertEqual(seen, [(os.path.join(wd, "public"), ["manifest.json"])])   # scanned before any copy
+            self.assertFalse(os.path.exists(plan["results"]))           # nothing published, the early copy taken back
+            private = os.path.join(g, "workday", plan["run_id"], "scan-findings.txt")
+            self.assertEqual(os.stat(private).st_mode & 0o777, 0o600)
+            with open(private) as f:
+                self.assertIn("A/steps.jsonl", f.read())
+
+    def test_the_real_scan_on_the_run_s_key_then_clean_copies(self):
+        key = "sk-" + "k3Y" * 10
+        with tempfile.TemporaryDirectory() as root:
+            wd, g, plan = a_run(root, f"the key is {key}")
+            with open(os.path.join(g, "keys.env"), "w") as f:
+                f.write(f"OPENAI_API_KEY={key}\n")
+            self.assertFalse(W.publish(wd, plan, {"A": {}}, g, "openai-api"))
+            self.assertFalse(os.path.exists(plan["results"]))
+            with open(os.path.join(wd, "A", "records", "steps.jsonl"), "w") as f:
+                f.write(json.dumps({"id": "b1-01", "answer": "done"}) + "\n")
+            self.assertTrue(W.publish(wd, plan, {"A": {}}, g, "openai-api"))
+            self.assertEqual(sorted(os.listdir(plan["results"])), ["A", "manifest.json"])
+
+    def test_home_paths_and_quota_figures_are_dropped_wherever_they_are(self):
+        home = os.path.expanduser("~")
+        other = "/" + "Users" + "/someone"          # built here, so that this file holds no home folder path
+        tool = {"type": "tool_execution_end", "result": {"content": [
+            {"type": "text", "text": f"cat: {home}/notes.txt and {other}/x: no such file"}]}}
+        refusal = {"type": "message_end", "message": {"role": "assistant", "stopReason": "error", "errorMessage":
+                   '429 {"error": "limit"} x-ratelimit-remaining-tokens: 0; anthropic-ratelimit-unified-7d-utilization'
+                   '=0.93; you have used 93% of your weekly limit', "rate_limit_info": {"utilization": 0.93}}}
+        header = {"ev": "response", "limit_headers": {"x-quota-remaining": "7", "x-ratelimit-limit-requests": "5000",
+                                                      "retry-after": "3"}}
+        settings = {"quietStartup": True, "cacheKeeper": {"utilization": 0.5, "x-quota-week": 3}}
+        for d in (tool, refusal, header, settings):
+            out = WA.public_line(json.dumps(d))
+            self.assertNotIn(home, out)
+            self.assertNotIn(other, out)
+            # every figure goes; a field of the quota goes whole (in a text, its name may stay, its value is cut)
+            for gone in ("0.93", "93%", "5000", '"x-quota-', '"x-ratelimit-', '"rate_limit_info"', '"utilization"',
+                         "tokens: 0"):
+                self.assertNotIn(gone, out, (gone, out))
+        self.assertIn("retry-after", WA.public_line(json.dumps(header)))
+        self.assertIn("429", WA.public_line(json.dumps(refusal)))
+        self.assertEqual(WA.public_text("plain /tmp/groundtruth-workday/r/A/work"),
+                         "plain /tmp/groundtruth-workday/r/A/work")
+        with tempfile.TemporaryDirectory() as wd:
+            src = os.path.join(wd, "settings.json")
+            with open(src, "w") as f:
+                json.dump(settings, f)
+            WA.copy_text_public(src, os.path.join(wd, "out.json"))
+            with open(os.path.join(wd, "out.json")) as f:
+                self.assertEqual(json.load(f), {"quietStartup": True, "cacheKeeper": {}})
+
+
+# --- 5. a provider's failure is a failed step --------------------------------------------------------------------------
+
+class ProviderFailure(unittest.TestCase):
+    TURN = [{"type": "agent_start"},
+            {"type": "message_end", "message": {"role": "assistant", "content": [], "stopReason": "error",
+                                                "errorMessage": "429 Too Many Requests: rate limited, retry later"}},
+            {"type": "agent_settled"}]
+
+    def test_a_429_then_agent_settled_is_a_failed_step(self):
+        fake = FakePi(self.TURN)
+        with tempfile.TemporaryDirectory() as wd:
+            sess = pi_session(wd, fake, D.Day(at(10, 0), now=lambda: at(12, 0)))
+            first, answer, ok = sess.step("message", "Read the README.")
+            sess.close()
+        self.assertFalse(ok)
+        self.assertIn("429 Too Many Requests", answer)
+        self.assertIn("429 Too Many Requests", sess.last_error)
+
+    def test_a_retry_that_succeeds_is_not_a_failure(self):
+        turn = self.TURN[:2] + [{"type": "message_end", "message": {"role": "assistant", "stopReason": "stop",
+                                                                    "content": [{"type": "text", "text": "done"}]}},
+                                {"type": "agent_settled"}]
+        fake = FakePi(turn)
+        with tempfile.TemporaryDirectory() as wd:
+            sess = pi_session(wd, fake, D.Day(at(10, 0), now=lambda: at(12, 0)))
+            _, answer, ok = sess.step("message", "Read the README.")
+            sess.close()
+        self.assertTrue(ok)
+        self.assertEqual(answer, "done")
+
+    def test_the_runner_records_it_failed_and_the_report_makes_the_arm_partial(self):
+        import workday_report as WR
+        fakes = []
+
+        def make(*a, **k):
+            fakes.append(FakePi(self.TURN))
+            s = pi_session(os.path.dirname(a[4]), fakes[-1], k.get("day"))
+            s.context = lambda: {"context": None}
+            return s
+        clock = [at(9, 59)]
+        with tempfile.TemporaryDirectory() as wd:
+            d = a_day(wd, lambda: clock[0], session_class=make)
+            d.sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+            d.run_arm("A")
+            raw = rows(os.path.join(wd, "A", "records", "steps.jsonl"))
+        sent = [r for r in raw if r.get("kind") == "msg"]
+        self.assertTrue(len(sent) > 2 and all(r["ok"] is False for r in sent))
+        # in public its category and status only (the provider's words are kept privately, see test_workday_simpler)
+        self.assertTrue(all(r["error"] == "rate_limited (HTTP 429)" and r["answer"] == "" for r in sent))
+        man = {"id": "A", "profile": "A", "label": "A", "variant_of": None, "status": "started", "reason": None,
+               "evidence": None, "client": {"name": "pi", "version": "1"}, "packages": [], "through": "direct",
+               "settings": {}, "settings_changed": [], "extension_log": None, "stopped": None,
+               "sessions": [{"session": "main", "model": "gpt-6-luna", "entry": "openai/gpt-6-luna"},
+                            {"session": "side", "model": "gpt-6-luna", "entry": "openai/gpt-6-luna"}]}
+        with tempfile.TemporaryDirectory() as run:
+            os.makedirs(os.path.join(run, "A"))
+            with open(os.path.join(run, "A", "steps.jsonl"), "w") as f:
+                for r in raw:
+                    f.write(json.dumps(r) + "\n")
+            t = raw[0]["t_sent"]
+            with open(os.path.join(run, "A", "main-recorder.jsonl"), "w") as f:
+                f.write(json.dumps({"t": WA.iso_ms(t + 1), "ev": "request", "model": "gpt-6-luna"}) + "\n")
+                f.write(json.dumps({"t": WA.iso_ms(t + 2), "ev": "answer", "type": "response.completed",
+                                    "usage": {"input_tokens": 100, "output_tokens": 5,
+                                              "input_tokens_details": {"cached_tokens": 0}}}) + "\n")
+            arm, _ = WR._arm_record(run, man, SMOKE, snap([LUNA]), {})
+        failed = [s for s in arm["steps"] if s["status"] == "failed"]
+        self.assertGreater(len(failed), 2)
+        self.assertTrue(all(s["reason"] == "rate_limited (HTTP 429)" for s in failed if s["session"] == "main"))
+        # the design's section 1.8: more than two failed steps make the arm partial
+        self.assertEqual(arm["status"], "partial")
+
+
+# --- 6. the pin guard covers everything Pi loads ----------------------------------------------------------------------
+
+def with_arm_settings(settings, packages=("pi-cache-keeper",)):
+    s = json.loads(json.dumps({k: v for k, v in SMOKE.items() if not k.startswith("_")}))
+    s["_name"] = SMOKE["_name"]
+    k = next(a for a in s["arms"] if a["id"] == "K")
+    k["settings"] = dict(k["settings"], **settings)
+    k["packages"] = list(packages)
+    return s, k
+
+
+class WhatPiLoads(unittest.TestCase):
+    BAD = [{"extensions": ["./my-extension.ts"]}, {"extensions": ["/abs/ext"]}, {"skills": ["~/skills"]},
+           {"prompts": ["p.md"]}, {"themes": ["t.json"]}, {"packages": ["npm:pi-cache-keeper"]},
+           {"packages": ["npm:pi-cache-keeper@^0.12.0"]}, {"packages": ["npm:other-package@1.0.0"]},
+           {"packages": ["git:github.com/x/y"]}, {"packages": ["../local-package"]},
+           {"packages": [{"source": "./local", "extensions": []}]}]
+
+    def test_the_scenario_is_refused_when_an_arm_would_load_anything_but_its_packages(self):
+        for bad in self.BAD:
+            s, _ = with_arm_settings(bad)
+            self.assertTrue(W.scenario_problems(s), bad)
+        s, _ = with_arm_settings({"extensions": ["-builtin:mcp"], "packages": ["npm:pi-cache-keeper@0.12.0"]})
+        self.assertEqual(W.scenario_problems(s), [])
+        self.assertEqual(W.scenario_problems(DAY1), [])
+
+    def test_the_settings_guard_refuses_a_package_that_is_not_the_run_s_pin(self):
+        pins = [WA.Pin("@earendil-works/pi-coding-agent", "1.7.0", "npm", "sha512-x", ["K"]),
+                WA.Pin("pi-cache-keeper", "0.12.0", "npm", "sha512-y", ["K"])]
+        s, _ = with_arm_settings({"packages": ["npm:pi-cache-keeper@0.11.0"]})
+        ok, words = W.guard_levels(s, ["K"], pins)[1:]
+        self.assertFalse(ok)
+        self.assertIn("not the run's pin 0.12.0", words)
+        s, _ = with_arm_settings({"extensions": ["./x.ts"]})
+        self.assertFalse(W.guard_levels(s, ["K"], pins)[1])
+        self.assertTrue(W.guard_levels(SMOKE, ["A", "K"], pins)[1])
+
+    def test_the_generated_settings_are_checked_after_pi_install(self):
+        pins = [WA.Pin("@earendil-works/pi-coding-agent", "1.7.0", "npm", "sha512-x", ["K"]),
+                WA.Pin("pi-cache-keeper", "0.12.0", "npm", "sha512-y", ["K"])]
+        _, k = with_arm_settings({"extensions": ["./x.ts"]})
+        saved = (WA.clone_work, WA.run, WA.npm_lock_integrity, WA.sandboxed)
+        with tempfile.TemporaryDirectory() as wd:
+            def fake_run(argv, env, cwd=None, **kw):
+                if "install" in argv:      # what `pi install` writes into the arm's settings
+                    path = os.path.join(wd, "K", "agent", "settings.json")
+                    with open(path) as f:
+                        s = json.load(f)
+                    s["packages"] = ["npm:pi-cache-keeper@0.12.0"]
+                    with open(path, "w") as f:
+                        json.dump(s, f)
+                return "1.7.0"
+            try:
+                WA.clone_work = lambda *a: os.path.join(wd, "K", "work")
+                WA.run = fake_run
+                WA.npm_lock_integrity = lambda prefix, name: ("0.12.0", "sha512-y")
+                WA.sandboxed = lambda argv, run_dir: argv
+                with self.assertRaises(SystemExit) as e:
+                    WA.build_arm(wd, "K", k, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src")
+                self.assertIn("./x.ts", str(e.exception))
+                _, k2 = with_arm_settings({})
+                rec = WA.build_arm(wd, "K", k2, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src")
+                self.assertEqual(rec["settings"]["packages"], ["npm:pi-cache-keeper@0.12.0"])
+                os.makedirs(os.path.join(wd, "K", "agent", "extensions"))
+                open(os.path.join(wd, "K", "agent", "extensions", "x.ts"), "w").close()
+                with self.assertRaises(SystemExit):
+                    WA.build_arm(wd, "K", k2, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src")
+            finally:
+                WA.clone_work, WA.run, WA.npm_lock_integrity, WA.sandboxed = saved
+
+
+class ReleaseAssetDownload(unittest.TestCase):
+    """GitHub release asset downloads follow bounded https-only redirects through ports.open_url to allowlisted
+    GitHub hosts, and a failed tool download never writes an account-day ledger claim."""
+
+    @staticmethod
+    def _make_provimux_tarball(payload=b"#!/bin/sh\necho ok\n"):
+        import hashlib
+        import io
+        import tarfile
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+            info = tarfile.TarInfo("nested/provimux")
+            info.size = len(payload)
+            info.mode = 0o755
+            tf.addfile(info, io.BytesIO(payload))
+        data = buf.getvalue()
+        return data, "sha256:" + hashlib.sha256(data).hexdigest()
+
+    @staticmethod
+    def _start_server(routes):
+        import http.server
+        import threading
+        hits = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append(self.path)
+                action = routes.get(self.path)
+                if action is None:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                code, headers, body = action
+                self.send_response(code)
+                for k, v in headers.items():
+                    self.send_header(k, v)
+                self.end_headers()
+                if body:
+                    self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        return srv, srv.server_address[1], hits
+
+    def test_production_allowlist_is_strict_github_https(self):
+        self.assertEqual(WA.RELEASE_HOSTS, frozenset({
+            "github.com",
+            "api.github.com",
+            "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com",
+            "codeload.github.com",
+        }))
+        with tempfile.TemporaryDirectory() as td:
+            dest = os.path.join(td, "p.tar.gz")
+            with self.assertRaises(SystemExit) as e:
+                WA.download_release_asset("http://github.com/ngvoicu/provimux/releases/download/v1/p.tar.gz", dest)
+            self.assertIn("scheme", str(e.exception))
+            with self.assertRaises(SystemExit) as e:
+                WA.download_release_asset("https://127.0.0.1/p.tar.gz", dest)
+            self.assertIn("allowlist", str(e.exception))
+
+    def test_302_redirect_to_allowed_host_downloads_and_verifies_sha256(self):
+        data, digest = self._make_provimux_tarball()
+        routes = {}
+        srv, port, hits = self._start_server(routes)
+        try:
+            routes["/release/provimux.tar.gz"] = (302, {"Location": f"http://127.0.0.1:{port}/cdn/provimux.tar.gz"}, b"")
+            routes["/cdn/provimux.tar.gz"] = (200, {"Content-Type": "application/gzip"}, data)
+            dl = lambda u, d, timeout=120: WA.download_release_asset(  # noqa: E731
+                u, d, timeout=timeout, allowed_hosts=frozenset({"127.0.0.1"}), allowed_schemes=("http",))
+            pin = WA.Pin("provimux", "v8.1.17-pmx.1", "binary", digest, ["KP"],
+                         url=f"http://127.0.0.1:{port}/release/provimux.tar.gz")
+            with tempfile.TemporaryDirectory() as wd:
+                out = WA.install_tools(wd, [pin], downloader=dl)
+                self.assertTrue(os.path.isfile(out["provimux"]))
+                self.assertTrue(os.access(out["provimux"], os.X_OK))
+                self.assertEqual(hits, ["/release/provimux.tar.gz", "/cdn/provimux.tar.gz"])
+                bad = WA.Pin("provimux", "v8.1.17-pmx.1", "binary", "sha256:" + "0" * 64, ["KP"],
+                             url=f"http://127.0.0.1:{port}/release/provimux.tar.gz")
+                with self.assertRaises(SystemExit) as e:
+                    WA.install_tools(wd, [bad], downloader=dl)
+                self.assertIn("sha256", str(e.exception))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_302_to_disallowed_host_http_downgrade_forbidden_port_or_loop_refused(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        import ports as PT
+        routes = {}
+        srv, port, hits = self._start_server(routes)
+        try:
+            routes["/bad-host"] = (302, {"Location": f"http://localhost:{port}/secret"}, b"")
+            routes["/secret"] = (200, {}, b"should-not-be-fetched")
+            routes["/no-loc"] = (302, {}, b"")
+            routes["/loop"] = (302, {"Location": f"http://127.0.0.1:{port}/loop"}, b"")
+            for fp in PT.FORBIDDEN_PORTS:
+                routes[f"/forbid-{fp}"] = (302, {"Location": f"http://127.0.0.1:{fp}/x.tar.gz"}, b"")
+            with tempfile.TemporaryDirectory() as td:
+                dest = os.path.join(td, "a.tar.gz")
+                kw = dict(allowed_hosts=frozenset({"127.0.0.1"}), allowed_schemes=("http",))
+                with self.assertRaises(SystemExit) as e:
+                    WA.download_release_asset(f"http://127.0.0.1:{port}/bad-host", dest, **kw)
+                self.assertIn("allowlist", str(e.exception))
+                self.assertNotIn("/secret", hits)
+                with self.assertRaises(SystemExit) as e:
+                    WA.download_release_asset(f"http://127.0.0.1:{port}/no-loc", dest, **kw)
+                self.assertIn("Location", str(e.exception))
+                with self.assertRaises(SystemExit) as e:
+                    WA.download_release_asset(f"http://127.0.0.1:{port}/loop", dest, max_redirects=2, **kw)
+                self.assertIn("too many redirects", str(e.exception))
+                for fp in PT.FORBIDDEN_PORTS:
+                    with self.assertRaises(SystemExit) as e:
+                        WA.download_release_asset(f"http://127.0.0.1:{port}/forbid-{fp}", dest, **kw)
+                    self.assertIn("refused", str(e.exception))
+                # https -> http downgrade redirect is refused under default production policy
+                downgrade = urllib.error.HTTPError(
+                    "https://github.com/ngvoicu/provimux/releases/download/v1/p.tar.gz", 302, "Found",
+                    {"Location": "http://objects.githubusercontent.com/p.tar.gz"}, io.BytesIO(b""))
+                with mock.patch.object(PT, "open_url", side_effect=downgrade):
+                    with self.assertRaises(SystemExit) as e:
+                        WA.download_release_asset(
+                            "https://github.com/ngvoicu/provimux/releases/download/v1/p.tar.gz", dest)
+                self.assertIn("scheme", str(e.exception))
+                self.assertFalse(os.path.exists(dest))
+                self.assertFalse(os.path.exists(dest + ".part"))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_failed_install_tools_does_not_claim_account_day(self):
+        import argparse
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as g, tempfile.TemporaryDirectory() as parent:
+            wd = os.path.join(parent, "run-1")
+            sched = W.schedule(SMOKE, "10:00", now=at(9, 0))
+            plan = {"now": at(9, 0), "arms": ["A"], "not_run": [], "schedule": sched,
+                    "models": {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "pins": [],
+                    "prices": snap([LUNA]), "prices_error": None,
+                    "estimate": {"expected": 0.1, "ceiling": 0.2, "refused": None},
+                    "run_id": "2026-12-02-openai-api-gpt-6-luna",
+                    "results": os.path.join(parent, "results", "run-1"),
+                    "workdir": wd, "port": None, "client_home": g, "pilot": False}
+            args = argparse.Namespace(scenario="working-day-smoke-1.0", route="openai-api", model="gpt-6-luna",
+                                      side_model=None, arms="A", start="10:00", go=True, dry_run=False,
+                                      pilot=False, ceiling_usd=5.0, reserve=None, account_free=None,
+                                      pin=None, port=None, workdir=parent, client_home=g, site_data=None)
+            with mock.patch.object(W, "make_plan", return_value=plan), \
+                    mock.patch.object(W, "guards", return_value=[("ok", True, "ok")]), \
+                    mock.patch.object(W, "print_plan"), \
+                    mock.patch.object(W.P, "keep_awake"), \
+                    mock.patch.object(WA, "install_tools", side_effect=SystemExit("install: simulated failure")):
+                with self.assertRaises(SystemExit) as e:
+                    W.run_day(args)
+            self.assertIn("simulated failure", str(e.exception))
+            self.assertEqual(W.ledger(g), [])
+            self.assertTrue(W.guard_account_day("openai-api", sched["date"], g, results=())[1])
+
+
+class MissingPricesRefusedOnAllRoutes(unittest.TestCase):
+    """When providers.dev pricing fails or refuses an entry (`prices=None`), --go is refused on EVERY route
+    (API key and subscription alike)."""
+
+    def test_subscription_routes_refuse_missing_prices(self):
+        import argparse
+        for route, model in (("claude-subscription", "claude-opus-5-5"), ("codex-subscription", "gpt-6.2-sol"),
+                             ("openai-api", "gpt-6-luna")):
+            with self.subTest(route=route):
+                self.assertFalse(W.guard_ceiling(route, None, None, go=True)[1])
+                _, ok, words = W.guard_ceiling(route, None, None, go=True, prices=None,
+                                               prices_error="prices: promotional price refused")
+                self.assertFalse(ok)
+                self.assertIn("promotional price refused", words)
+
+                def failing_snap(r, m):
+                    raise SystemExit(f"prices: {r} listing-only refused")
+
+                args = argparse.Namespace(scenario="working-day-smoke-1.0", route=route, model=model,
+                                          side_model=None, arms="A", start="10:00", go=True, dry_run=False,
+                                          pilot=False, ceiling_usd=100.0 if route == "openai-api" else None,
+                                          reserve=100.0 if route != "openai-api" else None,
+                                          account_free="owner" if route != "openai-api" else None,
+                                          pin=None, port=None, workdir=tempfile.gettempdir(),
+                                          client_home=None, site_data=None)
+                plan = W.make_plan(args, SMOKE, now=at(9, 0), resolve=lambda *a, **k: [], snap=failing_snap)
+                self.assertIsNone(plan["prices"])
+                self.assertIn("listing-only refused", plan["prices_error"])
+                checks = dict((n, (o, w)) for n, o, w in W.guards(args, SMOKE, plan))
+                self.assertFalse(checks["ceiling"][0])
+                self.assertIn("listing-only refused", checks["ceiling"][1])
+
+        # A subscription route with a valid snapshot (`prices` dict) and no reference estimate yet still passes
+        _, ok, _ = W.guard_ceiling("claude-subscription", None, None, go=True, prices={"entries": []})
+        self.assertTrue(ok)
+
+
+class PublicLineIdentityScrub(unittest.TestCase):
+    """Raw gateway account ids and provider response ids are hashed deterministically on publish."""
+
+    def test_public_line_scrubs_raw_account_and_response_ids_idempotently(self):
+        raw_acct = "a." + "x9k2m4p6q8r0t2v4w6y8"
+        raw_rid = "resp" + "_" + "0123456789abcdef0123456789abcdef"
+        row = {"ev": "answer", "provimux_account": raw_acct, "account": raw_acct, "response_id": raw_rid,
+               "header_names": ["x-ratelimit-limit-requests"],
+               "limit_headers": {"x-ratelimit-limit-requests": "10000", "retry-after": "2"}}
+        once = json.loads(WA.public_line(json.dumps(row)))
+        self.assertRegex(once["provimux_account"], r"^sha12:[0-9a-f]{12}$")
+        self.assertEqual(once["account"], once["provimux_account"])
+        self.assertRegex(once["response_id"], r"^sha12:[0-9a-f]{12}$")
+        self.assertEqual(once["limit_headers"], {"retry-after": "2"})
+        self.assertEqual(once["header_names"], ["x-ratelimit-limit-requests"])
+        # Idempotent and preserves neutral account-N labels
+        self.assertEqual(json.loads(WA.public_line(json.dumps(once))), once)
+        neutral = json.loads(WA.public_line(json.dumps({"ev": "answer", "provimux_account": "account-1"})))
+        self.assertEqual(neutral["provimux_account"], "account-1")
+
+    def test_run_1_has_no_raw_account_response_ids_or_ratelimit_values(self):
+        import glob
+        import re
+        raw_acct = re.compile(r"\b[as]\.[a-z0-9]{8,}\b")
+        raw_resp = re.compile(r"\b" + "resp" + r"_[A-Za-z0-9_-]{8,}\b")
+        raw_rl = re.compile(r'"x-ratelimit-[^"]+"\s*:')
+        for path in sorted(glob.glob(os.path.join(RUN1, "**", "*"), recursive=True)):
+            if not os.path.isfile(path):
+                continue
+            with open(path, errors="replace") as f:
+                text = f.read()
+            self.assertIsNone(raw_acct.search(text), path)
+            self.assertIsNone(raw_resp.search(text), path)
+            self.assertIsNone(raw_rl.search(text), path)
+
+
+if __name__ == "__main__":
+    unittest.main()

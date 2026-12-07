@@ -1,0 +1,2 @@
+{"at": 1796124968.336, "type": "compaction_start", "reason": "manual"}
+{"at": 1796124988.989, "type": "compaction_end", "reason": "manual", "aborted": false, "willRetry": false, "result": {"tokensBefore": 147309, "estimatedTokensAfter": 29409, "usage": {"input": 3, "output": 1152, "cacheRead": 147117, "cacheWrite": 692, "reasoning": 0, "totalTokens": 148964, "cost": {"input": 2.4e-05, "output": 0.04608, "cacheRead": 0.058846800000000005, "cacheWrite": 0.00692, "total": 0.1118708, "totalFromProvider": false}}}}

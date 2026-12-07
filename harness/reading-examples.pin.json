@@ -1,0 +1,11 @@
+{
+ "about": "The API v2 worked examples that harness/workday_price.py is held to (test/test_workday_price.py): a byte-identical copy of providers.dev's /api/v2/examples.json (346 cases, 45 provider shards). A new copy is pinned here with its SHA-256 and snapshot version before the conformance test passes again.",
+ "file": "test/fixtures/reading-examples.json",
+ "source": "https://providers.dev/api/v2/examples.json",
+ "contract_version": 2,
+ "dataset_version": "e055e6d6ed7313ee",
+ "generated_at": "2026-12-05T00:00:00.000Z",
+ "cases": 346,
+ "bytes": 7964738,
+ "sha256": "1dd9f9abdd5982848c42a9da0c39e0ea74bf5631688770bef1063aafdfc4c4a1"
+}

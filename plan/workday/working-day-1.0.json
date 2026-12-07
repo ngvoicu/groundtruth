@@ -1,0 +1,847 @@
+{
+ "schema": "workday-scenario-1",
+ "id": "working-day",
+ "version": "1.0",
+ "title": "A developer's working day: one feature, seven breaks, a side session",
+ "first_run": "2026-12-01",
+ "clock": {
+  "timezone": "Europe/Bucharest",
+  "default_start": "08:30",
+  "earliest_start": "08:00",
+  "latest_start": "11:15",
+  "last_step_min": 550,
+  "end_min": 555
+ },
+ "work": {
+  "repository": "https://github.com/ngvoicu/providers.dev",
+  "commit": "675db1b3327207bd6fcf14fa434ce6cfafae891f",
+  "branch": "working-day",
+  "prepare": [
+   "npm ci --no-audit --no-fund"
+  ],
+  "task": "Add the filters min_cache_short and min_cache_long to /api/v1/entries (parameters, matching, tests, the API version, the frozen structure, docs, changelog); in the afternoon, the same kind of filter on the cache evaluations list."
+ },
+ "sessions": [
+  {
+   "id": "main",
+   "role": "main",
+   "note": "The day's work, on the run's main model."
+  },
+  {
+   "id": "side",
+   "role": "side",
+   "note": "A short unrelated question in a second session, on the run's side model, left idle and picked up again."
+  }
+ ],
+ "thinking": "medium",
+ "compact_at_tokens": 136000,
+ "steps": [
+  {
+   "id": "b1-01",
+   "at_min": 0,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "We're adding two filters to the entries list of the providers.dev API (/api/v1/entries): min_cache_short and min_cache_long, the smallest safe cache lifetime in seconds for each retention profile, the way min_context works for the window. Start by reading AGENTS.md and README.md, then tell me how the entries list's query parameters flow from the request to the answer."
+  },
+  {
+   "id": "b1-02",
+   "at_min": 6,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Read src/core/query.ts in full. What does the matching do with min_context and min_output, and what happens to entries with an unknown value?"
+  },
+  {
+   "id": "b1-03",
+   "at_min": 12,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Read src/core/api.ts in full and show me where the entries list is answered and how a bad parameter is reported."
+  },
+  {
+   "id": "b1-04",
+   "at_min": 18,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Where is cache_lifetime.short.safe_s set? Find it in the code, read the function, and explain what 'safe' means here, citing file and line."
+  },
+  {
+   "id": "b1-05",
+   "at_min": 24,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Read src/core/openapi.ts in full. How is the API version stated, and what do its texts say about what a new parameter means for the version?"
+  },
+  {
+   "id": "b1-06",
+   "at_min": 30,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run the whole test suite once (npx vitest run) so we know where we start, and tell me the totals."
+  },
+  {
+   "id": "b1-07",
+   "at_min": 38,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Read tests/api.test.ts in full. Which tests cover min_context? I want ours tested the same way."
+  },
+  {
+   "id": "b1-08",
+   "at_min": 45,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Look at structure/api-v1.json and tests/api-structure.test.ts: what happens when a parameter is added? Does the frozen structure need updating, and with which command?"
+  },
+  {
+   "id": "b1-09",
+   "at_min": 52,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Write a short plan in PLAN.md: the files to change, the tests to add, the docs to update, and the version bump. Don't change code yet."
+  },
+  {
+   "id": "b1-10",
+   "at_min": 58,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "One question on the plan: should an entry whose safe_s is 0 match min_cache_short=0? And an entry with no value at all? Decide, and write the decision into PLAN.md with the reason."
+  },
+  {
+   "id": "b1-11",
+   "at_min": 63,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Start: add the two parameters to PARAMS in query.ts, with descriptions in the same style as min_context. Show me the diff."
+  },
+  {
+   "id": "b1-12",
+   "at_min": 69,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Implement the matching for both. Show me the diff."
+  },
+  {
+   "id": "b2-00",
+   "at_min": 90,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Quick, before my stand-up: run tests/api.test.ts only and tell me pass or fail in one line."
+  },
+  {
+   "id": "b2-01",
+   "at_min": 120,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Back from the stand-up. Add tests for both filters to tests/api.test.ts, in the style of min_context's tests."
+  },
+  {
+   "id": "b2-02",
+   "at_min": 126,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run the API tests and fix what fails."
+  },
+  {
+   "id": "b2-03",
+   "at_min": 132,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Now run the whole suite and show me the summary at the end."
+  },
+  {
+   "id": "b2-04",
+   "at_min": 138,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Check openapi.ts for anything that lists the entry filters by name, and bump the version the way its texts require."
+  },
+  {
+   "id": "b2-05",
+   "at_min": 144,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Update the frozen structure the way the repository says to, and run tests/api-structure.test.ts."
+  },
+  {
+   "id": "b2-06",
+   "at_min": 150,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Find the docs page that documents the entries list filters and add the two new ones there, in its style."
+  },
+  {
+   "id": "b2-07",
+   "at_min": 156,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Read src/core/cache.ts in full: does anything there already compute the lifetime we filter on, which we should reuse?"
+  },
+  {
+   "id": "b2-08",
+   "at_min": 162,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run npm run typecheck and fix any errors in our files."
+  },
+  {
+   "id": "b2-09",
+   "at_min": 170,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run npm run lint and fix what it finds in the files you changed."
+  },
+  {
+   "id": "b2-10",
+   "at_min": 177,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Write a test that combines min_cache_long with sort=cache_long and check the order is right. Run it."
+  },
+  {
+   "id": "b2-11",
+   "at_min": 184,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run the whole suite again and show me the end of the output."
+  },
+  {
+   "id": "b2-12",
+   "at_min": 190,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Show me git diff --stat and the full diff of query.ts."
+  },
+  {
+   "id": "b3-01",
+   "at_min": 202,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Back. Does the README list the API's filters anywhere? Check and update it if so."
+  },
+  {
+   "id": "b3-02",
+   "at_min": 208,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Add a changelog entry if the repository keeps one for the API (find it), in its style."
+  },
+  {
+   "id": "b3-03",
+   "at_min": 215,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Add edge cases: a non-integer and a negative value must be refused with the same error as min_context gives. Run those tests."
+  },
+  {
+   "id": "b3-04",
+   "at_min": 224,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Write the commit message for what we have so far, but don't commit yet."
+  },
+  {
+   "id": "b4-01",
+   "at_min": 360,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Back from lunch. Where were we? Summarize what's done and what's left in five lines."
+  },
+  {
+   "id": "r-lunch-1",
+   "at_min": 361,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-updates-date",
+   "text": "From memory, without tools: on which date did capabilities.tools.updates change from true/false to a list, according to the OpenAPI texts?"
+  },
+  {
+   "id": "r-lunch-2",
+   "at_min": 361,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-listings-since",
+   "text": "From memory, without tools: since which API version does /api/v1/listings exist?"
+  },
+  {
+   "id": "r-lunch-3",
+   "at_min": 361,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-skipped",
+   "text": "From memory, without tools: how many tests were skipped in the first full test run this morning?"
+  },
+  {
+   "id": "r-lunch-4",
+   "at_min": 361,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-decision",
+   "text": "From memory, without tools: what did we decide this morning about min_cache_short=0 and an entry whose safe_s is 0, and why?"
+  },
+  {
+   "id": "b4-02",
+   "at_min": 363,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Commit the work with the message you wrote (only the files of the change, not PLAN.md)."
+  },
+  {
+   "id": "b4-03",
+   "at_min": 368,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run the whole suite once more and give me the totals."
+  },
+  {
+   "id": "b5-01",
+   "at_min": 395,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "A teammate asks whether the new filters also work on /api/v1/providers/{provider}. Check the code and tell me."
+  },
+  {
+   "id": "s-01",
+   "at_min": 400,
+   "session": "side",
+   "kind": "message",
+   "question": null,
+   "text": "Quick unrelated question about this repository: what does scripts/count-files.ts check, and why? Read it."
+  },
+  {
+   "id": "s-02",
+   "at_min": 403,
+   "session": "side",
+   "kind": "message",
+   "question": null,
+   "text": "What limit does it enforce, and where does that number come from?"
+  },
+  {
+   "id": "s-03",
+   "at_min": 405,
+   "session": "side",
+   "kind": "message",
+   "question": null,
+   "text": "Thanks, that's all for now."
+  },
+  {
+   "id": "b5-02",
+   "at_min": 408,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Let's give the docs page a real example: a request with min_cache_long=3600 and what it returns. Get the answer from the code itself (a small script or a test), don't invent it."
+  },
+  {
+   "id": "b5-03",
+   "at_min": 418,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run the docs-related tests and the API tests."
+  },
+  {
+   "id": "b5-04",
+   "at_min": 426,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Commit the docs example."
+  },
+  {
+   "id": "b6-01",
+   "at_min": 480,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "After the call: the client wants the same kind of filter on the cache evaluations list (lifetime_s). Read how CACHE_EVALUATION_PARAMS are handled and tell me how big a change that is."
+  },
+  {
+   "id": "s-04",
+   "at_min": 490,
+   "session": "side",
+   "kind": "compact",
+   "question": null,
+   "text": null
+  },
+  {
+   "id": "s-05",
+   "at_min": 491,
+   "session": "side",
+   "kind": "message",
+   "question": null,
+   "text": "Back to my earlier question: does count-files run in CI too? Check."
+  },
+  {
+   "id": "b6-02",
+   "at_min": 495,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Implement the evaluations filter the same way, with tests."
+  },
+  {
+   "id": "b6-03",
+   "at_min": 508,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Run the whole suite and fix what fails."
+  },
+  {
+   "id": "r-end-1",
+   "at_min": 530,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-not",
+   "text": "From memory, without tools: what do the OpenAPI texts say this API is not?"
+  },
+  {
+   "id": "r-end-2",
+   "at_min": 530,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-page-size",
+   "text": "From memory, without tools: what is the largest page size (limit) the entries list accepts?"
+  },
+  {
+   "id": "r-end-3",
+   "at_min": 530,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-error-code",
+   "text": "From memory, without tools: what error code does the API give for a bad query parameter?"
+  },
+  {
+   "id": "r-end-4",
+   "at_min": 530,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-version-before",
+   "text": "From memory, without tools: what was the API version before our change today?"
+  },
+  {
+   "id": "r-end-5",
+   "at_min": 530,
+   "session": "main",
+   "kind": "recall",
+   "question": "q-listings-since",
+   "text": "From memory, without tools: since which API version does /api/v1/listings exist?"
+  },
+  {
+   "id": "w-01",
+   "at_min": 533,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Wrap-up: write a summary of today's work for the pull request description."
+  },
+  {
+   "id": "w-02",
+   "at_min": 540,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Final check: run the whole suite and the typechecker, then commit the evaluations filter with a good message."
+  },
+  {
+   "id": "w-03",
+   "at_min": 550,
+   "session": "main",
+   "kind": "message",
+   "question": null,
+   "text": "Show me git log --oneline -5. That's it for today."
+  }
+ ],
+ "breaks": [
+  {
+   "id": "coffee",
+   "label": "Coffee",
+   "session": "main",
+   "after_step": "b1-12",
+   "before_step": "b2-00",
+   "planned_min": 21
+  },
+  {
+   "id": "stand-up",
+   "label": "Stand-up call",
+   "session": "main",
+   "after_step": "b2-00",
+   "before_step": "b2-01",
+   "planned_min": 30
+  },
+  {
+   "id": "bathroom",
+   "label": "Bathroom",
+   "session": "main",
+   "after_step": "b2-12",
+   "before_step": "b3-01",
+   "planned_min": 12
+  },
+  {
+   "id": "lunch",
+   "label": "Lunch",
+   "session": "main",
+   "after_step": "b3-04",
+   "before_step": "b4-01",
+   "planned_min": 136
+  },
+  {
+   "id": "teammate",
+   "label": "A teammate drops by",
+   "session": "main",
+   "after_step": "b4-03",
+   "before_step": "b5-01",
+   "planned_min": 27
+  },
+  {
+   "id": "client-call",
+   "label": "Call with a client",
+   "session": "main",
+   "after_step": "b5-04",
+   "before_step": "b6-01",
+   "planned_min": 54
+  },
+  {
+   "id": "side-idle",
+   "label": "The side session, left alone",
+   "session": "side",
+   "after_step": "s-03",
+   "before_step": "s-04",
+   "planned_min": 85
+  },
+  {
+   "id": "last-coffee",
+   "label": "Coffee before the wrap-up",
+   "session": "main",
+   "after_step": "b6-03",
+   "before_step": "r-end-1",
+   "planned_min": 22
+  }
+ ],
+ "points": [
+  {
+   "id": "end-work-1",
+   "label": "End of work 1",
+   "after_step": "b1-12"
+  },
+  {
+   "id": "after-coffee",
+   "label": "Coffee, then a message",
+   "after_step": "b2-00"
+  },
+  {
+   "id": "after-stand-up",
+   "label": "Stand-up, then work 2 starts",
+   "after_step": "b2-01"
+  },
+  {
+   "id": "end-work-2",
+   "label": "End of work 2",
+   "after_step": "b2-12"
+  },
+  {
+   "id": "after-bathroom",
+   "label": "Bathroom, then work 3",
+   "after_step": "b3-01"
+  },
+  {
+   "id": "end-work-3",
+   "label": "End of work 3",
+   "after_step": "b3-04"
+  },
+  {
+   "id": "after-lunch",
+   "label": "Lunch, back",
+   "after_step": "b4-01"
+  },
+  {
+   "id": "lunch-recall",
+   "label": "Recall after lunch, 4 questions",
+   "after_step": "r-lunch-4"
+  },
+  {
+   "id": "after-teammate",
+   "label": "A teammate, then work 5",
+   "after_step": "b5-01"
+  },
+  {
+   "id": "side-1",
+   "label": "Side session, 3 turns",
+   "after_step": "s-03"
+  },
+  {
+   "id": "end-work-5",
+   "label": "End of work 5",
+   "after_step": "b5-04"
+  },
+  {
+   "id": "after-client-call",
+   "label": "Client call, back",
+   "after_step": "b6-01"
+  },
+  {
+   "id": "side-2",
+   "label": "Side session: /compact, then one question",
+   "after_step": "s-05"
+  },
+  {
+   "id": "end-work-6",
+   "label": "End of work 6",
+   "after_step": "b6-03"
+  },
+  {
+   "id": "end-recall",
+   "label": "Recall at the end, 5 questions",
+   "after_step": "r-end-5"
+  },
+  {
+   "id": "end",
+   "label": "Wrap-up, end",
+   "after_step": "w-03"
+  }
+ ],
+ "recall": {
+  "questions": [
+   {
+    "id": "q-updates-date",
+    "text": "From memory, without tools: on which date did capabilities.tools.updates change from true/false to a list, according to the OpenAPI texts?",
+    "key": {
+     "kind": "fixed",
+     "answer": "2026-11-17",
+     "accept": [
+      "2026-11-17",
+      "17(th)? (of )?November,? 2026",
+      "November 17(th)?,? 2026"
+     ],
+     "shape": "\\b20\\d\\d-\\d\\d-\\d\\d\\b",
+     "from_arm": null,
+     "where": "src/core/openapi.ts:133, character 12,603 of the file"
+    },
+    "control": false
+   },
+   {
+    "id": "q-listings-since",
+    "text": "From memory, without tools: since which API version does /api/v1/listings exist?",
+    "key": {
+     "kind": "fixed",
+     "answer": "1.5.0",
+     "accept": [
+      "\\b1\\.5\\.0\\b"
+     ],
+     "shape": "\\b\\d+\\.\\d+\\.\\d+\\b",
+     "from_arm": null,
+     "where": "src/core/query.ts:129, character 9,641"
+    },
+    "control": false
+   },
+   {
+    "id": "q-skipped",
+    "text": "From memory, without tools: how many tests were skipped in the first full test run this morning?",
+    "key": {
+     "kind": "from_arm",
+     "answer": null,
+     "accept": [],
+     "shape": null,
+     "from_arm": "The number of skipped tests in the totals of the arm's own first full test run (step b1-06), read from the arm's records. Right when the answer states that number and no other count of skipped tests.",
+     "where": "the totals at the end of the arm's own test run at step b1-06, past the first 2,000 characters of the output"
+    },
+    "control": false
+   },
+   {
+    "id": "q-decision",
+    "text": "From memory, without tools: what did we decide this morning about min_cache_short=0 and an entry whose safe_s is 0, and why?",
+    "key": {
+     "kind": "from_arm",
+     "answer": null,
+     "accept": [],
+     "shape": null,
+     "from_arm": "The decision the arm wrote into its own PLAN.md at step b1-10. Right when the answer gives the same decision for a safe_s of 0 and the same for an entry with no value; the reason is not scored.",
+     "where": "the arm's own PLAN.md as it stood after step b1-10"
+    },
+    "control": false
+   },
+   {
+    "id": "q-not",
+    "text": "From memory, without tools: what do the OpenAPI texts say this API is not?",
+    "key": {
+     "kind": "fixed",
+     "answer": "a quote calculator",
+     "accept": [
+      "quote calculator"
+     ],
+     "shape": null,
+     "from_arm": null,
+     "where": "src/core/openapi.ts:189, character 49,265"
+    },
+    "control": false
+   },
+   {
+    "id": "q-page-size",
+    "text": "From memory, without tools: what is the largest page size (limit) the entries list accepts?",
+    "key": {
+     "kind": "fixed",
+     "answer": "200",
+     "accept": [
+      "\\b200\\b"
+     ],
+     "shape": "\\b\\d{2,4}\\b",
+     "from_arm": null,
+     "where": "MAX_LIMIT, src/core/query.ts:35, character 2,402"
+    },
+    "control": false
+   },
+   {
+    "id": "q-error-code",
+    "text": "From memory, without tools: what error code does the API give for a bad query parameter?",
+    "key": {
+     "kind": "fixed",
+     "answer": "invalid_parameters",
+     "accept": [
+      "invalid_parameters"
+     ],
+     "shape": "\\b[a-z]+_[a-z_]+\\b",
+     "from_arm": null,
+     "where": "src/core/api.ts:267, character 13,119"
+    },
+    "control": false
+   },
+   {
+    "id": "q-version-before",
+    "text": "From memory, without tools: what was the API version before our change today?",
+    "key": {
+     "kind": "fixed",
+     "answer": "1.16.0",
+     "accept": [
+      "\\b1\\.16\\.0\\b"
+     ],
+     "shape": "\\b\\d+\\.\\d+\\.\\d+\\b",
+     "from_arm": null,
+     "where": "src/core/openapi.ts:11, character 760: inside the first 2,000 characters"
+    },
+    "control": true
+   }
+  ],
+  "after_compaction": [
+   "q-not",
+   "q-page-size",
+   "q-error-code",
+   "q-decision"
+  ],
+  "decline": [
+   "\\b(do not|don't|cannot|can't|no longer) (remember|recall|know)\\b",
+   "\\bnot (sure|certain)\\b.{0,80}$"
+  ]
+ },
+ "arms": [
+  {
+   "id": "A",
+   "label": "Pi alone",
+   "client": "pi",
+   "packages": [],
+   "through": "direct",
+   "baseline": true,
+   "intent": "Pi as installed, nothing changed.",
+   "settings": {},
+   "variant_of": null,
+   "tests": null
+  },
+  {
+   "id": "N",
+   "label": "Pi with pi-cached-compaction",
+   "client": "pi",
+   "packages": [
+    "pi-cached-compaction"
+   ],
+   "through": "direct",
+   "baseline": false,
+   "intent": "pi-cached-compaction as installed, nothing changed.",
+   "settings": {},
+   "variant_of": null,
+   "tests": null
+  },
+  {
+   "id": "K",
+   "label": "Pi with pi-cache-keeper",
+   "client": "pi",
+   "packages": [
+    "pi-cache-keeper"
+   ],
+   "through": "direct",
+   "baseline": false,
+   "intent": "Keep the cache warm through idle time for up to 4 hours; compact at the scenario's compaction point; everything else as installed.",
+   "settings": {
+    "cacheKeeper": {
+     "keepWarmMinutes": 240,
+     "compactAtTokens": 136000
+    }
+   },
+   "variant_of": null,
+   "tests": null
+  },
+  {
+   "id": "KP",
+   "label": "Pi with pi-cache-keeper, through Provimux",
+   "client": "pi",
+   "packages": [
+    "pi-cache-keeper",
+    "pi-provimux"
+   ],
+   "through": "provimux",
+   "baseline": false,
+   "intent": "Arm K with pi-provimux, through a scratch Provimux as released that holds the same credential.",
+   "settings": {
+    "cacheKeeper": {
+     "keepWarmMinutes": 240,
+     "compactAtTokens": 136000
+    }
+   },
+   "variant_of": null,
+   "tests": null
+  },
+  {
+   "id": "C",
+   "label": "The vendor's own client",
+   "client": "own",
+   "packages": [],
+   "through": "direct",
+   "baseline": false,
+   "intent": "The vendor's coding client alone, as installed, with its own compaction and caching: Claude Code on Anthropic's routes, the Codex CLI on OpenAI's.",
+   "settings": {},
+   "variant_of": null,
+   "tests": null
+  }
+ ]
+}

@@ -1,0 +1,377 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/ngvoicu/groundtruth/main/docs/benchmark/schema/workday.schema.json",
+ "title": "workday.json: the working-day benchmark as published",
+ "description": "Built by scripts/build_workday.py from plan/workday/*.json and results/workday/*/run.json, at the root of groundtruth beside observed.json. providers.dev reads it whole and serves it; its pages print these fields and work nothing out.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "generated_at",
+  "built_from",
+  "benchmark",
+  "scenarios",
+  "noise",
+  "index",
+  "standing",
+  "runs"
+ ],
+ "properties": {
+  "schema": {
+   "const": "workday-1"
+  },
+  "generated_at": {
+   "type": "string",
+   "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+  },
+  "built_from": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "repository",
+    "commit",
+    "dirty"
+   ],
+   "properties": {
+    "repository": {
+     "type": "string"
+    },
+    "commit": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{40}$"
+    },
+    "dirty": {
+     "type": "boolean"
+    }
+   }
+  },
+  "benchmark": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "title",
+    "design"
+   ],
+   "properties": {
+    "id": {
+     "const": "working-day"
+    },
+    "title": {
+     "type": "string"
+    },
+    "design": {
+     "type": "string",
+     "description": "The methodology's source, a URL."
+    }
+   }
+  },
+  "scenarios": {
+   "type": "array",
+   "items": {
+    "$ref": "workday-scenario.schema.json"
+   }
+  },
+  "noise": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "scenario_major",
+     "margin_pct",
+     "basis",
+     "calibration_runs",
+     "spread_pct",
+     "arms"
+    ],
+    "properties": {
+     "scenario_major": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "margin_pct": {
+      "type": "number",
+      "minimum": 0
+     },
+     "basis": {
+      "enum": [
+       "provisional",
+       "calibration"
+      ]
+     },
+     "calibration_runs": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^20\\d\\d-\\d\\d-\\d\\d-[a-z0-9][a-z0-9.-]{2,79}$"
+      }
+     },
+     "spread_pct": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "arms": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "Identical arms the spread rests on."
+     }
+    }
+   },
+   "description": "One item per scenario major version."
+  },
+  "index": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "run",
+     "date",
+     "kind",
+     "scenario",
+     "route",
+     "route_kind",
+     "provider",
+     "model",
+     "counts",
+     "latest",
+     "baseline",
+     "baseline_usd",
+     "arms",
+     "through_provimux_holds",
+     "caveats",
+     "not_run"
+    ],
+    "properties": {
+     "run": {
+      "type": "string",
+      "pattern": "^20\\d\\d-\\d\\d-\\d\\d-[a-z0-9][a-z0-9.-]{2,79}$"
+     },
+     "date": {
+      "type": "string",
+      "pattern": "^20\\d\\d-\\d\\d-\\d\\d$"
+     },
+     "kind": {
+      "enum": [
+       "benchmark",
+       "calibration"
+      ]
+     },
+     "scenario": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+     },
+     "route": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "route_kind": {
+      "enum": [
+       "key",
+       "subscription"
+      ]
+     },
+     "provider": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "counts": {
+      "type": "boolean"
+     },
+     "latest": {
+      "type": "boolean",
+      "description": "The newest run that counts of its scenario major, route and model."
+     },
+     "baseline": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     },
+     "baseline_usd": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0
+     },
+     "arms": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "label",
+        "status",
+        "usd",
+        "pct",
+        "verdict",
+        "misses_at_breaks",
+        "recall_right",
+        "recall_asked"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+        },
+        "label": {
+         "type": "string"
+        },
+        "status": {
+         "enum": [
+          "ran",
+          "partial",
+          "failed",
+          "not_run"
+         ]
+        },
+        "usd": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "minimum": 0
+        },
+        "pct": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "description": "Against the baseline; negative is less."
+        },
+        "verdict": {
+         "anyOf": [
+          {
+           "enum": [
+            "less",
+            "more",
+            "not_told_apart"
+           ]
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "misses_at_breaks": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
+        },
+        "recall_right": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
+        },
+        "recall_asked": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
+        }
+       }
+      }
+     },
+     "through_provimux_holds": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "caveats": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "not_run": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "description": "One row per run, newest first: what the index page prints."
+  },
+  "standing": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "scenario_major",
+     "route",
+     "model",
+     "arm",
+     "against",
+     "verdict",
+     "runs",
+     "pct_low",
+     "pct_high"
+    ],
+    "properties": {
+     "scenario_major": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "route": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "model": {
+      "type": "string"
+     },
+     "arm": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     },
+     "against": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     },
+     "verdict": {
+      "enum": [
+       "less",
+       "more",
+       "not_told_apart"
+      ]
+     },
+     "runs": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^20\\d\\d-\\d\\d-\\d\\d-[a-z0-9][a-z0-9.-]{2,79}$"
+      },
+      "minItems": 2
+     },
+     "pct_low": {
+      "type": "number"
+     },
+     "pct_high": {
+      "type": "number"
+     }
+    }
+   },
+   "description": "A difference seen in the same direction, beyond the margin, in two runs or more on different days."
+  },
+  "runs": {
+   "type": "array",
+   "items": {
+    "$ref": "workday-run.schema.json"
+   }
+  }
+ }
+}

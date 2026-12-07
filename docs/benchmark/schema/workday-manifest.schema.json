@@ -1,0 +1,257 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/ngvoicu/groundtruth/main/docs/benchmark/schema/workday-manifest.schema.json",
+ "title": "What a working-day run was made of: results/workday/<id>/manifest.json",
+ "description": "Written by the runner (harness/workday.py) before the first request, and completed after the last: the run's id and kind, the scenario it ran, the route and models, the start, the pins, and each arm as built. harness/workday_report.py reads it with the raw files to build run.json. Every key is always present; null is 'not known', [] is 'none'. A plan's meter readings are never in it: the runner keeps them in its private records, outside the repository.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "id",
+  "kind",
+  "written_by",
+  "scenario",
+  "date",
+  "clock",
+  "route",
+  "models",
+  "thinking",
+  "pins",
+  "noise",
+  "arms"
+ ],
+ "properties": {
+  "schema": {
+   "const": "workday-manifest-1"
+  },
+  "id": {
+   "$ref": "workday-run.schema.json#/properties/id"
+  },
+  "kind": {
+   "$ref": "workday-run.schema.json#/properties/kind"
+  },
+  "written_by": {
+   "type": "string",
+   "description": "The program that wrote it, with its version; for a run imported from before the runner, what it was written from."
+  },
+  "scenario": {
+   "$ref": "workday-run.schema.json#/properties/scenario"
+  },
+  "date": {
+   "$ref": "workday-run.schema.json#/properties/date"
+  },
+  "clock": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timezone",
+    "start"
+   ],
+   "properties": {
+    "timezone": {
+     "type": "string"
+    },
+    "start": {
+     "type": "string",
+     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    }
+   }
+  },
+  "route": {
+   "$ref": "workday-run.schema.json#/properties/route"
+  },
+  "models": {
+   "$ref": "workday-run.schema.json#/properties/models"
+  },
+  "thinking": {
+   "type": "string"
+  },
+  "pins": {
+   "type": "array",
+   "items": {
+    "$ref": "workday-run.schema.json#/$defs/pin"
+   }
+  },
+  "noise": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "margin_pct",
+    "basis",
+    "calibration_runs",
+    "spread_pct",
+    "arms"
+   ],
+   "properties": {
+    "margin_pct": {
+     "type": "number",
+     "minimum": 0
+    },
+    "basis": {
+     "enum": [
+      "provisional",
+      "calibration"
+     ]
+    },
+    "calibration_runs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^20\\d\\d-\\d\\d-\\d\\d-[a-z0-9][a-z0-9.-]{2,79}$"
+     },
+     "description": "The calibration runs of the scenario's major the repository held when the run was made, its own excluded."
+    },
+    "spread_pct": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "Their pooled spread: the standard deviation of identical arms' totals, as a share of their mean. null while there is none."
+    },
+    "arms": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "Identical arms the spread rests on."
+    }
+   },
+   "description": "The calibration evidence available when the run was made, and the margin it gives (docs/benchmark/working-day.md, section 1.5): written by the runner before the first request, copied into run.json by the report and never worked out again, so that a later calibration changes no earlier run's verdicts."
+  },
+  "arms": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "profile",
+     "label",
+     "variant_of",
+     "status",
+     "reason",
+     "evidence",
+     "stopped",
+     "client",
+     "packages",
+     "through",
+     "settings",
+     "settings_sha256",
+     "settings_changed",
+     "sessions",
+     "extension_log"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     },
+     "profile": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?$"
+     },
+     "label": {
+      "type": "string"
+     },
+     "variant_of": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     },
+     "status": {
+      "enum": [
+       "started",
+       "not_run"
+      ],
+      "description": "not_run: never started (the credential refused, the client missing)."
+     },
+     "reason": {
+      "$ref": "workday-run.schema.json#/$defs/arm_reason"
+     },
+     "evidence": {
+      "$ref": "workday-run.schema.json#/$defs/failure"
+     },
+     "stopped": {
+      "$ref": "workday-run.schema.json#/$defs/arm_reason"
+     },
+     "client": {
+      "$ref": "workday-run.schema.json#/$defs/arm/properties/client"
+     },
+     "packages": {
+      "$ref": "workday-run.schema.json#/$defs/arm/properties/packages"
+     },
+     "through": {
+      "enum": [
+       "direct",
+       "provimux"
+      ]
+     },
+     "settings": {
+      "type": "object",
+      "description": "The client's settings file as written before the first request, whole."
+     },
+     "settings_sha256": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The settings file's sha256 when written; the runner compares it at every break and at the end."
+     },
+     "settings_changed": {
+      "$ref": "workday-run.schema.json#/$defs/arm/properties/settings_changed"
+     },
+     "sessions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "session",
+        "model",
+        "entry",
+        "window_tokens"
+       ],
+       "properties": {
+        "session": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]{0,31}$"
+        },
+        "model": {
+         "type": "string",
+         "description": "The model id the session sends."
+        },
+        "entry": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "providers.dev's entry that prices the session: a ref of prices.json."
+        },
+        "window_tokens": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0,
+         "description": "The window the client worked with, as the client stated it."
+        }
+       }
+      }
+     },
+     "extension_log": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The extension's own log in the arm's folder (its keep-warm refreshes, the compactions it started); null for none."
+     }
+    }
+   }
+  }
+ }
+}

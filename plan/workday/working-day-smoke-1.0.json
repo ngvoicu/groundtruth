@@ -1,0 +1,272 @@
+{
+  "schema": "workday-scenario-1",
+  "id": "working-day-smoke",
+  "version": "1.0",
+  "title": "The runner's smoke day: 20 minutes of scenario working-day 1.0's own messages, every arm, a break in each session, a compaction asked in each, one recall question and one after the compaction. It tests the runner and is never published as a benchmark run.",
+  "first_run": "2026-12-02",
+  "clock": {
+    "timezone": "Europe/Bucharest",
+    "default_start": "08:30",
+    "earliest_start": "08:00",
+    "latest_start": "20:00",
+    "last_step_min": 20,
+    "end_min": 25
+  },
+  "work": {
+    "repository": "https://github.com/ngvoicu/providers.dev",
+    "commit": "675db1b3327207bd6fcf14fa434ce6cfafae891f",
+    "branch": "working-day",
+    "prepare": [
+      "npm ci --no-audit --no-fund"
+    ],
+    "task": "Add the filters min_cache_short and min_cache_long to /api/v1/entries (parameters, matching, tests, the API version, the frozen structure, docs, changelog); in the afternoon, the same kind of filter on the cache evaluations list."
+  },
+  "sessions": [
+    {
+      "id": "main",
+      "role": "main",
+      "note": "The day's work, on the run's main model."
+    },
+    {
+      "id": "side",
+      "role": "side",
+      "note": "A short unrelated question in a second session, on the run's side model, left idle and picked up again."
+    }
+  ],
+  "thinking": "medium",
+  "compact_at_tokens": 136000,
+  "steps": [
+    {
+      "id": "b1-01",
+      "at_min": 0,
+      "session": "main",
+      "kind": "message",
+      "question": null,
+      "text": "We're adding two filters to the entries list of the providers.dev API (/api/v1/entries): min_cache_short and min_cache_long, the smallest safe cache lifetime in seconds for each retention profile, the way min_context works for the window. Start by reading AGENTS.md and README.md, then tell me how the entries list's query parameters flow from the request to the answer."
+    },
+    {
+      "id": "s-01",
+      "at_min": 3,
+      "session": "side",
+      "kind": "message",
+      "question": null,
+      "text": "Quick unrelated question about this repository: what does scripts/count-files.ts check, and why? Read it."
+    },
+    {
+      "id": "b1-02",
+      "at_min": 6,
+      "session": "main",
+      "kind": "message",
+      "question": null,
+      "text": "Read src/core/query.ts in full. What does the matching do with min_context and min_output, and what happens to entries with an unknown value?"
+    },
+    {
+      "id": "b1-04",
+      "at_min": 14,
+      "session": "main",
+      "kind": "message",
+      "question": null,
+      "text": "Where is cache_lifetime.short.safe_s set? Find it in the code, read the function, and explain what 'safe' means here, citing file and line."
+    },
+    {
+      "id": "s-04",
+      "at_min": 15,
+      "session": "side",
+      "kind": "compact",
+      "question": null,
+      "text": null
+    },
+    {
+      "id": "s-05",
+      "at_min": 16,
+      "session": "side",
+      "kind": "message",
+      "question": null,
+      "text": "Back to my earlier question: does count-files run in CI too? Check."
+    },
+    {
+      "id": "c-01",
+      "at_min": 17,
+      "session": "main",
+      "kind": "compact",
+      "question": null,
+      "text": null
+    },
+    {
+      "id": "r-1",
+      "at_min": 19,
+      "session": "main",
+      "kind": "recall",
+      "question": "q-listings-since",
+      "text": "From memory, without tools: since which API version does /api/v1/listings exist?"
+    },
+    {
+      "id": "w-03",
+      "at_min": 20,
+      "session": "main",
+      "kind": "message",
+      "question": null,
+      "text": "Show me git log --oneline -5. That's it for today."
+    }
+  ],
+  "breaks": [
+    {
+      "id": "coffee",
+      "label": "A short coffee",
+      "session": "main",
+      "after_step": "b1-02",
+      "before_step": "b1-04",
+      "planned_min": 8
+    },
+    {
+      "id": "side-idle",
+      "label": "The side session, left alone",
+      "session": "side",
+      "after_step": "s-01",
+      "before_step": "s-04",
+      "planned_min": 12
+    }
+  ],
+  "points": [
+    {
+      "id": "before-coffee",
+      "label": "Two messages",
+      "after_step": "b1-02"
+    },
+    {
+      "id": "after-coffee",
+      "label": "Coffee, then a message",
+      "after_step": "b1-04"
+    },
+    {
+      "id": "compacted",
+      "label": "The main session compacted",
+      "after_step": "c-01"
+    },
+    {
+      "id": "end",
+      "label": "Wrap-up, end",
+      "after_step": "w-03"
+    }
+  ],
+  "recall": {
+    "questions": [
+      {
+        "id": "q-listings-since",
+        "text": "From memory, without tools: since which API version does /api/v1/listings exist?",
+        "key": {
+          "kind": "fixed",
+          "answer": "1.5.0",
+          "accept": [
+            "\\b1\\.5\\.0\\b"
+          ],
+          "shape": "\\b\\d+\\.\\d+\\.\\d+\\b",
+          "from_arm": null,
+          "where": "src/core/query.ts:129, character 9,641"
+        },
+        "control": false
+      },
+      {
+        "id": "q-page-size",
+        "text": "From memory, without tools: what is the largest page size (limit) the entries list accepts?",
+        "key": {
+          "kind": "fixed",
+          "answer": "200",
+          "accept": [
+            "\\b200\\b"
+          ],
+          "shape": "\\b\\d{2,4}\\b",
+          "from_arm": null,
+          "where": "MAX_LIMIT, src/core/query.ts:35, character 2,402"
+        },
+        "control": false
+      }
+    ],
+    "after_compaction": [
+      "q-page-size"
+    ],
+    "decline": [
+      "\\b(do not|don't|cannot|can't|no longer) (remember|recall|know)\\b",
+      "\\bnot (sure|certain)\\b.{0,80}$"
+    ]
+  },
+  "arms": [
+    {
+      "id": "A",
+      "label": "Pi alone",
+      "client": "pi",
+      "packages": [],
+      "through": "direct",
+      "baseline": true,
+      "intent": "Pi as installed, nothing changed.",
+      "settings": {},
+      "variant_of": null,
+      "tests": null
+    },
+    {
+      "id": "N",
+      "label": "Pi with pi-cached-compaction",
+      "client": "pi",
+      "packages": [
+        "pi-cached-compaction"
+      ],
+      "through": "direct",
+      "baseline": false,
+      "intent": "pi-cached-compaction as installed, nothing changed.",
+      "settings": {},
+      "variant_of": null,
+      "tests": null
+    },
+    {
+      "id": "K",
+      "label": "Pi with pi-cache-keeper",
+      "client": "pi",
+      "packages": [
+        "pi-cache-keeper"
+      ],
+      "through": "direct",
+      "baseline": false,
+      "intent": "Keep the cache warm through idle time for up to 4 hours; compact at the scenario's compaction point; everything else as installed.",
+      "settings": {
+        "cacheKeeper": {
+          "keepWarmMinutes": 240,
+          "compactAtTokens": 136000
+        }
+      },
+      "variant_of": null,
+      "tests": null
+    },
+    {
+      "id": "KP",
+      "label": "Pi with pi-cache-keeper, through Provimux",
+      "client": "pi",
+      "packages": [
+        "pi-cache-keeper",
+        "pi-provimux"
+      ],
+      "through": "provimux",
+      "baseline": false,
+      "intent": "Arm K with pi-provimux, through a scratch Provimux as released that holds the same credential.",
+      "settings": {
+        "cacheKeeper": {
+          "keepWarmMinutes": 240,
+          "compactAtTokens": 136000
+        }
+      },
+      "variant_of": null,
+      "tests": null
+    },
+    {
+      "id": "C",
+      "label": "The vendor's own client",
+      "client": "own",
+      "packages": [],
+      "through": "direct",
+      "baseline": false,
+      "intent": "The vendor's coding client alone, as installed, with its own compaction and caching: Claude Code on Anthropic's routes, the Codex CLI on OpenAI's.",
+      "settings": {},
+      "variant_of": null,
+      "tests": null
+    }
+  ]
+}

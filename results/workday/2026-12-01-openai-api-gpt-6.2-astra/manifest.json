@@ -1,0 +1,307 @@
+{
+ "schema": "workday-manifest-1",
+ "id": "2026-12-01-openai-api-gpt-6.2-astra",
+ "kind": "benchmark",
+ "written_by": "by hand at the import of run 1, from its plan's setup script, versions.json and the run's own results (scripts/import_working_day_2026_12_01.py)",
+ "scenario": {
+  "id": "working-day",
+  "version": "1.0",
+  "sha256": "ab230a990ab680968dd0082379139495a1668e5f0b10621c4be10198d6848f8b"
+ },
+ "date": "2026-12-01",
+ "clock": {
+  "timezone": "Europe/Bucharest",
+  "start": "11:00"
+ },
+ "route": {
+  "id": "openai-api",
+  "kind": "key",
+  "provider": "openai",
+  "plan": null
+ },
+ "models": {
+  "main": "gpt-6.2-astra",
+  "side": "gpt-6.2-sol"
+ },
+ "thinking": "medium",
+ "pins": [
+  {
+   "name": "@earendil-works/pi-coding-agent",
+   "version": "1.7.0",
+   "kind": "npm",
+   "integrity": "sha512-opRelA1oqV/o+cByICMYU87oiHuICeCkghHMqsZsDwDz9F6qo8HFhoH4J/wZkr6tBeFor7ryOSwEmpZsusYrbA==",
+   "used_by": [
+    "A",
+    "N",
+    "K",
+    "KP"
+   ]
+  },
+  {
+   "name": "pi-cached-compaction",
+   "version": "0.2.0",
+   "kind": "npm",
+   "integrity": "sha512-7qfTz6u1VQi3GdQDS7+i0Pc+vYiGXUO0emvpqmJq9P5f683fztend5hRqlgaevbbiJ2G3OKJox1XxDAlpDlNPA==",
+   "used_by": [
+    "N"
+   ]
+  },
+  {
+   "name": "pi-cache-keeper",
+   "version": "0.11.3",
+   "kind": "npm",
+   "integrity": "sha512-D7U+XqWnAimMcJ8z+Mkely1rh+C88OWMNh/Z1JqbFk8s+tFTTl9WqqyZDstVKicKY4dRJyoKooqESGGE96rSCA==",
+   "used_by": [
+    "K",
+    "KP"
+   ]
+  },
+  {
+   "name": "pi-provimux",
+   "version": "105.0.10",
+   "kind": "npm",
+   "integrity": "sha512-oWoDupAX5hyVvk5qNFI9oSW6324xNX9y/1iV87bjfixQUMpemY3+kH7EU7WY7VwEkuh3o2IsbeGviSXHCbOrcg==",
+   "used_by": [
+    "KP"
+   ]
+  },
+  {
+   "name": "provimux",
+   "version": "8.1.8-pmx.2",
+   "kind": "binary",
+   "integrity": "sha256:8b1daa27b2f74ca20e63de020d22e6a3febe2afa5ba7aa9e56d1a9d1ee9f102d",
+   "used_by": [
+    "KP"
+   ]
+  }
+ ],
+ "noise": {
+  "margin_pct": 10.0,
+  "basis": "provisional",
+  "calibration_runs": [],
+  "spread_pct": null,
+  "arms": null
+ },
+ "arms": [
+  {
+   "id": "A",
+   "profile": "A",
+   "label": "Pi alone",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.7.0"
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium"
+   },
+   "settings_sha256": null,
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-astra",
+     "entry": "openai/gpt-6.2-astra",
+     "window_tokens": 272000
+    },
+    {
+     "session": "side",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": 272000
+    }
+   ],
+   "extension_log": null
+  },
+  {
+   "id": "N",
+   "profile": "N",
+   "label": "Pi with pi-cached-compaction",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.7.0"
+   },
+   "packages": [
+    {
+     "name": "pi-cached-compaction",
+     "version": "0.2.0"
+    }
+   ],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium",
+    "packages": [
+     "npm:pi-cached-compaction@0.2.0"
+    ]
+   },
+   "settings_sha256": null,
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-astra",
+     "entry": "openai/gpt-6.2-astra",
+     "window_tokens": 272000
+    },
+    {
+     "session": "side",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": 272000
+    }
+   ],
+   "extension_log": "cached-compaction.jsonl"
+  },
+  {
+   "id": "K",
+   "profile": "K",
+   "label": "Pi with pi-cache-keeper",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.7.0"
+   },
+   "packages": [
+    {
+     "name": "pi-cache-keeper",
+     "version": "0.11.3"
+    }
+   ],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium",
+    "packages": [
+     "npm:pi-cache-keeper@0.11.3"
+    ],
+    "cacheKeeper": {
+     "compactAtPercent": 50,
+     "keepWarmMinutes": 240,
+     "fallbackCompactionModel": "openai/gpt-6-luna"
+    }
+   },
+   "settings_sha256": null,
+   "settings_changed": [
+    {
+     "at": "2026-12-01T11:35:00.000Z",
+     "what": "cacheKeeper.compactAtTokens: 136000 added, at about 13:35 EET, between steps b2-06 and b2-07",
+     "why": "pi-cache-keeper 0.11.3 took GPT-6.2 Astra's window from providers.dev (922,000 tokens), so its compactAtPercent of 50 meant 461,000 tokens, not the plan's 136,000; the cap restored the plan's compaction point, and the arm compacted at its next turn"
+    }
+   ],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-astra",
+     "entry": "openai/gpt-6.2-astra",
+     "window_tokens": 922000
+    },
+    {
+     "session": "side",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": 922000
+    }
+   ],
+   "extension_log": "cache-keeper.jsonl"
+  },
+  {
+   "id": "KP",
+   "profile": "KP",
+   "label": "Pi with pi-cache-keeper, through Provimux",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.7.0"
+   },
+   "packages": [
+    {
+     "name": "pi-cache-keeper",
+     "version": "0.11.3"
+    },
+    {
+     "name": "pi-provimux",
+     "version": "105.0.10"
+    }
+   ],
+   "through": "provimux",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium",
+    "packages": [
+     "npm:pi-cache-keeper@0.11.3",
+     "npm:pi-provimux@105.0.10"
+    ],
+    "cacheKeeper": {
+     "compactAtPercent": 50,
+     "keepWarmMinutes": 240,
+     "fallbackCompactionModel": "provimux/gpt-6-luna"
+    }
+   },
+   "settings_sha256": null,
+   "settings_changed": [
+    {
+     "at": "2026-12-01T11:35:00.000Z",
+     "what": "cacheKeeper.compactAtTokens: 136000 added, at about 13:35 EET, between steps b2-06 and b2-07",
+     "why": "pi-cache-keeper 0.11.3 took GPT-6.2 Astra's window from providers.dev (922,000 tokens), so its compactAtPercent of 50 meant 461,000 tokens, not the plan's 136,000; the cap restored the plan's compaction point, and the arm compacted at its next turn"
+    }
+   ],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-astra",
+     "entry": "openai/gpt-6.2-astra",
+     "window_tokens": 922000
+    },
+    {
+     "session": "side",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": 922000
+    }
+   ],
+   "extension_log": "cache-keeper.jsonl"
+  },
+  {
+   "id": "C",
+   "profile": "C",
+   "label": "The vendor's own client",
+   "variant_of": null,
+   "status": "not_run",
+   "reason": "auth",
+   "evidence": "auth: codex_byok_restricted_by_api_credit_promo",
+   "stopped": null,
+   "client": {
+    "name": "codex-cli",
+    "version": null
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {},
+   "settings_sha256": null,
+   "settings_changed": [],
+   "sessions": [],
+   "extension_log": null
+  }
+ ]
+}

@@ -1,0 +1,458 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/ngvoicu/groundtruth/main/docs/benchmark/schema/workday-scenario.schema.json",
+ "title": "A scenario of the working-day benchmark",
+ "description": "The scripted day as data: what is sent, when, and how recall is scored. Every key is always present. A change to anything here but `title`, a `label` or a `note` is a new major version; adding an arm is a new minor version (docs/benchmark/working-day.md, section 1.1).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "id",
+  "version",
+  "title",
+  "first_run",
+  "clock",
+  "work",
+  "sessions",
+  "thinking",
+  "compact_at_tokens",
+  "steps",
+  "breaks",
+  "points",
+  "recall",
+  "arms"
+ ],
+ "properties": {
+  "schema": {
+   "const": "workday-scenario-1"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[a-z][a-z0-9-]{0,31}$"
+  },
+  "version": {
+   "type": "string",
+   "pattern": "^\\d+\\.\\d+$",
+   "description": "major.minor"
+  },
+  "title": {
+   "type": "string"
+  },
+  "first_run": {
+   "type": "string",
+   "pattern": "^20\\d\\d-\\d\\d-\\d\\d$"
+  },
+  "clock": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timezone",
+    "default_start",
+    "earliest_start",
+    "latest_start",
+    "last_step_min",
+    "end_min"
+   ],
+   "properties": {
+    "timezone": {
+     "type": "string"
+    },
+    "default_start": {
+     "type": "string",
+     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "earliest_start": {
+     "type": "string",
+     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "latest_start": {
+     "type": "string",
+     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "last_step_min": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Minutes from the first step to the last."
+    },
+    "end_min": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Minutes from the first step after which nothing is sent."
+    }
+   }
+  },
+  "work": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "repository",
+    "commit",
+    "branch",
+    "prepare",
+    "task"
+   ],
+   "properties": {
+    "repository": {
+     "type": "string",
+     "description": "A public repository."
+    },
+    "commit": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{40}$"
+    },
+    "branch": {
+     "type": "string",
+     "description": "The local branch each arm's clone works on."
+    },
+    "prepare": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Commands run once in each clone before the day."
+    },
+    "task": {
+     "type": "string"
+    }
+   }
+  },
+  "sessions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "role",
+     "note"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "role": {
+      "enum": [
+       "main",
+       "side"
+      ],
+      "description": "Which of the run's models the session uses."
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "thinking": {
+   "type": "string",
+   "description": "The thinking level every arm asks for, in Pi's words; an own client gets its equivalent."
+  },
+  "compact_at_tokens": {
+   "type": "integer",
+   "minimum": 0,
+   "description": "The context size at which an arm that compacts when full does so, whatever window the model has."
+  },
+  "steps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "at_min",
+     "session",
+     "kind",
+     "question",
+     "text"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+     },
+     "at_min": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Minutes from the first step. A step is sent then, or once the arm's previous step has settled if that is later."
+     },
+     "session": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "kind": {
+      "enum": [
+       "message",
+       "recall",
+       "compact"
+      ]
+     },
+     "question": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "description": "A recall step's question id."
+     },
+     "text": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The user's message, whole. null for `compact`."
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "breaks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "label",
+     "session",
+     "after_step",
+     "before_step",
+     "planned_min"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "label": {
+      "type": "string"
+     },
+     "session": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "after_step": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+     },
+     "before_step": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+     },
+     "planned_min": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Minutes between the two steps' times. The idle time a run reports is measured per arm, from its requests."
+     }
+    }
+   }
+  },
+  "points": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "label",
+     "after_step"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "label": {
+      "type": "string"
+     },
+     "after_step": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+     }
+    }
+   },
+   "description": "The named points of the day's timeline."
+  },
+  "recall": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "questions",
+    "after_compaction",
+    "decline"
+   ],
+   "properties": {
+    "questions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "text",
+       "key",
+       "control"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,31}$"
+       },
+       "text": {
+        "type": "string"
+       },
+       "key": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "answer",
+         "accept",
+         "shape",
+         "from_arm",
+         "where"
+        ],
+        "properties": {
+         "kind": {
+          "enum": [
+           "fixed",
+           "from_arm"
+          ],
+          "description": "fixed: the same answer in every arm. from_arm: read from the arm's own records by the rule in `from_arm`."
+         },
+         "answer": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "accept": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Regular expressions, case ignored: one must match for a rule to score the answer right."
+         },
+         "shape": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "A regular expression for any value of the answer's kind. A second, different match sends the answer to scoring by hand."
+         },
+         "from_arm": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "where": {
+          "type": "string",
+          "description": "Where the answer lies in the work."
+         }
+        }
+       },
+       "control": {
+        "type": "boolean",
+        "description": "The answer lies where every arm's compaction can still see it."
+       }
+      }
+     }
+    },
+    "after_compaction": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "description": "Asked again, in that arm only, at the step after a compaction of its main session."
+    },
+    "decline": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Regular expressions for an answer that declines to answer."
+    }
+   }
+  },
+  "arms": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "label",
+     "client",
+     "packages",
+     "through",
+     "baseline",
+     "intent",
+     "settings",
+     "variant_of",
+     "tests"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?$",
+      "description": "The arm's letters; a variant adds a digit."
+     },
+     "label": {
+      "type": "string"
+     },
+     "client": {
+      "enum": [
+       "pi",
+       "own"
+      ],
+      "description": "pi: Pi. own: the vendor's own coding client for the route."
+     },
+     "packages": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The Pi packages the arm installs, by npm name, without versions: a run pins the versions."
+     },
+     "through": {
+      "enum": [
+       "direct",
+       "provimux"
+      ]
+     },
+     "baseline": {
+      "type": "boolean",
+      "description": "The arm the others are compared with."
+     },
+     "intent": {
+      "type": "string",
+      "description": "What the arm's settings are for, in words: a release that renames a setting keeps the intent."
+     },
+     "settings": {
+      "type": "object",
+      "description": "What is written into the client's settings file beside its defaults, whole."
+     },
+     "variant_of": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[A-Z]{1,2}[0-9]?$",
+      "description": "The arm this one is a settings variant of: the same packages at the same versions, other settings. null for an arm of its own."
+     },
+     "tests": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "For a variant that tests a candidate setting: what it tests and how it is decided, written before its first run."
+     }
+    }
+   },
+   "minItems": 1
+  }
+ }
+}

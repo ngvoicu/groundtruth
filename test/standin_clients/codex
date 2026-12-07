@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""A stand-in for the Codex CLI's `codex exec --json` (test/test_workday_arm_c.py). Sends nothing anywhere. It prints
+the events of one turn and appends to the thread's session file in $CODEX_HOME/sessions what the Codex CLI writes
+there: a token_count with no usage (rate limits only), two requests' token_counts (the first repeated, as Codex does
+when its rate limits update) with the plan's rate limits, and on the second step a compacted record.
+STANDIN_REFUSE: OpenAI's refusal of Codex on an organisation's key, before any request. Every call is noted in
+$CODEX_HOME/calls.jsonl with its arguments and the names (never the values) of its environment."""
+import datetime as dt
+import json
+import os
+import sys
+import uuid
+
+argv = sys.argv[1:]
+home = os.environ.get("CODEX_HOME") or "."
+prompt = "" if argv[:1] == ["--version"] else sys.stdin.read()
+with open(os.path.join(home, "calls.jsonl"), "a") as f:
+    f.write(json.dumps({"argv": argv, "env": sorted(os.environ), "home": os.environ.get("HOME"), "cwd": os.getcwd(),
+                        "prompt": prompt}) + "\n")
+if argv[:1] == ["--version"]:
+    print("codex-cli 0.172.0")
+    sys.exit(0)
+
+
+def out(d):
+    print(json.dumps(d), flush=True)
+
+
+if os.environ.get("STANDIN_REFUSE"):
+    msg = ("This organization cannot be used for Codex usage because it is enrolled in the monthly API Credits benefit "
+           "with ChatGPT subscriptions. (codex_byok_restricted_by_api_credit_promo)")
+    out({"type": "thread.started", "thread_id": str(uuid.uuid4())})
+    out({"type": "turn.started"})
+    out({"type": "error", "message": msg})
+    out({"type": "turn.failed", "error": {"message": msg}})
+    sys.exit(1)
+resume = argv[2] if argv[:2] == ["exec", "resume"] else None
+tid = resume or str(uuid.uuid4())
+day = os.path.join(home, "sessions", "2026", "12", "02")
+os.makedirs(day, exist_ok=True)
+path = os.path.join(day, f"rollout-2026-12-02T10-00-00-{tid}.jsonl")
+prior = []
+if os.path.exists(path):
+    prior = [json.loads(x) for x in open(path)]
+steps = sum(1 for d in prior if d.get("type") == "turn_context") + 1
+total = next((d["payload"]["info"]["total_token_usage"] for d in reversed(prior)
+              if d.get("payload", {}).get("type") == "token_count" and d["payload"].get("info")), None)
+total = dict(total or {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0})
+t = dt.datetime(2026, 12, 2, 8, steps * 5, tzinfo=dt.timezone.utc)
+
+
+def line(d, sec):
+    return json.dumps({"timestamp": (t + dt.timedelta(seconds=sec)).isoformat().replace("+00:00", "Z"), **d})
+
+
+def tc(last, sec, info=True):
+    for k in total:
+        total[k] += last.get(k, 0)
+    return line({"type": "event_msg", "payload": {"type": "token_count", "info": {
+        "total_token_usage": dict(total), "last_token_usage": last, "model_context_window": 475000} if info else None,
+        "rate_limits": {"primary": {"used_percent": 12.5 + steps, "window_minutes": 10080, "resets_at": 1797000000}}}},
+        sec)
+
+
+rows = [line({"type": "turn_context", "payload": {"turn_id": f"t{steps}", "model": argv[argv.index("-m") + 1]}}, 0),
+        line({"type": "event_msg", "payload": {"type": "token_count", "info": None,
+                                               "rate_limits": {"primary": {"used_percent": 12.5}}}}, 0)]
+last1 = {"input_tokens": 9000 * steps, "cached_input_tokens": 8000 * steps, "cache_write_input_tokens": 0,
+         "output_tokens": 50, "reasoning_output_tokens": 10}
+rows.append(tc(last1, 2))
+rows.append(line({"type": "event_msg", "payload": {"type": "token_count", "info": {
+    "total_token_usage": dict(total), "last_token_usage": last1}, "rate_limits": {"primary": {"used_percent": 13.0}}}},
+    3))
+if steps == 2:
+    rows.append(line({"type": "compacted", "payload": {"message": "summary"}}, 4))
+last2 = {"input_tokens": 9500 * steps, "cached_input_tokens": 9000 * steps, "cache_write_input_tokens": 0,
+         "output_tokens": 80, "reasoning_output_tokens": 0}
+rows.append(tc(last2, 6))
+with open(path, "a") as f:
+    f.write("\n".join(rows) + "\n")
+out({"type": "thread.started", "thread_id": tid})
+out({"type": "turn.started"})
+out({"type": "item.started", "item": {"id": "i1", "type": "command_execution", "command": "ls"}})
+out({"type": "item.updated", "item": {"id": "i1", "type": "command_execution", "aggregated_output": "partial"}})
+out({"type": "item.completed", "item": {"id": "i1", "type": "command_execution", "exit_code": 0}})
+out({"type": "item.completed", "item": {"id": "i2", "type": "agent_message", "text": f"done: {prompt[:20]}"}})
+out({"type": "turn.completed", "usage": {"input_tokens": total["input_tokens"], "output_tokens": total["output_tokens"],
+                                         "cached_input_tokens": total["cached_input_tokens"]}})

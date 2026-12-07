@@ -1,0 +1,71 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/ngvoicu/groundtruth/main/docs/benchmark/schema/workday-notes.schema.json",
+ "title": "A person's notes on a working-day run: results/workday/<id>/notes.json",
+ "description": "The only hand-written file of a run (docs/benchmark/working-day.md, section 3.5): what did not run, the caveats, who said the account was free, and the recall answers scored by hand. harness/workday_report.py copies them into run.json and stops when an answer that needs a hand score has none here.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "not_run",
+  "caveats",
+  "account_free",
+  "recall"
+ ],
+ "properties": {
+  "schema": {
+   "const": "workday-notes-1"
+  },
+  "not_run": {
+   "$ref": "workday-run.schema.json#/properties/not_run"
+  },
+  "caveats": {
+   "$ref": "workday-run.schema.json#/properties/caveats"
+  },
+  "account_free": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "recall": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "arm",
+     "step",
+     "outcome",
+     "key",
+     "note"
+    ],
+    "properties": {
+     "arm": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     },
+     "step": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+     },
+     "outcome": {
+      "enum": [
+       "right",
+       "wrong",
+       "declined"
+      ]
+     },
+     "key": {
+      "type": "string",
+      "description": "The answer scored against: the scenario's, or the one read from the arm's own records, with where it was read."
+     },
+     "note": {
+      "type": "string",
+      "description": "Why."
+     }
+    }
+   }
+  }
+ }
+}

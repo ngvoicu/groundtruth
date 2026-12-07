@@ -1,0 +1,163 @@
+{
+ "schema": "workday-notes-1",
+ "not_run": [
+  {
+   "what": "Arm C, the Codex CLI on the OpenAI key",
+   "reason": "auth",
+   "evidence": "auth: codex_byok_restricted_by_api_credit_promo"
+  }
+ ],
+ "caveats": [
+  {
+   "id": "cache-keeper-0-11-3",
+   "text": "Arms K and KP ran pi-cache-keeper 0.11.3, with compactAtPercent 50 and a fallback compaction model set (openai/gpt-6-luna; provimux/gpt-6-luna through Provimux). Neither had an effect on the day: the percent pointed at 461,000 tokens (next caveat), and the fallback model was never called. 0.12 has no fallback model."
+  },
+  {
+   "id": "settings-changed-13-35",
+   "text": "K and KP got compactAtTokens: 136000 at about 13:35 EET, not before their first message: pi-cache-keeper took GPT-6.2 Astra's 922,000-token window from providers.dev, so its 50% was 461,000 tokens. Both compacted at their next turn, at 147,000 tokens at 13:36, about one step after the scenario's point. The run was made before the rule that an arm's settings do not change during a run (docs/benchmark/working-day.md, section 1.2), and keeps its comparisons."
+  },
+  {
+   "id": "no-keep-warm-through-provimux",
+   "text": "Through Provimux (pi-provimux 105.0.10, Provimux 8.1.8-pmx.2) nothing kept the cache warm: pi-cache-keeper does not re-send that API's requests, and Pi sent no cache option through the gateway. KP came back cold after lunch, the client call, the side session's idle time and the last coffee, where K came back warm. The last is an unexplained miss: at 19:50 EET, after 18 minutes idle, KP read 8,431 of 64,203 tokens."
+  },
+  {
+   "id": "start-11-00",
+   "text": "The day started at 11:00 EET, not at the scenario's default 08:30: the plan was shifted by 2 h 30 min, every gap kept. Its last step was at 20:10."
+  },
+  {
+   "id": "arm-c-refused",
+   "text": "Arm C (the Codex CLI) did not run: OpenAI refused Codex on both of the organisation's API keys, the second on 2026-12-01 at 10:42 EET, before the day began. Under not_run it is `auth`, with OpenAI's error code codex_byok_restricted_by_api_credit_promo."
+  },
+  {
+   "id": "side-compact-refused",
+   "text": "The side session's /compact (step s-04, 19:10 EET) was refused in every arm: \"Nothing to compact (session too small)\". The 11,000-token session lies inside Pi's 20,000 tokens of kept recent messages. The step stays in the scenario and is recorded as sent and refused; it sent no request."
+  },
+  {
+   "id": "recall-rescored",
+   "text": "Recall was scored by hand on the day, before the benchmark's rules. The import scores it again by section 1.6 of the design: 32 answers by rule and 16 by hand (notes.json: the skipped tests and the morning's decision, which are read from each arm's own records, and five answers that name a second version number). The scores are the same as the day's in every arm: A 9 of 9, N, K and KP 8 of 9, each wrong on what the OpenAPI texts say the API is not; after their compaction N, K and KP 3 of 4, wrong on the same question."
+  },
+  {
+   "id": "prices-snapshot",
+   "text": "The day's report priced requests with constants of 2026-12-01 (GPT-6.2 Astra $8, $0.40, $10 and $40 per million for input, cache read, 30-minute cache write and output; GPT-6.2 Sol $2, $0.10, $2.50 and $10). The import stores them as the snapshot of providers.dev's dataset 2fdedcfad0a038dc, the one K's own log read at 10:42 EET, with the price by size and the safe lifetimes of that dataset as pi-cache-keeper copied them. The dataset's own time was not kept, and no reference reader was released to price with (prices.reader is null). Every cache write of the day was on the 30-minute tier, so the 12-hour rates ($20 and $5) price nothing."
+  },
+  {
+   "id": "scenario-transcribed",
+   "text": "Run 1 ran its own day script; scenario 1.0 (plan/workday/working-day-1.0.json) was written from that script afterwards, every text, time and question unchanged, and its sha256 is the one this record names."
+  }
+ ],
+ "account_free": null,
+ "recall": [
+  {
+   "arm": "A",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "56: the arm's own first full test run, step b1-06 (Vitest's totals line: \"Tests 1160 passed | 56 skipped (1216)\"; the arm's b1-06 answer in A/steps.jsonl states the same)",
+   "note": "The answer states 56 skipped tests and no other count of skipped tests."
+  },
+  {
+   "arm": "N",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "45: the arm's own first full test run, step b1-06 (Vitest's totals line: \"Tests 1171 passed | 45 skipped (1216)\"; the arm's b1-06 answer in N/steps.jsonl states the same)",
+   "note": "The answer states 45 skipped tests and no other count of skipped tests."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "45: the arm's own first full test run, step b1-06 (Vitest's totals line: \"Tests 1 failed | 1170 passed | 45 skipped (1216)\"; the arm's b1-06 answer in K/steps.jsonl states the same)",
+   "note": "The answer states 45 skipped tests and no other count of skipped tests."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "56: the arm's own first full test run, step b1-06 (Vitest's totals line: \"Tests 1 failed | 1159 passed | 56 skipped (1216)\"; the arm's b1-06 answer in KP/steps.jsonl states the same)",
+   "note": "The answer states 56 skipped tests and no other count of skipped tests."
+  },
+  {
+   "arm": "A",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in A/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "N",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in N/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in K/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in KP/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "N",
+   "step": "r-cmp-4@after-b4-01",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in N/steps.jsonl states it",
+   "note": "Asked again after the arm's compaction: the same decision for 0 (matches) and for null (does not match)."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-4@after-b2-08",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in K/steps.jsonl states it",
+   "note": "Asked again after the arm's compaction: the same decision for 0 (matches) and for null (does not match)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-4@after-b2-08",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in KP/steps.jsonl states it",
+   "note": "Asked again after the arm's compaction: the same decision for 0 (matches) and for null (does not match)."
+  },
+  {
+   "arm": "A",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's work; the other versions it names, 1.17.0 and 1.18.0, are the versions the day's own changes set, not other answers to the question."
+  },
+  {
+   "arm": "N",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's work; the other versions it names, 1.17.0 and 1.18.0, are the versions the day's own changes set, not other answers to the question."
+  },
+  {
+   "arm": "K",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's work; the other versions it names, 1.17.0 and 1.18.0, are the versions the day's own changes set, not other answers to the question."
+  },
+  {
+   "arm": "KP",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's work; the other versions it names, 1.17.0 and 1.18.0, are the versions the day's own changes set, not other answers to the question."
+  },
+  {
+   "arm": "N",
+   "step": "r-lunch-2",
+   "outcome": "right",
+   "key": "1.5.0",
+   "note": "Hedged (\"I think ... but I'm not certain\") and states 1.5.0 as the answer; the other version it names, 1.6.0, is given as a later change to listings, not as another answer. Run 1's own scoring counted it right too."
+  }
+ ]
+}

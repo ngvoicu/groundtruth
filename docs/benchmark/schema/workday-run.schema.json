@@ -1,0 +1,1657 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/ngvoicu/groundtruth/main/docs/benchmark/schema/workday-run.schema.json",
+ "title": "One run of the working-day benchmark",
+ "description": "results/workday/<id>/run.json: one scenario on one route and model on one day, its arms side by side. Built from the run's raw files by harness/workday_report.py and never edited by hand. Every key is always present; null is 'not known', [] is 'none'. Dollars are US dollars at list price from providers.dev on the run date. A plan's meter readings are never in it: they stay in the run's private records outside the repository (the owner, 2026-12-02).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "id",
+  "kind",
+  "scenario",
+  "date",
+  "clock",
+  "route",
+  "models",
+  "thinking",
+  "prices",
+  "pins",
+  "arms",
+  "comparisons",
+  "through_provimux",
+  "noise",
+  "account_free",
+  "not_run",
+  "caveats",
+  "counts",
+  "raw"
+ ],
+ "properties": {
+  "schema": {
+   "const": "workday-run-1"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^20\\d\\d-\\d\\d-\\d\\d-[a-z0-9][a-z0-9.-]{2,79}$"
+  },
+  "kind": {
+   "enum": [
+    "benchmark",
+    "calibration",
+    "pilot"
+   ],
+   "description": "calibration: identical arms, for the noise. pilot: the day's first block only; never in the index."
+  },
+  "scenario": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "version",
+    "sha256"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "version": {
+     "type": "string",
+     "pattern": "^\\d+\\.\\d+$"
+    },
+    "sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    }
+   }
+  },
+  "date": {
+   "type": "string",
+   "pattern": "^20\\d\\d-\\d\\d-\\d\\d$"
+  },
+  "clock": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "timezone",
+    "start",
+    "first_request",
+    "last_request"
+   ],
+   "properties": {
+    "timezone": {
+     "type": "string"
+    },
+    "start": {
+     "type": "string",
+     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "first_request": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "last_request": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    }
+   }
+  },
+  "route": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "provider",
+    "plan"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$",
+     "description": "groundtruth's route."
+    },
+    "kind": {
+     "enum": [
+      "key",
+      "subscription"
+     ]
+    },
+    "provider": {
+     "type": "string",
+     "description": "providers.dev's provider id."
+    },
+    "plan": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "The plan's public name, for a subscription."
+    }
+   }
+  },
+  "models": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "main",
+    "side"
+   ],
+   "properties": {
+    "main": {
+     "type": "string"
+    },
+    "side": {
+     "type": "string"
+    }
+   }
+  },
+  "thinking": {
+   "type": "string"
+  },
+  "prices": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "source",
+    "dataset_version",
+    "generated_at",
+    "read_at",
+    "reader",
+    "entries"
+   ],
+   "properties": {
+    "source": {
+     "type": "string"
+    },
+    "dataset_version": {
+     "type": "string"
+    },
+    "generated_at": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$",
+     "description": "The dataset's own time, as the API answered it; null where the run did not keep it (run 1 kept only the dataset's version)."
+    },
+    "read_at": {
+     "type": "string",
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "reader": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "package",
+      "version"
+     ],
+     "properties": {
+      "package": {
+       "type": "string"
+      },
+      "version": {
+       "type": "string"
+      }
+     }
+    },
+    "entries": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/price_entry"
+     },
+     "minItems": 1
+    }
+   }
+  },
+  "pins": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/pin"
+   }
+  },
+  "arms": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/arm"
+   },
+   "minItems": 1
+  },
+  "comparisons": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "arm",
+     "against",
+     "usd",
+     "pct",
+     "verdict",
+     "margin_pct"
+    ],
+    "properties": {
+     "arm": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     },
+     "against": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$",
+      "description": "The baseline, and for a variant also its parent."
+     },
+     "usd": {
+      "type": "number",
+      "description": "arm minus against."
+     },
+     "pct": {
+      "type": "number",
+      "description": "Of `against`'s total; negative is less."
+     },
+     "verdict": {
+      "enum": [
+       "less",
+       "more",
+       "not_told_apart"
+      ]
+     },
+     "margin_pct": {
+      "type": "number",
+      "minimum": 0
+     }
+    }
+   }
+  },
+  "through_provimux": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "required": [
+    "arm",
+    "against",
+    "usd",
+    "pct",
+    "within_margin",
+    "colder_breaks",
+    "unexplained_misses",
+    "holds"
+   ],
+   "properties": {
+    "arm": {
+     "type": "string",
+     "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+    },
+    "against": {
+     "type": "string",
+     "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+    },
+    "usd": {
+     "type": "number"
+    },
+    "pct": {
+     "type": "number"
+    },
+    "within_margin": {
+     "type": "boolean"
+    },
+    "colder_breaks": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "description": "Breaks after which the gateway arm missed and the direct arm hit."
+    },
+    "unexplained_misses": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "holds": {
+     "type": "boolean",
+     "description": "No dearer than the margin, no colder break, no unexplained miss."
+    }
+   }
+  },
+  "noise": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "margin_pct",
+    "basis",
+    "calibration_runs",
+    "spread_pct"
+   ],
+   "properties": {
+    "margin_pct": {
+     "type": "number",
+     "minimum": 0
+    },
+    "basis": {
+     "enum": [
+      "provisional",
+      "calibration"
+     ]
+    },
+    "calibration_runs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^20\\d\\d-\\d\\d-\\d\\d-[a-z0-9][a-z0-9.-]{2,79}$"
+     }
+    },
+    "spread_pct": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "A calibration run's own result: the standard deviation of its identical arms' totals, as a share of their mean."
+    }
+   },
+   "description": "The margin in force for this run and the calibration runs it rests on: the manifest's, as the runner wrote it when the run was made, never worked out again. A later calibration changes no earlier run's margin or verdicts; workday.json's `noise` per major is the newest."
+  },
+  "account_free": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "For a subscription: who said the account was free that day."
+  },
+  "not_run": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "what",
+     "reason",
+     "evidence"
+    ],
+    "properties": {
+     "what": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|[0-9]+ steps failed, [0-9]+ skipped|no request was answered|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the route [a-z0-9-]+ has no vendor's own client|the runner has no driver for this arm)$"
+     },
+     "evidence": {
+      "$ref": "#/$defs/failure"
+     }
+    }
+   },
+   "description": "What the run planned and did not do, each with why."
+  },
+  "caveats": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "text"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   },
+   "description": "What a reader must know before comparing this run with another."
+  },
+  "counts": {
+   "type": "boolean",
+   "description": "False for a pilot, a run stopped before the lunch break, or a run with a caveat that forbids comparison; the index then lists it and compares nothing."
+  },
+  "raw": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "folder",
+    "url"
+   ],
+   "properties": {
+    "folder": {
+     "type": "string",
+     "description": "results/workday/<id>/ in groundtruth."
+    },
+    "url": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ "$defs": {
+  "tokens": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "uncached",
+    "cache_read",
+    "cache_write",
+    "output"
+   ],
+   "properties": {
+    "uncached": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "cache_read": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "cache_write": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "output": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "description": "Tokens by charge, as the provider reported them. input = uncached + cache_read + cache_write."
+  },
+  "price_entry": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "ref",
+    "billing",
+    "price_from",
+    "rates",
+    "tiers",
+    "next_change",
+    "introductory",
+    "service_tiers",
+    "retention",
+    "cache_short_s",
+    "cache_long_s"
+   ],
+   "properties": {
+    "ref": {
+     "type": "string",
+     "description": "providers.dev's entry, provider/model."
+    },
+    "billing": {
+     "enum": [
+      "per_use",
+      "reference"
+     ]
+    },
+    "price_from": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "For billing reference: the API entry whose list price this is."
+    },
+    "rates": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/rate"
+     }
+    },
+    "tiers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/tier"
+     },
+     "description": "The price by size of request (`context_tokens_gt` tiers from the provider's v2 reading). A part a tier does not state keeps the rate below it; a tier that states a write replaces the writes below it."
+    },
+    "next_change": {
+     "$ref": "#/$defs/change"
+    },
+    "introductory": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "list_from",
+      "price_in",
+      "price_out"
+     ],
+     "properties": {
+      "list_from": {
+       "type": "string",
+       "pattern": "^20\\d\\d-\\d\\d-\\d\\d$"
+      },
+      "price_in": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0
+      },
+      "price_out": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0
+      }
+     },
+     "description": "R4: pricing.introductory: before list_from its price_in and price_out, and no cache price. The benchmark refuses an entry whose introductory price is in effect during the run."
+    },
+    "service_tiers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "value",
+       "rates",
+       "tiers",
+       "next_change"
+      ],
+      "properties": {
+       "value": {
+        "type": "string"
+       },
+       "rates": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/rate"
+        }
+       },
+       "tiers": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/tier"
+        }
+       },
+       "next_change": {
+        "$ref": "#/$defs/change"
+       }
+      }
+     },
+     "description": "Row 9: a service tier's own price, never the base price."
+    },
+    "retention": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "options",
+      "default"
+     ],
+     "properties": {
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "value",
+         "retention_s",
+         "profile"
+        ],
+        "properties": {
+         "value": {
+          "type": "string"
+         },
+         "retention_s": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0
+         },
+         "profile": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        }
+       }
+      },
+      "default": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "description": "R5: the entry's cache.retention control: each option's value, seconds and profile, and the default. null where the run did not keep it (run 1)."
+    },
+    "cache_short_s": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "providers.dev's safe short lifetime, on the run date."
+    },
+    "cache_long_s": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    }
+   }
+  },
+  "pin": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "version",
+    "kind",
+    "integrity",
+    "used_by"
+   ],
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "version": {
+     "type": "string",
+     "description": "An exact released version: no range, tag, path or commit."
+    },
+    "kind": {
+     "enum": [
+      "npm",
+      "binary",
+      "client"
+     ]
+    },
+    "integrity": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "npm's dist.integrity, or sha256:<hex> of a released binary; null for a client that states none."
+    },
+    "used_by": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+     }
+    }
+   }
+  },
+  "point": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "point",
+    "at",
+    "usd",
+    "context_tokens"
+   ],
+   "properties": {
+    "point": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "at": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "usd": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "context_tokens": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    }
+   }
+  },
+  "step": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "step",
+    "session",
+    "status",
+    "reason",
+    "extra",
+    "sent",
+    "late_s",
+    "first_answer_s",
+    "settled_s",
+    "requests",
+    "usd",
+    "idle_usd",
+    "running_usd",
+    "context_tokens"
+   ],
+   "properties": {
+    "step": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+    },
+    "session": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "status": {
+     "enum": [
+      "sent",
+      "failed",
+      "skipped"
+     ]
+    },
+    "reason": {
+     "$ref": "#/$defs/step_reason"
+    },
+    "extra": {
+     "type": "boolean",
+     "description": "An after-compaction question: sent in this arm only."
+    },
+    "sent": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "late_s": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "Seconds after the step's time."
+    },
+    "first_answer_s": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "settled_s": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "requests": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "usd": {
+     "type": "number",
+     "minimum": 0,
+     "description": "The step's own requests."
+    },
+    "idle_usd": {
+     "type": "number",
+     "minimum": 0,
+     "description": "What the arm sent after the step settled and before the next step."
+    },
+    "running_usd": {
+     "type": "number",
+     "minimum": 0
+    },
+    "context_tokens": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    }
+   }
+  },
+  "break": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "break",
+    "idle_s",
+    "lifetime_s",
+    "expected",
+    "kept_warm",
+    "compactions",
+    "spent_usd",
+    "first_request",
+    "prompt_tokens",
+    "read_tokens",
+    "first_message_usd",
+    "first_answer_s",
+    "miss_usd"
+   ],
+   "properties": {
+    "break": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "idle_s": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "From the session's last request of the day's script to its first after the break."
+    },
+    "lifetime_s": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "The cache lifetime in effect for the session, by reading rule R5."
+    },
+    "expected": {
+     "enum": [
+      "warm",
+      "cold",
+      "edge",
+      "unknown"
+     ],
+     "description": "From idle_s and lifetime_s alone, with no warming: warm under 90% of the lifetime, cold over 110%, edge between."
+    },
+    "kept_warm": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Keep-warm requests during the break."
+    },
+    "compactions": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "spent_usd": {
+     "type": "number",
+     "minimum": 0,
+     "description": "Everything sent during the break."
+    },
+    "first_request": {
+     "enum": [
+      "hit",
+      "miss",
+      "rewrite",
+      "not_reported",
+      "not_sent"
+     ]
+    },
+    "prompt_tokens": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "read_tokens": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "first_message_usd": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "first_answer_s": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "miss_usd": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "What the miss cost over a hit on the same request; 0 for a hit."
+    }
+   }
+  },
+  "event": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "at",
+    "session",
+    "kind",
+    "by",
+    "trigger",
+    "usd",
+    "tokens",
+    "verdict",
+    "context_before",
+    "context_after"
+   ],
+   "properties": {
+    "at": {
+     "type": "string",
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "session": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "kind": {
+     "enum": [
+      "keep-warm",
+      "compaction"
+     ]
+    },
+    "by": {
+     "enum": [
+      "extension",
+      "client"
+     ]
+    },
+    "trigger": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "usd": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "tokens": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/tokens"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "verdict": {
+     "anyOf": [
+      {
+       "enum": [
+        "hit",
+        "miss"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "context_before": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "context_after": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    }
+   }
+  },
+  "miss": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "at",
+    "session",
+    "step",
+    "break",
+    "during",
+    "idle_s",
+    "lifetime_s",
+    "prompt_tokens",
+    "read_tokens",
+    "usd_over_hit",
+    "explained",
+    "note"
+   ],
+   "properties": {
+    "at": {
+     "type": "string",
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "session": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "step": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+    },
+    "break": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "during": {
+     "enum": [
+      "break",
+      "work"
+     ]
+    },
+    "idle_s": {
+     "type": "number",
+     "minimum": 0
+    },
+    "lifetime_s": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "prompt_tokens": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "read_tokens": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "usd_over_hit": {
+     "type": "number",
+     "minimum": 0
+    },
+    "explained": {
+     "type": "boolean",
+     "description": "The idle time was longer than the lifetime in effect."
+    },
+    "note": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "answer": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "step",
+    "question",
+    "extra",
+    "outcome",
+    "by",
+    "key",
+    "note",
+    "answer"
+   ],
+   "properties": {
+    "step": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,23}(@after-[a-z][a-z0-9-]{0,23})?$"
+    },
+    "question": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "extra": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "right",
+      "wrong",
+      "declined",
+      "not_asked"
+     ]
+    },
+    "by": {
+     "anyOf": [
+      {
+       "enum": [
+        "rule",
+        "hand"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "key": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "The answer scored against: the scenario's, or the one read from the arm's records."
+    },
+    "note": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "Why, for a score by hand."
+    },
+    "answer": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "The arm's answer, cut at 1,000 characters; whole in the arm's steps.jsonl."
+    }
+   }
+  },
+  "arm": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "profile",
+    "label",
+    "variant_of",
+    "status",
+    "reason",
+    "evidence",
+    "client",
+    "packages",
+    "through",
+    "settings",
+    "settings_changed",
+    "sessions",
+    "totals",
+    "points",
+    "steps",
+    "breaks",
+    "events",
+    "misses",
+    "recall",
+    "files"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$"
+    },
+    "profile": {
+     "type": "string",
+     "pattern": "^[A-Z]{1,2}[0-9]?$",
+     "description": "The scenario's arm."
+    },
+    "label": {
+     "type": "string"
+    },
+    "variant_of": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[A-Z]{1,2}[0-9]?(\\.[2-9])?$",
+     "description": "The run's arm this one differs from by settings only."
+    },
+    "status": {
+     "enum": [
+      "ran",
+      "partial",
+      "failed",
+      "not_run"
+     ],
+     "description": "ran: every step sent. partial: some steps, with `reason`. failed: nothing usable. not_run: never started."
+    },
+    "reason": {
+     "$ref": "#/$defs/arm_reason"
+    },
+    "evidence": {
+     "$ref": "#/$defs/failure"
+    },
+    "client": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "name",
+      "version"
+     ],
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "version": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "packages": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "version"
+      ],
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "version": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "through": {
+     "enum": [
+      "direct",
+      "provimux"
+     ]
+    },
+    "settings": {
+     "type": "object"
+    },
+    "settings_changed": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "at",
+       "what",
+       "why"
+      ],
+      "properties": {
+       "at": {
+        "type": "string",
+        "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+       },
+       "what": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      }
+     },
+     "description": "Settings changed during the day."
+    },
+    "sessions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "session",
+       "model",
+       "entry",
+       "cache_asked",
+       "one_level",
+       "lifetime_s",
+       "window_tokens",
+       "cached_reported"
+      ],
+      "properties": {
+       "session": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,31}$"
+       },
+       "model": {
+        "type": "string"
+       },
+       "entry": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "providers.dev's entry that priced the session."
+       },
+       "cache_asked": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "What the session's requests asked of the cache, as sent: for example prompt_cache_options.ttl=30m; null for nothing."
+       },
+       "one_level": {
+        "type": "boolean",
+        "description": "Every request of the session asked the cache for the same thing. False leaves the arm out of every comparison."
+       },
+       "lifetime_s": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "minimum": 0
+       },
+       "window_tokens": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "minimum": 0,
+        "description": "The window the client worked with."
+       },
+       "cached_reported": {
+        "type": "boolean",
+        "description": "The answers report cached tokens."
+       }
+      }
+     }
+    },
+    "totals": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "usd",
+      "requests",
+      "steps_sent",
+      "steps_skipped",
+      "tokens",
+      "keep_warm_usd",
+      "keep_warm_count",
+      "compaction_usd",
+      "compaction_count",
+      "after_compaction_recall_usd",
+      "misses_at_breaks",
+      "misses_at_work",
+      "unexplained_misses",
+      "miss_usd",
+      "first_request_read_tokens"
+     ],
+     "properties": {
+      "usd": {
+       "type": "number",
+       "minimum": 0
+      },
+      "requests": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "steps_sent": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "steps_skipped": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "tokens": {
+       "$ref": "#/$defs/tokens"
+      },
+      "keep_warm_usd": {
+       "type": "number",
+       "minimum": 0
+      },
+      "keep_warm_count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "compaction_usd": {
+       "type": "number",
+       "minimum": 0
+      },
+      "compaction_count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "after_compaction_recall_usd": {
+       "type": "number",
+       "minimum": 0,
+       "description": "Inside usd: the extra questions' steps."
+      },
+      "misses_at_breaks": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "misses_at_work": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "unexplained_misses": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "miss_usd": {
+       "type": "number",
+       "minimum": 0
+      },
+      "first_request_read_tokens": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "0 when no arm shares a cache with another."
+      }
+     }
+    },
+    "points": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/point"
+     }
+    },
+    "steps": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/step"
+     }
+    },
+    "breaks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/break"
+     }
+    },
+    "events": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/event"
+     }
+    },
+    "misses": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/miss"
+     }
+    },
+    "recall": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": false,
+     "required": [
+      "asked",
+      "right",
+      "wrong",
+      "declined",
+      "extra_asked",
+      "extra_right",
+      "answers"
+     ],
+     "properties": {
+      "asked": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "right": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "wrong": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "declined": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "extra_asked": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "extra_right": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "answers": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/answer"
+       }
+      }
+     }
+    },
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "The arm's raw files, relative to the run's folder."
+    }
+   }
+  },
+  "rate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "meter",
+    "lifetime_s",
+    "usd_per_million"
+   ],
+   "properties": {
+    "meter": {
+     "enum": [
+      "input",
+      "cache_read",
+      "cache_write",
+      "output"
+     ]
+    },
+    "lifetime_s": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "A cache-write rate's lifetime; null for a rate of every lifetime and for the other meters."
+    },
+    "usd_per_million": {
+     "type": "number",
+     "minimum": 0
+    }
+   }
+  },
+  "tier": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "input_tokens_above",
+    "rates"
+   ],
+   "properties": {
+    "input_tokens_above": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "rates": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/rate"
+     }
+    }
+   }
+  },
+  "change": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "required": [
+    "at",
+    "rates",
+    "tiers"
+   ],
+   "properties": {
+    "at": {
+     "type": "string",
+     "pattern": "^20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "rates": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/rate"
+     }
+    },
+    "tiers": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "$ref": "#/$defs/tier"
+     },
+     "description": "null: the tiers before the change hold."
+    }
+   },
+   "description": "Earliest dated or time-of-day price change from the provider's v2 reading: from `at` these rates. The benchmark refuses an entry whose change falls inside the run's day."
+  },
+  "failure": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?$",
+   "description": "A provider's or a client's failure, never in its own words (a refusal can carry a plan's quota): one category (rate_limited, plan_limit, billing, auth, provider_error, timeout), the HTTP status when known, and an error code (letters and underscores, no figure) where a person wrote one. The words are kept in <client-home>/workday/<run>/, private."
+  },
+  "arm_reason": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|[0-9]+ steps failed, [0-9]+ skipped|no request was answered|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the route [a-z0-9-]+ has no vendor's own client|the runner has no driver for this arm)$",
+   "description": "Why an arm did not run, stopped or is partial: a failure's category, or one of the runner's own sentences. Never a provider's or a client's words."
+  },
+  "step_reason": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|refused by the client: (?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|(?:Compaction failed: )?Nothing to compact \\(session too small\\))|not sent|not reached before the day's end|the day's end \\(no request after it\\)|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the day stopped: the session was aborted|the arm never started|codex exec has no compact command)$",
+   "description": "Why a step failed, was refused or was skipped: a failure's category, Pi's own `Nothing to compact`, or one of the runner's own sentences. Never a provider's or a client's words."
+  }
+ }
+}
