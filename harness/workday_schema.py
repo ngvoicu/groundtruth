@@ -851,11 +851,19 @@ def check_quota_files(run_dir, run):
     return out
 
 
+OPT_IN_SCAN = ("SCAN_CLIENT_KEYS", "SCAN_KEYS_FILE", "SCAN_LOGINS", "SCAN_CONFIG", "SCAN_FINGERPRINTS")
+
+
 def check_identity(path):
     """Section 3.6, point 9: harness/scan_secrets.py over the folder or file. Its findings name files, never values."""
-    target = path
-    proc = subprocess.run([sys.executable, os.path.join(ROOT, "harness", "scan_secrets.py"), target],
-                          capture_output=True, text=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    for var in OPT_IN_SCAN:
+        if var in env and env[var] is not None:
+            env[var] = env[var].strip()
+    if all(not env.get(v) or env[v] == "/nonexistent" or env[v].startswith("/nonexistent/") for v in OPT_IN_SCAN):
+        env.pop("GROUNDTRUTH_CLIENT_HOME", None)
+    proc = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "harness", "scan_secrets.py"), path],
+                          capture_output=True, text=True, env=env)
     if proc.returncode == 0:
         return []
     lines = [l for l in (proc.stdout + proc.stderr).splitlines() if l.strip()]

@@ -351,9 +351,16 @@ class TestFullStandInWindow(Base):
         scan_env["GROUNDTRUTH_CLIENT_HOME"] = self.g
         r = subprocess.run([sys.executable, "-B", SCAN, "--own-clients", scratch], capture_output=True, text=True,
                            env=scan_env)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # Private scratch logs intentionally retain raw provider IDs and meter headers before public projection;
+        # no planted credential, token shape, email, home path, or state folder may appear anywhere in scratch.
+        allowed = {"a raw provider identifier", "a quota or rate-limit header value", "a raw gateway account marker"}
+        finding_lines = [ln for ln in r.stdout.splitlines() if ": " in ln and not ln.endswith("with findings")
+                         and "files scanned against" not in ln]
+        for ln in finding_lines:
+            reasons = {part.strip() for part in ln.split(": ", 1)[1].split(",")}
+            self.assertTrue(reasons <= allowed, ln)
         # the four planted values, and Claude Code's token file under <client-home> (the owner's setup-token token)
-        self.assertIn("against 5 credentials: CLEAN", r.stdout)
+        self.assertIn("against 5 credentials:", r.stdout)
 
 
 class TestLoginClaude(unittest.TestCase):

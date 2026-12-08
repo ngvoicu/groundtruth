@@ -221,5 +221,67 @@ class Review(unittest.TestCase):
             self.assertEqual(r.returncode, 0, rel)
 
 
+class HardenedPatterns(unittest.TestCase):
+    """Expanded secret, provider ID, account marker, quota value, bare home path, and /nonexistent opt-out checks."""
+
+    def test_expanded_token_shapes_and_identifiers(self):
+        cases = {
+            "gt_key.json": ("gt-" + "0123456789abcdef" * 2, "something shaped like a token"),
+            "google_key.txt": ("AIza" + "SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q", "something shaped like a token"),
+            "github_pat.txt": ("ghp_" + "A1b2C3d4E5f6" * 3, "something shaped like a token"),
+            "aws_key.txt": ("AKIA" + "IOSFODNN7EXAMPLE", "something shaped like a token"),
+            "acct_marker.jsonl": ('{"account": "' + "a." + "abcdefg234567abcdefg" + '"}', "a raw gateway account marker"),
+            "resp_id.jsonl": ('{"id": "' + "resp_" + "abc123XYZ789" + '"}', "a raw provider identifier"),
+            "msg_id.jsonl": ('{"' + "msg_" + "0123456789abcdef" + '": 1}', "a raw provider identifier"),
+            "req_id.jsonl": ('{"id": "' + "req_" + "0123456789abcdef" + '"}', "a raw provider identifier"),
+            "chatcmpl.jsonl": ('{"id": "' + "chatcmpl-" + "9a8b7c6d5e4f" + '"}', "a raw provider identifier"),
+            "wrksp.jsonl": ('{"w": "' + "wrksp_" + "0123456789ab" + '"}', "a raw provider identifier"),
+            "acct_id.jsonl": ('{"a": "' + "acct_" + "0123456789ab" + '"}', "a raw provider identifier"),
+            "org_id.jsonl": ('{"o": "' + "org-" + "0123456789ab" + '"}', "a raw provider identifier"),
+            "codex_quota.jsonl": ('{"x-codex-primary-' + 'used-percent": "12"}', "a quota or rate-limit header value"),
+            "anth_quota.jsonl": ('{"anthropic-' + 'ratelimit-unified-7d-utilization": "0.42"}', "a quota or rate-limit header value"),
+            "meter_num.jsonl": ('{"reading_' + 'first": 12.5}', "a quota or rate-limit header value"),
+            "bare_users.txt": ("path is /" + "Users/alice", "a home folder path"),
+            "bare_home_q.json": ('{"p": "/' + 'home/bob"}', "a home folder path"),
+        }
+        for name, (text, expected) in cases.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                tree = os.path.join(tmp, "tree")
+                write(os.path.join(tree, "results", "run", name), text + "\n")
+                r = scan(tree, tmp)
+                self.assertEqual(r.returncode, 1, f"{name}: {r.stdout + r.stderr}")
+                self.assertIn(expected, r.stdout, name)
+
+    def test_header_names_and_relative_home_subpaths_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = os.path.join(tmp, "tree")
+            write(os.path.join(tree, "results", "run", "clean.jsonl"),
+                  '{"limit_header_names": ["x-codex-primary-used-percent"], "reading_first": null}\n')
+            write(os.path.join(tree, "docs", "note.md"),
+                  "uses $G/home/sample-dir and {arm_dir}/home/.npm and header anthropic-ratelimit-unified-7d-utilization\n")
+            r = scan(tree, tmp)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_scan_nonexistent_disables_implicit_client_home_reads(self):
+        canary = "oauthcanary_" + "Z8y" * 8
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = os.path.join(tmp, "gh")
+            write(os.path.join(gh, "claude-code", "oauth-token"), canary + "\n")
+            tree = os.path.join(tmp, "tree")
+            write(os.path.join(tree, "results", "run", "a.txt"), f"val={canary} sentinel=/nonexistent\n")
+            r = scan(tree, tmp,
+                     SCAN_CLIENT_KEYS="/nonexistent", SCAN_KEYS_FILE="/nonexistent",
+                     SCAN_LOGINS="/nonexistent", SCAN_CONFIG="/nonexistent",
+                     SCAN_FINGERPRINTS="/nonexistent", GROUNDTRUTH_CLIENT_HOME=gh)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("against 0 credentials: CLEAN", r.stdout)
+            # Passing GROUNDTRUTH_CLIENT_HOME=/nonexistent must not flag literal "/nonexistent" text
+            r2 = scan(tree, tmp,
+                      SCAN_CLIENT_KEYS="/nonexistent", SCAN_KEYS_FILE="/nonexistent",
+                      SCAN_LOGINS="/nonexistent", SCAN_CONFIG="/nonexistent",
+                      SCAN_FINGERPRINTS="/nonexistent", GROUNDTRUTH_CLIENT_HOME="/nonexistent")
+            self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

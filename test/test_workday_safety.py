@@ -390,7 +390,7 @@ class ScanBeforeCopy(unittest.TestCase):
             for gone in ("0.93", "93%", "5000", '"x-quota-', '"x-ratelimit-', '"rate_limit_info"', '"utilization"',
                          "tokens: 0"):
                 self.assertNotIn(gone, out, (gone, out))
-        self.assertIn("retry-after", WA.public_line(json.dumps(header)))
+        self.assertEqual(json.loads(WA.public_line(json.dumps(header)))["limit_headers"], {})
         self.assertIn("429", WA.public_line(json.dumps(refusal)))
         self.assertEqual(WA.public_text("plain /tmp/groundtruth-workday/r/A/work"),
                          "plain /tmp/groundtruth-workday/r/A/work")
@@ -894,14 +894,22 @@ class PublicLineIdentityScrub(unittest.TestCase):
     def test_public_line_scrubs_raw_account_and_response_ids_idempotently(self):
         raw_acct = "a." + "x9k2m4p6q8r0t2v4w6y8"
         raw_rid = "resp" + "_" + "0123456789abcdef0123456789abcdef"
+        raw_nonhex_rid = "resp" + "_" + "AbCdEfGhIjKlMnOp-123"
         row = {"ev": "answer", "provimux_account": raw_acct, "account": raw_acct, "response_id": raw_rid,
+               "note": f"seen {raw_nonhex_rid} x-org-quota: 12 retry-after: 5 x-custom-limit: 99",
                "header_names": ["x-ratelimit-limit-requests"],
-               "limit_headers": {"x-ratelimit-limit-requests": "10000", "retry-after": "2"}}
+               "limit_headers": {"x-ratelimit-limit-requests": "10000", "x-org-quota": "4",
+                                 "x-custom-limit": "50", "retry-after": "2"}}
         once = json.loads(WA.public_line(json.dumps(row)))
         self.assertRegex(once["provimux_account"], r"^sha12:[0-9a-f]{12}$")
         self.assertEqual(once["account"], once["provimux_account"])
         self.assertRegex(once["response_id"], r"^sha12:[0-9a-f]{12}$")
-        self.assertEqual(once["limit_headers"], {"retry-after": "2"})
+        self.assertNotIn(raw_nonhex_rid, once["note"])
+        self.assertIn("sha12:", once["note"])
+        self.assertNotIn(": 12", once["note"])
+        self.assertNotIn(": 5", once["note"])
+        self.assertNotIn(": 99", once["note"])
+        self.assertEqual(once["limit_headers"], {})
         self.assertEqual(once["header_names"], ["x-ratelimit-limit-requests"])
         # Idempotent and preserves neutral account-N labels
         self.assertEqual(json.loads(WA.public_line(json.dumps(once))), once)

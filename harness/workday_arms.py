@@ -1391,14 +1391,15 @@ def scratch_gateway(run_dir, route, credential, binary, port=None, login=None):
 # A plan's meter as an answer's header shows it (the Claude plan's anthropic-ratelimit-unified-*, the Codex plan's
 # x-codex-*, any overage or credits header): never published (the owner, 2026-12-02). The recorder keeps limit
 # headers' values; the public copy drops these, and the runner reads them into its private records instead.
-METER_HEADER = re.compile(r"unified|x-codex-|overage|credit|usage|plan", re.I)
+METER_HEADER = re.compile(r"unified|x-codex-|overage|credit|usage|plan|quota|limit|retry", re.I)
 METER_EVENTS = ("rate_limit_event",)
 
 
 # A plan's quota, wherever it shows (a header, a client's refusal, a settings file): a field by its name, dropped
 # whole; a header written into a text with its value, the value cut; a weekly usage figure in words, the figure cut.
 QUOTA_KEY = re.compile(r"^x-quota-|ratelimit|rate_limit|utilization|used_percent|weekly_usage|plan_usage", re.I)
-QUOTA_IN_TEXT = re.compile(r"((?:x-quota-[\w-]+|[\w-]*ratelimit[\w-]*|rate_limit_info|rate_limits|utilization"
+QUOTA_IN_TEXT = re.compile(r"((?:[\w-]*quota[\w-]*|[\w-]*ratelimit[\w-]*|[\w-]*-limit[\w-]*|limit-[\w-]+|retry-[\w-]+"
+                           r"|rate_limit_info|rate_limits|utilization"
                            r"|used_percent|x-codex-[\w-]+)\\?\"?\s*[:=]\s*)(\{[^{}]*\}|\\?\"[^\"\\]*\\?\"|[^\s,;}\]]+)", re.I)
 WEEKLY_FIGURE = re.compile(r"\d+(?:\.\d+)?\s*%(?=[^.\n%]{0,60}\bweek)|(?<=week)([^.\n%]{0,60}?)\d+(?:\.\d+)?\s*%", re.I)
 # The owner's home folder: any /Users/<name> or /home/<name>, and $HOME's own value
@@ -1407,7 +1408,7 @@ HOME_IN_TEXT = re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+")
 SHA12_RE = re.compile(r"^sha12:[0-9a-f]{12}$")
 NEUTRAL_ACCOUNT_RE = re.compile(r"^[a-z]+(-[a-z0-9]+)*-\d+$")
 RAW_ACCOUNT_ID = re.compile(r"\b[as]\.[a-z0-9]{12,}\b")
-RAW_RESPONSE_ID = re.compile(r"\b(?:resp_[0-9a-fA-F]{20,}|msg_[A-Za-z0-9]{16,}|chatcmpl-[A-Za-z0-9]{16,})\b")
+RAW_RESPONSE_ID = re.compile(r"\b(?:resp_[A-Za-z0-9_-]{12,}|msg_[A-Za-z0-9_-]{12,}|req_[A-Za-z0-9_-]{12,}|chatcmpl-[A-Za-z0-9_-]{12,})\b")
 
 
 def sha12(value):

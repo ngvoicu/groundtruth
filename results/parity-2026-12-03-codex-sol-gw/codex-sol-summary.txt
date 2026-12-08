@@ -19,7 +19,7 @@ comparisons against own (harness/parity_rule.py, in the window's end row):
 gw against pi, round by round (exact two-sided sign test over the discordant rounds; not the harness's comparison):
   5 min: rounds 12, gw warm pi cold 0, pi warm gw cold 2, p 0.5
   30 min: rounds 12, gw warm pi cold 2, pi warm gw cold 2, p 1
-end done {'counted': 72} meter {'reading_first': 1.0, 'reading_last': 1.0}
+end done {'counted': 72} meter {'reading_first': null, 'reading_last': null}
 requests 154 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('own', 'prime'): 25, ('own', 'control'): 1, ('pi', 'prime'): 26, ('pi', 'control'): 1, ('gw', 'prime'): 25, ('gw', 'control'): 1, ('own', 'check'): 24, ('pi', 'check'): 24, ('gw', 'check'): 24}
 upstream 51 rows; gw {'requests': 51, 'retried': 0, 'affinity_equal': 51, 'cache_key_equal': 51, 'prefix_same_as_priming': 25, 'prefix_checked': 25, 'websocket': 0}
 changed by the gateway ['added:header:chatgpt-account-id', 'added:header:x-codex-routing-hint', 'added:instructions', 'removed:header:accept-language', 'removed:header:content-encoding', 'removed:header:openai-beta', 'removed:header:sec-fetch-mode', 'replaced:header:originator', 'replaced:header:user-agent']

@@ -733,8 +733,8 @@ class Published(unittest.TestCase):
                                  "anthropic-ratelimit-unified-status": "allowed", "x-codex-primary-used-percent": "12",
                                  "x-ratelimit-remaining-requests": "9999", "retry-after": "3"}}
         out = json.loads(WA.public_line(json.dumps(rec)))
-        # every *-ratelimit-* header goes too (the review's rule), not only the plan's meter
-        self.assertEqual(out["limit_headers"], {"retry-after": "3"})
+        # every meter, ratelimit, quota, limit, and retry header goes on publish (matching parity_recorder.ts)
+        self.assertEqual(out["limit_headers"], {})
         self.assertIsNone(WA.public_line(json.dumps({"type": "rate_limit_event", "rate_limit_info": {}})))
         self.assertEqual(WA.public_line('{"ev": "answer"}\n'), '{"ev": "answer"}')
         with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as dest:

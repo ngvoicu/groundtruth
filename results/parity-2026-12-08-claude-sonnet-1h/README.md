@@ -9,7 +9,7 @@ Standalone 1-hour cache-parity window (`plan/day-2026-12-08-claude-b7.sh`, `B7b`
 - **Route**: `claude-subscription`, one isolated `claude setup-token` login (`claude-parity.json`), one window under the login lock, inside daytime hours (`08:00–20:30 EET`).
 - **Prompt size**: `real` target **32,000 tokens** (3% tolerance); every counted priming landed between `31,766` and `32,360` tokens.
 - **Lifetime & ages**: `1h`, ages **3,300 s, 3,600 s, 3,900 s** (55, 60, 65 min), 12 rounds 120 s apart. Arms `own` (`CLAUDE_CODE_PROMPT_CACHE_TTL=1h`), `pi` (`PI_CACHE_RETENTION=long`), and `gw` (Pi + `pi-provimux` through scratch Provimux on `127.0.0.1:18520`, copying `routing.session-affinity` only, hash `e9d5db61638a`).
-- **Concurrent check dispatch**: bounded pool `MAX_CHECK_WORKERS = 12` in `harness/parity.py`, keeping every `3600s` check within `3600.0–3600.2s` (compared to up to `3618.5s` under serial dispatch on Dec 6 `B7`).
+- **Concurrent check dispatch**: bounded pool `MAX_CHECK_WORKERS = 12` in `harness/parity.py`, keeping every `3600s` check within `3600.0–3600.2s` (compared to up to `3618.5s` under serial dispatch on Dec 6 `B7`). All 5 cold `3600s` checks on Dec 6 `B7` fired late (`3605.1–3618.5s`: `own` 3 cold at `3606.9–3615.9s`, `pi` 1 cold at `3618.5s`, `gw` 1 cold at `3605.1s`), which is why `B7b` re-tested exact `3600.0–3600.2s`.
 - **Pi settings**: SSE transport, `cacheWarming: "off"`, retries disabled, `defaultThinkingLevel: "low"`. (`efforts_sent` reports `"none"` because the recorder inspects OpenAI Responses' `reasoning.effort` field.)
 - **Pinned versions** (recorded in `versions.json` and the window's `versions` row):
   - **Claude Code**: `2.1.335` (`DISABLE_AUTOUPDATER=1`, launcher SHA-256 `b76fab0438c7...`)

@@ -85,8 +85,34 @@ FINGERPRINTS = named("SCAN_FINGERPRINTS")
 REMEMBER_AT = FINGERPRINTS or HOME + "/.groundtruth/fingerprints.json"
 # Anchored on the left, so "sk-" or "eyJ" in the middle of a long base64 blob (encrypted reasoning in session
 # files) doesn't count.
-TOKEN_SHAPES = re.compile(r"(?<![A-Za-z0-9_+/=-])(sk-[A-Za-z0-9_-]{20,}|Bearer [A-Za-z0-9._-]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})")
-HOME_PATH = re.compile(r"/(Users|home)/[A-Za-z0-9._-]+/")  # a personal folder path names the account and the folder layout
+TOKEN_SHAPES = re.compile(
+    r"(?<![A-Za-z0-9_+/=-])("
+    r"sk-[A-Za-z0-9_-]{20,}"
+    r"|Bearer [A-Za-z0-9._-]{20,}"
+    r"|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}"
+    r"|gt-[0-9a-f]{16,}"
+    r"|AIza[0-9A-Za-z_-]{35}"
+    r"|ghp_[A-Za-z0-9]{36}"
+    r"|AKIA[0-9A-Z]{16}"
+    r")"
+)
+HOME_PATH = re.compile(r"(?<![A-Za-z0-9_}/-])/(Users|home)/[A-Za-z0-9._-]+(?=/|[\"' \t\r\n):,;]|$)")  # a personal folder path names the account and the folder layout
+# Live gateway account markers, raw provider object/org IDs, and quota/rate-limit header/meter values.
+# Checked everywhere outside the repository's own synthetic test suites and fixtures (test/, e2e/).
+ACCOUNT_MARKER = re.compile(r"(?<![A-Za-z0-9._-])[as]\.[a-z2-7]{20}(?![A-Za-z0-9._-])")
+PROVIDER_ID = re.compile(
+    r"(?<![A-Za-z0-9_-])(?:"
+    r"(?:resp|msg|req|wrksp|acct)_[A-Za-z0-9_-]{8,}"
+    r"|(?:chatcmpl|org)-[A-Za-z0-9_-]{8,}"
+    r")"
+)
+QUOTA_HEADER_VALUE = re.compile(
+    r'"(?:x-codex-[^"]*(?:used-percent|reset-after-seconds|reset-at|window-minutes)'
+    r'|anthropic-ratelimit-[^"]*)"\s*:\s*"?[0-9]'
+    r'|"(?:reading_first|reading_last|reading_fresh|projected_reading|projected_week_points)"\s*:\s*[0-9]',
+    re.I,
+)
+SYNTHETIC_TEST_DIRS = frozenset({"test", "e2e"})
 # Any e-mail address, except the project's own public one.
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 PUBLIC_EMAILS = {"office@providers.dev"}
@@ -194,8 +220,21 @@ def collect():
             walk(json.loads(text))
         except ValueError:
             pass
-    client_home_tokens(secrets)
+    if not _client_home_opt_out():
+        client_home_tokens(secrets)
     return secrets
+
+
+def _is_disabled_path(val):
+    v = (val or "").strip()
+    return v == "/nonexistent" or v.startswith("/nonexistent/")
+
+
+def _client_home_opt_out():
+    """True when the caller disabled SCAN_* file reads with /nonexistent sentinels."""
+    return _is_disabled_path(os.environ.get("SCAN_CLIENT_HOME")) or all(
+        _is_disabled_path(os.environ.get(v)) for v in OPT_IN
+    )
 
 
 def read_named(var, path):
@@ -216,6 +255,8 @@ def client_home_tokens(secrets):
     """The owner's Claude Code token (`claude setup-token`) in <client-home>/claude-code/oauth-token, when
     GROUNDTRUTH_CLIENT_HOME is set and the file is there: searched for, never printed."""
     home = os.environ.get("GROUNDTRUTH_CLIENT_HOME")
+    if not home or _is_disabled_path(home):
+        return
     try:
         with open(os.path.join(home, "claude-code", "oauth-token")) if home else open(os.devnull) as f:
             value = f.read().strip()
@@ -360,7 +401,8 @@ def collect_own():
                     secrets.setdefault(value, f"the night's keys file, {name}")
     except OSError:
         pass
-    client_home_tokens(secrets)
+    if not _is_disabled_path(os.environ.get("SCAN_CLIENT_HOME")):
+        client_home_tokens(secrets)
     return secrets
 
 
@@ -426,7 +468,8 @@ def main():
     secrets = collect_files(creds) if creds else collect_own() if own else collect()
     known = [] if creds else fingerprints()
     client_home = os.environ.get("GROUNDTRUTH_CLIENT_HOME")
-    paths = {p for p in (client_home, client_home and os.path.realpath(client_home)) if p and len(p) > 4}
+    paths = {p for p in (client_home, client_home and os.path.realpath(client_home))
+             if p and len(p) > 4 and not _is_disabled_path(p)}
     hits = files = 0
     args = sys.argv[1:]
     if args[0] == "--git":
@@ -439,6 +482,7 @@ def main():
     for target, listed in targets:
         # The folder (or, with --git, the repository) a link may point into; a link out of it is not followed.
         base = os.path.realpath(target)
+        is_repo_root = os.path.isfile(os.path.join(base, "harness", "scan_secrets.py"))
         for path in (listed if listed is not None else files_in(target, all_logs=own)):
             # Every candidate's full real path (every link on it followed, a parent folder's too) must be inside the
             # scanned root, or it is not opened: a link to a home credential file would be read as result content. A
@@ -470,7 +514,16 @@ def main():
                 found.append(f"the value of {what} (a child-only value, by its fingerprint)")
             if "pi-sessions" in path.split(os.sep):
                 found.append("a pi session file (holds the whole system prompt: skill names, folder paths)")
-            found += client_findings(os.path.relpath(path, target) if os.path.isdir(target) else os.path.basename(path), text)
+            rel = os.path.relpath(path, target) if os.path.isdir(target) else os.path.basename(path)
+            in_synthetic = is_repo_root and rel.split(os.sep, 1)[0] in SYNTHETIC_TEST_DIRS
+            if not in_synthetic:
+                if ACCOUNT_MARKER.search(text):
+                    found.append("a raw gateway account marker")
+                if PROVIDER_ID.search(text):
+                    found.append("a raw provider identifier")
+                if QUOTA_HEADER_VALUE.search(text):
+                    found.append("a quota or rate-limit header value")
+            found += client_findings(rel, text)
             if found:
                 hits += 1
                 print(f"{path}: {', '.join(found)}")

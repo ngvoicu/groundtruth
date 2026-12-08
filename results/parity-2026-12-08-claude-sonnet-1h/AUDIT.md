@@ -11,7 +11,7 @@
   - `pi_cache_keeper`: `0.13.0` (pinned `pi-extensions-2026-12-08`; unused since no `session` arm ran)
   - `provimux`: `8.1.17-pmx.1` (commit `1e4556a63`, gateway protocol 3, SHA-256 `1884898050eb...`, `routing.session-affinity` copied, hash `e9d5db61638a`)
   - Isolated per-window Pi settings (`cacheWarming: "off"`, `transport: "sse"`, `retry.enabled: false`, `defaultThinkingLevel: "low"`).
-  - Bounded concurrent check dispatch (`MAX_CHECK_WORKERS = 12` in `harness/parity.py`), eliminating the serial head-of-line queuing that delayed some Dec 6 `B7` checks up to `3618.5 s`.
+  - Bounded concurrent check dispatch (`MAX_CHECK_WORKERS = 12` in `harness/parity.py`), eliminating the serial head-of-line queuing that delayed some Dec 6 `B7` checks up to `3618.5 s`. All 5 cold `3600s` checks on Dec 6 `B7` fired late (`3605.1–3618.5s`: `own` 3 cold at `3606.9–3615.9s`, `pi` 1 cold at `3618.5s`, `gw` 1 cold at `3605.1s`), which is why `B7b` re-tested exact `3600.0–3600.2s`.
 - **Per-arm × age results (`warm / counted`, real age min–max)**:
   - `own` (`claude-code`): `3300s` **12/12** (`3300.0–3300.2s`), `3600s` **12/12** (`3600.0–3600.1s`), `3900s` **0/12** (`3900.1–3900.2s`, reading shared `19,590`-token prefix)
   - `pi` (`pi`): `3300s` **12/12** (`3300.0–3300.1s`), `3600s` **12/12** (`3600.1–3600.2s`), `3900s` **0/12** (`3900.0–3900.2s`, reading shared `2,375`-token prefix)

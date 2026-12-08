@@ -48,6 +48,6 @@ upstream: rows 125 requests_made {'gw': 70, 'session': 26, 'session-keepwarm': 2
   session: keep_warm 0, asked ['1h'], prefix_same 0/11, retried 0
   session-keepwarm: keep_warm 0, asked ['1h'], prefix_same 0/14, retried 0
 
-meter readings: [('07:54', 75.0, 75.0), ('07:58', 75.0, 76.0), ('08:00', 75.0, 77.0), ('08:04', 75.0, 78.0), ('08:08', 75.0, 79.0), ('08:12', 75.0, 80.0), ('08:16', 75.0, 81.0), ('08:20', 75.0, 82.0), ('08:53', 75.0, 85.0), ('08:57', 75.0, 86.0), ('09:04', 75.0, 87.0), ('09:12', 75.0, 88.0)]
+meter readings omitted from public projection (no plan quota numbers published)
 ledger window row: {"route": "claude-subscription", "model": "claude-fable-5-2", "window": "2026-11-30T0954-claude-subscription-claude-fable-5-2", "week": "2026-W49", "first": 75.0, "last": 88.0, "after": null, "reset_inside": false, "spent": 13.0, "planned": null, "fresh": null, "requests": 260, "requests_sent": 260, "primed": true, "small": false, "smoke": false, "at": "2026-11-30T09:17:24+00:00"}
 result stopped session-keepwarm: a limit, quota or wait sign in an answer watcher {'tripped': False, 'killed': None}

@@ -462,7 +462,7 @@ class Arms:
             if "used-percent" in k:
                 try:
                     if float(v) >= 90:
-                        r["stop"] = f"{k} at {v}"
+                        r["stop"] = f"{k} reached stop threshold"
                 except ValueError:
                     pass
         return r
@@ -721,8 +721,9 @@ def publish(a):
                 r["usage_raw"] = {k: v for k, v in r["usage_raw"].items() if k != "attribution"}
             if r.get("response_id"):  # an id the provider gives its answer: only a hash of it
                 r["response_id"] = "sha12:" + hashlib.sha256(r["response_id"].encode()).hexdigest()[:12]
-            if "limit_headers" in r:  # the quota meters only, nothing else about the account
-                r["limit_headers"] = {k: v for k, v in r["limit_headers"].items() if k.endswith("used-percent")}
+            if "limit_headers" in r:  # header names only; never publish quota header values
+                lim = r.pop("limit_headers")
+                r["limit_header_names"] = sorted(lim.keys()) if isinstance(lim, dict) else []
             line = json.dumps(r)
             left = MARKER.findall(line)
             if left:
