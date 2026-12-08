@@ -329,7 +329,7 @@ def pair_plan(plan, route, model, lifetime=None, size="real", arms=None, referen
     # The lifetime's arms; without --arms, its default_arms where it has them (the Claude plan's meter-bound windows
     # leave the long-session arms out since 2026-12-01: they run only in a window that names them, --arms)
     lt_arms = lt.get("arms") or r["arms"]
-    default = lt.get("default_arms") or lt_arms
+    default = lt.get("default_arms") or r.get("default_arms") or lt_arms
     pair_arms = [a for a in lt_arms if (a in arms if arms else a in default)]
     if reference not in pair_arms:
         raise SystemExit(f"{route}: the reference arm {reference} must be in the window")
@@ -2891,6 +2891,30 @@ def credential_env(route, g, login=None):
     raise SystemExit(f"--go: no {var} in <client-home>/keys.env")
 
 
+def workday_day_refusal(route, date, g, results_root=None):
+    """Symmetric same-day exclusion with harness/workday.py's guard_account_day: refuse starting a parity window
+    when a working-day run already claimed this route on `date`."""
+    if g:
+        ledger = os.path.join(g, "workday", "runs.jsonl")
+        try:
+            with open(ledger) as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    if row.get("date") == date and row.get("route") == route:
+                        return f"{route} has a working-day run on {date} already ({row.get('run')})"
+        except OSError:
+            pass
+    rroot = os.path.join(ROOT, "results", "workday") if results_root is None else results_root
+    if rroot and os.path.isdir(rroot) and any(n.startswith(f"{date}-{route}-") for n in os.listdir(rroot)):
+        return f"{route} has a working-day run on {date} in {os.path.relpath(rroot, ROOT)}"
+    return None
+
+
 def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read_meter=None):
     """One window. `clock`, `status_run` (the own client's status command), `watch_s` (how often the watcher looks
     for the Team vs Solo lock) and `read_meter` (the fresh reading before setup: (reading, reset time)) are the
@@ -2912,6 +2936,9 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         raise SystemExit("--go: a Team vs Solo round holds its lock: refused")
     clock = clock or Clock()
     t0 = clock.time()
+    why_wd = workday_day_refusal(pair["route"], local(t0).date().isoformat(), g)
+    if why_wd:
+        raise SystemExit(f"--go: {why_wd}: refused")
     if args.smoke:
         t1 = t0 + 300 + 600     # the smoke run: setup and the baselines only, then it ends (run(smoke=True))
     else:

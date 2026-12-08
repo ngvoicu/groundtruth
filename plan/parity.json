@@ -76,15 +76,18 @@
    "vendor_client": null,
    "reference": "pi",
    "arms": ["pi", "gw", "session", "session-keepwarm"],
+   "default_arms": ["pi", "gw"],
    "small_arms": ["pi", "gw"],
    "models": {
     "claude-fable-5-2": {"effort": "low"},
-    "claude-opus-5-5": {"effort": "low"}
+    "claude-opus-5-5": {"effort": "low"},
+    "claude-sonnet-5-5": {"effort": "low"},
+    "claude-haiku-5-5": {"effort": "low"}
    },
    "lifetimes": {
-    "5m": {"ages_s": [240, 390], "documented_s": [300],
+    "5m": {"ages_s": [240, 390], "documented_s": [300], "default_arms": ["pi", "gw"],
            "expected": {"lifetime_s": 300, "source": "documented: Anthropic's 5 minutes"}},
-    "1h": {"ages_s": [3300, 3900], "documented_s": [3600],
+    "1h": {"ages_s": [3300, 3900], "documented_s": [3600], "default_arms": ["pi", "gw"],
            "expected": {"lifetime_s": 3600, "source": "documented: Anthropic's 1 hour, asked"}}
    }
   },

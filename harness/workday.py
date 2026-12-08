@@ -52,11 +52,13 @@ child names the user. Session files stay there and are never copied into the rep
 """
 import argparse
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import math
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -285,13 +287,29 @@ def ledger(g):
         return []
 
 
-def claim(g, row):
-    """The run's line in <client-home>/workday/runs.jsonl (mode 600): what the account and machine guards read."""
+def claim(g, row, *, check_guards=False, results=(RESULTS,)):
+    """The run's line in <client-home>/workday/runs.jsonl (mode 600), appended under an exclusive flock on
+    runs.jsonl.lock so concurrent invocations cannot double-claim the same day."""
     path = ledger_path(g)
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-    with os.fdopen(fd, "a") as f:
-        f.write(json.dumps(row) + "\n")
+    lock_path = path + ".lock"
+    lfd = os.open(lock_path, os.O_WRONLY | os.O_CREAT, 0o600)
+    with os.fdopen(lfd, "a") as lf:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+        try:
+            if check_guards:
+                ok, why = guard_account_day(row["route"], row["date"], g, results=results)[1:]
+                if not ok:
+                    raise SystemExit(f"--go: refused, nothing sent: {why}")
+                ok, why = guard_machine_day(row["route"], row["date"], g)[1:]
+                if not ok:
+                    raise SystemExit(f"--go: refused, nothing sent: {why}")
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            with os.fdopen(fd, "a") as f:
+                f.write(json.dumps(row) + "\n")
+                f.flush()
+        finally:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
 
 
 def guard_day_rule(sched, now, go):
@@ -1542,7 +1560,13 @@ def run_day(args):
     gateway = meter = None
     records = {}
     claimed = False
+    day_started = False
     log = os.path.join(wd, "day.log")
+    def _sigterm_handler(_signum, _frame):
+        raise SystemExit(143)
+    prev_sigterm = None
+    if threading.current_thread() is threading.main_thread():
+        prev_sigterm = signal.signal(signal.SIGTERM, _sigterm_handler)
     try:
         os.makedirs(wd, mode=0o700)
         P.keep_awake()
@@ -1567,11 +1591,6 @@ def run_day(args):
             say(f"building arm {a}", log=log)
             records[a] = WA.build_arm(wd, a, profile_of(scenario, a), scenario, args.route, plan["pins"], tools, src, g)
         credential = P.credential_env(args.route, g, login)
-        # Claim the account's day only once tools, source, and arms are ready (so a failed download never locks the
-        # day against a retry), right before bringing up a scratch gateway or sending anything.
-        claim(g, {"date": sched["date"], "route": args.route, "run": plan["run_id"], "workdir": wd,
-                  "scenario": scenario["_name"], "kind": "pilot" if pilot_mode else "run", "claimed": iso(time.time())})
-        claimed = True
         if plan["port"] is not None:
             gateway = WA.scratch_gateway(wd, args.route, credential, tools["provimux"], plan["port"], login).up()
             say(f"KP's scratch Provimux up on {plan['port']}", log=log)
@@ -1594,6 +1613,7 @@ def run_day(args):
                 raise SystemExit(f"--go: refused, nothing sent: {why}")
         ceiling = args.ceiling_usd if route_kind(args.route) == "key" else None
         write_manifest(wd, manifest(scenario, plan, args, sched, records, wd))
+        early = None
         if not pilot_mode:
             early = os.path.join(wd, "public-manifest")
             os.makedirs(early, exist_ok=True)
@@ -1602,11 +1622,19 @@ def run_day(args):
             if not clean:
                 raise SystemExit("--go: refused, nothing sent: the secret scan found something in manifest.json; "
                                  "named in <client-home>/workday/<run>/scan-findings.txt (private)")
+        day = Day(scenario, sched, wd, plan["models"], args.route, tools, credential, gateway, records, meter=meter,
+                  ceiling_usd=ceiling, prices=plan["prices"], private=private_dir(g, plan["run_id"]))
+        # Claim the account's day only immediately before Day.run(), under runs.jsonl.lock, so any pre-flight
+        # refusal (day rule, ports, meter, manifest scan) never burns the day's lock or publishes a 0-request folder.
+        claim(g, {"date": sched["date"], "route": args.route, "run": plan["run_id"], "workdir": wd,
+                  "scenario": scenario["_name"], "kind": "pilot" if pilot_mode else "run", "claimed": iso(time.time())},
+              check_guards=True)
+        claimed = True
+        if not pilot_mode:
             os.makedirs(plan["results"], exist_ok=True)
             shutil.copy2(os.path.join(early, "manifest.json"), os.path.join(plan["results"], "manifest.json"))
         say(f"the day starts at {sched['start']}; manifest.json written", log=log)
-        day = Day(scenario, sched, wd, plan["models"], args.route, tools, credential, gateway, records, meter=meter,
-                  ceiling_usd=ceiling, prices=plan["prices"], private=private_dir(g, plan["run_id"]))
+        day_started = True
         day.run(plan["arms"], meter_limits(args.route).get("header"))
         if day.stop_reason:
             for a in plan["arms"]:
@@ -1625,9 +1653,12 @@ def run_day(args):
             write_manifest(wd, manifest(scenario, plan, args, sched, records, wd))
         published = None
         if pilot_mode:
-            write_pilot(g, plan, args, scenario, meter, wd)
-        elif claimed and records:
+            if day_started:
+                write_pilot(g, plan, args, scenario, meter, wd)
+        elif day_started and claimed and records:
             published = publish(wd, plan, records, g, args.route)
+        if prev_sigterm is not None:
+            signal.signal(signal.SIGTERM, prev_sigterm)
     if published is False:
         raise SystemExit("the day is over, but nothing was copied into results/ and nothing is published: the secret "
                          "scan found something in the run's raw files (named in <client-home>/workday/<run>/"

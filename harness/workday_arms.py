@@ -21,11 +21,13 @@ reads Pi's. A plan's meter, wherever a client or a recorder shows it, goes to th
 (`meter_sink`), never into a file that is published (`public_line`).
 """
 import hashlib
+import inspect
 import json
 import os
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -700,7 +702,7 @@ def own_env(arm_dir, route, credential, tools_bin=None):
     client = OWN_CLIENT[route]
     key = (credential or {}).get("GT_KEY")
     if client == "claude":
-        env.update(CLAUDE_CONFIG_DIR=own_state(arm_dir), DISABLE_AUTOUPDATER="1")
+        env.update(CLAUDE_CONFIG_DIR=own_state(arm_dir), DISABLE_AUTOUPDATER="1", CLAUDE_CODE_MAX_RETRIES="0")
         if key:
             env["CLAUDE_CODE_OAUTH_TOKEN" if route == "claude-subscription" else "ANTHROPIC_API_KEY"] = key
     else:
@@ -996,8 +998,17 @@ class OwnSession(Session):
             if why:
                 raise NotSent(why)
             err = open(self.stderr_path, "a")
-            self.proc = self.popen(argv, env=self.env, cwd=os.path.join(self.arm_dir, "work"),
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err)
+            popen_kw = dict(env=self.env, cwd=os.path.join(self.arm_dir, "work"),
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err)
+            try:
+                sig = inspect.signature(self.popen)
+                if "start_new_session" in sig.parameters or any(
+                    p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+                ):
+                    popen_kw["start_new_session"] = True
+            except (TypeError, ValueError):
+                popen_kw["start_new_session"] = True
+            self.proc = self.popen(argv, **popen_kw)
         q = queue.Queue()
 
         def pump():
@@ -1044,6 +1055,13 @@ class OwnSession(Session):
     def _kill(self):
         """The process started for a prompt it will never get: killed, its stdin closed unwritten."""
         p = self.proc
+        pid = getattr(p, "pid", None)
+        if isinstance(pid, int) and pid > 0 and hasattr(os, "killpg"):
+            try:
+                if os.getpgid(pid) == pid:
+                    os.killpg(pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError, OSError):
+                pass
         try:
             p.kill()
         except OSError:
@@ -1057,13 +1075,42 @@ class OwnSession(Session):
         except Exception:  # noqa: BLE001
             pass
 
-    def _terminate(self):
+    def _terminate(self, wait_s=5.0):
         p = self.proc
-        if p is not None and p.poll() is None:
+        if p is None or p.poll() is not None:
+            return
+        pid = getattr(p, "pid", None)
+        sent_pg = False
+        if isinstance(pid, int) and pid > 0 and hasattr(os, "killpg"):
+            try:
+                if os.getpgid(pid) == pid:
+                    os.killpg(pid, signal.SIGTERM)
+                    sent_pg = True
+            except (ProcessLookupError, PermissionError, OSError):
+                pass
+        if not sent_pg:
             try:
                 p.terminate()
             except OSError:
+                return
+        try:
+            p.wait(timeout=wait_s)
+        except subprocess.TimeoutExpired:
+            if sent_pg:
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError, OSError):
+                    pass
+            try:
+                p.kill()
+            except OSError:
                 pass
+            try:
+                p.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                pass
+        except Exception:  # noqa: BLE001
+            pass
 
     def abort(self):
         """Stop the invocation running, and every later one: from here no process of the client is started."""
@@ -1156,8 +1203,20 @@ class ClaudeCodeSession(OwnSession):
         cur = None
         self.last_error = None
 
+        def _has_nonzero_usage(u):
+            return isinstance(u, dict) and any(
+                isinstance(u.get(k), (int, float)) and not isinstance(u.get(k), bool) and u.get(k) > 0
+                for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
+                          "output_tokens", "input", "cacheRead", "cacheWrite", "output")
+            )
+
+        assistant_had_usage = False
+        pending_compactions = []
+
         def done(c, t):
+            nonlocal assistant_had_usage
             if c and c["usage"]:
+                assistant_had_usage = True
                 self.request_row(c["sent"], t, c["model"], c["usage"], "message_stop", "claude-code stream-json")
                 u = c["usage"]
                 self.last_prompt = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",
@@ -1173,7 +1232,7 @@ class ClaudeCodeSession(OwnSession):
                 self.handle = ev["session_id"]
             elif typ == "system" and ev.get("subtype") == "compact_boundary":
                 meta = ev.get("compact_metadata") or {}
-                self.native_compaction(t, meta.get("trigger"), meta.get("pre_tokens"))
+                pending_compactions.append((t, meta.get("trigger"), meta.get("pre_tokens")))
                 self.say(f"[{self.arm}/{self.name}] compaction ({meta.get('trigger')})")
             elif typ == "assistant":
                 msg = ev.get("message") or {}
@@ -1194,6 +1253,18 @@ class ClaudeCodeSession(OwnSession):
                     self.handle = ev["session_id"]
             t_prev = t
         done(cur, last_t)
+        res_usage = (result or {}).get("usage")
+        attach_usage = (
+            res_usage
+            if (kind == "compact" or pending_compactions) and not assistant_had_usage and _has_nonzero_usage(res_usage)
+            else None
+        )
+        if pending_compactions:
+            for idx, (ct, ctrig, cpre) in enumerate(pending_compactions):
+                u = attach_usage if idx == len(pending_compactions) - 1 else None
+                self.native_compaction(ct, ctrig, cpre, usage=u)
+        elif kind == "compact" and attach_usage is not None:
+            self.native_compaction(last_t, "manual", None, usage=attach_usage)
         if self.handle is None and self.answered:
             self.handle = self.pending
         if result is not None:

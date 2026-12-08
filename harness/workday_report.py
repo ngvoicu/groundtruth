@@ -57,10 +57,19 @@ def entry_for(prices, ref):
     return next((e for e in prices["entries"] if e["ref"] == ref), None)
 
 
+def _price_service_tier(tier):
+    """Map OpenAI's wire `"default"` (on-demand standard pricing) to `None` while passing non-standard tiers
+    (`"priority"`, `"flex"`, `"fast"`, `"batch"`, etc.) straight to `workday_price.price_request`."""
+    if not tier or tier in ("default", "standard"):
+        return None
+    return tier
+
+
 def price_row(entry, row):
     split = {int(k): v for k, v in row["write_by_lifetime"].items()} if row.get("write_by_lifetime") else None
     try:
-        usd = wp.price_request(entry, row["tokens"], row["write_lifetime_s"], row["at"], split)
+        usd = wp.price_request(entry, row["tokens"], row["write_lifetime_s"], row["at"], split,
+                               service_tier=_price_service_tier(row.get("service_tier")))
     except wp.Refused as e:
         raise SystemExit(f"request at {row['at']}: {e}")
     return round(usd, 9)
@@ -206,16 +215,22 @@ def requests_of(arm_dir, prices, arm=None):
                 asked, asked_s = asked_of(r)
                 pending = {"at": r["t"], "done": None, "session": sess, "kind": "work", "by": "client",
                            "trigger": None, "model": r.get("model"), "status": None, "tokens": None,
-                           "write_by_lifetime": None, "asked": asked, "asked_s": asked_s, "asked_recorded": True}
+                           "write_by_lifetime": None, "asked": asked, "asked_s": asked_s, "asked_recorded": True,
+                           "service_tier": None}
                 status = None
             elif ev == "response":
                 status = r.get("status")
                 if pending is not None:
                     pending["status"] = status
             elif ev == "answer" and pending is not None:
-                tokens, split, cached = tokens_of_usage(r.get("usage"))
+                usage = r.get("usage")
+                tokens, split, cached = tokens_of_usage(usage)
+                tier = r.get("service_tier")
+                if tier is None and isinstance(usage, dict):
+                    tier = usage.get("service_tier")
                 pending.update({"done": r["t"], "model": r.get("model") or pending["model"], "tokens": tokens,
-                                "write_by_lifetime": split, "answer_type": r.get("type")})
+                                "write_by_lifetime": split, "answer_type": r.get("type"),
+                                "service_tier": tier})
                 if pending["status"] is None and r.get("type") in ("response.completed", "message_stop"):
                     pending["status"] = 200
                 reported[sess] = reported[sess] or cached
@@ -229,11 +244,13 @@ def requests_of(arm_dir, prices, arm=None):
         start = None
         for e in read_jsonl(os.path.join(arm_dir, f"{sess}-events.jsonl")):
             if e.get("type") == "native_compaction":
-                tokens, split, _ = tokens_of_usage(e["usage"]) if e.get("usage") else (None, None, False)
+                u = e.get("usage")
+                tokens, split, _ = tokens_of_usage(u) if u else (None, None, False)
                 rows.append({"at": iso(ts_of(e["at"])), "done": iso(ts_of(e["at"])), "session": sess,
                              "kind": "compaction", "by": "client", "trigger": e.get("reason"),
                              "model": sessions[sess]["model"], "status": None, "tokens": tokens,
                              "write_by_lifetime": split, "asked": None, "asked_s": None, "asked_recorded": False,
+                             "service_tier": u.get("service_tier") if isinstance(u, dict) else None,
                              "context_before": e.get("tokensBefore"), "context_after": None,
                              "cost_unknown": tokens is None})
                 continue
