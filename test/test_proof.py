@@ -414,9 +414,13 @@ class PublishedFile(unittest.TestCase):
         for arm in ("own", "pi", "gw"):
             self.assertTrue(runs[f"parity-2026-11-29/opus-{arm}"]["proof"]["met"], ("opus", arm))
             self.assertFalse(runs[f"parity-2026-11-29/fable-{arm}"]["proof"]["met"], ("fable-old", arm))
-        for model in ("fable", "sonnet", "haiku"):
+        for model, met in (("fable", True), ("sonnet", False), ("haiku", True)):
             for arm in ("own", "pi", "gw"):
-                self.assertTrue(runs[f"parity-2026-12-05-claude/{model}-1h-{arm}"]["proof"]["met"], (model, "1h", arm))
+                self.assertEqual(runs[f"parity-2026-12-05-claude/{model}-1h-{arm}"]["proof"]["met"], met,
+                                 (model, "1h", arm))
+        for arm in ("own", "pi", "gw"):
+            self.assertTrue(runs[f"parity-2026-12-08-claude-sonnet-1h/sonnet-1h-{arm}"]["proof"]["met"],
+                            ("sonnet-b7b", "1h", arm))
         for model in ("opus", "fable", "sonnet", "haiku"):
             for arm in ("own", "pi"):
                 self.assertTrue(runs[f"parity-2026-12-05-claude/{model}-5m-{arm}"]["proof"]["met"], (model, "5m", arm))

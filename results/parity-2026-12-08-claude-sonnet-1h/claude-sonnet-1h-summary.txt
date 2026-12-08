@@ -1,0 +1,31 @@
+window B7b claude-subscription claude-sonnet-5-5 lifetime 1h start 2026-12-08T14:25:05+00:00 arms ['own', 'pi', 'gw'] reference own ages [3300, 3600, 3900] real_tokens 32000 rounds 12
+effort low; efforts_sent (OpenAI reasoning.effort field) {"gw": {"none": 75}, "pi": {"none": 76}}
+gateway settings {"copied": ["routing.session-affinity"], "provimux": {"commit": "1e4556a63", "version": "8.1.17-pmx.1"}, "sha12": "e9d5db61638a"}
+sizes {'target': 32000, 'real': 32000, 'vendor_floor': 24000, 'baselines': {'own': 21914, 'pi': 2502, 'gw': 2654}}
+control own: warm True age 30.1s at 14:26:27Z, read 30271 of 32106
+control pi: warm True age 30.1s at 14:27:10Z, read 31979 of 32005
+control gw: warm True age 30.1s at 14:27:41Z, read 31229 of 32201
+per arm, size and age (warm/counted; reads min-median-max; real_age_s min-max):
+  own  real  55.0 min (3300s): 12/12  reads 30072-30168-30232  real_age 3300.0-3300.2s  cold rounds []
+  own  real  60.0 min (3600s): 12/12  reads 30076-30166-30218  real_age 3600.0-3600.1s  cold rounds []
+  own  real  65.0 min (3900s):  0/12  reads 19590-19590-19590  real_age 3900.1-3900.2s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  pi   real  55.0 min (3300s): 12/12  reads 31903-32041-32214  real_age 3300.0-3300.1s  cold rounds []
+  pi   real  60.0 min (3600s): 12/12  reads 31887-32114-32298  real_age 3600.1-3600.2s  cold rounds []
+  pi   real  65.0 min (3900s):  0/12  reads 2375-2375-2375  real_age 3900.0-3900.2s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  gw   real  55.0 min (3300s): 12/12  reads 30833-30976-31199  real_age 3300.0-3300.2s  cold rounds []
+  gw   real  60.0 min (3600s): 12/12  reads 30817-30958-31089  real_age 3600.1-3600.2s  cold rounds []
+  gw   real  65.0 min (3900s):  0/12  reads 1481-1481-1481  real_age 3900.0-3900.1s  cold rounds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+comparisons against own (harness/parity_rule.py, in the window's end row):
+  gw|real|3300: n 12 b 0 c 0 p 1.0 same
+  gw|real|3600: n 12 b 0 c 0 p 1.0 same
+  gw|real|3900: n 12 b 0 c 0 p 1.0 same
+  pi|real|3300: n 12 b 0 c 0 p 1.0 same
+  pi|real|3600: n 12 b 0 c 0 p 1.0 same
+  pi|real|3900: n 12 b 0 c 0 p 1.0 same
+cache writes over window: 1h 3,699,074 tokens, 5m 0 tokens
+accounts recovered from gateway log (parity.replay / Window.name_accounts): 36 gw samples (75/75 verified provimux.answered_attempt receipts)
+end done stopped False outcomes {'counted': 108} observable {'own': True, 'pi': True, 'gw': True}
+requests 227 {('own', 'baseline'): 1, ('pi', 'baseline'): 1, ('gw', 'baseline'): 1, ('own', 'prime'): 38, ('own', 'control'): 1, ('pi', 'prime'): 38, ('pi', 'control'): 1, ('gw', 'prime'): 37, ('gw', 'control'): 1, ('own', 'check'): 36, ('pi', 'check'): 36, ('gw', 'check'): 36}
+upstream 75 rows; by arm and status {('gw', 200): 75}
+changed by the gateway ['added:context_management', 'added:diagnostics', 'added:header:x-app', 'added:header:x-claude-code-prompt-id', 'added:header:x-claude-code-request-class', 'added:header:x-claude-code-sandy-plover', 'added:header:x-claude-code-session-id', 'added:header:x-client-request-id', 'added:metadata', 'added:tools[mcp__dress_jelly__blur_bash]', 'added:tools[mcp__dress_jelly__intact_pi_deferred_placeholder]', 'added:tools[mcp__dress_jelly__orange_write]', 'added:tools[mcp__dress_jelly__split_edit]', 'added:tools[mcp__dress_jelly__square_read]', 'removed:header:accept-language', 'removed:header:sec-fetch-mode', 'removed:header:x-session-affinity', 'removed:tools[__pi_deferred_placeholder__]', 'removed:tools[bash]', 'removed:tools[edit]', 'removed:tools[read]', 'removed:tools[write]', 'replaced:header:anthropic-beta', 'replaced:header:user-agent', 'replaced:header:x-stainless-package-version', 'replaced:header:x-stainless-runtime-version', 'replaced:messages', 'replaced:system']
+plan usage headers and readings omitted from public projection

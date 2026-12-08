@@ -1,0 +1,35 @@
+# Parity window audit: passed with gateway-log account recovery (2026-12-08, Claude Sonnet 5.5 1h, B7b)
+
+- **Scope**: `B7b` (`claude-subscription` / `claude-sonnet-5-5`, lifetime `1h`, 12 rounds, 32,000-token target; `plan/day-2026-12-08-claude-b7.sh`), side by side across `own` (`claude-code`), `pi` (Pi direct), and `gw` (Pi with `pi-provimux` through a scratch Provimux gateway on loopback port `18520`), total **108 samples** (`36` per arm). Started `2026-12-08T14:25:05+00:00` (`16:25 EET`), ended `2026-12-08T15:55:03+00:00` (`17:55 EET`).
+- **Exit codes & scheduling**: `B7b` exited `0`; `launchd.out` and `launchd.err` empty (`0` bytes); zero `REFUSED` or `DEFERRED` records; zero `watcher.tripped`; all requests inside daytime hours (`08:00–20:30 EET`).
+- **Prior same-day attempt (excluded, 0 samples)**: an earlier `14:30 EET` (`12:30:04 UTC`) attempt on the previous v1 stack (`pi 1.7.0`, `pi-provimux 105.0.13`, `provimux 8.1.8-pmx.4`) stopped at baseline (`gw: no baseline`, `0` samples) after `/api/v1` retirement triggered the upgrade to the released v2 stack below.
+- **Standalone publication (not pooled with Dec 6 `B7`)**: `B7b` is published **standalone** with no `continues` link to `results/parity-2026-12-05-claude/claude-sonnet-1h.jsonl` (`B7`, 2026-12-06) because `provimux`, `pi-provimux`, and `pi` upgraded from the v1 stack (`8.1.8-pmx.4`, `105.0.13`, `1.7.0`, `pi-cache-keeper 0.12.1`) to the v2 stack (`8.1.17-pmx.1`, `105.1.2`, `1.8.0`, `pi-cache-keeper 0.13.0`).
+- **Pinned versions & concurrent check dispatch**:
+  - `claude_code`: `2.1.335` (`DISABLE_AUTOUPDATER=1`, launcher SHA-256 `b76fab0438c7...`, unchanged from Dec 6)
+  - `pi`: `1.8.0` (`@earendil-works/pi-coding-agent`, `package.json` SHA-256 `c6cea1d1b729...`)
+  - `pi_provimux`: `105.1.2` (pinned `pi-extensions-2026-12-08`)
+  - `pi_cache_keeper`: `0.13.0` (pinned `pi-extensions-2026-12-08`; unused since no `session` arm ran)
+  - `provimux`: `8.1.17-pmx.1` (commit `1e4556a63`, gateway protocol 3, SHA-256 `1884898050eb...`, `routing.session-affinity` copied, hash `e9d5db61638a`)
+  - Isolated per-window Pi settings (`cacheWarming: "off"`, `transport: "sse"`, `retry.enabled: false`, `defaultThinkingLevel: "low"`).
+  - Bounded concurrent check dispatch (`MAX_CHECK_WORKERS = 12` in `harness/parity.py`), eliminating the serial head-of-line queuing that delayed some Dec 6 `B7` checks up to `3618.5 s`.
+- **Per-arm × age results (`warm / counted`, real age min–max)**:
+  - `own` (`claude-code`): `3300s` **12/12** (`3300.0–3300.2s`), `3600s` **12/12** (`3600.0–3600.1s`), `3900s` **0/12** (`3900.1–3900.2s`, reading shared `19,590`-token prefix)
+  - `pi` (`pi`): `3300s` **12/12** (`3300.0–3300.1s`), `3600s` **12/12** (`3600.1–3600.2s`), `3900s` **0/12** (`3900.0–3900.2s`, reading shared `2,375`-token prefix)
+  - `gw` (`pi+cliproxyapi`): `3300s` **12/12** (`3300.0–3300.2s`), `3600s` **12/12** (`3600.1–3600.2s`), `3900s` **0/12** (`3900.0–3900.1s`, reading shared `1,481`-token prefix)
+  - Across all 3 arms, every `3600s` check executed within **`3600.0–3600.2s`** (`0` late under `counting_rules.late`).
+  - Paired McNemar comparisons against `own` (`harness/parity_rule.py`): `pi` vs `own` and `gw` vs `own` are **`same`** at every tested age (`3300s`, `3600s`, `3900s`: `n=12, b=0, c=0, p=1.0`).
+- **Controls, sizing & cache tier**: all 3 arm 30-second controls were warm on the first try (`30.1s`). Every counted priming was a single HTTP 200 model request within 3% of the 32,000-token target (`31,766–32,360` tokens). Every cache write over the window billed to the 1-hour tier (`3,699,074` tokens `cache_write_1h`, `0` tokens `cache_write_5m`).
+- **Disclosure — `gw` account recovery from gateway wire logs**:
+  - During the live window, `provimux v8.1.17-pmx.1` served under **gateway protocol 3 (`X-Provimux-Protocol: 3`)**, which intentionally omits the legacy `X-Provimux-Account` HTTP response header and emits the account marker inside a terminal `event: provimux.answered_attempt` SSE frame (which `pi-provimux 105.1.2` strips before Pi's stream hooks run).
+  - Because the live harness binary (`c41de00`) only inspected legacy `X-Provimux-Account` / `provimux_account` fields, the raw run marked `own`: `36` counted, `pi`: `36` counted, and `gw`: `36` `not counted` (`check: no account named on the answer`), and emitted an `extend` refusal row.
+  - All **`75 / 75`** `gw` model calls (`1` baseline, `1` control prime, `1` control check, `36` sample primes, `36` sample checks; HTTP `200`, `0` retries, `0` unmatched) were preserved verbatim in `pmx/writable/logs/v1-messages-*.log` with complete downstream `=== RESPONSE ===` SSE streams.
+  - Offline replay via the built-in `harness/parity_upstream.py` + `harness/parity.py` (`replay_window` / `Window.name_accounts`) workflow against a temporary copy of the raw run directory verified:
+    - **`75 / 75`** `event: provimux.answered_attempt` wire receipts matched `X-Provimux-Request-Id` exactly (`0` nulls, `0` mismatches, `0` legacy `X-Provimux-Account` headers).
+    - **`1`** single auth entry (`provider=claude, auth_id=claude-parity.json, label=claude, type=oauth`).
+    - **`1`** distinct hashed account marker (`sha12:f0c616f4f30a`) across all `75 / 75` upstream requests.
+    - **`1`** distinct upstream organization ID and **`1`** distinct upstream workspace ID across all `75 / 75` upstream calls.
+    - All **`36 / 36`** `gw` samples re-judged to `outcome: "counted"` with `account_from: "the gateway's log"` (`108 / 108` total counted, `broken: null`), and each of the `75` `gw` `request` rows maps 1-to-1 to its verified receipt (`account_named: true`, `account_from: "the gateway's log"`). Original sub-second `real_age_s` values from the live window were preserved verbatim, and the pre-replay `extend` refusal row is retained alongside `{"kind": "accounts", "named_from_the_gateway_log": 36, "recovered_by": "parity.replay"}` for full traceability.
+    - Original raw evidence directories were left completely unmodified (`437 / 437` files byte- and mtime-identical).
+- **Gateway upstream record checks**: `75 / 75` HTTP 200 rows, `0` retries, `0` keep-warm/other rows, `0` missing; `cache_control.ttl: "1h"` on 4 breakpoints (`messages[-1], messages[-3], system[-1], tools[-2]` on prime; `messages[-2], messages[-4], system[-1], tools[-2]` on check); `x-claude-code-session-id` affinity preserved on `75 / 75` requests.
+- **Billing state**: every `provimux.answered_attempt` receipt reported `billing_mode: "included"`; the measuring account stayed on included plan usage throughout (usage credits disabled). The usage-credits cache case remains unmeasured.
+- **Sanitization**: ephemeral sample tags (`gt-acc1feaf-`) stripped; `account` replaced with `account_named` (hashed as `sha12:f0c616f4f30a` in `upstream-public.jsonl`); plan usage headers and readings omitted from the public projection. Zero raw account markers, upstream organization/workspace IDs, response IDs, tokens, cookies, non-public emails, local home paths, or session files.

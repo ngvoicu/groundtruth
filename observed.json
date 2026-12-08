@@ -3806,17 +3806,19 @@
    "not_counted": 0,
    "parity_arm": "own",
    "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted. Warm 12 of 12 at 55 minutes, 9 of 12 at 60 minutes (misses in rounds 4, 7 and 8 at 3606.9, 3608.4 and 3615.9 s reading only Claude Code's shared 19,559-token prefix; the 9 checks at 3600.0–3601.1 s all hit), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule both Pi direct and Pi through Provimux are same at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24).",
-   "stands": true,
-   "latest": true,
+   "stands": false,
+   "latest": false,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
      "claude-code",
      "pi",
      "pi+cliproxyapi"
     ],
     "clients_missing": [],
-    "reasons": []
+    "reasons": [
+     "not_standing: another run of its setting gives the value"
+    ]
    }
   },
   {
@@ -3897,6 +3899,84 @@
     "not_applicable": {
      "pi+cliproxyapi": "through Provimux every cache mark on a Claude login is written for 1 hour, so Pi through Provimux has no 5-minute value (docs/cache-parity.md, 2.2)"
     }
+   }
+  },
+  {
+   "id": "parity-2026-12-08-claude-sonnet-1h/sonnet-1h-own",
+   "route": "claude-subscription",
+   "client": "claude-code",
+   "model": "claude-sonnet-5-5",
+   "models_dev": null,
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a840d756bc6e",
+   "date": "2026-12-08",
+   "source": "results/parity-2026-12-08-claude-sonnet-1h/claude-sonnet-1h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": "2.1.335",
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 0,
+   "parity_arm": "own",
+   "note": "Standalone cache-parity window on the Claude subscription (B7b, 2026-12-08; results/parity-2026-12-08-claude-sonnet-1h): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.8.0 direct and Pi through a scratch Provimux 8.1.17-pmx.1 (pi-provimux 105.1.2, gateway protocol 3) side by side in 12 rounds with concurrent check dispatch (MAX_CHECK_WORKERS=12), each sample primed at about 32,000 tokens (31,766–32,360) and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Published standalone (not pooled with Dec 6 B7) because Pi, pi-provimux and Provimux upgraded from the v1 stack to the released v2 stack. Every cache write was 1 hour (0 tokens 5m); all 108 samples counted (gw's 36 samples recovered offline via parity.replay / Window.name_accounts from 75 of 75 verified provimux.answered_attempt SSE wire receipts; see AUDIT.md). Warm 12 of 12 at 55 minutes (3300.0–3300.2 s) and 12 of 12 at 60 minutes (3600.0–3600.1 s), cold 0 of 12 at 65 minutes (reading only Claude Code's shared 19,590-token prefix). By the parity rule both Pi direct and Pi through Provimux are the same as Claude Code at every age (n 12, b 0, c 0, p 1.0).",
+   "stands": true,
+   "latest": true,
+   "proof": {
+    "met": true,
+    "clients_present": [
+     "claude-code",
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "clients_missing": [],
+    "reasons": []
    }
   },
   {
@@ -4257,17 +4337,19 @@
    "not_counted": 0,
    "parity_arm": "pi",
    "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted. Warm 12 of 12 at 55 minutes, 11 of 12 at 60 minutes (one miss in round 8 at 3618.5 s reading only Pi's shared 2,375-token prefix; all 3 arms missed round 8), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule same as Claude Code at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24).",
-   "stands": true,
-   "latest": true,
+   "stands": false,
+   "latest": false,
    "proof": {
-    "met": true,
+    "met": false,
     "clients_present": [
      "claude-code",
      "pi",
      "pi+cliproxyapi"
     ],
     "clients_missing": [],
-    "reasons": []
+    "reasons": [
+     "not_standing: another run of its setting gives the value"
+    ]
    }
   },
   {
@@ -4351,6 +4433,84 @@
    }
   },
   {
+   "id": "parity-2026-12-08-claude-sonnet-1h/sonnet-1h-pi",
+   "route": "claude-subscription",
+   "client": "pi",
+   "model": "claude-sonnet-5-5",
+   "models_dev": null,
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a840d756bc6e",
+   "date": "2026-12-08",
+   "source": "results/parity-2026-12-08-claude-sonnet-1h/claude-sonnet-1h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": "1.8.0",
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": "sse",
+    "cache_warming": "off"
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "Standalone cache-parity window on the Claude subscription (B7b, 2026-12-08; results/parity-2026-12-08-claude-sonnet-1h): Claude Code 2.1.335, Pi 1.8.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.17-pmx.1 (pi-provimux 105.1.2, gateway protocol 3) side by side in 12 rounds with concurrent check dispatch (MAX_CHECK_WORKERS=12), each sample primed at about 32,000 tokens (31,766–32,360) and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Published standalone (not pooled with Dec 6 B7) because Pi, pi-provimux and Provimux upgraded from the v1 stack to the released v2 stack. Every cache write was 1 hour (0 tokens 5m); all 108 samples counted (gw's 36 samples recovered offline via parity.replay / Window.name_accounts from 75 of 75 verified provimux.answered_attempt SSE wire receipts; see AUDIT.md). Warm 12 of 12 at 55 minutes (3300.0–3300.1 s) and 12 of 12 at 60 minutes (3600.1–3600.2 s), cold 0 of 12 at 65 minutes (reading only Pi's shared 2,375-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0, p 1.0).",
+   "stands": true,
+   "latest": true,
+   "proof": {
+    "met": true,
+    "clients_present": [
+     "claude-code",
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "clients_missing": [],
+    "reasons": []
+   }
+  },
+  {
    "id": "parity-2026-12-05-claude/sonnet-1h-gw",
    "route": "claude-subscription",
    "client": "pi+cliproxyapi",
@@ -4415,6 +4575,86 @@
    "not_counted": 0,
    "parity_arm": "gw",
    "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13, routing.session-affinity copied) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 minutes, 11 of 12 at 60 minutes (one miss in round 8 at 3605.1 s reading only the shared 1,483-token prefix; all 3 arms missed round 8), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule same as Claude Code at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24).",
+   "stands": false,
+   "latest": false,
+   "proof": {
+    "met": false,
+    "clients_present": [
+     "claude-code",
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "clients_missing": [],
+    "reasons": [
+     "not_standing: another run of its setting gives the value"
+    ]
+   }
+  },
+  {
+   "id": "parity-2026-12-08-claude-sonnet-1h/sonnet-1h-gw",
+   "route": "claude-subscription",
+   "client": "pi+cliproxyapi",
+   "model": "claude-sonnet-5-5",
+   "models_dev": null,
+   "base_model": "anthropic/claude-sonnet-5-5",
+   "options": {
+    "ttl": "1h",
+    "reasoning": "low"
+   },
+   "setting_id": "a840d756bc6e",
+   "date": "2026-12-08",
+   "source": "results/parity-2026-12-08-claude-sonnet-1h/claude-sonnet-1h.jsonl",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "55m",
+     "age_s": 3300,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 12,
+     "total": 12
+    },
+    {
+     "age": "65m",
+     "age_s": 3900,
+     "warm": 0,
+     "total": 12
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 3600,
+   "first_miss_s": 3900,
+   "tested_from_s": 3300,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 3900,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": "1.8.0",
+    "pi_extension": "pi-provimux",
+    "pi_provimux": "105.1.2",
+    "provimux": "8.1.17-pmx.1",
+    "cliproxyapi": null,
+    "transport": "sse",
+    "cache_warming": "off"
+   },
+   "prompt_tokens": 32000,
+   "written_ttl": "1h",
+   "not_counted": 0,
+   "parity_arm": "gw",
+   "note": "Standalone cache-parity window on the Claude subscription (B7b, 2026-12-08; results/parity-2026-12-08-claude-sonnet-1h): Claude Code 2.1.335, Pi 1.8.0 direct and Pi through a scratch Provimux 8.1.17-pmx.1 (pi-provimux 105.1.2, gateway protocol 3, routing.session-affinity copied) side by side in 12 rounds with concurrent check dispatch (MAX_CHECK_WORKERS=12), each sample primed at about 32,000 tokens (31,766–32,360) and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Published standalone (not pooled with Dec 6 B7) because Pi, pi-provimux and Provimux upgraded from the v1 stack to the released v2 stack. Account attribution for all 36 gw samples was recovered offline via parity.replay / Window.name_accounts from 75 of 75 verbatim event: provimux.answered_attempt SSE wire receipts in the gateway logs (exact X-Provimux-Request-Id match, 0 nulls, 0 mismatches, 1 distinct hashed marker sha12:f0c616f4f30a, single auth claude-parity.json, 1 distinct upstream org and workspace ID; see AUDIT.md). Every cache write was 1 hour (0 tokens 5m); 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 minutes (3300.0–3300.2 s) and 12 of 12 at 60 minutes (3600.1–3600.2 s), cold 0 of 12 at 65 minutes (reading only the shared 1,481-token prefix). By the parity rule Pi through Provimux is the same as Claude Code at every age (n 12, b 0, c 0, p 1.0).",
    "stands": true,
    "latest": true,
    "proof": {

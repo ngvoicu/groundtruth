@@ -277,6 +277,14 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   at 65. The measuring account stayed on included plan usage throughout (usage credits were disabled); the usage-credits
   cache case remains unmeasured. Seventeen runs in
   `observed.json`.
+- `parity-2026-12-08-claude-sonnet-1h/`: standalone 1-hour re-measure of Claude Sonnet 5.5 on the Claude subscription
+  (`B7b`, 2026-12-08; Claude Code 2.1.335, Pi 1.8.0 direct, and Pi through Provimux 8.1.17-pmx.1 with pi-provimux
+  105.1.2, gateway protocol 3), about 32,000 tokens, 12 rounds with concurrent check dispatch (`MAX_CHECK_WORKERS=12`),
+  108 of 108 samples counted (`gw`'s 36 samples recovered via `parity.replay` / `Window.name_accounts` from 75 of 75
+  verified `provimux.answered_attempt` SSE wire receipts; see `AUDIT.md`). Published standalone (not linked via
+  `continues` to Dec 6 `B7`) because of the v1 → v2 stack upgrade. Warm 12/12 at 55 minutes (`3300s`) and 12/12 at
+  60 minutes (`3600.0–3600.2s`), cold 0/12 at 65 minutes (`3900s`) across all three arms (`same`, `b=0, c=0, p=1.0`),
+  superseding Dec 6 `B7`. Included plan usage throughout (usage credits disabled). Three runs in `observed.json`.
 
 ## The limits rows of observed.json (2026-11-17)
 
