@@ -108,7 +108,7 @@ def phases(records):
         elif ev == "request":
             where = ("keep-warm" if runs == 1 else "outside") if idle else \
                 ("prime" if runs == 1 else "check" if runs == 2 else "outside")
-            cur = {"request": r, "responses": [], "created": [], "answers": [], "t": r.get("t")}
+            cur = {"request": r, "responses": [], "created": [], "answers": [], "receipts": [], "t": r.get("t")}
             out[where].append(cur)
         elif ev == "response" and cur is not None:
             cur["responses"].append(r)
@@ -116,6 +116,8 @@ def phases(records):
             cur["created"].append(r)
         elif ev == "answer" and cur is not None:
             cur["answers"].append(r)
+        elif ev == "receipt" and cur is not None:
+            cur["receipts"].append(r)
     out["decisions"] = decisions
     return out
 
@@ -288,8 +290,10 @@ class SessionDriver:
         acc = set()
         unnamed = 0
         for r in reqs:
-            mine = {x.get("account") for x in r["responses"]} | {x.get("provimux_account") for x in r["created"]} | \
-                {x.get("provimux_account") for x in r["answers"]}
+            mine = ({x.get("account") for x in r["responses"]}
+                    | {x.get("provimux_account") for x in r["created"]}
+                    | {x.get("provimux_account") for x in r["answers"]}
+                    | {x.get("provimux_account") for x in r.get("receipts") or ()})
             mine = {m for m in mine if m}
             if r["answers"] and not mine:
                 unnamed += 1

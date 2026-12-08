@@ -9,7 +9,12 @@
 // It never records a header's value except as "equal to the session id" (true/false), a hash of the ChatGPT account
 // id, and the values of limit headers; never the body, never a token.
 import { createHash } from "node:crypto";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+const PROVIMUX_BRIDGE_CHANNEL = "provimux:bridge:v3";
+const PROVIMUX_RUNTIME_KEY = Symbol.for("pi-provimux.runtime.v3");
 
 const OUT = process.env.GT_RECORD;
 // An explaining arm (docs/cache-parity.md, 4.3) may add one field: GT_ADD_THREAD_ID=1 a `thread-id` header,
@@ -33,6 +38,15 @@ function get(headers: Record<string, unknown>, name: string): string | undefined
 }
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 12);
+
+function canonicalDir(raw: string): string {
+	const abs = resolve(raw);
+	try {
+		return realpathSync(abs);
+	} catch {
+		return abs;
+	}
+}
 
 /** The lifetime an Anthropic Messages request asks of its cache: the `ttl` of each `cache_control` breakpoint, read
  * only where the API places one: a `system[]` block, a `messages[].content[]` block, a `tools[]` item itself. Never
@@ -132,6 +146,95 @@ export default function (pi: any): void {
 	pi.on("agent_start", () => rec({ ev: "agent_start" }));
 	pi.on("agent_settled", () => rec({ ev: "settled" }));
 	pi.on("cache_warming_decision", (event: any) => rec({ ev: "warming", action: event?.action ?? null }));
+
+	// Gateway protocol 3: X-Provimux-Account is omitted and pi-provimux strips the terminal
+	// `provimux.answered_attempt` frame before Pi's stream hooks run, exposing the verified receipt on
+	// `provimux:bridge:v3` (`onConfirmedTurnOutcome`, covering ordinary turns and `builtin_warm`) and on the
+	// assistant message via `globalThis[Symbol.for("pi-provimux.runtime.v3")].confirmedAttemptKey`.
+	const seenReceipts = new Set<string>();
+	const recordReceipt = (receipt: unknown): void => {
+		if (!receipt || typeof receipt !== "object") return;
+		const r = receipt as { account?: unknown; attempt_id?: unknown; request_id?: unknown };
+		const acct = typeof r.account === "string" && r.account.trim() ? r.account.trim() : null;
+		if (!acct) return;
+		const key =
+			typeof r.attempt_id === "string" && r.attempt_id.trim()
+				? r.attempt_id.trim()
+				: typeof r.request_id === "string" && r.request_id.trim()
+					? r.request_id.trim()
+					: "";
+		if (key) {
+			if (seenReceipts.has(key)) return;
+			if (seenReceipts.size >= 256) {
+				const oldest = seenReceipts.values().next().value;
+				if (oldest !== undefined) seenReceipts.delete(oldest);
+			}
+			seenReceipts.add(key);
+		}
+		rec({ ev: "receipt", provimux_account: acct });
+	};
+	const rawAgentDir =
+		typeof pi?.agentDir === "string" && pi.agentDir.trim()
+			? pi.agentDir.trim()
+			: typeof process.env.PI_CODING_AGENT_DIR === "string" && process.env.PI_CODING_AGENT_DIR.trim()
+				? process.env.PI_CODING_AGENT_DIR.trim()
+				: join(homedir(), ".pi", "agent");
+	let bridgeAttached = false;
+	let unsubOutcome: (() => void) | undefined;
+	const attachBridge = (bridge: any): void => {
+		if (bridgeAttached || !bridge || typeof bridge !== "object") return;
+		if (bridge.version !== 3 || typeof bridge.onConfirmedTurnOutcome !== "function") return;
+		bridgeAttached = true;
+		unsubOutcome = bridge.onConfirmedTurnOutcome((outcome: any) => {
+			if (outcome?.kind === "attributed") recordReceipt(outcome.receipt);
+		});
+	};
+	const discoverBridge = (): void => {
+		if (bridgeAttached || typeof pi?.events?.emit !== "function") return;
+		try {
+			pi.events.emit(PROVIMUX_BRIDGE_CHANNEL, {
+				kind: "discover",
+				version: 3,
+				agentDir: resolve(rawAgentDir),
+				reply: (bridge: unknown) => attachBridge(bridge),
+			});
+		} catch {
+			// Incompatible event bus; message_end fallback still applies.
+		}
+	};
+	let unsubBridge: (() => void) | undefined;
+	if (typeof pi?.events?.on === "function") {
+		try {
+			unsubBridge = pi.events.on(PROVIMUX_BRIDGE_CHANNEL, (msg: any) => {
+				if (bridgeAttached || !msg || typeof msg !== "object") return;
+				if (msg.kind !== "ready" || msg.version !== 3 || msg.instanceScope !== undefined) return;
+				if (typeof msg.agentDir !== "string" || canonicalDir(msg.agentDir) !== canonicalDir(rawAgentDir)) return;
+				attachBridge(msg.bridge);
+			});
+		} catch {
+			// Ignore when event bus fails.
+		}
+	}
+	discoverBridge();
+	pi.on("session_start", () => discoverBridge());
+	pi.on("message_end", (event: any) => {
+		const msg = event?.message;
+		if (!msg || typeof msg !== "object" || msg.role !== "assistant") return;
+		const runtime = (globalThis as Record<symbol, { confirmedAttemptKey?: unknown } | undefined>)[
+			PROVIMUX_RUNTIME_KEY
+		];
+		const key = runtime?.confirmedAttemptKey;
+		if (typeof key !== "symbol") return;
+		const attempt = (msg as Record<symbol, { receipt?: unknown } | undefined>)[key];
+		if (attempt && typeof attempt === "object") recordReceipt(attempt.receipt);
+	});
+	pi.on("session_shutdown", () => {
+		unsubOutcome?.();
+		unsubBridge?.();
+		unsubOutcome = undefined;
+		unsubBridge = undefined;
+		bridgeAttached = false;
+	});
 	let pending: Record<string, any> = {};
 	// Provimux names the answering account on a WebSocket turn's `response.created` frame, at the frame's top level
 	// (`{"type": "response.created", "provimux_account": ..., "response": {...}}`: seen in the first real window,

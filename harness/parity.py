@@ -1701,14 +1701,17 @@ class PiDriver(Driver):
         reqs = [r for r in recs if r.get("ev") == "request"]
         resps = [r for r in recs if r.get("ev") == "response"]
         answers = [r for r in recs if r.get("ev") == "answer"]
+        receipts = [r for r in recs if r.get("ev") == "receipt"]
         last = answers[-1] if answers else {}
         usage = norm_usage(last.get("usage"))
         lim = {}
         for r in resps:
             lim.update({k: v for k, v in (r.get("limit_headers") or {}).items()
                         if "turn-state" not in k and len(str(v)) <= 40})
-        acc = {r.get("account") for r in resps} | {r.get("provimux_account") for r in answers}
-        acc.discard(None)
+        acc = ({r.get("account") for r in resps}
+               | {r.get("provimux_account") for r in answers}
+               | {r.get("provimux_account") for r in receipts})
+        acc = {a for a in acc if isinstance(a, str) and a}
         out = {"ok": code == 0 and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
                "model_ok": model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(resps), "limit_headers": lim,

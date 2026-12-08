@@ -44,7 +44,7 @@ import os
 import re
 
 SECTION = re.compile(r"^=== (REQUEST INFO|HEADERS|REQUEST BODY|API REQUEST(?: \d+)?|API RESPONSE(?: \d+)?|"
-                     r"API ERROR RESPONSE(?: \d+)?|RESPONSE|WEBSOCKET TIMELINE|API WEBSOCKET TIMELINE) ===$", re.M)
+                     r"API ERROR RESPONSE(?: \d+)?|RESPONSE|WEBSOCKET TIMELINE|API WEBSOCKET TIMELINE) ===\r?$", re.M)
 CHECK_TEXT = "Reply with OK only. Do not use any tools."
 AFFINITY = {"responses": "session-id", "messages": "x-claude-code-session-id", "openrouter": "x-session-id",
             "devin": "cascade_id"}
@@ -100,17 +100,91 @@ def _events(text):
     return out
 
 
+def _receipt_account(obj, expected_request_id=None):
+    """Account marker from a protocol-3 `provimux.answered_attempt` DTO, verifying `request_id` against
+    `expected_request_id` (`X-Provimux-Request-Id` or WS `response.created.provimux_request_id`) when both are
+    present. Returns `(account, error)` where `error` is `"request_id_mismatch"` on mismatch, else None."""
+    if not isinstance(obj, dict):
+        return None, None
+    acct = obj.get("account")
+    if not isinstance(acct, str) or not acct.strip():
+        return None, None
+    expected = (expected_request_id.strip()
+                if isinstance(expected_request_id, str) and expected_request_id.strip() else None)
+    rec_rid = obj.get("request_id")
+    if expected is not None and rec_rid is not None:
+        if not isinstance(rec_rid, str) or rec_rid.strip() != expected:
+            return None, "request_id_mismatch"
+    return acct.strip(), None
+
+
+def _response_receipt_account(body, resp_headers):
+    """Extract protocol-3 `account` from a `=== RESPONSE ===` body (HTTP SSE `event: provimux.answered_attempt`
+    with LF/CRLF and multi-line `data:`, or non-stream JSON `provimux_answered_attempt`), verifying `request_id`
+    against `x-provimux-request-id`. Uses the final valid receipt if multiple SSE frames exist."""
+    if not body:
+        return None, None
+    expected = (resp_headers or {}).get("x-provimux-request-id")
+    ct = ((resp_headers or {}).get("content-type") or "").lower()
+    stripped = body.lstrip()
+    if stripped.startswith("{") and "text/event-stream" not in ct:
+        if "provimux_answered_attempt" not in body:
+            return None, None
+        obj = _json(stripped)
+        if isinstance(obj, dict) and isinstance(obj.get("provimux_answered_attempt"), dict):
+            return _receipt_account(obj["provimux_answered_attempt"], expected)
+        return None, None
+    if "provimux.answered_attempt" in body:
+        acct = err = None
+        for frame in re.split(r"\r\n\r\n|\n\n|\r\n\n|\n\r\n", body):
+            if "provimux.answered_attempt" not in frame:
+                continue
+            ev = ""
+            data_lines = []
+            for line in frame.splitlines():
+                if line.startswith(":"):
+                    continue
+                if line.startswith("event:"):
+                    ev = line[6:].strip()
+                elif line.startswith("data:"):
+                    data_lines.append(line[6:] if line.startswith("data: ") else line[5:])
+            if not data_lines or (ev and ev != "provimux.answered_attempt"):
+                continue
+            try:
+                parsed = json.loads("\n".join(data_lines).strip())
+            except ValueError:
+                continue
+            if ev == "provimux.answered_attempt":
+                cand_obj = parsed
+            elif isinstance(parsed, dict) and parsed.get("type") == "provimux.answered_attempt":
+                cand_obj = parsed.get("data")
+            else:
+                continue
+            cand, reason = _receipt_account(cand_obj, expected)
+            if cand is not None:
+                acct, err = cand, None
+            elif reason and acct is None:
+                err = reason
+        if acct is not None or err is not None:
+            return acct, err
+    if "provimux_answered_attempt" in body and stripped.startswith("{"):
+        obj = _json(stripped)
+        if isinstance(obj, dict) and isinstance(obj.get("provimux_answered_attempt"), dict):
+            return _receipt_account(obj["provimux_answered_attempt"], expected)
+    return None, None
+
+
 def parse_log(text):
     """One Provimux request log as {timestamp, client: {url, headers, body}, upstream: [{url, auth, headers, body,
-    status, response_headers, response_body}], response: {status, headers}, websocket: bool}. `upstream` has one entry
-    per attempt (an `API REQUEST` section); only the last, the final attempt, carries a status and an answer: the
-    `API RESPONSE` section of its number (else the last one, else the last error's status, else the status of the
+    status, response_headers, response_body}], response: {status, headers, account}, websocket: bool}. `upstream` has
+    one entry per attempt (an `API REQUEST` section); only the last, the final attempt, carries a status and an answer:
+    the `API RESPONSE` section of its number (else the last one, else the last error's status, else the status of the
     answer to the client). Values stay in memory."""
     parts = []
     marks = list(SECTION.finditer(text))
     for i, m in enumerate(marks):
         end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
-        parts.append((m.group(1), text[m.end():end].strip("\n")))
+        parts.append((m.group(1), text[m.end():end].strip("\r\n")))
     info = {}
     out = {"client": {}, "upstream": [], "response": {}, "websocket": False, "timestamp": None}
     answers, errors = [], []
@@ -150,9 +224,15 @@ def parse_log(text):
                             "body": b})
         elif name == "RESPONSE":
             st = re.search(r"^Status: (\d+)", body, re.M)
-            head = body.split("\nBody:\n", 1)[0]
-            out["response"] = {"status": int(st.group(1)) if st else None,
-                               "headers": _headers(head.split("Headers:\n", 1)[1] if "Headers:\n" in head else "")}
+            split = re.split(r"\r?\nBody:\r?\n", body, maxsplit=1)
+            head, resp_body = split[0], (split[1] if len(split) == 2 else "")
+            hsplit = re.split(r"Headers:\r?\n", head, maxsplit=1)
+            resp_h = _headers(hsplit[1] if len(hsplit) == 2 else "")
+            acct, acct_err = _response_receipt_account(resp_body, resp_h)
+            resp_out = {"status": int(st.group(1)) if st else None, "headers": resp_h, "account": acct}
+            if acct_err:
+                resp_out["account_error"] = acct_err
+            out["response"] = resp_out
     # every numbered answer to its own attempt (a WebSocket client's connection over HTTP upstream has one attempt per
     # turn, each with its answer: split_websocket_http); the final attempt's, as below
     out["answers"] = {a["n"]: a for a in answers if a["n"] is not None}
@@ -473,8 +553,10 @@ def window_rows(folder, samples, account_label=None):
                 by_sample.setdefault(sid, []).append(("unsplit", p.get("timestamp") or "", p))
                 continue
         else:
+            resp = p.get("response") or {}
             reqs = [{"t": p.get("timestamp"), "client": client, "attempts": p["upstream"], "websocket": False,
-                     "response_headers": (p.get("response") or {}).get("headers") or {}, "account": None}]
+                     "response_headers": resp.get("headers") or {}, "account": None,
+                     "response_account": resp.get("account")}]
         for q in reqs:
             by_sample.setdefault(sid, []).append(("request", q.get("t") or "", q))
     for sid, items in by_sample.items():
@@ -513,7 +595,7 @@ def window_rows(folder, samples, account_label=None):
             if priming is None or role in ("prime", "control-prime", "baseline"):
                 priming = (aff, key, prefix_of(fmt, fb, len(turns)), len(turns))
             resp_h = q.get("response_headers") or {}
-            acct = q.get("account") or resp_h.get("x-provimux-account")
+            acct = q.get("account") or resp_h.get("x-provimux-account") or q.get("response_account")
             rows.append(_row(sid, info, role, q, client, final, fmt, priming, len(attempts), acct, resp_h, label))
     rows.sort(key=lambda r: (r.get("t") or "", r["sample"]))
     return rows, unmatched
@@ -681,12 +763,23 @@ def _ws_requests(p, dreqs, upstream):
     for d in dreqs:
         if not d["attempts"]:
             continue
-        acct = kind = None
+        legacy_acct = receipt_acct = turn_req_id = kind = None
         for r in d["responses"]:
-            if isinstance(r, dict):
-                resp = r.get("response") if isinstance(r.get("response"), dict) else {}
-                acct = r.get("provimux_account") or resp.get("provimux_account") or acct
-                kind = r.get("cpa_auth_kind") or resp.get("cpa_auth_kind") or kind
+            if not isinstance(r, dict):
+                continue
+            resp = r.get("response") if isinstance(r.get("response"), dict) else {}
+            rtype = r.get("type")
+            if rtype == "response.created":
+                rid = r.get("provimux_request_id")
+                turn_req_id = rid.strip() if isinstance(rid, str) and rid.strip() else None
+                receipt_acct = None
+            elif rtype == "provimux.answered_attempt":
+                cand, _ = _receipt_account(r.get("data"), turn_req_id)
+                if cand is not None:
+                    receipt_acct = cand
+            legacy_acct = r.get("provimux_account") or resp.get("provimux_account") or legacy_acct
+            kind = r.get("cpa_auth_kind") or resp.get("cpa_auth_kind") or kind
+        acct = legacy_acct or receipt_acct
         body = dict(d["body"]) if isinstance(d["body"], dict) else d["body"]
         out.append({"t": d["t"], "client": {"headers": client_h, "body": body, "upstream_transport": "websocket"},
                     "attempts": d["attempts"], "websocket": True, "upstream_transport": upstream,
