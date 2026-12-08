@@ -57,9 +57,11 @@ class Stand(unittest.TestCase):
         self.addCleanup(g.down)
         return g
 
-    def session(self, gateway, arm="session", lifetime=None, ages=(300,)):
+    def session(self, gateway, arm="session", lifetime=None, ages=(300,), warming_override=None):
         settings, changes = S.session_settings(S.owner_settings(self.owner_file), "low", lifetime,
                                                keep_warm=arm == "session-keepwarm", longest_age_s=max(ages))
+        if warming_override is not None:
+            settings["cacheWarming"] = warming_override
         return S.SessionDriver(arm, "codex-subscription", "gpt-6.2-sol", "low", self.scratch, gateway, settings,
                                changes, [os.path.join(self.tmp, "pi-provimux"), os.path.join(self.tmp, "pi-cache-keeper")])
 
@@ -76,7 +78,7 @@ class TestKeepWarmRows(Stand):
         pair = W.pair_plan(W.load_plan(path), "codex-subscription", "gpt-6.2-sol")
         drivers = {"gw": W.PiDriver("gw", "codex-subscription", "gpt-6.2-sol", "low", self.scratch, {}, g,
                                     os.path.join(self.tmp, "pi-provimux")),
-                   "session": self.session(g, ages=pair["ages_s"])}
+                   "session": self.session(g, ages=pair["ages_s"], warming_override="idle")}
         rows = []
         w = W.Window(pair, drivers, rows.append, clock=self.clock, rounds=2, tag="t1", say=lambda *a: None, extend=False)
         try:
@@ -128,20 +130,28 @@ class TestKeepWarmRows(Stand):
         g = self.gateway()
         d = self.session(g, lifetime="1h")
         written = json.load(open(os.path.join(self.scratch, "agent-session", "settings.json")))
-        self.assertEqual(written["cacheWarming"], "idle")
+        self.assertEqual(written["cacheWarming"], "off")
         self.assertEqual(written["transport"], "websocket-cached")
         self.assertEqual(written["cacheKeeper"]["minContextTokens"], 200000)
         self.assertEqual(written["cacheKeeper"]["compactBeforeExpiry"], False)
+        self.assertEqual(written["cacheKeeper"]["keepWarmMinutes"], 0)
         self.assertEqual(written["cacheKeeper"]["cacheRetention"], "long")        # the pair's 1h overrides "short"
         for k in ("packages", "deviceId", "theme"):
             self.assertNotIn(k, written)
         self.assertNotIn("PLANTED-DEVICE-ID", json.dumps(d.shown()))
         self.assertEqual(d.shown()["changed"], [
             'cacheKeeper.compactBeforeExpiry: "<default>" -> false (no compaction inside a window)',
-            'cacheKeeper.cacheRetention: "short" -> "long" (the pair\'s lifetime 1h)'])
+            'cacheKeeper.cacheRetention: "short" -> "long" (the pair\'s lifetime 1h)',
+            'cacheWarming: "idle" -> "off" (no built-in cache warming inside a window)'])
+        # plain session explicitly overrides a non-zero owner keepWarmMinutes back to 0 and cacheWarming to "off"
+        plain_s, plain_ch = S.session_settings({"cacheWarming": "idle", "cacheKeeper": {"keepWarmMinutes": 60}}, "low")
+        self.assertEqual(plain_s["cacheKeeper"]["keepWarmMinutes"], 0)
+        self.assertEqual(plain_s["cacheWarming"], "off")
+        self.assertTrue(any("keepWarmMinutes: 60 -> 0" in c for c in plain_ch), plain_ch)
         # the keep-warm row (decision 6): keepWarmMinutes covers the longest age, from pi-cache-keeper's own choices
         settings, changes = S.session_settings(OWNER, "low", "1h", keep_warm=True, longest_age_s=3900)
         self.assertEqual(settings["cacheKeeper"]["keepWarmMinutes"], 120)
+        self.assertEqual(settings["cacheWarming"], "off")
         self.assertEqual(S.keep_warm_minutes(300), 30)
 
     def test_the_keep_warm_arm_records_pi_cache_keeper_s_refreshes(self):

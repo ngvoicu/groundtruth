@@ -66,6 +66,7 @@ import contextlib
 import datetime as dt
 import hashlib
 import heapq
+import inspect
 import json
 import math
 import os
@@ -85,6 +86,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import ports  # noqa: E402  (8317 and 8787: sandbox rules, redirects refused)
+import counting_rules as CR  # noqa: E402
 import documented_ages as DA  # noqa: E402  (the owner's rule of 2026-11-29: each documented lifetime and the next age)
 import parity_rule as R  # noqa: E402
 
@@ -669,10 +671,11 @@ class Watcher:
     as stopped with `reason`. A backstop: the daytime rule keeps windows and rounds apart, and a few bytes a child
     had in flight at that moment are accepted."""
 
-    def __init__(self, lock, every=WATCH_S, on_trip=(), kill=None):
+    def __init__(self, lock, every=WATCH_S, on_trip=(), kill=None, skip_when=None):
         self.lock, self.every = lock, every
         self.on_trip = list(on_trip)
         self.kill = kill or kill_children
+        self.skip_when = skip_when
         self.reason = None
         self.killed = None
         self._stop = threading.Event()
@@ -680,6 +683,8 @@ class Watcher:
 
     def check(self):
         if self.reason is None and self.lock and os.path.lexists(self.lock):
+            if self.skip_when and self.skip_when():
+                return None
             self.trip()
         return self.reason
 
@@ -1452,21 +1457,22 @@ class Driver:
     error_kind; prime() also a `handle` the check resumes."""
     arm = None
     client = None
-    time_left = None        # seconds the window has left before its day's end, set by Window.call before each call
+    time_left = None        # optional fallback cap; Window.call passes per-call timeout instead of mutating this
 
-    def timeout_s(self, most=None):
+    def timeout_s(self, most=None, time_left=None):
         """The request's timeout: REQUEST_TIMEOUT_S, capped at the time left before the day's end (a slow
         last answer must not be in flight after 20:30)."""
         most = REQUEST_TIMEOUT_S if most is None else most
-        return most if self.time_left is None else max(0.0, min(most, self.time_left))
+        left = self.time_left if time_left is None else time_left
+        return most if left is None else max(0.0, min(most, left))
 
-    def baseline(self, sid):
+    def baseline(self, sid, timeout=None):
         raise NotImplementedError
 
-    def prime(self, sid, words):
+    def prime(self, sid, words, timeout=None):
         raise NotImplementedError
 
-    def check(self, sid, primed):
+    def check(self, sid, primed, timeout=None):
         raise NotImplementedError
 
     def close(self):
@@ -1505,13 +1511,15 @@ class OwnDriver(Driver):
         `versions` line; None when it gives none."""
         return version_number(self.c.version(self.env, writable=self.writable))
 
-    def _call(self, text, resume=None):
+    def _call(self, text, resume=None, timeout=None):
+        base_to = getattr(self.sess, "timeout", REQUEST_TIMEOUT_S)
+        call_timeout = self.timeout_s(base_to, time_left=timeout) if (timeout is not None or self.time_left is not None) else None
         try:
             if resume:
-                u = self.sess.resume(resume, text)
+                u = _driver_call(self.sess.resume, resume, text, timeout=call_timeout)
                 handle = resume
             else:
-                handle, u = self.sess.start(text)
+                handle, u = _driver_call(self.sess.start, text, timeout=call_timeout)
         except self.C.Refused as e:
             return {"ok": False, "error_kind": e.kind, "limit_sign": True}
         except self.C.ClientError as e:
@@ -1526,14 +1534,14 @@ class OwnDriver(Driver):
                           "cache_write_1h": r.get("write_1h")},
                 "model_ok": ok_model, "account": "own-login", "transport_ok": True, "limit_headers": {}}
 
-    def baseline(self, sid):
-        return self._call(self.P.baseline_prompt(sid))
+    def baseline(self, sid, timeout=None):
+        return self._call(self.P.baseline_prompt(sid), timeout=timeout)
 
-    def prime(self, sid, words):
-        return self._call(self.P.prime_prompt(sid, words))
+    def prime(self, sid, words, timeout=None):
+        return self._call(self.P.prime_prompt(sid, words), timeout=timeout)
 
-    def check(self, sid, primed):
-        r = self._call(CHECK, resume=primed.get("handle"))
+    def check(self, sid, primed, timeout=None):
+        r = self._call(CHECK, resume=primed.get("handle"), timeout=timeout)
         if r.get("ok") and self.cumulative and primed.get("usage"):
             pu = primed["usage"]
             r["usage"] = dict(r["usage"], input=r["usage"]["input"] - pu["input"],
@@ -1675,7 +1683,7 @@ class PiDriver(Driver):
             with open(os.path.join(self.agent, "models.json"), "w") as f:
                 json.dump({"providers": {self.PROVIDER[route]: {"apiKey": "$" + var}}}, f)
 
-    def _run(self, sid, role, text):
+    def _run(self, sid, role, text, timeout=None):
         import clients as C
         from agent_gateway import LIMIT_WORDS
         with self._lock:
@@ -1703,7 +1711,7 @@ class PiDriver(Driver):
         argv = ports.sandboxed(argv, sandbox_profile(self.s), f"parity arm {self.arm}: Pi")
         try:
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
-                               timeout=self.timeout_s(), stdin=subprocess.DEVNULL)
+                               timeout=self.timeout_s(time_left=timeout), stdin=subprocess.DEVNULL)
             code, err = p.returncode, p.stderr
         except subprocess.TimeoutExpired as e:
             code = "timeout"
@@ -1760,17 +1768,59 @@ class PiDriver(Driver):
             out["stop"] = "an API key answered through the scratch gateway on a login's arm"
         return out
 
-    def baseline(self, sid):
+    def baseline(self, sid, timeout=None):
         import probe as P
-        return self._run(sid, "baseline", P.baseline_prompt(sid))
+        return self._run(sid, "baseline", P.baseline_prompt(sid), timeout=timeout)
 
-    def prime(self, sid, words):
+    def prime(self, sid, words, timeout=None):
         import probe as P
-        return self._run(sid, "prime", P.prime_prompt(sid, words))
+        return self._run(sid, "prime", P.prime_prompt(sid, words), timeout=timeout)
 
-    def check(self, sid, primed):
+    def check(self, sid, primed, timeout=None):
         # `pi -p` with the same --session-id continues the session file: the check is the second turn
-        return self._run(sid, "check", CHECK)
+        return self._run(sid, "check", CHECK, timeout=timeout)
+
+
+def _driver_call(method, *args, timeout=None):
+    """Invoke a driver method, forwarding per-call `timeout` when the method accepts it."""
+    if timeout is not None:
+        try:
+            sig = inspect.signature(method)
+        except (TypeError, ValueError):
+            sig = None
+        if sig is not None and (
+            "timeout" in sig.parameters
+            or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+        ):
+            return method(*args, timeout=timeout)
+    return method(*args)
+
+
+def _accepts_arg(fn):
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    return any(
+        p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                   inspect.Parameter.VAR_POSITIONAL)
+        for p in sig.parameters.values()
+    )
+
+
+@contextlib.contextmanager
+def _sigterm_to_exit():
+    """Convert SIGTERM on the main thread into SystemExit(143) so finally blocks clean up cleanly."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    def _handle(_signum, _frame):
+        raise SystemExit(143)
+    prev = signal.signal(signal.SIGTERM, _handle)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, prev)
 
 
 # --- the window -----------------------------------------------------------------------------------------------------
@@ -1813,6 +1863,7 @@ class Window:
         self._cond = threading.Condition(self._lock)
         self._stop_exc = None
         self._fatal_exc = None
+        self.in_flight = 0
 
     def _emit(self, rec):
         with self._lock:
@@ -1889,13 +1940,15 @@ class Window:
     def call(self, arm, role, sid, fn):
         self.guard()
         self.rate.wait(sleep=self._sleep)
+        left = None
         with self._lock:
             try:
                 self.guard()
                 t0 = self.clock.time()
                 if self.end_by is not None:
-                    # nothing in flight after the day's end: the driver's timeout is the time left (Driver.timeout_s), and a
-                    # request with less than MIN_LEFT_S left is not sent
+                    # nothing in flight after the day's end: the driver's timeout is the time left (passed per call,
+                    # never mutating shared Driver.time_left across worker threads), and a request with less than
+                    # MIN_LEFT_S left is not sent
                     # an overnight window: nothing is sent from 20:30 to 08:00 (a request due then stops the window, never
                     # sent), and the time left is the request's own day's (20:30 that day)
                     if self.p.get("overnight") and not in_day_hours(t0, self.p.get("limits")):
@@ -1904,17 +1957,21 @@ class Window:
                     left = (day_end(t0, self.p.get("limits")) if self.p.get("overnight") else self.end_by) - t0
                     if left < MIN_LEFT_S:
                         raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
-                    self.d[arm].time_left = left
                 # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
                 s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
                                                "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
                                                "expected": {"prime": 0, "check": 0}})
                 if self.meter:
                     self.meter.before_send(arm, role, t0)   # its ledger row, on disk before it is sent
+                self.in_flight += 1
             except Stop as e:
                 self._record_stop(e)
                 raise
-        r = fn()
+        try:
+            r = fn(left) if _accepts_arg(fn) else fn()
+        finally:
+            with self._lock:
+                self.in_flight -= 1
         with self._lock:
             try:
                 r["t0"] = t0
@@ -1983,7 +2040,7 @@ class Window:
     def baselines(self):
         for arm in self.arms:
             sid = self.sid(arm, "base")
-            r = self.call(arm, "baseline", sid, lambda: self.d[arm].baseline(sid))
+            r = self.call(arm, "baseline", sid, lambda to, a=arm, s=sid: _driver_call(self.d[a].baseline, s, timeout=to))
             b = (r.get("usage") or {}).get("input") if r.get("ok") else None
             if not b:
                 raise Stop(f"{arm}: no baseline")
@@ -2017,7 +2074,7 @@ class Window:
                 raise Stop(f"{arm}: no control could be primed")
             words = words_for(target, b, tpw)
             sid = self.sid(arm, "c", primes)
-            pr = self.call(arm, "prime", sid, lambda: self.d[arm].prime(sid, words))
+            pr = self.call(arm, "prime", sid, lambda to, a=arm, s=sid, w=words: _driver_call(self.d[a].prime, s, w, timeout=to))
             if not pr.get("ok") or not pr.get("usage"):
                 continue
             got = pr["usage"]["input"]
@@ -2043,15 +2100,20 @@ class Window:
                                "the corrected length: stopped before any sample is primed")
                 continue
             self.clock.sleep(max(0, pr["t0"] + self.control_age - self.clock.time()))
-            tc = self.clock.time()
-            cr = self.call(arm, "control", sid, lambda: self.d[arm].check(sid, pr))
+            cr = self.call(arm, "control", sid, lambda to, a=arm, s=sid, p=pr: _driver_call(self.d[a].check, s, p, timeout=to))
+            age = cr["t0"] - pr["t0"]
             warm = self.warm(arm, pr, cr)
+            late = CR.late(age, self.control_age)
+            attributed = arm not in GATEWAY_ARMS or str(cr.get("account") or "").startswith("gw:")
+            valid_control = bool(warm) and not late and cr.get("calls") == 1 and bool(cr.get("model_ok")) and attributed
             checked += 1
-            self.write({"kind": "control", "arm": arm, "control": checked, "warm": warm, "age_s": round(tc - pr["t0"], 1)})
-            if warm:
+            self.write({"kind": "control", "arm": arm, "control": checked, "warm": warm, "age_s": round(age, 1),
+                        **({"late": True} if late else {})})
+            if valid_control:
                 self.observable[arm] = True
                 return
-            cold += 1
+            if not warm:
+                cold += 1
             if checked >= 2:
                 self.observable[arm] = False
                 return
@@ -2274,8 +2336,8 @@ class Window:
             with self._lock:
                 rec = self.samples[sid]
             arm = rec["arm"]
-            cr = self.call(arm, "check", sid, lambda: self.d[arm].check(sid, pr))
-            self.judge(rec, pr, cr, tc)
+            cr = self.call(arm, "check", sid, lambda to, a=arm, s=sid, p=pr: _driver_call(self.d[a].check, s, p, timeout=to))
+            self.judge(rec, pr, cr, cr["t0"])
         except Stop as e:
             self._record_stop(e)
         except BaseException as e:
@@ -2339,7 +2401,7 @@ class Window:
                             rec["words"] = words
                             rec["prime_sent"] = True   # from here on, the sample was primed or its priming was tried
                         sid = rec["sample"]
-                        pr = self.call(arm, "prime", sid, lambda a=arm, s=sid, w=words: self.d[a].prime(s, w))
+                        pr = self.call(arm, "prime", sid, lambda to, a=arm, s=sid, w=words: _driver_call(self.d[a].prime, s, w, timeout=to))
                         with self._lock:
                             self.primed_any = True
                             if not pr.get("ok"):
@@ -2386,7 +2448,7 @@ class Window:
                 words = words_for(target, self.baseline[arm], self.tpw[arm])
                 rec["words"] = words
                 rec["prime_sent"] = True   # from here on, the sample was primed or its priming was tried
-                pr = self.call(arm, "prime", rec["sample"], lambda: self.d[arm].prime(rec["sample"], words))
+                pr = self.call(arm, "prime", rec["sample"], lambda to, a=arm, s=rec["sample"], w=words: _driver_call(self.d[a].prime, s, w, timeout=to))
                 self.primed_any = True
                 if not pr.get("ok"):
                     rec.update(outcome="not counted", not_counted_because=[f"prime failed ({pr.get('error_kind')})"])
@@ -2402,11 +2464,11 @@ class Window:
         rec = self.samples[sid]
         tc = self.clock.time()
         try:
-            cr = self.call(rec["arm"], "check", sid, lambda: self.d[rec["arm"]].check(sid, pr))
+            cr = self.call(rec["arm"], "check", sid, lambda to, a=rec["arm"], s=sid, p=pr: _driver_call(self.d[a].check, s, p, timeout=to))
         except Stop:
             heapq.heappush(due, (t, sid, id(pr), pr))
             raise
-        self.judge(rec, pr, cr, tc)
+        self.judge(rec, pr, cr, cr["t0"])
 
     # the whole window
     def run(self, smoke=False):
@@ -2876,6 +2938,11 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     night = None
     if pair["route"] in LOGIN_CLIENT:
         night = NightLock(g, LOGIN_CLIENT[pair["route"]], t0).take(launcher_identity())
+    def _sigterm_handler(_signum, _frame):
+        raise SystemExit(143)
+    prev_sigterm = None
+    if threading.current_thread() is threading.main_thread():
+        prev_sigterm = signal.signal(signal.SIGTERM, _sigterm_handler)
     gateway = watcher = upstream = reader = raw = None
     drivers = {}
     w = None
@@ -2905,9 +2972,15 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             record_window_lock(scratch, night)
         # the watcher, before any child exists: it looks for the Team vs Solo lock every watch_s seconds, whatever
         # the window is doing, and when it appears wakes the window and kills every child (a backstop: the daytime
-        # rule keeps the two apart)
+        # rule keeps the two apart). For overnight windows outside daytime hours with no request in flight, skip
+        # tripping while sleeping (Window.call still checks the lock before every request).
+        skip_watcher = (
+            (lambda: not in_day_hours(clock.time(), pair.get("limits")) and not (w is not None and w.in_flight > 0))
+            if overnight else None
+        )
         watcher = Watcher(lock, every=watch_s,
-                          on_trip=[lambda why: getattr(clock, "interrupt", lambda r: None)(why)]).start()
+                          on_trip=[lambda why: getattr(clock, "interrupt", lambda r: None)(why)],
+                          skip_when=skip_watcher).start()
         settings, settings_rec = None, "default settings"
         if any(a in GATEWAY_ARMS for a in pair["arms"]):
             if pair["settings"] == "copy":
@@ -3032,6 +3105,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             raw.close()
         if night:
             night.release()
+        if prev_sigterm is not None:
+            signal.signal(signal.SIGTERM, prev_sigterm)
 
 
 PRIME_ROLES = ("prime", "control-prime", "baseline")   # the upstream rows that answer a window's priming

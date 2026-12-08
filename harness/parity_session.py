@@ -69,7 +69,13 @@ def session_settings(owner, effort, lifetime=None, keep_warm=False, longest_age_
         put("cacheRetention", "long" if lifetime == "1h" else "short", f"the pair's lifetime {lifetime}")
     if keep_warm:
         put("keepWarmMinutes", keep_warm_minutes(longest_age_s), "the keep-warm row (decision 6)")
+    else:
+        put("keepWarmMinutes", 0, "no keep-warm on the plain session arm")
     s["cacheKeeper"] = ck
+    if s.get("cacheWarming", "<default>") != "off":
+        changes.append(f"cacheWarming: {json.dumps(s.get('cacheWarming', '<default>'))} -> \"off\" "
+                       "(no built-in cache warming inside a window)")
+    s["cacheWarming"] = "off"
     if effort is not None:   # None: no thinking level asked (parity.py --pi-thinking none)
         s["defaultThinkingLevel"] = effort
     s["quietStartup"] = True
@@ -217,7 +223,7 @@ class SessionDriver:
         self.open[sid] = proc
         return proc
 
-    def _prompt(self, proc, text):
+    def _prompt(self, proc, text, timeout=None):
         """Sends one prompt and waits for its run to settle. False when the process ended or did not settle."""
         want = proc["settled"] + 1
         try:
@@ -227,7 +233,8 @@ class SessionDriver:
             return False
         # the wait is capped at the time the window has left in its day: past it the process is ended, so
         # that no request is in flight after 20:30
-        until = time.time() + (WAIT_S if self.time_left is None else max(0.0, min(WAIT_S, self.time_left)))
+        left = self.time_left if timeout is None else timeout
+        until = time.time() + (WAIT_S if left is None else max(0.0, min(WAIT_S, left)))
         while proc["settled"] < want:
             try:
                 ev = proc["q"].get(timeout=max(0.0, until - time.time()))
@@ -335,34 +342,34 @@ class SessionDriver:
     def full(self):
         return {"ok": False, "calls": 0, "error_kind": f"{self.W.MAX_OPEN_SESSIONS} session processes open already"}
 
-    def baseline(self, sid):
+    def baseline(self, sid, timeout=None):
         import probe as P
         proc = self._start(sid)
         if proc is None:
             return self.full()
-        ok = self._prompt(proc, P.baseline_prompt(sid))
+        ok = self._prompt(proc, P.baseline_prompt(sid), timeout=timeout)
         self._end(sid)
         ph = phases(self._records(proc))
         return self._result(ph["prime"], sid, ok)
 
-    def prime(self, sid, words):
+    def prime(self, sid, words, timeout=None):
         import probe as P
         proc = self._start(sid)
         if proc is None:
             return self.full()
-        ok = self._prompt(proc, P.prime_prompt(sid, words))
+        ok = self._prompt(proc, P.prime_prompt(sid, words), timeout=timeout)
         ph = phases(self._records(proc))
         r = self._result(ph["prime"], sid, ok)
         if not ok:
             self._end(sid)
         return r
 
-    def check(self, sid, primed):
+    def check(self, sid, primed, timeout=None):
         W = self.W
         proc = self.open.get(sid)
         if proc is None:
             return {"ok": False, "error_kind": "the session's process is not open", "calls": 0}
-        ok = self._prompt(proc, W.CHECK)
+        ok = self._prompt(proc, W.CHECK, timeout=timeout)
         self._end(sid)
         ph = phases(self._records(proc))
         r = self._result(ph["check"], sid, ok)

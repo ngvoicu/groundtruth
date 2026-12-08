@@ -121,7 +121,7 @@ class Sessions(Tmp):
                              json.dumps({"type": "codex", "access_token": "standin-access-0123456789", "refresh_token": ""}))
         self.g = W.Gateway(self.scratch, W.free_port(), credential=cred, wait_s=30).up()
         self.addCleanup(self.g.down)
-        settings, changes = S.session_settings(OWNER, "low")
+        settings, changes = S.session_settings(OWNER, "low", keep_warm=True, longest_age_s=1800)
         self.d = S.SessionDriver("session", "codex-subscription", "gpt-6.2-sol", "low", self.scratch, self.g, settings,
                                  changes, [])
         self.addCleanup(self.d.close)

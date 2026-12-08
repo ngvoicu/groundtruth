@@ -162,26 +162,28 @@ class TestNothingInFlightAfterTheDay(unittest.TestCase):
                 self.arm = self.client = arm
                 self.seen = []
 
-            def res(self, n, read=0, span=1.0):
-                # a client that honours its timeout: a slow answer is cut at timeout_s() and fails
-                cut = span > self.timeout_s()
-                c.sleep(min(span, self.timeout_s()))
+            def res(self, n, read=0, span=1.0, timeout=None):
+                # a client that honours its per-call timeout: a slow answer is cut at timeout_s() and fails
+                lim = self.timeout_s(time_left=timeout)
+                cut = span > lim
+                c.sleep(min(span, lim))
                 if cut:
                     return {"ok": False, "calls": 1, "usage": None, "model_ok": False, "transport_ok": True,
                             "account": None, "error_kind": "timeout"}
                 return {"ok": True, "calls": 1, "model_ok": True, "transport_ok": True,
                         "account": "gw:x" if self.arm == "gw" else "login", "usage": {"input": n, "cache_read": read}}
 
-            def baseline(self, sid):
-                return self.res(1000, span=59)
+            def baseline(self, sid, timeout=None):
+                return self.res(1000, span=59, timeout=timeout)
 
-            def prime(self, sid, words):
-                return self.res(1000 + round(2.3 * words))
+            def prime(self, sid, words, timeout=None):
+                return self.res(1000 + round(2.3 * words), timeout=timeout)
 
-            def check(self, sid, pr):
-                self.seen.append((sid, self.time_left))
+            def check(self, sid, pr, timeout=None):
+                assert self.time_left is None, "Window.call must not mutate shared Driver.time_left"
+                self.seen.append((sid, timeout))
                 slow = delay if sid.endswith("43500s-r10") and self.arm == "gw" else 1
-                return self.res(pr["usage"]["input"], pr["usage"]["input"], slow)
+                return self.res(pr["usage"]["input"], pr["usage"]["input"], slow, timeout=timeout)
         rows = []
         drivers = {a: D(a) for a in pair["arms"]}
         w = W.Window(pair, drivers, rows.append, clock=c, rounds=11, end_by=end, say=lambda *a: None,

@@ -1003,6 +1003,7 @@ NOT_APPLICABLE = (
      "through Provimux every cache mark on a Claude login is written for 1 hour, so Pi through Provimux has no "
      "5-minute value (docs/cache-parity.md, 2.2)"),
     ("devin", "devin-cli", "gpt-*", "*", "the Devin CLI reports no cached tokens on GPT models"),
+    ("meta-subscription", "muse-code", "*", (86400,), "Muse Code 1.4.25 sends no prompt_cache_retention"),
 )
 PROOF_TOKENS = {"claude-subscription": 32000}   # the realistic size: 24,000 tokens, 32,000 on the Claude plan
 PROOF_TOKENS_DEFAULT = 24000
@@ -1242,7 +1243,7 @@ def build_cache(manifest):
             if not data["control"] or first != 150:
                 raise SystemExit(f"{run['id']}: an evaluation must start with a control and a check at 2.5 minutes "
                                  f"(control checks: {len(data['control'])}, first age: {first} s)")
-        if planned and not data["control"]:
+        if planned and not run.get("continues") and not data["control"]:
             raise SystemExit(f"{run['id']}: first_ages needs a control like any run")
         for key in ("requires", "lacks", "note", "continues", "removed_by_proxy", "added_by_proxy", "first_ages"):
             if run.get(key):
@@ -1250,10 +1251,20 @@ def build_cache(manifest):
         entry["_started"] = data["started"]
         entry["_checks"] = data["checks"]
         entry["_control"] = list(data["control"])
+        entry["_planned"] = bool(planned)
         entries.append(entry)
 
+    def _tool_major(v):
+        if not v:
+            return None
+        m = re.match(r"^v?(\d+)", str(v).strip())
+        return int(m.group(1)) if m else None
+
+    _CONTINUES_TOOL_KEYS = ("probe", "client", "pi", "pi_provimux", "pi_cache_keeper", "provimux", "cliproxyapi")
+
     # "continues": a run that adds checks to an earlier one (older ages, or more samples of an age; same route,
-    # client, model and options). Its `checks` and its three summary numbers then cover the earlier run too, and the
+    # client, model, options, size band, and tool/gateway major versions; a current run cannot continue a stale base).
+    # Its `checks` and its three summary numbers then cover the earlier run too, and the
     # runs that one continues, so the entry stays consistent in itself for a reader that doesn't know the field (a
     # run with only cold, old ages would otherwise read as "never cached"). Its `control` is likewise every control of
     # the chain, each run's own counted once (warm and total summed; a missed one stays a miss beside one that hit).
@@ -1267,14 +1278,31 @@ def build_cache(manifest):
         same = base and all(base.get(k) == e.get(k) for k in ("route", "client", "model", "options", "added_by_proxy"))
         if not same or "_merged" not in base:
             raise SystemExit(f"{e['id']}: continues {e['continues']}, which is missing, differs, or started later")
+        if counting_rules.size_band(base.get("prompt_tokens")) != counting_rules.size_band(e.get("prompt_tokens")):
+            raise SystemExit(f"{e['id']}: continues {e['continues']}, whose size band differs "
+                             f"({counting_rules.size_band(base.get('prompt_tokens'))} vs "
+                             f"{counting_rules.size_band(e.get('prompt_tokens'))})")
+        if not stale_reason(e) and stale_reason(base):
+            raise SystemExit(f"{e['id']}: continues stale base {e['continues']} ({stale_reason(base)})")
+        bt, et = base.get("tools") or {}, e.get("tools") or {}
+        for tk in _CONTINUES_TOOL_KEYS:
+            bm, em = _tool_major(bt.get(tk)), _tool_major(et.get(tk))
+            if bm != em:
+                raise SystemExit(f"{e['id']}: continues {e['continues']}, whose {tk} major version differs "
+                                 f"({bt.get(tk)!r} vs {et.get(tk)!r})")
         merged = {age: list(v) for age, v in base["_merged"].items()}
         for age, v in e["_checks"].items():
             merged.setdefault(age, []).extend(v)
         e["_merged"] = merged
         e["_merged_control"] = base["_merged_control"] + e["_control"]
         e["control"] = {"warm": sum(e["_merged_control"]), "total": len(e["_merged_control"])}
+        e["late_excluded"] = (base.get("late_excluded") or 0) + (e.get("late_excluded") or 0)
         e["checks"] = [{"age": age_label(age), "age_s": age, "warm": sum(v), "total": len(v)} for age, v in sorted(merged.items())]
         e.update(raw_counts(merged))
+
+    for e in entries:
+        if e.get("_planned") and not e["_merged_control"]:
+            raise SystemExit(f"{e['id']}: first_ages needs a control like any run")
 
     # When the run counts and what it gives (docs/counting-rules.md, section 2.5): the control first, two on-time
     # checks an age, a jump marked. One walk, here; providers.dev reads the result.
@@ -1340,11 +1368,17 @@ def build_cache(manifest):
             stands[e["id"]] = standing.get(key) == e["id"]
             latest[e["id"]] = newest[key] is e
             if e.get("prompt_tokens") is None or counting_rules.size_band(e["prompt_tokens"]) is None:
+                e_ages = sum(1 for c in e["checks"] if c["total"])
                 later = [o for o in unsized[key[:3] + (counting_rules.setting_id(e["options"],
                                                                                  e.get("added_by_proxy")),)]
                          if o is not e and o["_started"] > e["_started"]]
                 latest[e["id"]] = latest[e["id"]] and not later
-                stands[e["id"]] = stands[e["id"]] and not any(o["counts"] for o in later)
+                stands[e["id"]] = stands[e["id"]] and not any(
+                    o["counts"] and o["id"] not in retired
+                    and not (o.get("parity_arm") and not e.get("parity_arm")
+                             and e_ages > sum(1 for c in o["checks"] if c["total"]))
+                    for o in later
+                )
         return stands, latest
 
     # What is published: every run, none set aside.
@@ -1372,7 +1406,7 @@ def build_cache(manifest):
         if e["id"] in retired and standing_newer:
             e["replaced_by"] = max(standing_newer, key=lambda o: o["_started"])["id"]
     for e in entries:
-        del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"]
+        del e["_started"], e["_checks"], e["_merged"], e["_control"], e["_merged_control"], e["_planned"]
         if not e["stale"]:
             del e["stale"]
     cache_proofs(entries)

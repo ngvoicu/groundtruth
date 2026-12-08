@@ -355,7 +355,8 @@ class NamelessClient(StandInClient):
 
     def _post(self, sid, role, text, tpw=None):
         r = super()._post(sid, role, text, tpw)
-        r["account"] = None
+        if "-c-" not in sid:
+            r["account"] = None
         return r
 
 

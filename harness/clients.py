@@ -1311,9 +1311,10 @@ class Session:
         shown = self.client.shown(argv, pf, files)
         return shown + (["<", "<prompt>"] if self.client.prompt_mode == "stdin" else [])
 
-    def _go(self, prompt, resume=None):
+    def _go(self, prompt, resume=None, timeout=None):
         if self.writable is None:
             refuse_unconfined(self.client)
+        eff_timeout = self.timeout if timeout is None else timeout
         tag = uuid.uuid4().hex[:10]
         session = None if resume else self.client.new_session()
         files = self.client.files(self.io, tag, session or resume)
@@ -1334,10 +1335,10 @@ class Session:
                 try:
                     code, out, err = self.run(argv, env=self.env, cwd=self.work,
                                               stdin=stdin if self.client.prompt_mode == "stdin" else None,
-                                              timeout=self.timeout)
+                                              timeout=eff_timeout)
                 except subprocess.TimeoutExpired:
                     # Never the exception's text: it holds the command line, the sandbox profile and its folders.
-                    raise ClientError(f"the client did not answer within {self.timeout} s", kind="timeout") from None
+                    raise ClientError(f"the client did not answer within {eff_timeout} s", kind="timeout") from None
                 except OSError as e:
                     raise ClientError(f"the client could not be run ({type(e).__name__})", kind="spawn") from None
             contents = {}
@@ -1387,9 +1388,9 @@ class Session:
                 u.model, u.model_issue, u.model_evidence = None, "no-model", None
         return u
 
-    def start(self, prompt):
-        u = self._go(prompt)
+    def start(self, prompt, timeout=None):
+        u = self._go(prompt, timeout=timeout)
         return u.handle, u
 
-    def resume(self, handle, prompt):
-        return self._go(prompt, resume=handle)
+    def resume(self, handle, prompt, timeout=None):
+        return self._go(prompt, resume=handle, timeout=timeout)

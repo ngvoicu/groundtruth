@@ -15247,7 +15247,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -15258,9 +15257,11 @@
      "versions_not_recorded: provimux",
      "size_not_established: the run records its control's priming at 2,628 tokens; its checks' prompts at 2,585 to 2,681 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 24h, 26h (each documented lifetime and the age after it)",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -15416,7 +15417,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -15425,9 +15425,11 @@
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
      "size_not_established: the run records its control's priming at 2,649 tokens; its checks' prompts at 2,600 to 2,667 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -15614,7 +15616,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -15624,9 +15625,11 @@
      "versions_not_recorded: pi, pi_provimux",
      "size_below_realistic: 13,370 tokens, the bar is 24,000 within 3%",
      "documented_ages_missing: not checked at 24h, 26h (each documented lifetime and the age after it)",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -15736,7 +15739,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -15744,9 +15746,11 @@
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
      "size_below_realistic: 13,386 tokens, the bar is 24,000 within 3%",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -16060,7 +16064,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -16069,9 +16072,11 @@
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
      "size_not_established: the run records its control's priming at 2,657 tokens; its checks' prompts at 2,598 to 2,671 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -16159,7 +16164,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -16168,9 +16172,11 @@
      "versions_not_recorded: pi, pi_provimux",
      "size_below_realistic: 13,407 tokens, the bar is 24,000 within 3%",
      "ages_jump: nothing checked from 5m to 1h",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -16568,7 +16574,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -16579,9 +16584,11 @@
      "versions_not_recorded: provimux",
      "size_not_established: the run records its control's priming at 2,590 tokens; its checks' prompts at 2,581 to 2,674 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "documented_ages_missing: not checked at 24h, 26h (each documented lifetime and the age after it)",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -16737,7 +16744,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -16746,9 +16752,11 @@
      "old_gateway: through CLIProxyAPI (before Provimux, 2026-11-22)",
      "versions_not_recorded: provimux",
      "size_not_established: the run records its control's priming at 2,618 tokens; its checks' prompts at 2,596 to 2,692 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
@@ -17044,7 +17052,6 @@
     "met": false,
     "clients_present": [],
     "clients_missing": [
-     "muse-code",
      "pi+cliproxyapi"
     ],
     "reasons": [
@@ -17052,9 +17059,11 @@
      "old_gateway: through CLIProxyAPI 8.0.53, before Provimux",
      "versions_not_recorded: pi, pi_provimux",
      "size_below_realistic: 13,370 tokens, the bar is 24,000 within 3%",
-     "client_missing: no run through muse-code meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
-    ]
+    ],
+    "not_applicable": {
+     "muse-code": "Muse Code 1.4.25 sends no prompt_cache_retention"
+    }
    }
   },
   {
