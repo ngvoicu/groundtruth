@@ -66,6 +66,7 @@ from clients import same_model  # noqa: E402  (the probe's rule for a reported m
 import counting_rules as CR  # noqa: E402  (when a run counts; the ages a plan may not jump over)
 from counting_rules import late  # noqa: E402  (the one lateness rule of its checks and controls)
 import documented_ages as DA  # noqa: E402  (the ages every run checks around a documented lifetime)
+import parity_upstream as PU  # noqa: E402  (shared protocol-3 answered_attempt receipt parser)
 
 TOOL = "agent_gateway"
 CLIENT_ID = "pi+cliproxyapi"  # the client id of observed.json (providers.dev: agent+cliproxyapi)
@@ -385,6 +386,12 @@ class Relay:
                 self.close_connection = True
                 rec["t_end"] = now_iso()
                 text = buf.decode("utf-8", "replace")
+                if not rec["account"]:
+                    acct, acct_err = PU.response_receipt_account(text, hl)
+                    if acct is not None:
+                        rec["account"] = acct
+                    elif acct_err:
+                        rec["account_error"] = acct_err
                 if rec["path"].startswith(MODEL_PATHS) or rec["method"] == "POST":
                     model, usages, merged, types = read_answer(text)
                     rec.update(answer_model=model, usage_raw=usages, usage=merged, event_types=types)

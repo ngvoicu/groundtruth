@@ -118,14 +118,15 @@ def _receipt_account(obj, expected_request_id=None):
     return acct.strip(), None
 
 
-def _response_receipt_account(body, resp_headers):
-    """Extract protocol-3 `account` from a `=== RESPONSE ===` body (HTTP SSE `event: provimux.answered_attempt`
+def response_receipt_account(body, resp_headers):
+    """Extract protocol-3 `account` from a gateway response body (HTTP SSE `event: provimux.answered_attempt`
     with LF/CRLF and multi-line `data:`, or non-stream JSON `provimux_answered_attempt`), verifying `request_id`
     against `x-provimux-request-id`. Uses the final valid receipt if multiple SSE frames exist."""
     if not body:
         return None, None
-    expected = (resp_headers or {}).get("x-provimux-request-id")
-    ct = ((resp_headers or {}).get("content-type") or "").lower()
+    hdrs = {k.lower(): v for k, v in (resp_headers or {}).items()}
+    expected = hdrs.get("x-provimux-request-id")
+    ct = (hdrs.get("content-type") or "").lower()
     stripped = body.lstrip()
     if stripped.startswith("{") and "text/event-stream" not in ct:
         if "provimux_answered_attempt" not in body:
@@ -228,7 +229,7 @@ def parse_log(text):
             head, resp_body = split[0], (split[1] if len(split) == 2 else "")
             hsplit = re.split(r"Headers:\r?\n", head, maxsplit=1)
             resp_h = _headers(hsplit[1] if len(hsplit) == 2 else "")
-            acct, acct_err = _response_receipt_account(resp_body, resp_h)
+            acct, acct_err = response_receipt_account(resp_body, resp_h)
             resp_out = {"status": int(st.group(1)) if st else None, "headers": resp_h, "account": acct}
             if acct_err:
                 resp_out["account_error"] = acct_err

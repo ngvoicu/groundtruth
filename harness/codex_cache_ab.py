@@ -43,6 +43,7 @@ import base64
 import datetime as dt
 import glob
 import hashlib
+import io
 import json
 import os
 import re
@@ -394,6 +395,7 @@ class Arms:
         resps = [r for r in recs if r["ev"] == "response"]
         answers = [r for r in recs if r["ev"] == "answer"]
         created = [r for r in recs if r["ev"] == "created"]
+        receipts = [r for r in recs if r.get("ev") == "receipt"]
         errors = [r for r in recs if r["ev"] == "error"]
         last = answers[-1] if answers else {}
         usage = norm_usage(last.get("usage"))
@@ -420,8 +422,13 @@ class Arms:
         # transport: an SSE answer fires after_provider_response, a WebSocket answer does not
         out["transport"] = "sse" if resps else ("websocket" if answers else None)
         if arm == "d":
-            acc = {r.get("account") for r in resps} | {r.get("provimux_account") for r in answers + created}
-            acc.discard(None)
+            legacy = {r.get("account") for r in resps} | {r.get("provimux_account") for r in answers + created}
+            legacy = {a for a in legacy if isinstance(a, str) and a}
+            if legacy:
+                acc = legacy
+            else:
+                acc = {r.get("provimux_account") for r in receipts
+                       if isinstance(r.get("provimux_account"), str) and r.get("provimux_account")}
             out["account"] = ("provimux:" + ",".join(sorted(acc))) if acc else None
             out["auth_kind"] = sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")})
         else:
@@ -680,6 +687,9 @@ def keys(a):
 
 # --- publishing -----------------------------------------------------------------------------------------------------
 
+MARKER = re.compile(r"\b[as]\.[a-z0-9]{12,}\b")
+
+
 def publish(a):
     rows = [json.loads(x) for x in open(a.raw) if x.strip()]
     labels = {}
@@ -694,12 +704,14 @@ def publish(a):
             labels[v] = f"{name}-{n}"
         return labels[v]
 
-    os.makedirs(a.out, exist_ok=True)
-    with open(os.path.join(a.out, os.path.basename(a.raw)), "w") as f:
+    with io.StringIO() as f:
         for r in rows:
             r = dict(r)
             if "account" in r:
                 r["account"] = label(r["account"])
+            if "provimux_account" in r:
+                v = r["provimux_account"]
+                r["provimux_account"] = label(v if v.startswith("provimux:") else "provimux:" + v) if isinstance(v, str) and v else v
             if "stderr" in r:
                 # the answer's own error line (already redacted), without Pi's warnings; the rest stays private
                 lines = [x for x in (r["stderr"] or "").splitlines() if x.strip() and not x.startswith("Warning:")]
@@ -711,7 +723,15 @@ def publish(a):
                 r["response_id"] = "sha12:" + hashlib.sha256(r["response_id"].encode()).hexdigest()[:12]
             if "limit_headers" in r:  # the quota meters only, nothing else about the account
                 r["limit_headers"] = {k: v for k, v in r["limit_headers"].items() if k.endswith("used-percent")}
-            f.write(json.dumps(r) + "\n")
+            line = json.dumps(r)
+            left = MARKER.findall(line)
+            if left:
+                raise SystemExit(f"a row still holds {len(left)} account marker(s) after labelling: not written")
+            f.write(line + "\n")
+        payload = f.getvalue()
+    os.makedirs(a.out, exist_ok=True)
+    with open(os.path.join(a.out, os.path.basename(a.raw)), "w") as f:
+        f.write(payload)
     for v in labels.values():
         print(v)
 

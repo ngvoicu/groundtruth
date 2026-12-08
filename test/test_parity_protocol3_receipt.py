@@ -3,14 +3,21 @@
 Covers `parity_upstream.py` (HTTP SSE LF/CRLF, multi-line data, non-stream JSON, WebSocket envelope,
 `request_id` verification, legacy v2 header precedence), `parity_recorder.ts` (`provimux:bridge:v3`
 discover/ready and `message_end` `confirmedAttemptKey` fallback + dedup), `parity.py` (`PiDriver._run`),
-`parity_session.py` (`phases` and `SessionDriver._result`), and `workday_arms.public_line` scrubbing.
+`parity_session.py` (`phases` and `SessionDriver._result`), `workday_arms.public_line` scrubbing,
+`agent_gateway.py` (`Relay` SSE/JSON fallback, mismatch rejection, legacy precedence, `public_row` scrubbing),
+and `codex_cache_ab_recorder.ts` + `codex_cache_ab.py` (`run_pi` arm `d` and `publish` scrubbing).
 """
+import argparse
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
+from email.message import Message
 from types import SimpleNamespace
 from unittest import mock
 
@@ -18,6 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 
+import agent_gateway as AG  # noqa: E402
+import codex_cache_ab as AB  # noqa: E402
 import parity as P  # noqa: E402
 import parity_session as S  # noqa: E402
 import parity_upstream as U  # noqa: E402
@@ -470,6 +479,278 @@ pi3.emitHook("session_shutdown");
         self.assertEqual(once["ev"], "receipt")
         self.assertRegex(once["provimux_account"], r"^sha12:[0-9a-f]{12}$")
         self.assertEqual(json.loads(WA.public_line(scrubbed_line)), once)
+
+
+class _FakeUpstreamResponse:
+    def __init__(self, status, headers, chunks):
+        self.status = status
+        msg = Message()
+        for k, v in headers:
+            msg[k] = v
+        self.headers = msg
+        self._chunks = list(chunks)
+
+    def read1(self, _n=-1):
+        return self._chunks.pop(0) if self._chunks else b""
+
+    def close(self):
+        pass
+
+
+class TestAgentGatewayAndCodexAbProtocol3(unittest.TestCase):
+    def _relay_post(self, headers, chunks, path="/v1/messages"):
+        real_open = AG.ports.open_url
+        fake = _FakeUpstreamResponse(200, headers, chunks)
+
+        def fake_open(req, timeout=None):
+            if req.full_url.startswith("http://127.0.0.1:18562"):
+                return fake
+            return real_open(req, timeout=timeout)
+
+        with mock.patch.object(AG, "GATEWAY", ("127.0.0.1", 18562)), \
+             mock.patch.object(AG.ports, "open_url", side_effect=fake_open), \
+             AG.Relay() as relay:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{relay.port}{path}",
+                data=b'{"model":"claude-sonnet-5-5","stream":true}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with real_open(req, timeout=10) as resp:
+                resp.read()
+            self.assertEqual(len(relay.records), 1)
+            return relay.records[0]
+
+    def test_agent_gateway_relay_sse_receipt_and_mixed_case_helper(self):
+        sse_body = (
+            'event: message_start\ndata: {"type":"message_start","message":{"model":"claude-sonnet-5-5",'
+            '"usage":{"input_tokens":10,"cache_read_input_tokens":0,"cache_creation_input_tokens":90,'
+            '"output_tokens":1}}}\n\n'
+            f"event: provimux.answered_attempt\ndata: {json.dumps(_receipt_dto(ACCT_A, 'req-ag-sse'))}\n\n"
+            'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+        ).encode()
+        acct, err = U.response_receipt_account(
+            sse_body.decode(),
+            {"Content-Type": "text/event-stream", "X-Provimux-Request-Id": "req-ag-sse"},
+        )
+        self.assertEqual((acct, err), (ACCT_A, None))
+
+        rec = self._relay_post(
+            [("Content-Type", "text/event-stream"), ("X-Provimux-Request-Id", "req-ag-sse")],
+            [sse_body[:64], sse_body[64:]],
+        )
+        self.assertEqual(rec["account"], ACCT_A)
+        self.assertNotIn("account_error", rec)
+        self.assertEqual(rec["answer_model"], "claude-sonnet-5-5")
+        self.assertEqual(rec["usage"], {"input": 100, "cache_read": 0, "cache_write": 90, "output": 1})
+
+        # Public export replaces receipt-derived marker with neutral label and refuses leftovers.
+        rows = [
+            {"kind": "start", "accounts": [{"provider": "claude", "kind": "oauth", "account": ACCT_A}],
+             "intended": [ACCT_A]},
+            {"kind": "request", "role": "prime", "account": rec["account"], "requests": [rec]},
+        ]
+        labels = AG.account_labels(rows)
+        self.assertEqual(labels, {ACCT_A: "claude-login-1"})
+        pub = [AG.public_row(r, labels) for r in rows]
+        self.assertNotIn(ACCT_A, json.dumps(pub))
+        self.assertEqual(pub[1]["account"], "claude-login-1")
+        self.assertEqual(pub[1]["requests"][0]["account"], "claude-login-1")
+
+    def test_agent_gateway_relay_json_receipt_mismatch_and_legacy_v2_precedence(self):
+        payload = json.dumps({
+            "id": "msg_1",
+            "model": "claude-sonnet-5-5",
+            "usage": {"input_tokens": 50, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
+                      "output_tokens": 2},
+            "provimux_answered_attempt": _receipt_dto(ACCT_B, "req-ag-json"),
+        }).encode()
+        rec_json = self._relay_post(
+            [("Content-Type", "application/json"), ("X-Provimux-Request-Id", "req-ag-json")],
+            [payload],
+        )
+        self.assertEqual(rec_json["account"], ACCT_B)
+        self.assertNotIn("account_error", rec_json)
+
+        rec_bad = self._relay_post(
+            [("Content-Type", "application/json"), ("X-Provimux-Request-Id", "req-expected")],
+            [payload],
+        )
+        self.assertIsNone(rec_bad["account"])
+        self.assertEqual(rec_bad["account_error"], "request_id_mismatch")
+
+        rec_v2 = self._relay_post(
+            [("Content-Type", "application/json"), ("X-Provimux-Account", ACCT_V2),
+             ("X-Provimux-Request-Id", "req-ag-json")],
+            [payload],
+        )
+        self.assertEqual(rec_v2["account"], ACCT_V2)
+
+    def test_codex_cache_ab_recorder_bridge_fallback_dedup_and_legacy(self):
+        script = r"""
+import { pathToFileURL } from "node:url";
+const [recTs, agentDir, acctA, acctB, acctV2] = process.argv.slice(1);
+const { default: register } = await import(pathToFileURL(recTs).href);
+
+function makePi() {
+  const hooks = new Map();
+  const bus = new Map();
+  return {
+    agentDir,
+    on(name, fn) { hooks.set(name, [...(hooks.get(name) || []), fn]); },
+    emitHook(name, ev, ctx) { for (const fn of hooks.get(name) || []) fn(ev, ctx); },
+    events: {
+      on(ch, fn) {
+        const set = bus.get(ch) || new Set();
+        set.add(fn); bus.set(ch, set);
+        return () => set.delete(fn);
+      },
+      emit(ch, msg) { for (const fn of [...(bus.get(ch) || [])]) fn(msg); },
+    },
+  };
+}
+
+const sym = Symbol("confirmed_ab");
+globalThis[Symbol.for("pi-provimux.runtime.v3")] = { confirmedAttemptKey: sym };
+
+// 1. Bridge discover + dedup against message_end confirmedAttemptKey
+const pi1 = makePi();
+const l1 = new Set();
+pi1.events.on("provimux:bridge:v3", (m) => {
+  if (m.kind === "discover" && m.version === 3) {
+    m.reply({ version: 3, onConfirmedTurnOutcome(fn) { l1.add(fn); return () => l1.delete(fn); } });
+  }
+});
+register(pi1);
+const r1 = { account: acctA, request_id: "r1", attempt_id: "a1" };
+for (const fn of l1) {
+  fn({ kind: "unattributed_ordinary", reason: "no_receipt" });
+  fn({ kind: "attributed", receipt: r1 });
+}
+pi1.emitHook("message_end", { message: { role: "assistant", [sym]: { receipt: r1 } } });
+pi1.emitHook("session_shutdown");
+
+// 2. Late ready announcement
+const pi2 = makePi();
+register(pi2);
+const l2 = new Set();
+pi2.events.emit("provimux:bridge:v3", {
+  kind: "ready",
+  version: 3,
+  agentDir,
+  bridge: { version: 3, onConfirmedTurnOutcome(fn) { l2.add(fn); return () => l2.delete(fn); } },
+});
+for (const fn of l2) fn({ kind: "attributed", receipt: { account: acctB, request_id: "r2", attempt_id: "a2" } });
+pi2.emitHook("session_shutdown");
+
+// 3. No bridge host: message_end fallback + legacy v2 response header + top-level WS created marker
+const pi3 = makePi();
+register(pi3);
+pi3.emitHook("after_provider_response", { status: 200, headers: { "x-provimux-account": acctV2 } });
+pi3.emitHook("provider_stream_event", {
+  data: { type: "response.created", provimux_account: acctV2, response: { model: "gpt-6" } },
+});
+pi3.emitHook("message_end", { message: { role: "assistant", [sym]: { receipt: { account: acctA, request_id: "r3", attempt_id: "a3" } } } });
+pi3.emitHook("session_shutdown");
+"""
+        rec_ts = os.path.join(ROOT, "harness", "codex_cache_ab_recorder.ts")
+        with tempfile.TemporaryDirectory() as tmp:
+            rec_path = os.path.join(tmp, "ab-rec.jsonl")
+            agent_dir = os.path.join(tmp, "agent")
+            os.makedirs(agent_dir)
+            env = dict(os.environ, GT_RECORD=rec_path, PI_CODING_AGENT_DIR=agent_dir)
+            p = subprocess.run(
+                ["node", "--input-type=module", "-e", script, rec_ts, agent_dir, ACCT_A, ACCT_B, ACCT_V2],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(p.returncode, 0, p.stderr)
+            with open(rec_path) as f:
+                rows = [json.loads(line) for line in f if line.strip()]
+        receipts = [r for r in rows if r.get("ev") == "receipt"]
+        self.assertEqual([r["provimux_account"] for r in receipts], [ACCT_A, ACCT_B, ACCT_A])
+        self.assertEqual(set(receipts[0].keys()), {"t", "ev", "provimux_account"})
+        self.assertEqual([r["account"] for r in rows if r.get("ev") == "response"], [ACCT_V2])
+        self.assertEqual([r["provimux_account"] for r in rows if r.get("ev") == "created"], [ACCT_V2])
+
+    def test_codex_cache_ab_run_pi_and_publish_scrubbing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "pmx"))
+            os.makedirs(os.path.join(tmp, "records"))
+            os.makedirs(os.path.join(tmp, "work"))
+            os.makedirs(os.path.join(tmp, "home"))
+            os.makedirs(os.path.join(tmp, "tmp"))
+            with open(os.path.join(tmp, "pmx", "client.key"), "w") as f:
+                f.write("gt-" + "a1b2c3d4" * 4)
+            arms = AB.Arms.__new__(AB.Arms)
+            arms.a = SimpleNamespace(port=18563, extension="/opt/fake-ext")
+            arms.s = tmp
+            arms.n = 0
+            arms.login_hash = "sha12:000000000000"
+
+            def _invoke_with(rec_rows):
+                def fake_run(argv, env=None, **_kw):
+                    with open(env["GT_RECORD"], "w") as f:
+                        for row in rec_rows:
+                            f.write(json.dumps(row) + "\n")
+                    return SimpleNamespace(returncode=0, stdout="OK", stderr="")
+
+                with mock.patch.object(AB, "check_saved_arms"), \
+                     mock.patch.object(AB, "THE_DAY", None), \
+                     mock.patch.object(AB.ports, "sandboxed", side_effect=lambda argv, *_: argv), \
+                     mock.patch.object(AB.subprocess, "run", side_effect=fake_run):
+                    return arms.run_pi("d", "prime", "gt-ab-1", "hi")
+
+            out_v3 = _invoke_with([
+                {"t": "2026-12-08T16:30:00Z", "ev": "request", "model": AB.MODEL, "effort": "medium"},
+                {"t": "2026-12-08T16:30:00Z", "ev": "response", "status": 200, "account": None,
+                 "auth_kind": "oauth", "limit_headers": {}},
+                {"t": "2026-12-08T16:30:01Z", "ev": "answer", "type": "response.completed", "model": AB.MODEL,
+                 "usage": {"input_tokens": 100, "output_tokens": 2, "input_tokens_details": {"cached_tokens": 0}},
+                 "provimux_account": None},
+                {"t": "2026-12-08T16:30:01Z", "ev": "receipt", "provimux_account": ACCT_A},
+            ])
+            self.assertTrue(out_v3["ok"])
+            self.assertEqual(out_v3["account"], f"provimux:{ACCT_A}")
+
+            # Legacy v2 header takes precedence if both appear.
+            out_v2 = _invoke_with([
+                {"t": "2026-12-08T16:30:00Z", "ev": "request", "model": AB.MODEL, "effort": "medium"},
+                {"t": "2026-12-08T16:30:00Z", "ev": "response", "status": 200, "account": ACCT_V2,
+                 "auth_kind": "oauth", "limit_headers": {}},
+                {"t": "2026-12-08T16:30:01Z", "ev": "answer", "type": "response.completed", "model": AB.MODEL,
+                 "usage": {"input_tokens": 100, "output_tokens": 2, "input_tokens_details": {"cached_tokens": 0}},
+                 "provimux_account": None},
+                {"t": "2026-12-08T16:30:01Z", "ev": "receipt", "provimux_account": ACCT_A},
+            ])
+            self.assertEqual(out_v2["account"], f"provimux:{ACCT_V2}")
+
+            # publish() labels both account and provimux_account and refuses any unlabelled marker.
+            raw_path = os.path.join(tmp, "raw.jsonl")
+            out_dir = os.path.join(tmp, "pub")
+            with open(raw_path, "w") as f:
+                f.write(json.dumps({"kind": "request", "arm": "d", "account": out_v3["account"]}) + "\n")
+                f.write(json.dumps({"ev": "receipt", "provimux_account": ACCT_A}) + "\n")
+                f.write(json.dumps({"ev": "receipt", "provimux_account": None}) + "\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                AB.publish(argparse.Namespace(raw=raw_path, out=out_dir))
+            with open(os.path.join(out_dir, "raw.jsonl")) as f:
+                pub_text = f.read()
+            self.assertNotIn(ACCT_A, pub_text)
+            pub_rows = [json.loads(line) for line in pub_text.splitlines()]
+            self.assertEqual(pub_rows[0]["account"], "scratch-provimux-account-1")
+            self.assertEqual(pub_rows[1]["provimux_account"], "scratch-provimux-account-1")
+            self.assertIsNone(pub_rows[2]["provimux_account"])
+
+            leak_path = os.path.join(tmp, "leak.jsonl")
+            leak_dir = os.path.join(tmp, "leak-pub")
+            with open(leak_path, "w") as f:
+                f.write(json.dumps({"kind": "request", "note": f"raw {ACCT_B}"}) + "\n")
+            with self.assertRaisesRegex(SystemExit, "still holds"):
+                AB.publish(argparse.Namespace(raw=leak_path, out=leak_dir))
+            self.assertFalse(os.path.exists(os.path.join(leak_dir, "leak.jsonl")))
 
 
 if __name__ == "__main__":
