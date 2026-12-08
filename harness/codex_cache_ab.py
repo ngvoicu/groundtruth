@@ -429,7 +429,10 @@ class Arms:
             else:
                 acc = {r.get("provimux_account") for r in receipts
                        if isinstance(r.get("provimux_account"), str) and r.get("provimux_account")}
-            out["account"] = ("provimux:" + ",".join(sorted(acc))) if acc else None
+            if len(reqs) <= 1:
+                out["account"] = ("provimux:" + next(iter(acc))) if len(acc) == 1 else None
+            else:
+                out["account"] = ("provimux:" + ",".join(sorted(acc))) if acc else None
             out["auth_kind"] = sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")})
         else:
             # Pi's hook does not see the headers Pi builds itself (chatgpt-account-id, session-id): the account is the
@@ -557,10 +560,11 @@ def run(a):
         print(f"    -> age {rec['age_s']} s warm={warm} counted={not why} {why}", flush=True)
         return rec
 
+    import parity as PAR
     log({"kind": "start", "t": now_iso(), "tool": "codex_cache_ab", "arms": {x: ARM_DOC[x] for x in arms},
          "model": MODEL, "effort": EFFORT, "words": {"codex-cli": a.words_a, "pi": a.words_pi}, "filler": "random (harness/probe.py prime_prompt)",
          "reps": a.reps, "check_ages_s": a.ages, "control_age_s": CONTROL_AGE,
-         "pi": subprocess.run(["pi", "--version"], capture_output=True, text=True).stdout.strip(),
+         "pi": PAR.pi_version(A.s) or "",
          "provimux": (subprocess.run(["provimux", "-h"], capture_output=True, text=True).stdout.splitlines() or [""])[0][:120]
          if "d" in arms else None,
          "pi_provimux": json.load(open(os.path.join(a.extension, "package.json")))["version"] if "d" in arms else None,

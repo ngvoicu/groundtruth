@@ -122,14 +122,45 @@ class TestPiDriverStderrExcerpt(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             drv = _make_gw_driver(tmp)
             tok = "sk-" + "timeout9876543"
-            exc = subprocess.TimeoutExpired(cmd=["pi"], timeout=5, stderr=f"hung with X-Api-Key: {tok}".encode())
+            acct = "a." + "abcdefg234567abcdefg"
+            rid = "resp_" + "abc123XYZ789"
+            home_p = "/" + "Users" + "/alice/secret/subpath.json"
+            exc = subprocess.TimeoutExpired(
+                cmd=["pi"],
+                timeout=5,
+                stderr=f"hung with X-Api-Key: {tok} acct={acct} id={rid} file={home_p} x-codex-primary-used-percent: 42".encode(),
+            )
             with mock.patch.object(P.ports, "sandboxed", side_effect=lambda argv, *_: argv), \
                  mock.patch.object(P.subprocess, "run", side_effect=exc):
                 out = drv._run("sid-to", "baseline", "hi")
             self.assertFalse(out["ok"])
             self.assertEqual(out["exit_code"], "timeout")
             self.assertIn("hung with", out["stderr_excerpt"])
-            self.assertNotIn(tok, out["stderr_excerpt"])
+            for forbidden in (tok, acct, rid, "alice", "secret/subpath.json", "42"):
+                self.assertNotIn(forbidden, out["stderr_excerpt"], forbidden)
+
+    def test_sanitize_stderr_home_before_redactor_ids_and_quota(self):
+        acct = "s." + "bcdefgh234567bcdefgh"
+        resp_id = "resp_" + "NonHexId98765"
+        msg_id = "msg_" + "0123456789abcd"
+        req_id = "req_" + "0123456789abcd"
+        wrksp_id = "wrksp_" + "0123456789ab"
+        acct_id = "acct_" + "0123456789ab"
+        org_id = "org-" + "0123456789ab"
+        gt_tag = "gt-1a2b3c4d-gw-real-3600s-r0"
+        home_dir = "/" + "Users" + "/bob"
+        raw = (
+            f"open {home_dir}/private/nested/config.json failed; "
+            f"{acct} {resp_id} {msg_id} {req_id} {wrksp_id} {acct_id} {org_id} {gt_tag} "
+            "anthropic-ratelimit-unified-7d-utilization=0.87 retry-after: 19 you used 87% of your weekly quota"
+        )
+        out = P.sanitize_stderr_excerpt(raw, paths=[home_dir], limit=1000)
+        self.assertIn("open <home> failed", out)
+        for forbidden in (
+            "bob", "private/nested/config.json", acct, resp_id, msg_id, req_id,
+            wrksp_id, acct_id, org_id, gt_tag, "0.87", "19", "87%",
+        ):
+            self.assertNotIn(forbidden, out, forbidden)
 
     def test_ok_run_omits_exit_code_and_stderr_excerpt(self):
         with tempfile.TemporaryDirectory() as tmp:

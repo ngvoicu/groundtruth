@@ -216,20 +216,80 @@ class TestUpstreamProtocol3Receipts(unittest.TestCase):
         row = self._window_one(log, "backend-api-codex-responses-1.log")
         self.assertEqual(row["account"], U.h12(ACCT_B))
 
-    def test_http_sse_final_valid_receipt_wins_and_stray_mismatch_ignored(self):
+    def test_http_sse_conflicting_valid_receipts_rejected_and_duplicate_or_stray_handled(self):
         first = _receipt_dto(ACCT_A, "req-multi")
         second = _receipt_dto(ACCT_B, "req-multi", attempt_id="att-2")
         stray = _receipt_dto(ACCT_V2, "req-other", attempt_id="att-3")
-        body = (
+        # Two valid receipts for different accounts -> rejected with conflicting_receipts
+        conflict_body = (
             f"event: provimux.answered_attempt\ndata: {json.dumps(first)}\n\n"
             f"event: provimux.answered_attempt\ndata: {json.dumps(second)}\n\n"
+        )
+        conflict_log = _http_log(
+            resp_headers="Content-Type: text/event-stream\nX-Provimux-Request-Id: req-multi",
+            resp_body=conflict_body,
+        )
+        parsed = U.parse_log(conflict_log)
+        self.assertIsNone(parsed["response"]["account"])
+        self.assertEqual(parsed["response"]["account_error"], "conflicting_receipts")
+
+        # Duplicate valid receipts for the same account plus a stray mismatched receipt -> accepted
+        dup_body = (
+            f"event: provimux.answered_attempt\ndata: {json.dumps(first)}\n\n"
+            f"event: provimux.answered_attempt\ndata: {json.dumps(_receipt_dto(ACCT_A, 'req-multi', attempt_id='att-2'))}\n\n"
             f"event: provimux.answered_attempt\ndata: {json.dumps(stray)}\n\n"
         )
-        log = _http_log(
+        dup_log = _http_log(
             resp_headers="Content-Type: text/event-stream\nX-Provimux-Request-Id: req-multi",
-            resp_body=body,
+            resp_body=dup_body,
         )
-        self.assertEqual(U.parse_log(log)["response"]["account"], ACCT_B)
+        self.assertEqual(U.parse_log(dup_log)["response"]["account"], ACCT_A)
+
+    def test_strict_protocol3_receipt_validation_rejects_incomplete_or_malformed(self):
+        # Missing X-Provimux-Request-Id header
+        body = f"event: provimux.answered_attempt\ndata: {json.dumps(_receipt_dto(ACCT_A, 'req-1'))}\n\n"
+        self.assertEqual(
+            U.response_receipt_account(body, {"Content-Type": "text/event-stream"}),
+            (None, "missing_expected_request_id"),
+        )
+        self.assertEqual(
+            U.response_receipt_account(body, {"Content-Type": "text/event-stream", "X-Provimux-Request-Id": "   "}),
+            (None, "missing_expected_request_id"),
+        )
+        # Missing or empty receipt.request_id
+        for bad_rid in (None, "", "  ", 123):
+            dto = _receipt_dto(ACCT_A, "req-1")
+            if bad_rid is None:
+                dto.pop("request_id")
+            else:
+                dto["request_id"] = bad_rid
+            b = f"event: provimux.answered_attempt\ndata: {json.dumps(dto)}\n\n"
+            self.assertEqual(
+                U.response_receipt_account(b, {"Content-Type": "text/event-stream", "X-Provimux-Request-Id": "req-1"}),
+                (None, "missing_request_id"),
+            )
+        # Wrong or non-int gateway_protocol (including bool!)
+        for bad_proto in (None, 2, 4, "3", 3.0, True, False):
+            dto = _receipt_dto(ACCT_A, "req-1")
+            if bad_proto is None:
+                dto.pop("gateway_protocol")
+            else:
+                dto["gateway_protocol"] = bad_proto
+            b = f"event: provimux.answered_attempt\ndata: {json.dumps(dto)}\n\n"
+            self.assertEqual(
+                U.response_receipt_account(b, {"Content-Type": "text/event-stream", "X-Provimux-Request-Id": "req-1"}),
+                (None, "invalid_gateway_protocol"),
+                bad_proto,
+            )
+        # Invalid account marker shapes
+        for bad_acct in ("", "acct-1", "x." + "a" * 20, "a." + "a" * 19, "a." + "a" * 21, "a." + "0189" * 5, "a." + "A" * 20):
+            dto = _receipt_dto(bad_acct, "req-1")
+            b = f"event: provimux.answered_attempt\ndata: {json.dumps(dto)}\n\n"
+            self.assertEqual(
+                U.response_receipt_account(b, {"Content-Type": "text/event-stream", "X-Provimux-Request-Id": "req-1"}),
+                (None, "invalid_account_marker"),
+                bad_acct,
+            )
 
     def test_http_sse_unnamed_envelope(self):
         env = {"type": "provimux.answered_attempt", "data": _receipt_dto(ACCT_A, "req-env")}
@@ -304,13 +364,36 @@ class TestUpstreamProtocol3Receipts(unittest.TestCase):
         ]
         self.assertIsNone(self._window_one(_ws_log(frames_mismatch), "ws-bad.log")["account"])
 
-        frames_retry = [
+        # Failed first attempt without receipt, then retried attempt with valid receipt -> accepted
+        frames_retry_ok = [
+            {"type": "response.created", "provimux_request_id": "ws-1", "response": {"id": "resp_1"}},
+            {"type": "response.created", "provimux_request_id": "ws-2", "response": {"id": "resp_2"}},
+            {"type": "provimux.answered_attempt", "data": _receipt_dto(ACCT_B, "ws-2", api="responses", entry="meta-subscription/muse-wonder-1.0")},
+        ]
+        self.assertEqual(self._window_one(_ws_log(frames_retry_ok), "ws-retry-ok.log")["account"], U.h12(ACCT_B))
+
+        # Two valid receipts for different accounts in the same WS turn -> rejected (conflicting_receipts)
+        frames_conflict = [
+            {"type": "response.created", "provimux_request_id": "ws-1", "response": {"id": "resp_1"}},
+            {"type": "provimux.answered_attempt", "data": _receipt_dto(ACCT_A, "ws-1", api="responses", entry="meta-subscription/muse-wonder-1.0")},
+            {"type": "provimux.answered_attempt", "data": _receipt_dto(ACCT_B, "ws-1", api="responses", entry="meta-subscription/muse-wonder-1.0")},
+        ]
+        self.assertIsNone(self._window_one(_ws_log(frames_conflict), "ws-conflict.log")["account"])
+
+        frames_cross_conflict = [
             {"type": "response.created", "provimux_request_id": "ws-1", "response": {"id": "resp_1"}},
             {"type": "provimux.answered_attempt", "data": _receipt_dto(ACCT_A, "ws-1", api="responses", entry="meta-subscription/muse-wonder-1.0")},
             {"type": "response.created", "provimux_request_id": "ws-2", "response": {"id": "resp_2"}},
             {"type": "provimux.answered_attempt", "data": _receipt_dto(ACCT_B, "ws-2", api="responses", entry="meta-subscription/muse-wonder-1.0")},
         ]
-        self.assertEqual(self._window_one(_ws_log(frames_retry), "ws-retry.log")["account"], U.h12(ACCT_B))
+        self.assertIsNone(self._window_one(_ws_log(frames_cross_conflict), "ws-cross-conflict.log")["account"])
+
+        # Missing response.created provimux_request_id -> rejected
+        frames_missing_id = [
+            {"type": "response.created", "response": {"id": "resp_1"}},
+            {"type": "provimux.answered_attempt", "data": _receipt_dto(ACCT_A, "ws-1", api="responses", entry="meta-subscription/muse-wonder-1.0")},
+        ]
+        self.assertIsNone(self._window_one(_ws_log(frames_missing_id), "ws-noid.log")["account"])
 
         frames_legacy = [
             {"type": "response.created", "provimux_account": ACCT_V2, "provimux_request_id": "ws-1", "response": {"id": "resp_1"}},
@@ -447,6 +530,29 @@ pi3.emitHook("session_shutdown");
             self.assertTrue(out["ok"])
             self.assertEqual(out["account"], f"gw:{P.h12(ACCT_A)}")
 
+            # A 1-call turn collecting two distinct accounts must return account=None (never "gw:h1,h2").
+            def fake_run_conflict(argv, env=None, **_kw):
+                with open(env["GT_RECORD"], "w") as f:
+                    for row in (
+                        {"t": "2026-12-08T16:30:00Z", "ev": "request", "model": "claude-sonnet-5-5", "effort": None},
+                        {"t": "2026-12-08T16:30:00Z", "ev": "response", "status": 200, "account": None,
+                         "auth_kind": "oauth", "limit_headers": {}},
+                        {"t": "2026-12-08T16:30:01Z", "ev": "answer", "type": "message_stop",
+                         "model": "claude-sonnet-5-5",
+                         "usage": {"input_tokens": 100, "output_tokens": 2, "cache_read_input_tokens": 0,
+                                   "cache_creation_input_tokens": 0},
+                         "provimux_account": None},
+                        {"t": "2026-12-08T16:30:01Z", "ev": "receipt", "provimux_account": ACCT_A},
+                        {"t": "2026-12-08T16:30:01Z", "ev": "receipt", "provimux_account": ACCT_B},
+                    ):
+                        f.write(json.dumps(row) + "\n")
+                return SimpleNamespace(returncode=0, stdout="OK", stderr="")
+
+            with mock.patch.object(P.ports, "sandboxed", side_effect=lambda argv, *_: argv), \
+                 mock.patch.object(P.subprocess, "run", side_effect=fake_run_conflict):
+                out_conflict = drv._run(SID, "prime", "hi")
+            self.assertIsNone(out_conflict["account"])
+
     def test_session_phases_and_result_include_receipt_and_keep_warm(self):
         recs = [
             {"ev": "agent_start"},
@@ -470,6 +576,20 @@ pi3.emitHook("session_shutdown");
         kw = S.SessionDriver._result(drv, ph["keep-warm"], SID, ok=True)
         self.assertEqual(pr["account"], f"gw:{P.h12(ACCT_A)}")
         self.assertEqual(kw["account"], f"gw:{P.h12(ACCT_A)}")
+
+        # A 1-call session turn with two distinct account markers returns account=None.
+        conflict_recs = [
+            {"ev": "agent_start"},
+            {"t": "t1", "ev": "request", "effort": None},
+            {"ev": "response", "status": 200, "account": None, "auth_kind": "oauth", "limit_headers": {}},
+            {"ev": "answer", "type": "response.completed", "model": "muse-wonder-1.0",
+             "usage": {"input_tokens": 100, "output_tokens": 2}, "provimux_account": None},
+            {"ev": "receipt", "provimux_account": ACCT_A},
+            {"ev": "receipt", "provimux_account": ACCT_B},
+            {"ev": "settled"},
+        ]
+        ph_c = S.phases(conflict_recs)
+        self.assertIsNone(S.SessionDriver._result(drv, ph_c["prime"], SID, ok=True)["account"])
 
     def test_workday_public_line_scrubs_receipt_event(self):
         raw = json.dumps({"t": "2026-12-08T16:30:01Z", "ev": "receipt", "provimux_account": ACCT_A})
@@ -585,6 +705,63 @@ class TestAgentGatewayAndCodexAbProtocol3(unittest.TestCase):
             [payload],
         )
         self.assertEqual(rec_v2["account"], ACCT_V2)
+
+    def test_agent_gateway_relay_captures_terminal_and_mid_receipt_over_4mb(self):
+        head_ev = (
+            'event: message_start\ndata: {"type":"message_start","message":{"model":"claude-sonnet-5-5",'
+            '"usage":{"input_tokens":120,"cache_read_input_tokens":80,"cache_creation_input_tokens":0,'
+            '"output_tokens":1}}}\n\n'
+        ).encode()
+        pad_chunk = (b'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"text":"'
+                     + b"x" * 65000 + b'"}}\n\n')
+        tail_ev = (
+            'event: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":42}}\n\n'
+            f"event: provimux.answered_attempt\ndata: {json.dumps(_receipt_dto(ACCT_A, 'req-big-1'))}\n\n"
+            'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+        ).encode()
+        # > 4.5 MB stream so the old 4 MB head-only buffer would drop both message_delta and the receipt
+        chunks = [head_ev] + [pad_chunk] * 72 + [tail_ev]
+        rec = self._relay_post(
+            [("Content-Type", "text/event-stream"), ("X-Provimux-Request-Id", "req-big-1")],
+            chunks,
+        )
+        self.assertEqual(rec["account"], ACCT_A)
+        self.assertNotIn("account_error", rec)
+        self.assertEqual(rec["answer_model"], "claude-sonnet-5-5")
+        self.assertEqual(rec["usage"], {"input": 200, "cache_read": 80, "cache_write": 0, "output": 42})
+
+        # Mid-stream receipt evicted from tail (between head and tail) is still retained by _BoundedStreamBuffer
+        buf = AG._BoundedStreamBuffer(head_bytes=256, tail_bytes=256)
+        buf.append(b"event: message_start\ndata: {}\n\n" + b"a" * 400 + b"\n\n")
+        buf.append(f"event: provimux.answered_attempt\ndata: {json.dumps(_receipt_dto(ACCT_B, 'req-mid'))}\n\n".encode())
+        buf.append(b"b" * 600 + b"\n\nevent: message_stop\ndata: {}\n\n")
+        self.assertEqual(
+            U.response_receipt_account(buf.decode(), {"Content-Type": "text/event-stream", "X-Provimux-Request-Id": "req-mid"}),
+            (ACCT_B, None),
+        )
+
+    def test_pi_version_is_sandboxed_and_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seen = {}
+
+            def fake_run(argv, env=None, **_kw):
+                seen["argv"] = argv
+                seen["env"] = env
+                return SimpleNamespace(returncode=0, stdout="1.8.0\n", stderr="")
+
+            with mock.patch.object(P.ports, "sandboxed", side_effect=lambda argv, prof, who: ["SB", who, *argv]):
+                ver = P.pi_version(tmp, run=fake_run)
+            self.assertEqual(ver, "1.8.0")
+            self.assertEqual(seen["argv"], ["SB", "pi --version", "pi", "--version"])
+            self.assertEqual(seen["env"]["HOME"], os.path.join(tmp, "home"))
+            self.assertEqual(seen["env"]["PI_OFFLINE"], "1")
+            self.assertEqual(seen["env"]["PI_CODING_AGENT_DIR"], os.path.join(tmp, "agent-version"))
+            # Verify agent_gateway.py and codex_cache_ab.py no longer invoke bare ["pi", "--version"]
+            for rel in ("agent_gateway.py", "codex_cache_ab.py"):
+                with open(os.path.join(ROOT, "harness", rel)) as f:
+                    src = f.read()
+                self.assertNotIn('["pi", "--version"]', src, rel)
+                self.assertIn("pi_version(", src, rel)
 
     def test_codex_cache_ab_recorder_bridge_fallback_dedup_and_legacy(self):
         script = r"""

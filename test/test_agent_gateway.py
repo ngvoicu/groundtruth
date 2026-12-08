@@ -137,9 +137,13 @@ class ControlGate(unittest.TestCase):
             at = next(ages) if role == "control" else 150 if role == "check" else 0
             return {"kind": "request", "role": role, "sample": sid, "calls": 1, "requests": [req], **req}, at
         runner.invoke = reply
-        versions = [SimpleNamespace(stdout="1.2.3"), SimpleNamespace(stdout="Provimux Version: 8.1.7-pmx.3")]
-        with patch.object(ag.time, "sleep"), patch.object(ag, "package_version", return_value="1.2.3"), \
+        versions = [SimpleNamespace(returncode=0, stdout="1.2.3", stderr=""),
+                    SimpleNamespace(returncode=0, stdout="Provimux Version: 8.1.7-pmx.3", stderr="")]
+        with tempfile.TemporaryDirectory() as scratch, patch.object(ag.time, "sleep"), \
+                patch.object(ag, "package_version", return_value="1.2.3"), \
+                patch.object(ag.ports, "sandboxed", side_effect=lambda argv, *_: argv), \
                 patch.object(ag.subprocess, "run", side_effect=versions), patch("sys.stdout", io.StringIO()):
+            runner.a.scratch = scratch
             runner.main()
         raw = [json.loads(line) for line in runner.out.getvalue().splitlines()]
         labels = ag.account_labels(raw)

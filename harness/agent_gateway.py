@@ -274,6 +274,82 @@ def read_answer(raw):
     return model, usages, merged, sorted(set(types))
 
 
+class _BoundedStreamBuffer:
+    """Bounded head+tail response buffer that also retains any mid-stream `provimux.answered_attempt` SSE frame,
+    so streams larger than 4 MB never drop terminal protocol-3 receipts or closing usage events."""
+
+    def __init__(self, head_bytes=512 * 1024, tail_bytes=512 * 1024, mid_receipt_bytes=64 * 1024):
+        self.head_bytes = head_bytes
+        self.tail_bytes = tail_bytes
+        self.mid_receipt_bytes = mid_receipt_bytes
+        self.head = bytearray()
+        self.tail = bytearray()
+        self.mid_receipts = bytearray()
+        self.truncated = False
+        self._sse_carry = bytearray()
+
+    def append(self, chunk):
+        if not chunk:
+            return
+        if not self.truncated:
+            need = self.head_bytes - len(self.head)
+            if need > 0:
+                self.head += chunk[:need]
+                chunk = chunk[need:]
+            if not chunk:
+                return
+            self.tail += chunk
+            if len(self.tail) > self.tail_bytes:
+                overflow = len(self.tail) - self.tail_bytes
+                evicted = bytes(self.tail[:overflow])
+                del self.tail[:overflow]
+                self.truncated = True
+                self._sse_carry = bytearray(self.head[-8192:])
+                self._scan_evicted(evicted)
+            return
+        if len(chunk) >= self.tail_bytes:
+            self._scan_evicted(bytes(self.tail))
+            self._scan_evicted(chunk[:-self.tail_bytes])
+            self.tail = bytearray(chunk[-self.tail_bytes:])
+        else:
+            self.tail += chunk
+            overflow = len(self.tail) - self.tail_bytes
+            if overflow > 0:
+                evicted = bytes(self.tail[:overflow])
+                del self.tail[:overflow]
+                self._scan_evicted(evicted)
+
+    def _scan_evicted(self, data):
+        if len(self.mid_receipts) >= self.mid_receipt_bytes:
+            return
+        buf = bytes(self._sse_carry) + data
+        parts = re.split(rb"\r\n\r\n|\n\n|\r\n\n|\n\r\n", buf)
+        self._sse_carry = bytearray(parts.pop()[-8192:]) if parts else bytearray()
+        for frame in parts:
+            if b"provimux.answered_attempt" in frame:
+                self._keep_receipt(frame)
+
+    def _keep_receipt(self, frame):
+        if len(self.mid_receipts) + len(frame) + 2 <= self.mid_receipt_bytes:
+            if self.mid_receipts:
+                self.mid_receipts += b"\n\n"
+            self.mid_receipts += frame
+
+    def decode(self):
+        if not self.truncated:
+            return (bytes(self.head) + bytes(self.tail)).decode("utf-8", "replace")
+        if self._sse_carry and b"provimux.answered_attempt" in self._sse_carry:
+            joined = bytes(self._sse_carry) + bytes(self.tail[:8192])
+            first_frame = re.split(rb"\r\n\r\n|\n\n|\r\n\n|\n\r\n", joined, maxsplit=1)[0]
+            if b"provimux.answered_attempt" in first_frame:
+                self._keep_receipt(first_frame)
+        pieces = [bytes(self.head)]
+        if self.mid_receipts:
+            pieces.append(bytes(self.mid_receipts))
+        pieces.append(bytes(self.tail))
+        return b"\n\n".join(pieces).decode("utf-8", "replace")
+
+
 class Relay:
     """One loopback relay to the gateway for one Pi process: forwards every request as it is, streams the answer
     back, and records what the answer says about who answered and what it used."""
@@ -371,13 +447,12 @@ class Relay:
                     self.send_header(k, v)
                 self.send_header("Connection", "close")
                 self.end_headers()
-                buf = bytearray()
+                buf = _BoundedStreamBuffer()
                 while True:
                     chunk = r.read1(65536) if hasattr(r, "read1") else r.read(65536)
                     if not chunk:
                         break
-                    if len(buf) < 4_000_000:
-                        buf += chunk
+                    buf.append(chunk)
                     try:
                         self.wfile.write(chunk)
                         self.wfile.flush()
@@ -385,7 +460,7 @@ class Relay:
                         break
                 self.close_connection = True
                 rec["t_end"] = now_iso()
-                text = buf.decode("utf-8", "replace")
+                text = buf.decode()
                 if not rec["account"]:
                     acct, acct_err = PU.response_receipt_account(text, hl)
                     if acct is not None:
@@ -577,14 +652,21 @@ class Run:
         return (not why), why
 
     def main(self):
+        import parity as PAR
         a = self.a
         accts, self.intended = self.accounts()
         self.target = a.prompt_tokens if a.words is None else None
+        if getattr(a, "scratch", None):
+            pi_ver = PAR.pi_version(a.scratch, run=subprocess.run) or ""
+        else:
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="gt-ag-ver-") as tmp_scratch:
+                pi_ver = PAR.pi_version(tmp_scratch, run=subprocess.run) or ""
         self.log({"kind": "start", "tool": TOOL, "client": CLIENT_ID, "t": now_iso(), "accounts": accts, "intended": self.intended, "ages_min": a.ages,
                   "documented_s": a.documented_s,
                   "extend_min": a.extend, "replicas": a.replicas, "prompt_tokens": self.target, "words": a.words,
                   "thinking": a.thinking,
-                  "pi": subprocess.run(["pi", "--version"], capture_output=True, text=True).stdout.strip(),
+                  "pi": pi_ver,
                   "provimux": subprocess.run(["provimux", "-v"], capture_output=True, text=True).stdout.strip()[:120],
                   "pi_provimux": package_version(a.extension),
                   "transport": "sse", "cache_warming": "off"})

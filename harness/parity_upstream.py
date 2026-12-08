@@ -100,28 +100,39 @@ def _events(text):
     return out
 
 
+RECEIPT_ACCOUNT_RE = re.compile(r"^[as]\.[a-z2-7]{20}$")
+
+
 def _receipt_account(obj, expected_request_id=None):
-    """Account marker from a protocol-3 `provimux.answered_attempt` DTO, verifying `request_id` against
-    `expected_request_id` (`X-Provimux-Request-Id` or WS `response.created.provimux_request_id`) when both are
-    present. Returns `(account, error)` where `error` is `"request_id_mismatch"` on mismatch, else None."""
+    """Account marker from a protocol-3 `provimux.answered_attempt` DTO, strictly matching pi-provimux 105.1.2:
+    requires integer `gateway_protocol == 3` (not bool), non-empty `expected_request_id` (`X-Provimux-Request-Id`
+    or WS `response.created.provimux_request_id`), non-empty `request_id` matching `expected_request_id`, and
+    `account` matching `^[as]\\.[a-z2-7]{20}$`. Returns `(account, error)`."""
     if not isinstance(obj, dict):
         return None, None
-    acct = obj.get("account")
-    if not isinstance(acct, str) or not acct.strip():
-        return None, None
+    proto = obj.get("gateway_protocol")
+    if type(proto) is not int or proto != 3:
+        return None, "invalid_gateway_protocol"
     expected = (expected_request_id.strip()
                 if isinstance(expected_request_id, str) and expected_request_id.strip() else None)
+    if expected is None:
+        return None, "missing_expected_request_id"
     rec_rid = obj.get("request_id")
-    if expected is not None and rec_rid is not None:
-        if not isinstance(rec_rid, str) or rec_rid.strip() != expected:
-            return None, "request_id_mismatch"
+    if not isinstance(rec_rid, str) or not rec_rid.strip():
+        return None, "missing_request_id"
+    if rec_rid.strip() != expected:
+        return None, "request_id_mismatch"
+    acct = obj.get("account")
+    if not isinstance(acct, str) or not RECEIPT_ACCOUNT_RE.fullmatch(acct.strip()):
+        return None, "invalid_account_marker"
     return acct.strip(), None
 
 
 def response_receipt_account(body, resp_headers):
     """Extract protocol-3 `account` from a gateway response body (HTTP SSE `event: provimux.answered_attempt`
     with LF/CRLF and multi-line `data:`, or non-stream JSON `provimux_answered_attempt`), verifying `request_id`
-    against `x-provimux-request-id`. Uses the final valid receipt if multiple SSE frames exist."""
+    against `x-provimux-request-id`. Rejects streams carrying two valid receipts for different accounts with
+    `(None, "conflicting_receipts")`."""
     if not body:
         return None, None
     hdrs = {k.lower(): v for k, v in (resp_headers or {}).items()}
@@ -136,7 +147,8 @@ def response_receipt_account(body, resp_headers):
             return _receipt_account(obj["provimux_answered_attempt"], expected)
         return None, None
     if "provimux.answered_attempt" in body:
-        acct = err = None
+        valid = set()
+        err = None
         for frame in re.split(r"\r\n\r\n|\n\n|\r\n\n|\n\r\n", body):
             if "provimux.answered_attempt" not in frame:
                 continue
@@ -163,11 +175,15 @@ def response_receipt_account(body, resp_headers):
                 continue
             cand, reason = _receipt_account(cand_obj, expected)
             if cand is not None:
-                acct, err = cand, None
-            elif reason and acct is None:
+                valid.add(cand)
+            elif reason and err is None:
                 err = reason
-        if acct is not None or err is not None:
-            return acct, err
+        if len(valid) > 1:
+            return None, "conflicting_receipts"
+        if len(valid) == 1:
+            return next(iter(valid)), None
+        if err is not None:
+            return None, err
     if "provimux_answered_attempt" in body and stripped.startswith("{"):
         obj = _json(stripped)
         if isinstance(obj, dict) and isinstance(obj.get("provimux_answered_attempt"), dict):
@@ -764,7 +780,8 @@ def _ws_requests(p, dreqs, upstream):
     for d in dreqs:
         if not d["attempts"]:
             continue
-        legacy_acct = receipt_acct = turn_req_id = kind = None
+        legacy_acct = turn_req_id = kind = receipt_err = None
+        valid_receipts = set()
         for r in d["responses"]:
             if not isinstance(r, dict):
                 continue
@@ -773,18 +790,28 @@ def _ws_requests(p, dreqs, upstream):
             if rtype == "response.created":
                 rid = r.get("provimux_request_id")
                 turn_req_id = rid.strip() if isinstance(rid, str) and rid.strip() else None
-                receipt_acct = None
             elif rtype == "provimux.answered_attempt":
-                cand, _ = _receipt_account(r.get("data"), turn_req_id)
+                cand, reason = _receipt_account(r.get("data"), turn_req_id)
                 if cand is not None:
-                    receipt_acct = cand
+                    valid_receipts.add(cand)
+                elif reason and receipt_err is None:
+                    receipt_err = reason
             legacy_acct = r.get("provimux_account") or resp.get("provimux_account") or legacy_acct
             kind = r.get("cpa_auth_kind") or resp.get("cpa_auth_kind") or kind
+        if len(valid_receipts) > 1:
+            receipt_acct, receipt_err = None, "conflicting_receipts"
+        elif len(valid_receipts) == 1:
+            receipt_acct, receipt_err = next(iter(valid_receipts)), None
+        else:
+            receipt_acct = None
         acct = legacy_acct or receipt_acct
         body = dict(d["body"]) if isinstance(d["body"], dict) else d["body"]
-        out.append({"t": d["t"], "client": {"headers": client_h, "body": body, "upstream_transport": "websocket"},
-                    "attempts": d["attempts"], "websocket": True, "upstream_transport": upstream,
-                    "response_headers": {"x-cpa-auth-kind": kind} if kind else {}, "account": acct})
+        req_out = {"t": d["t"], "client": {"headers": client_h, "body": body, "upstream_transport": "websocket"},
+                   "attempts": d["attempts"], "websocket": True, "upstream_transport": upstream,
+                   "response_headers": {"x-cpa-auth-kind": kind} if kind else {}, "account": acct}
+        if not acct and receipt_err:
+            req_out["account_error"] = receipt_err
+        out.append(req_out)
     return out
 
 

@@ -1600,16 +1600,30 @@ _STDERR_KV_SECRET = re.compile(
 )
 _STDERR_KEY_PREFIX = re.compile(
     r"(?<![A-Za-z0-9_+-])(?:(?:sk|pk|xox[baprs])-[A-Za-z0-9_+/=-]{6,}|gt-[0-9a-f]{16,}"
+    r"|gt-[0-9a-f]{8}-[A-Za-z0-9_-]+"
     r"|gh[pousr]_[A-Za-z0-9_+/=-]{6,}|(?:AIza|AKIA)[A-Za-z0-9_+/=-]{8,}"
     r"|eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_.-]{6,})"
+)
+_STDERR_ACCOUNT_ID = re.compile(r"(?<![A-Za-z0-9._-])[as]\.[a-z2-7]{20}(?![A-Za-z0-9._-])")
+_STDERR_PROVIDER_ID = re.compile(
+    r"(?<![A-Za-z0-9_-])(?:(?:resp|msg|req|wrksp|acct)_[A-Za-z0-9_-]{8,}|(?:chatcmpl|org)-[A-Za-z0-9_-]{8,})"
 )
 _STDERR_HOME = re.compile(r"(?:/(?:Users|home)/[^\s\"'<>:,;)]+|[A-Za-z]:\\Users\\[^\s\"'<>:,;)]+)")
 
 
 def sanitize_stderr_excerpt(text, env=None, paths=(), limit=STDERR_EXCERPT_LIMIT):
-    """Redact credentials, headers, cookies, emails and home paths from stderr and truncate to `limit` chars."""
+    """Redact credentials, headers, cookies, identifiers, quota figures, emails and home paths from stderr."""
     import clients as C
-    s = C.Redactor(env, paths)(text or "")
+    import workday_arms as WA
+    raw = text or ""
+    if not raw.strip():
+        return ""
+    # Strip full home paths and quota header values BEFORE C.Redactor, which replaces only /Users/<name>
+    # with <folder> and collapses long header names (e.g. anthropic-ratelimit-unified-7d-utilization) to <opaque>.
+    s = _STDERR_HOME.sub("<home>", raw)
+    s = WA.QUOTA_IN_TEXT.sub(lambda m: m.group(1) + "<quota>", s)
+    s = WA.WEEKLY_FIGURE.sub(lambda m: (m.group(1) or "") + "<quota>", s)
+    s = C.Redactor(env, paths)(s)
     if not s.strip():
         return ""
     s = _STDERR_JSON_SECRET.sub(r'"\1": "<redacted>"', s)
@@ -1617,6 +1631,10 @@ def sanitize_stderr_excerpt(text, env=None, paths=(), limit=STDERR_EXCERPT_LIMIT
     s = _STDERR_AUTH_SCHEME.sub(r"\1 <redacted>", s)
     s = _STDERR_KV_SECRET.sub(r"\1=<redacted>", s)
     s = _STDERR_KEY_PREFIX.sub("<redacted>", s)
+    s = _STDERR_ACCOUNT_ID.sub("<redacted>", s)
+    s = _STDERR_PROVIDER_ID.sub("<redacted>", s)
+    s = WA.QUOTA_IN_TEXT.sub(lambda m: m.group(1) + "<quota>", s)
+    s = WA.WEEKLY_FIGURE.sub(lambda m: (m.group(1) or "") + "<quota>", s)
     s = _STDERR_HOME.sub("<home>", s)
     s = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]+", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
@@ -1712,6 +1730,13 @@ class PiDriver(Driver):
                | {r.get("provimux_account") for r in answers}
                | {r.get("provimux_account") for r in receipts})
         acc = {a for a in acc if isinstance(a, str) and a}
+        if self.arm == "gw":
+            if len(reqs) <= 1:
+                gw_account = ("gw:" + h12(next(iter(acc)))) if len(acc) == 1 else None
+            else:
+                gw_account = ("gw:" + ",".join(h12(a) for a in sorted(acc))) if acc else None
+        else:
+            gw_account = "login" if answers else None
         out = {"ok": code == 0 and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
                "model_ok": model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(resps), "limit_headers": lim,
@@ -1720,17 +1745,17 @@ class PiDriver(Driver):
                "first_input": (norm_usage(answers[0].get("usage")) or {}).get("input") if answers else None,
                # the reasoning effort each request carried, as Pi built it (the recorder's `effort`; null: no field)
                "efforts": [r.get("effort") for r in reqs],
-               # through the gateway: the account markers of the answers, or none (which never counts); straight to the
-               # provider: the login or key the arm was given
-               "account": (("gw:" + ",".join(h12(a) for a in sorted(acc))) if acc else None) if self.arm == "gw"
-               else ("login" if answers else None),
+               # through the gateway: the account marker of a 1-call answer (none on missing or conflicting markers);
+               # straight to the provider: the login or key the arm was given
+               "account": gw_account,
                "auth_kinds": sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")})}
-        stderr = C.Redactor(env, [self.s, os.path.expanduser("~")])(err or "")
+        redact_paths = [self.s, os.path.expanduser("~")]
+        stderr = C.Redactor(env, redact_paths)(err or "")
         out["limit_sign"] = (any(r.get("status") in (402, 429) for r in resps)
                              or (code != 0 and bool(LIMIT_WORDS.search(stderr))))
         if not out["ok"]:
             out["exit_code"] = code
-            out["stderr_excerpt"] = sanitize_stderr_excerpt(stderr)
+            out["stderr_excerpt"] = sanitize_stderr_excerpt(err or "", env=env, paths=redact_paths)
         if self.arm == "gw" and "apikey" in out["auth_kinds"] and self.route in LOGIN_CLIENT:
             out["stop"] = "an API key answered through the scratch gateway on a login's arm"
         return out
@@ -2667,8 +2692,9 @@ def pi_version(scratch, run=None):
     env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
     env.update(HOME=os.path.join(scratch, "home"), TMPDIR=os.path.join(scratch, "tmp"), PI_CODING_AGENT_DIR=agent,
                PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1")
+    argv = ports.sandboxed(["pi", "--version"], sandbox_profile(scratch), "pi --version")
     try:
-        p = run(["pi", "--version"], env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        p = run(argv, env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return version_number((p.stdout or "") + "\n" + (p.stderr or "")) if p.returncode == 0 else None

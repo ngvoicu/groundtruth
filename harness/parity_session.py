@@ -300,6 +300,10 @@ class SessionDriver:
             acc |= mine
         kinds = sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")}
                        | {c.get("auth_kind") for q in reqs for c in q["created"] if c.get("auth_kind")})
+        if len(reqs) <= 1:
+            account = ("gw:" + W.h12(next(iter(acc)))) if (len(acc) == 1 and not unnamed) else None
+        else:
+            account = ("gw:" + ",".join(W.h12(a) for a in sorted(acc)) + (",unnamed" if unnamed else "")) if acc else None
         out = {"ok": ok and usage is not None, "calls": len(reqs), "usage": usage, "handle": sid,
                # the first request's input: a priming's own size when the turn took more requests (Window.size_arm)
                "first_input": (W.norm_usage(answers[0].get("usage")) or {}).get("input") if answers else None,
@@ -308,8 +312,7 @@ class SessionDriver:
                "model_ok": W.model_answered(last.get("model"), self.route, self.model),
                "transport_ok": bool(answers), "transport": "sse" if resps else ("websocket" if answers else None),
                "limit_headers": lim, "auth_kinds": kinds,
-               "account": ("gw:" + ",".join(W.h12(a) for a in sorted(acc)) + (",unnamed" if unnamed else ""))
-               if acc else None,
+               "account": account,
                "limit_sign": any(r.get("status") == 429 for r in resps)}
         if "apikey" in kinds and self.route in W.LOGIN_CLIENT:
             out["stop"] = "an API key answered through the scratch gateway on a login's arm"
