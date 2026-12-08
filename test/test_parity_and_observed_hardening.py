@@ -77,16 +77,39 @@ class TestOvernightWatcherAndSigterm(unittest.TestCase):
                 w.call("gw", "baseline", "gt-t-gw-base", lambda: drv.baseline("gt-t-gw-base"))
             self.assertEqual(called, [])
 
-    def test_sigterm_raises_system_exit_143_and_runs_finally_cleanup(self):
+    def test_sigterm_wakes_clock_raises_system_exit_143_and_runs_finally_cleanup(self):
         cleaned = []
+        clock = P.Clock()
+        worker_err = []
+        started = threading.Event()
+
+        def sleeper():
+            started.set()
+            try:
+                clock.sleep(30.0)
+            except BaseException as exc:  # noqa: BLE001
+                worker_err.append(exc)
+
+        t = threading.Thread(target=sleeper, daemon=True)
+        t.start()
+        self.assertTrue(started.wait(1.0))
         prev = signal.getsignal(signal.SIGTERM)
-        with self.assertRaises(SystemExit) as cm:
-            with P._sigterm_to_exit():
+        installed_prev = P._install_sigterm(clock)
+        self.assertEqual(installed_prev, prev)
+        try:
+            with self.assertRaises(SystemExit) as cm:
                 try:
                     os.kill(os.getpid(), signal.SIGTERM)
                 finally:
                     cleaned.append("gateway.down")
                     cleaned.append("driver.close")
+        finally:
+            signal.signal(signal.SIGTERM, installed_prev)
+        t.join(timeout=2.0)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(clock.reason, "SIGTERM")
+        self.assertEqual(len(worker_err), 1)
+        self.assertIsInstance(worker_err[0], P.Stop)
         self.assertEqual(cm.exception.code, 143)
         self.assertEqual(cleaned, ["gateway.down", "driver.close"])
         self.assertEqual(signal.getsignal(signal.SIGTERM), prev)

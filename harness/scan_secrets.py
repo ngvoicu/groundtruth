@@ -96,7 +96,7 @@ TOKEN_SHAPES = re.compile(
     r"|AKIA[0-9A-Z]{16}"
     r")"
 )
-HOME_PATH = re.compile(r"(?<![A-Za-z0-9_}/-])/(Users|home)/[A-Za-z0-9._-]+(?=/|[\"' \t\r\n):,;]|$)")  # a personal folder path names the account and the folder layout
+HOME_PATH = re.compile(r"(?<![A-Za-z0-9_}-])/(Users|home)/[A-Za-z0-9._-]+(?=/|[\"' \t\r\n):,;]|$)")  # a personal folder path names the account and the folder layout
 # Live gateway account markers, raw provider object/org IDs, and quota/rate-limit header/meter values.
 # Checked everywhere outside the repository's own synthetic test suites and fixtures (test/, e2e/).
 ACCOUNT_MARKER = re.compile(r"(?<![A-Za-z0-9._-])[as]\.[a-z2-7]{20}(?![A-Za-z0-9._-])")

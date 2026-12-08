@@ -568,6 +568,9 @@ def check_record(run, rows, root=ROOT, scenario=None):
         total = 0.0
         tokens = {"uncached": 0, "cache_read": 0, "cache_write": 0, "output": 0}
         for r in arm_rows:
+            if "service_tier" in r and (not isinstance(r["service_tier"], str) or not r["service_tier"]):
+                out.append(f"{where}: request at {r['at']}: service_tier must be a non-empty string")
+                continue
             entry = entry_for(run["prices"], r["entry"])
             if entry is None:
                 out.append(f"{where}: request at {r['at']}: entry {r['entry']!r} is not in the snapshot")

@@ -4,6 +4,7 @@ import fcntl
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -20,6 +21,7 @@ import parity as P  # noqa: E402
 import workday as W  # noqa: E402
 import workday_arms as WA  # noqa: E402
 import workday_report as WR  # noqa: E402
+import workday_schema as WS  # noqa: E402
 
 
 def _anthropic_prices():
@@ -108,6 +110,87 @@ class ServiceTierPricing(unittest.TestCase):
         with self.assertRaises(SystemExit) as ctx:
             self._run_requests({"service_tier": "ultrafast"})
         self.assertIn("ultrafast", str(ctx.exception))
+
+    def test_public_row_round_trips_priority_tier_through_write_and_check_record(self):
+        run1 = os.path.join(ROOT, "results", "workday", "2026-12-01-openai-api-gpt-6.2-astra")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "repo")
+            os.makedirs(os.path.join(root, "plan", "workday"))
+            shutil.copy(os.path.join(ROOT, "plan", "workday", "working-day-1.0.json"),
+                        os.path.join(root, "plan", "workday"))
+            run_dir = os.path.join(root, "results", "workday", os.path.basename(run1))
+            shutil.copytree(run1, run_dir)
+
+            # Add a 2x "priority" service tier to each entry in prices.json.
+            prices_path = os.path.join(run_dir, "prices.json")
+            with open(prices_path) as f:
+                prices = json.load(f)
+            for ent in prices["entries"]:
+                doubled_rates = [dict(rt, usd_per_million=rt["usd_per_million"] * 2) for rt in ent["rates"]]
+                doubled_tiers = [
+                    dict(t, rates=[dict(rt, usd_per_million=rt["usd_per_million"] * 2) for rt in t["rates"]])
+                    for t in ent.get("tiers") or []
+                ]
+                ent["service_tiers"] = [{"value": "priority", "rates": doubled_rates,
+                                         "tiers": doubled_tiers, "next_change": None}]
+            with open(prices_path, "w") as f:
+                json.dump(prices, f, indent=1)
+
+            # Tag the first main answer of arm A as "priority" (all others remain wire "default").
+            main_rec = os.path.join(run_dir, "A", "main-recorder.jsonl")
+            with open(main_rec) as f:
+                rec_rows = [json.loads(ln) for ln in f if ln.strip()]
+            tagged_at = None
+            for row in rec_rows:
+                if row.get("ev") == "answer" and tagged_at is None:
+                    row["service_tier"] = "priority"
+                    tagged_at = row["t"]
+            self.assertIsNotNone(tagged_at)
+            with open(main_rec, "w") as f:
+                f.writelines(json.dumps(r) + "\n" for r in rec_rows)
+
+            # Append a native_compaction event with nested priority service_tier on arm A's side session.
+            side_ev = os.path.join(run_dir, "A", "side-events.jsonl")
+            comp_usage = {"input_tokens": 100_000, "output_tokens": 10_000,
+                          "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
+                          "service_tier": "priority"}
+            comp_ts = WR.ts_of(tagged_at) + 60.0
+            with open(side_ev, "a") as f:
+                f.write(json.dumps({"at": comp_ts, "type": "native_compaction", "client": "claude-code",
+                                    "reason": "manual", "tokensBefore": 100_000, "usage": comp_usage}) + "\n")
+
+            # Round-trip through workday_report.write() and workday_schema.check_record().
+            record, stale = WR.write(run_dir, root=root)
+            self.assertIn("A/requests.jsonl", stale)
+            parsed = {arm["id"]: WS.read_jsonl(os.path.join(run_dir, arm["id"], "requests.jsonl"))
+                      for arm in record["arms"]}
+            self.assertEqual(WS.check_record(record, parsed, root=root), [])
+
+            arm_a = parsed["A"]
+            prio_work = [r for r in arm_a if r["kind"] == "work" and r.get("service_tier") == "priority"]
+            prio_comp = [r for r in arm_a if r["kind"] == "compaction" and r.get("service_tier") == "priority"]
+            default_work = [r for r in arm_a if r["kind"] == "work" and r["done"] != tagged_at]
+            self.assertEqual(len(prio_work), 1)
+            self.assertEqual(prio_work[0]["done"], tagged_at)
+            self.assertEqual(len(prio_comp), 1)
+            self.assertGreater(prio_comp[0]["usd"], 0)
+            # Wire "default" rows omit service_tier so existing standard requests.jsonl files stay byte-identical.
+            self.assertTrue(default_work)
+            self.assertTrue(all("service_tier" not in r for r in default_work))
+
+            # Removing service_tier from the serialized row must trigger check_record's re-pricing mismatch.
+            broken = {k: [dict(r) for r in v] for k, v in parsed.items()}
+            for r in broken["A"]:
+                if r.get("service_tier") == "priority":
+                    r.pop("service_tier")
+            problems = WS.check_record(record, broken, root=root)
+            self.assertTrue(any("the snapshot gives" in p for p in problems), problems)
+
+            # Non-string or empty service_tier is rejected by check_record.
+            bad_type = {k: [dict(r) for r in v] for k, v in parsed.items()}
+            bad_type["A"][0]["service_tier"] = 123
+            self.assertTrue(any("service_tier must be a non-empty string" in p
+                                for p in WS.check_record(record, bad_type, root=root)))
 
 
 class FakeProc:

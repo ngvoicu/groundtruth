@@ -181,7 +181,7 @@ class ScaledClock(W.Clock):
 class TestWholeWindowStopped(Tmp):
     def test_a_round_that_starts_mid_window_ends_it_as_stopped_and_nothing_more_reaches_the_provider(self):
         g, _ = make_client_home(self.tmp)
-        clock = ScaledClock()
+        clock = ScaledClock(scale=0.006)
         up = StandInUpstream(clock=clock)
         self.addCleanup(up.close)
         stamps = []

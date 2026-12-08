@@ -1808,19 +1808,15 @@ def _accepts_arg(fn):
     )
 
 
-@contextlib.contextmanager
-def _sigterm_to_exit():
-    """Convert SIGTERM on the main thread into SystemExit(143) so finally blocks clean up cleanly."""
+def _install_sigterm(clock=None):
+    """Install a main-thread SIGTERM handler that wakes sleeping workers on `clock` and raises SystemExit(143)."""
     if threading.current_thread() is not threading.main_thread():
-        yield
-        return
-    def _handle(_signum, _frame):
+        return None
+    def _sigterm_handler(_signum, _frame):
+        if clock is not None:
+            getattr(clock, "interrupt", lambda _r: None)("SIGTERM")
         raise SystemExit(143)
-    prev = signal.signal(signal.SIGTERM, _handle)
-    try:
-        yield
-    finally:
-        signal.signal(signal.SIGTERM, prev)
+    return signal.signal(signal.SIGTERM, _sigterm_handler)
 
 
 # --- the window -----------------------------------------------------------------------------------------------------
@@ -2965,11 +2961,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     night = None
     if pair["route"] in LOGIN_CLIENT:
         night = NightLock(g, LOGIN_CLIENT[pair["route"]], t0).take(launcher_identity())
-    def _sigterm_handler(_signum, _frame):
-        raise SystemExit(143)
-    prev_sigterm = None
-    if threading.current_thread() is threading.main_thread():
-        prev_sigterm = signal.signal(signal.SIGTERM, _sigterm_handler)
+    prev_sigterm = _install_sigterm(clock)
     gateway = watcher = upstream = reader = raw = None
     drivers = {}
     w = None

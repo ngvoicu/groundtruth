@@ -242,6 +242,7 @@ class HardenedPatterns(unittest.TestCase):
             "anth_quota.jsonl": ('{"anthropic-' + 'ratelimit-unified-7d-utilization": "0.42"}', "a quota or rate-limit header value"),
             "meter_num.jsonl": ('{"reading_' + 'first": 12.5}', "a quota or rate-limit header value"),
             "bare_users.txt": ("path is /" + "Users/alice", "a home folder path"),
+            "file_uri_users.md": ("see file:///" + "Users/alice/foo", "a home folder path"),
             "bare_home_q.json": ('{"p": "/' + 'home/bob"}', "a home folder path"),
         }
         for name, (text, expected) in cases.items():

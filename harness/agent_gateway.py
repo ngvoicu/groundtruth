@@ -338,14 +338,14 @@ class _BoundedStreamBuffer:
     def decode(self):
         if not self.truncated:
             return (bytes(self.head) + bytes(self.tail)).decode("utf-8", "replace")
-        if self._sse_carry and b"provimux.answered_attempt" in self._sse_carry:
-            joined = bytes(self._sse_carry) + bytes(self.tail[:8192])
-            first_frame = re.split(rb"\r\n\r\n|\n\n|\r\n\n|\n\r\n", joined, maxsplit=1)[0]
-            if b"provimux.answered_attempt" in first_frame:
-                self._keep_receipt(first_frame)
         pieces = [bytes(self.head)]
         if self.mid_receipts:
             pieces.append(bytes(self.mid_receipts))
+        if self._sse_carry:
+            joined = bytes(self._sse_carry) + bytes(self.tail[:8192])
+            first_frame = re.split(rb"\r\n\r\n|\n\n|\r\n\n|\n\r\n", joined, maxsplit=1)[0]
+            if b"provimux.answered_attempt" in first_frame:
+                pieces.append(first_frame)
         pieces.append(bytes(self.tail))
         return b"\n\n".join(pieces).decode("utf-8", "replace")
 

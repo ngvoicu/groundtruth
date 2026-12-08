@@ -318,5 +318,33 @@ class Reader(unittest.TestCase):
                                           "client": "cliproxyapi", "model": "m", "first_ages": "x"}]})
 
 
+class BoundedStreamBufferTest(unittest.TestCase):
+    def test_decode_recovers_receipt_split_across_carry_and_tail_and_is_idempotent(self):
+        import agent_gateway as ag
+        receipt = (
+            b'event: provimux.answered_attempt\n'
+            b'data: {"gateway_protocol":3,"request_id":"req-split-1","account":"a.abcdefg234567abcdefg"}\n\n'
+        )
+        # Split strictly inside the literal "provimux.answered_attempt" marker at the exact carry/tail edge.
+        split_at = receipt.index(b"answered_attempt") + 4  # "event: provimux.answ" | "ered_attempt\n..."
+        left, right = receipt[:split_at], receipt[split_at:]
+        tail_bytes = 256
+        suffix = b"data: " + b"z" * (tail_bytes - len(right) - 6)
+        self.assertEqual(len(right) + len(suffix), tail_bytes)
+        buf = ag._BoundedStreamBuffer(head_bytes=64, tail_bytes=tail_bytes)
+        buf.append(b"h" * 64 + b"\n\n" + b"m" * 128 + b"\n\n" + left)
+        buf.append(right + suffix)
+        self.assertTrue(buf.truncated)
+        self.assertNotIn(b"provimux.answered_attempt", bytes(buf._sse_carry))
+        self.assertEqual(bytes(buf.mid_receipts), b"")
+        first = buf.decode()
+        second = buf.decode()
+        self.assertEqual(first, second)
+        self.assertEqual(bytes(buf.mid_receipts), b"")
+        self.assertEqual(first.count("event: provimux.answered_attempt"), 1)
+        self.assertIn('"request_id":"req-split-1"', first)
+        self.assertIn('"account":"a.abcdefg234567abcdefg"', first)
+
+
 if __name__ == "__main__":
     unittest.main()

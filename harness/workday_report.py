@@ -360,6 +360,9 @@ def public_row(r):
     out = {k: r.get(k) for k in keys}
     if out["write_by_lifetime"]:
         out["write_by_lifetime"] = {str(k): v for k, v in sorted(out["write_by_lifetime"].items())}
+    tier = _price_service_tier(r.get("service_tier"))
+    if tier is not None:
+        out["service_tier"] = tier
     return out
 
 
