@@ -1,7 +1,10 @@
 #!/bin/bash
 # Tuesday 8 December 2026: companion 1-hour parity window for claude-sonnet-5-5 (B7b, EET). Runs 12 rounds
-# (expected end ~16:02 EET) on the same pinned Dec 5-6 software versions as Sunday 6 December's B7 so both
-# windows pool into stage-2 n=24 (12 + 12) after fixing serial head-of-line blocking in harness/parity.py.
+# (expected end ~17:57 EET) after fixing serial head-of-line blocking in harness/parity.py.
+# Note on software versions: B7b runs on the released /api/v2 stack (Pi 1.8.0 via scheduler PATH,
+# Provimux 8.1.17-pmx.1, pi-provimux 105.1.2, pi-cache-keeper 0.13.0) after providers.dev retired /api/v1
+# (410 Gone stopped the 14:30 attempt); this diverges from Sunday 6 December's B7, which ran on the /api/v1
+# stack (Pi 1.7.0, Provimux 8.1.8-pmx.4, pi-provimux 105.0.13, pi-cache-keeper 0.12.1).
 #
 #   plan/day-2026-12-08-claude-b7.sh list | dry [extra parity.py flags...] | go <id>
 #
@@ -10,26 +13,27 @@
 # Claude login's lock for the duration of the window.
 #
 # The Claude login: <client-home>/claude-code/oauth-token (mode 600).
-# Pinned (matching plan/day-2026-12-05-claude.sh): Claude Code 2.1.335 (first on PATH, DISABLE_AUTOUPDATER=1 in
-# harness/clients.py); pi-provimux 105.0.13 and pi-cache-keeper 0.12.1 (npm, pi-extensions-2026-12-03);
-# Provimux 8.1.8-pmx.4 (darwin_aarch64 binary).
+# Pinned (released /api/v2 stack; Claude Code unchanged from plan/day-2026-12-05-claude.sh): Claude Code 2.1.335
+# (first on PATH, DISABLE_AUTOUPDATER=1 in harness/clients.py); Pi 1.8.0 (first on scheduler PATH);
+# pi-provimux 105.1.2 and pi-cache-keeper 0.13.0 (npm, pi-extensions-2026-12-08);
+# Provimux 8.1.17-pmx.1 (darwin_aarch64 binary).
 #
 #   B7b   1 hour (`--lifetime 1h`), claude-sonnet-5-5, arms own, pi, gw; ages 55, 60 and 65 minutes,
-#         12 rounds, 32k, port 18520 (14:30 to ~16:02 EET)
+#         12 rounds, 32k, port 18520 (16:25 to ~17:57 EET; released v2 stack)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 for v in $(env | sed -n 's/^\(CONSENSFLOW_[A-Za-z0-9_]*\)=.*/\1/p; s/^\(CF_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 G="${GROUNDTRUTH_CLIENT_HOME:-$HOME/groundtruth-clients}"
 export GROUNDTRUTH_CLIENT_HOME="$G"
-pinned() { echo "$G/pi-extensions-2026-12-03/$1/node_modules/$1"; }
-PMX="$G/bin/provimux-v8.1.8-pmx.4"
+pinned() { echo "$G/pi-extensions-2026-12-08/$1/node_modules/$1"; }
+PMX="$G/bin/provimux-v8.1.17-pmx.1"
 CLAUDE_VERSION=2.1.335
 CLAUDEPATH="$G/bin/claude-$CLAUDE_VERSION.path"
 PAR="python3 harness/parity.py --route claude-subscription --extension $(pinned pi-provimux) --cache-keeper $(pinned pi-cache-keeper) --provimux $PMX"
 
 # id | start | day | what | the command (without --go / --dry-run)
 ENTRIES=(
-  "B7b|14:30|tue|Sonnet 5.5, 1 hour companion (stage-2 pool with B7): Claude Code, Pi, Pi through Provimux|$PAR --model claude-sonnet-5-5 --lifetime 1h --rounds 12 --port 18520"
+  "B7b|16:25|tue|Sonnet 5.5, 1 hour companion (v2 stack; diverges from Dec 6 B7 v1 stack): Claude Code, Pi, Pi through Provimux|$PAR --model claude-sonnet-5-5 --lifetime 1h --rounds 12 --port 18520"
 )
 
 claude_pinned() {

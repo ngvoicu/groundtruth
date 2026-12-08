@@ -1584,6 +1584,47 @@ def model_answered(reported, route, model):
                                or answered_by_model(reported, gateway_model(route, model)))
 
 
+STDERR_EXCERPT_LIMIT = 500
+_STDERR_JSON_SECRET = re.compile(
+    r'(?i)"(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-goog-api-key|x-auth-token'
+    r'|api[-_]?key|access_token|refresh_token|id_token|auth_token|token|secret|password)"\s*:\s*"[^"]*"'
+)
+_STDERR_HEADER_SECRET = re.compile(
+    r"(?im)(?<![A-Za-z0-9_\"'-])(authorization|proxy-authorization|cookie|set-cookie|x-api-key"
+    r"|x-goog-api-key|x-auth-token|api-key)\s*:\s*[^\r\n]+"
+)
+_STDERR_AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)\s+[^\s\"',;\]}]+")
+_STDERR_KV_SECRET = re.compile(
+    r"(?i)\b(access_token|refresh_token|id_token|api[-_]?key|apikey|auth_token|token|jwt|secret|password"
+    r"|cookie|session_id)\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s;,&\"'\]}]+)"
+)
+_STDERR_KEY_PREFIX = re.compile(
+    r"(?<![A-Za-z0-9_+-])(?:(?:sk|pk|xox[baprs])-[A-Za-z0-9_+/=-]{6,}|gt-[0-9a-f]{16,}"
+    r"|gh[pousr]_[A-Za-z0-9_+/=-]{6,}|(?:AIza|AKIA)[A-Za-z0-9_+/=-]{8,}"
+    r"|eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_.-]{6,})"
+)
+_STDERR_HOME = re.compile(r"(?:/(?:Users|home)/[^\s\"'<>:,;)]+|[A-Za-z]:\\Users\\[^\s\"'<>:,;)]+)")
+
+
+def sanitize_stderr_excerpt(text, env=None, paths=(), limit=STDERR_EXCERPT_LIMIT):
+    """Redact credentials, headers, cookies, emails and home paths from stderr and truncate to `limit` chars."""
+    import clients as C
+    s = C.Redactor(env, paths)(text or "")
+    if not s.strip():
+        return ""
+    s = _STDERR_JSON_SECRET.sub(r'"\1": "<redacted>"', s)
+    s = _STDERR_HEADER_SECRET.sub(r"\1: <redacted>", s)
+    s = _STDERR_AUTH_SCHEME.sub(r"\1 <redacted>", s)
+    s = _STDERR_KV_SECRET.sub(r"\1=<redacted>", s)
+    s = _STDERR_KEY_PREFIX.sub("<redacted>", s)
+    s = _STDERR_HOME.sub("<home>", s)
+    s = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) > limit:
+        return (s[: limit - 3].rstrip() + "...") if limit >= 3 else s[:limit]
+    return s
+
+
 class PiDriver(Driver):
     """Pi, `pi -p`, warming off, SSE, its own agent folder, home and temporary folder under the scratch folder,
     confined by sandbox-exec, the recorder extension (harness/codex_cache_ab_recorder.ts). `pi`: Pi's own provider for
@@ -1646,8 +1687,10 @@ class PiDriver(Driver):
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
                                timeout=self.timeout_s(), stdin=subprocess.DEVNULL)
             code, err = p.returncode, p.stderr
-        except subprocess.TimeoutExpired:
-            code, err = "timeout", ""
+        except subprocess.TimeoutExpired as e:
+            code = "timeout"
+            raw_err = e.stderr or ""
+            err = raw_err.decode("utf-8", "replace") if isinstance(raw_err, bytes) else raw_err
         recs = []
         if os.path.exists(recf):
             for line in open(recf):
@@ -1682,6 +1725,9 @@ class PiDriver(Driver):
         stderr = C.Redactor(env, [self.s, os.path.expanduser("~")])(err or "")
         out["limit_sign"] = (any(r.get("status") in (402, 429) for r in resps)
                              or (code != 0 and bool(LIMIT_WORDS.search(stderr))))
+        if not out["ok"]:
+            out["exit_code"] = code
+            out["stderr_excerpt"] = sanitize_stderr_excerpt(stderr)
         if self.arm == "gw" and "apikey" in out["auth_kinds"] and self.route in LOGIN_CLIENT:
             out["stop"] = "an API key answered through the scratch gateway on a login's arm"
         return out
