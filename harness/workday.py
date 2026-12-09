@@ -1550,6 +1550,7 @@ def run_day(args):
     public ones into the repository's results. Refuses a ceiling above --ceiling-usd on a key, and a subscription
     without --reserve and --account-free, or with the login's lock held, or whose meter is at the reserve before the
     first request. With --pilot: arm C alone, the first work block, nothing into the repository (pilot)."""
+    os.environ.pop("GT_KEY", None)  # never inherit an ambient GT_KEY across parent state or helper children
     pilot_mode = bool(getattr(args, "pilot", False))
     scenario = load_scenario(args.scenario)
     if pilot_mode:
@@ -1755,7 +1756,8 @@ def noise_of(plan, scenario):
 
 
 def git_head():
-    p = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
+    env = {k: v for k, v in os.environ.items() if k != "GT_KEY"}
+    p = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], env=env, capture_output=True, text=True)
     return p.stdout.strip() or "an unknown commit"
 
 
@@ -1784,7 +1786,7 @@ def scan(folder, g, route, runner=subprocess.run):
         argv += ["--credentials", c]
     if len(argv) == 2:
         argv += ["--credentials", os.devnull]
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("SCAN_", "GIT_"))}
+    env = {k: v for k, v in os.environ.items() if k != "GT_KEY" and not k.startswith(("SCAN_", "GIT_"))}
     if g:
         env["GROUNDTRUTH_CLIENT_HOME"] = g
     p = runner(argv + [folder], capture_output=True, text=True, env=env)

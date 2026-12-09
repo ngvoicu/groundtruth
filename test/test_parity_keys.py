@@ -254,5 +254,127 @@ class TestOpenAIUsage(unittest.TestCase):
         self.assertEqual(W.norm_usage(u), {"input": 100, "cache_read": 64, "cache_write": 0})
 
 
+class TestGtKeyBoundary(unittest.TestCase):
+    """GT_KEY stays strictly inside the explicit child env of direct Pi invocations (required by models.json)."""
+
+    def _allow_mac(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import mac_rule
+        mac_rule.allow_in(self)
+
+    def test_pi_driver_scopes_gt_key_to_direct_arm_only(self):
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as s, mock.patch.dict(os.environ, {"GT_KEY": "ambient-secret"}):
+            self._allow_mac()
+            gw = SimpleNamespace(base_url="http://127.0.0.1:18555", key="gt-client")
+            gw_driver = W.PiDriver("gw", "openai-api", "gpt-6.2-sol", "low", s, {"GT_KEY": "route-secret"},
+                                   gateway=gw, extension="/nowhere/ext", env_extra={"GT_KEY": "extra-secret"})
+            self.assertEqual(gw_driver.cred, {})
+            pi_driver = W.PiDriver("pi", "openai-api", "gpt-6.2-sol", "low", s,
+                                   {"GT_KEY": "route-secret", "UNRELATED": "drop-me"})
+            self.assertEqual(pi_driver.cred, {"GT_KEY": "route-secret"})
+            with open(os.path.join(s, "agent-pi", "models.json")) as f:
+                self.assertEqual(json.load(f), {"providers": {"openai": {"apiKey": "$GT_KEY"}}})
+            seen = {}
+
+            def fake_run(argv, env=None, **kw):
+                arm = "gw" if "agent-gw" in env["PI_CODING_AGENT_DIR"] else "pi"
+                seen[arm] = env
+                return SimpleNamespace(returncode=0, stderr="")
+
+            with mock.patch.object(W.subprocess, "run", side_effect=fake_run):
+                gw_driver._run("s1", "baseline", "hi")
+                pi_driver._run("s2", "baseline", "hi")
+            self.assertNotIn("GT_KEY", seen["gw"])
+            self.assertEqual(seen["gw"]["PROVIMUX_API_KEY"], "gt-client")
+            self.assertEqual(seen["pi"]["GT_KEY"], "route-secret")
+            self.assertNotIn("UNRELATED", seen["pi"])
+            self.assertEqual(os.environ["GT_KEY"], "ambient-secret")
+
+    def test_gateway_and_helper_envs_drop_ambient_gt_key(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as s, mock.patch.dict(os.environ, {"GT_KEY": "ambient-secret"}):
+            self._allow_mac()
+            captured = {}
+
+            class FakeProc:
+                pid = 99999
+
+                def poll(self):
+                    return None
+
+            def fake_popen(argv, env=None, **kw):
+                captured["gw_env"] = env
+                return FakeProc()
+
+            gw = W.Gateway(s, 18555, upstream_key=W.KEY_UPSTREAM["openai-api"] + ("route-secret",),
+                           popen=fake_popen, ready=lambda: True)
+            gw.up()
+            self.assertNotIn("GT_KEY", captured["gw_env"])
+            self.assertNotIn("route-secret", captured["gw_env"].values())
+            scrubbed = W._env_without_gt_key("CONSENSFLOW_", "CF_")
+            self.assertNotIn("GT_KEY", scrubbed)
+
+    def test_limits_mode_and_workday_scrub_gt_key(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        import handoff
+        import workday as WD
+        import workday_arms as WA
+        with tempfile.TemporaryDirectory() as g, mock.patch.dict(os.environ, {
+            "GROUNDTRUTH_CLIENT_HOME": g,
+            "GT_KEY": "ambient-secret",
+        }):
+            self._allow_mac()
+            seen = {}
+
+            def invoke(cmd, env):
+                seen["limits_env"] = env
+                return SimpleNamespace(returncode=0)
+
+            gateway = SimpleNamespace(base_url="http://127.0.0.1:18555", key="gt-scratch", up=lambda: None,
+                                      down=lambda: "down")
+            with mock.patch.object(W, "daytime_refusal", return_value=None), \
+                    mock.patch.object(W, "NightLock"), mock.patch.object(W, "launcher_identity"), \
+                    mock.patch.object(W, "record_window_lock"), \
+                    mock.patch.object(W, "provimux_version", return_value={"version": "fixture"}), \
+                    mock.patch.object(W, "Gateway", return_value=gateway), \
+                    mock.patch.object(handoff, "refresh"), mock.patch.object(handoff, "read_login"), \
+                    mock.patch.object(handoff, "check_fresh"):
+                rc = W.limits_mode(["--route", "devin", "--model", "m", "--format", "chat", "--lo", "1", "--hi", "2",
+                                    "--port", "18555", "--out", os.path.join(g, "out"), "--tvs-lock",
+                                    os.path.join(g, "absent"), "--go"], run=invoke, say=lambda *a: None)
+            self.assertEqual(rc, 0)
+            self.assertNotIn("GT_KEY", seen["limits_env"])
+            self.assertNotIn("GT_KEY", os.environ)
+
+        with mock.patch.dict(os.environ, {"GT_KEY": "ambient-secret"}):
+            direct = WA.arm_env("/tmp/run/A", {"through": "direct"}, "/tmp/bin",
+                                {"GT_KEY": "route-secret", "EXTRA": "drop-me"})
+            self.assertEqual(direct["GT_KEY"], "route-secret")
+            self.assertNotIn("EXTRA", direct)
+            gw_obj = SimpleNamespace(base_url="http://127.0.0.1:18555", key="gt-client")
+            proxied = WA.arm_env("/tmp/run/KP", {"through": "provimux"}, "/tmp/bin",
+                                 {"GT_KEY": "route-secret"}, gw_obj)
+            self.assertNotIn("GT_KEY", proxied)
+            own = WA.own_env("/tmp/run/C", "openai-api", {"GT_KEY": "route-secret"}, "/tmp/bin")
+            self.assertNotIn("GT_KEY", own)
+            self.assertEqual(own["CODEX_API_KEY"], "route-secret")
+            with tempfile.TemporaryDirectory() as g:
+                scan_env = {}
+
+                def fake_runner(argv, env=None, **kw):
+                    scan_env.update(env or {})
+                    return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+                ok, _ = WD.scan("/tmp/x", g, "openai-api", runner=fake_runner)
+                self.assertTrue(ok)
+                self.assertNotIn("GT_KEY", scan_env)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -113,8 +113,9 @@ def not_exact(version, kind="npm"):
 
 def npm_view(spec):
     """The registry's answer for `name@version` (version, dist.integrity, dist-tags), or None when it has none."""
-    p = subprocess.run(["npm", "view", spec, "version", "dist.integrity", "dist-tags", "--json"], capture_output=True,
-                       text=True, timeout=120, stdin=subprocess.DEVNULL)
+    env = {k: v for k, v in os.environ.items() if k != "GT_KEY"}
+    p = subprocess.run(["npm", "view", spec, "version", "dist.integrity", "dist-tags", "--json"], env=env,
+                       capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
     if p.returncode or not p.stdout.strip():
         return None
     d = json.loads(p.stdout)
@@ -1423,9 +1424,13 @@ def arm_env(arm_dir, profile, tools_bin, credential, gateway=None):
     scratch gateway's address and client key on an arm through Provimux. The key is in no file of the arm."""
     env = base_env(arm_dir, tools_bin)
     if profile.get("through") == "provimux":
+        env.pop("GT_KEY", None)
         env.update(PROVIMUX_BASE_URL=gateway.base_url, PROVIMUX_API_KEY=gateway.key, PROVIMUX_FAST="false")
     else:
-        env.update(credential)
+        key = (credential or {}).get("GT_KEY")
+        if key:
+            # Pi CLI resolves models.json {"apiKey": "$GT_KEY"} strictly from its direct child environment
+            env["GT_KEY"] = key
     return env
 
 

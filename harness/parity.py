@@ -622,11 +622,17 @@ def read_request_settings(path, wanted=COPIED):
 # --- what runs beside the window: the Team vs Solo watcher, the children --------------------------------------------
 
 
+def _env_without_gt_key(*drop_prefixes):
+    """Copy os.environ without GT_KEY (or matching prefixes) for helper subprocesses."""
+    return {k: v for k, v in os.environ.items() if k != "GT_KEY" and not k.startswith(drop_prefixes)}
+
+
 def descendants(pid=None):
     """Every process under `pid` (default: this one), children first, from one `ps` listing."""
     me = pid or os.getpid()
     try:
-        out = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=10).stdout
+        out = subprocess.run(["ps", "-axo", "pid=,ppid="], env=_env_without_gt_key(), capture_output=True, text=True,
+                             timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return []
     kids = {}
@@ -847,7 +853,7 @@ def gateway_down(scratch, release_lock=False):
 
 
 def _zombie(pid):
-    p = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    p = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], env=_env_without_gt_key(), capture_output=True, text=True)
     return p.stdout.strip().startswith("Z")
 
 
@@ -1663,7 +1669,12 @@ class PiDriver(Driver):
         self.arm, self.route, self.model, self.effort = arm, route, model, effort
         self.client = "pi" if arm == "pi" else "pi+cliproxyapi"
         self.s = scratch
-        self.cred = credential_env   # {VAR: value}: the access token or key, in the child's environment only
+        if arm == "pi" and credential_env:
+            var = next(iter(credential_env))
+            # single variable referenced by models.json ("$<var>"), injected only into the direct Pi subprocess env
+            self.cred = {var: credential_env[var]}
+        else:
+            self.cred = {}
         self.gateway = gateway
         self.extension = extension
         self.env_extra = dict(env_extra or {})
@@ -1695,6 +1706,7 @@ class PiDriver(Driver):
                    PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1", GT_RECORD=recf, **self.env_extra)
         exts = []
         if self.arm == "gw":
+            env.pop("GT_KEY", None)
             env.update(PROVIMUX_BASE_URL=self.gateway.base_url, PROVIMUX_API_KEY=self.gateway.key, PROVIMUX_FAST="false")
             # pi-provimux 105.0.12 and later register no model offline without a saved list (none in a fresh agent
             # folder): this arm reads the scratch gateway's /v1/models at start, as the session arm does
@@ -2791,7 +2803,8 @@ def provimux_version(binary):
     """The scratch gateway's Provimux, as its binary names itself (`-version` prints the version line, then refuses
     the flag): {"version", "commit"}, or None when it says neither."""
     try:
-        p = subprocess.run([binary, "-version"], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+        p = subprocess.run([binary, "-version"], env=_env_without_gt_key(), capture_output=True, text=True, timeout=20,
+                           stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         return None
     m = re.search(r"Provimux Version: (\S+).*?Commit: ([0-9a-f]+)", p.stdout + p.stderr)
@@ -2802,8 +2815,9 @@ def keep_awake():
     """macOS: the computer stays awake while this process lives (`caffeinate -i -w <pid>`, which ends with it): a
     12-hour window must not lose its checks to sleep."""
     if sys.platform == "darwin" and shutil.which("caffeinate"):
-        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())], env=_env_without_gt_key(),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
 
 
 OVERNIGHT_NOT_BUILT = ("a lifetime whose ages pass the day's end (its checks fall on the next morning, from 08:00) "
@@ -2885,10 +2899,11 @@ def credential_env(route, g, login=None):
     path = os.path.join(g, "keys.env")
     if os.stat(path).st_mode & 0o077:
         raise SystemExit("--go: <client-home>/keys.env is readable by others: refused")
-    for line in open(path):
-        k, _, v = line.strip().partition("=")
-        if k == var and v.strip().strip('"'):
-            return {"GT_KEY": v.strip().strip('"')}
+    with open(path) as f:
+        for line in f:
+            k, _, v = line.strip().partition("=")
+            if k == var and v.strip().strip('"'):
+                return {"GT_KEY": v.strip().strip('"')}
     raise SystemExit(f"--go: no {var} in <client-home>/keys.env")
 
 
@@ -2922,6 +2937,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     tests' stand-ins."""
     import handoff as H
     ports.require_mac("parity --go")   # every arm and the scratch gateway run under sandbox-exec
+    os.environ.pop("GT_KEY", None)     # never carry an ambient GT_KEY in parent state or helper children
     g = client_home()
     if not g:
         raise SystemExit("--go: GROUNDTRUTH_CLIENT_HOME is not set")
@@ -3056,8 +3072,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             else:
                 # Pi asks for 1 hour on Anthropic's formats with PI_CACHE_RETENTION=long; 5 minutes is its default
                 extra = {"PI_CACHE_RETENTION": "long"} if lt == "1h" else dict(ttl_env)
-                drivers[arm] = PiDriver(arm, pair["route"], pair["model"], pi_effort(pair), scratch, token, gateway,
-                                        args.extension, extra)
+                drivers[arm] = PiDriver(arm, pair["route"], pair["model"], pi_effort(pair), scratch,
+                                        token if arm == "pi" else {}, gateway, args.extension, extra)
         raw = open(os.path.join(scratch, "raw.jsonl"), "a", buffering=1)
         os.chmod(raw.name, 0o600)
         raw_lock = threading.Lock()
@@ -3367,6 +3383,7 @@ def limits_mode(argv, say=print, run=None, status_run=None, clock=None):
     if why:
         raise SystemExit(f"limits: {why}: refused")
     ports.require_mac("parity limits --go")   # the scratch gateway runs under sandbox-exec
+    os.environ.pop("GT_KEY", None)            # never carry an ambient GT_KEY in parent state or limits subprocess
     import handoff as H
     g = client_home()
     if not g:
@@ -3390,7 +3407,7 @@ def limits_mode(argv, say=print, run=None, status_run=None, clock=None):
                           credential=lambda folder: H.gateway_credential(login, folder), binary=a.provimux)
         gateway.up()
         os.makedirs(a.out, exist_ok=True)
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("CONSENSFLOW_", "CF_"))}
+        env = _env_without_gt_key("CONSENSFLOW_", "CF_")
         env[LIMITS_KEY_ENV] = gateway.key
         codes = {}
         for m in a.model:
