@@ -18,14 +18,15 @@ import urllib.request
 
 FORBIDDEN_PORTS = (8317, 8787)   # the owner's live gateway, and a reserved one: never
 PORT_RANGE = (18500, 18599)      # the scratch gateways' ports
-DEFAULT_PORTS = {"http": 80, "https": 443}
+DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
+_SCHEME_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):(.*)$")
 # bare host:port (with optional userinfo, IPv6 brackets, or hostname/IPv4) when a caller passes no scheme
 _HOSTPORT_RE = re.compile(r"^(?:[^\s/@]+@)?(?:\[[^\]]+\]|[A-Za-z0-9._-]+):\d+$")
 PORT_KEY = re.compile(r"port", re.I)
 
 
 def _parse_authority(netloc, scheme, url, who):
-    """Return (hostname, effective_port) for an authority string, defaulting http/https ports."""
+    """Return (hostname, effective_port) for an authority string, defaulting special-scheme ports."""
     try:
         parsed = urllib.parse.urlsplit(f"//{netloc}")
         host = parsed.hostname
@@ -48,18 +49,25 @@ def check_port(port, who="the gateway"):
 
 def check_url(url, who="--base-url"):
     """A URL groundtruth sends to: never targeting destination port 8317 or 8787, whatever the host formatting
-    (IPv6 brackets, percent-encoded authority, default scheme port, or a bare host:port without a scheme); a
-    malformed authority or non-numeric port is refused too. Ports appearing only in a path, query string, or
-    fragment are allowed. Returns it."""
-    s = url.strip()
+    (IPv6 brackets, percent-encoded authority, default scheme port, WHATWG special-scheme slash/backslash spelling,
+    or a bare host:port without a scheme); a malformed authority or non-numeric port is refused too. Ports appearing
+    only in a path, query string, or fragment are allowed. Returns it."""
+    s = url.strip().replace("\t", "").replace("\r", "").replace("\n", "")
     prefix = re.split(r"[/?#]", s, maxsplit=1)[0]
     try:
         raw = urllib.parse.urlsplit(s)
     except ValueError:
         raise SystemExit(f"{who}: {url!r} is refused: invalid URL authority") from None
-    scheme = raw.scheme.lower()
+    scheme_match = _SCHEME_RE.match(s)
+    scheme = (scheme_match.group(1) if scheme_match else raw.scheme).lower()
     authorities = []
-    if raw.netloc or s.startswith("//") or "://" in s[:len(prefix) + 3]:
+    if scheme_match and scheme in DEFAULT_PORTS:
+        # WHATWG special schemes treat backslashes as slashes and ignore slash count right after scheme:
+        after_slashes = scheme_match.group(2).replace("\\", "/").lstrip("/")
+        authorities.append(re.split(r"[/?#]", after_slashes, maxsplit=1)[0])
+        if raw.netloc and raw.netloc not in authorities:
+            authorities.append(raw.netloc)
+    elif raw.netloc or s.startswith("//") or "://" in s[:len(prefix) + 3]:
         authorities.append(raw.netloc)
     elif prefix and not s.startswith("/"):
         if _HOSTPORT_RE.match(prefix):
@@ -75,8 +83,10 @@ def check_url(url, who="--base-url"):
         unq = urllib.parse.unquote(auth)
         if unq != auth:
             variants.append(unq)
-            if scheme in DEFAULT_PORTS and "\\" in unq:
-                variants.append(unq.split("\\", 1)[0])
+            if scheme in DEFAULT_PORTS:
+                norm_unq = re.split(r"[/?#]", unq.replace("\\", "/").lstrip("/"), maxsplit=1)[0]
+                if norm_unq != unq:
+                    variants.append(norm_unq)
         for candidate in variants:
             _, port = _parse_authority(candidate, scheme, url, who)
             if port in FORBIDDEN_PORTS:

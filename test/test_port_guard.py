@@ -490,14 +490,31 @@ class OneOpener(unittest.TestCase):
                 f"http://[::1]:18530/v1?ref=[::1]:{p}#{p}",
                 f"http://[::1]/path:{p}?q=:{p}#f:{p}",
                 f"http://[::1%25lo0]:18530/v1?q=:{p}",
+                f"http://user:{p}@example.com",
+                f"http:/example.com/foo:{p}",
+                f"http://example.com/?next=http://127.0.0.1:{p}",
+                f"http://example.com/foo:{p}#bar:{FORBIDDEN[1]}",
                 f"127.0.0.1:18530/path:{p}?q=:{p}#f:{p}",
                 f"example.com/path:{p}?q=:{p}#f:{p}",
                 f"/local/path:{p}?q=:{p}#f:{p}",
             )
             for url in allowed:
                 self.assertEqual(ports.check_url(url), url, url)
+            pct_port = "".join(f"%{ord(c):02x}" for c in str(p))
             refused = (
                 f"http://127.0.0.1:{p}/v1",
+                f"http:/127.0.0.1:{p}/v1",
+                f"http:127.0.0.1:{p}",
+                f"http:\\\\127.0.0.1:{p}",
+                f"http:///127.0.0.1:{p}",
+                f"https:/127.0.0.1:{p}/x",
+                f"http:\\/127.0.0.1:{p}",
+                f"ws:/127.0.0.1:{p}",
+                f"wss:127.0.0.1:{p}",
+                f"http:user:pass@127.0.0.1:{p}/v1",
+                f"http:127.0.0.1%3a{p}/v1",
+                f"http:\\/127.0.0.1:{pct_port}/v1",
+                f"http:%2f%2f127.0.0.1:{p}/v1",
                 f"http://127.0.0.1:0{p}/v1",
                 f"http://127.0.0.1%3A{p}/v1",
                 f"http://127.0.0.1%3a{p}/v1",
