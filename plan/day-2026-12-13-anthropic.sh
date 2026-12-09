@@ -82,14 +82,14 @@ ENTRIES=(
   "workday|WDB07-OPUS-NO-C|08:30|2026-12-13|74.20|WDB-07 Cell 5 alt: Opus 5.5 (side Sonnet 5.5), 4 arms A,N,K,KP (~\$57.08)|$WD --scenario working-day-1.0 --model claude-opus-5-5 --side-model claude-sonnet-5-5 --arms A,N,K,KP --start 08:30 --port 18530 $PINS_NO_C"
 
   # --- Mon 2026-12-14: companion anthropic-api parity windows (default arms: pi, gw; never same day as WDB-07) ---
-  "parity|P-OPUS-5M|08:30|2026-12-14|-|Parity: Opus 5.5, 5m, default arms pi,gw|$PAR --model claude-opus-5-5 --lifetime 5m --rounds 12 --port 18531"
-  "parity|P-OPUS-1H|09:30|2026-12-14|-|Parity: Opus 5.5, 1h, default arms pi,gw|$PAR --model claude-opus-5-5 --lifetime 1h --rounds 12 --port 18532"
-  "parity|P-FABLE-5M|11:30|2026-12-14|-|Parity: Fable 5.2, 5m, default arms pi,gw|$PAR --model claude-fable-5-2 --lifetime 5m --rounds 12 --port 18533"
-  "parity|P-FABLE-1H|12:30|2026-12-14|-|Parity: Fable 5.2, 1h, default arms pi,gw|$PAR --model claude-fable-5-2 --lifetime 1h --rounds 12 --port 18534"
-  "parity|P-SONNET-5M|14:30|2026-12-14|-|Parity: Sonnet 5.5, 5m, default arms pi,gw|$PAR --model claude-sonnet-5-5 --lifetime 5m --rounds 12 --port 18535"
-  "parity|P-SONNET-1H|15:30|2026-12-14|-|Parity: Sonnet 5.5, 1h, default arms pi,gw|$PAR --model claude-sonnet-5-5 --lifetime 1h --rounds 12 --port 18536"
-  "parity|P-HAIKU-5M|17:30|2026-12-14|-|Parity: Haiku 5.5, 5m, default arms pi,gw|$PAR --model claude-haiku-5-5 --lifetime 5m --rounds 12 --port 18537"
-  "parity|P-HAIKU-1H|18:30|2026-12-14|-|Parity: Haiku 5.5, 1h, default arms pi,gw|$PAR --model claude-haiku-5-5 --lifetime 1h --rounds 12 --port 18538"
+  "parity|P-OPUS-5M|08:30|2026-12-14|-|Parity: Opus 5.5, 5m, default arms pi,gw|$PAR --model claude-opus-5-5 --lifetime 5m --rounds 12 --port 18531 --no-extend"
+  "parity|P-OPUS-1H|09:30|2026-12-14|-|Parity: Opus 5.5, 1h, default arms pi,gw|$PAR --model claude-opus-5-5 --lifetime 1h --rounds 12 --port 18532 --no-extend"
+  "parity|P-FABLE-5M|11:30|2026-12-14|-|Parity: Fable 5.2, 5m, default arms pi,gw|$PAR --model claude-fable-5-2 --lifetime 5m --rounds 12 --port 18533 --no-extend"
+  "parity|P-FABLE-1H|12:30|2026-12-14|-|Parity: Fable 5.2, 1h, default arms pi,gw|$PAR --model claude-fable-5-2 --lifetime 1h --rounds 12 --port 18534 --no-extend"
+  "parity|P-SONNET-5M|14:30|2026-12-14|-|Parity: Sonnet 5.5, 5m, default arms pi,gw|$PAR --model claude-sonnet-5-5 --lifetime 5m --rounds 12 --port 18535 --no-extend"
+  "parity|P-SONNET-1H|15:30|2026-12-14|-|Parity: Sonnet 5.5, 1h, default arms pi,gw|$PAR --model claude-sonnet-5-5 --lifetime 1h --rounds 12 --port 18536 --no-extend"
+  "parity|P-HAIKU-5M|17:30|2026-12-14|-|Parity: Haiku 5.5, 5m, default arms pi,gw|$PAR --model claude-haiku-5-5 --lifetime 5m --rounds 12 --port 18537 --no-extend"
+  "parity|P-HAIKU-1H|18:30|2026-12-14|-|Parity: Haiku 5.5, 1h, default arms pi,gw|$PAR --model claude-haiku-5-5 --lifetime 1h --rounds 12 --port 18538 --no-extend"
 
   # --- Tue 2026-12-15+: optional follow-up working days (one per calendar day) ---
   "workday|WDB07-SONNET|08:30|2026-12-15|54.16|Optional: Sonnet 5.5 (side Haiku 5.5), 5 arms A,N,K,KP,C (~\$41.66)|$WD --scenario working-day-1.0 --model claude-sonnet-5-5 --side-model claude-haiku-5-5 --start 08:30 --port 18530 $PINS_ALL"

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
@@ -156,7 +157,8 @@ class Base(unittest.TestCase):
         self.provider.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def window(self, baselines, arms=("own", "pi", "gw"), tpw=None, guards=(), small=False, size="real", meter=True):
+    def window(self, baselines, arms=("own", "pi", "gw"), tpw=None, guards=(), small=False, size="real", meter=True,
+               extend=True):
         pair = W.pair_plan(PLAN, "codex-subscription", "gpt-6.2-sol", arms=list(arms), size=size)
         drivers = {a: StandInClient(a, self.provider, self.clock, baselines[a], (tpw or {}).get(a, (2.3,)))
                    for a in arms}
@@ -165,7 +167,7 @@ class Base(unittest.TestCase):
             m = W.Meter("codex-subscription", pair["limits"], os.path.join(self.tmp, "meter.jsonl"), "w1",
                         header=pair["limits"]["header"], prior_points=pair["limits"]["points_per_request"])
         return W.Window(pair, drivers, self.rows.append, clock=self.clock, guards=guards, meter=m, small=small,
-                        say=lambda *a: None)
+                        say=lambda *a: None, extend=extend)
 
     def samples(self):
         return [r for r in self.rows if r["kind"] == "sample"]
@@ -313,6 +315,68 @@ class TestChiefDecisions(Base):
         self.assertEqual(end["rounds_planned"], 12)
         for c in end["comparisons"].values():
             self.assertEqual((c["n"], c["result"], c["short_of_counted"]), (10, "undecided", True))
+
+    def test_window_extend_false_does_not_extend_undecided_comparison(self):
+        w = self.window({"own": 17200, "pi": 1200, "gw": 1300}, arms=("own", "gw"), extend=False)
+        w.d["gw"] = LosingClient("gw", self.provider, self.clock, 1300)
+        end = w.run()
+        self.assertEqual(end["reason"], "done")
+        start = [r for r in self.rows if r["kind"] == "start"][0]
+        self.assertFalse(start["extend"])
+        self.assertEqual([r for r in self.rows if r["kind"] == "extend"], [])
+        self.assertEqual(end["rounds_planned"], 12)
+        self.assertEqual(len(self.samples()), 2 * len(w.p["ages_s"]) * 12)
+        for key, c in end["comparisons"].items():
+            self.assertEqual((c["n"], c["planned"], c["result"], c["short_of_counted"]), (10, 12, "undecided", True), key)
+
+    def test_cli_no_extend_flag_and_go_wiring(self):
+        class _Captured(Exception):
+            pass
+
+        lock = os.path.join(self.tmp, "no-round.lock")
+        base_argv = ["--route", "anthropic-api", "--model", "claude-opus-5-5", "--lifetime", "5m",
+                     "--arms", "pi", "--tvs-lock", lock]
+        for idx, (flag, overnight, expect_no_extend, expect_extend) in enumerate((
+            ([], False, False, True),
+            ([], True, False, False),
+            (["--no-extend"], False, True, False),
+            (["--no-extend"], True, True, False),
+        )):
+            with self.subTest(flag=flag, overnight=overnight):
+                parsed = {}
+                with mock.patch.object(W, "go", side_effect=lambda p, a: parsed.update(pair=p, args=a) or 0):
+                    self.assertEqual(W.main([*base_argv, *flag, "--go"]), 0)
+                self.assertIs(parsed["args"].no_extend, expect_no_extend)
+                pair = {**parsed["pair"], "overnight": overnight}
+                seen = {}
+                watcher_inst = mock.Mock(reason=None, killed=False)
+                watcher_cls = mock.Mock()
+                watcher_cls.return_value.start.return_value = watcher_inst
+
+                def fake_window(*a, **kw):
+                    seen["extend"] = kw["extend"]
+                    raise _Captured()
+
+                g = os.path.join(self.tmp, f"client-{idx}")
+                os.makedirs(g, mode=0o700)
+                with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
+                        mock.patch.object(W, "keep_awake"), \
+                        mock.patch.object(W, "Watcher", watcher_cls), \
+                        mock.patch.object(W, "credential_env", return_value={"GT_KEY": "placeholder"}), \
+                        mock.patch.object(W, "PiDriver", return_value=mock.Mock()), \
+                        mock.patch.object(W, "Window", side_effect=fake_window):
+                    with self.assertRaises(_Captured):
+                        W.go(pair, parsed["args"], say=lambda *a: None, clock=VirtualClock())
+                self.assertIs(seen["extend"], expect_extend)
+
+        for flag, expected_text in (
+            ([], "adds rounds up to the next stage"),
+            (["--no-extend"], "automatic extension disabled (--no-extend)"),
+        ):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(W.main([*base_argv, *flag, "--dry-run"]), 0)
+            self.assertIn(expected_text, buf.getvalue())
 
     def test_the_rule_needs_11_of_12(self):
         import parity_rule as R

@@ -2605,9 +2605,14 @@ def dry_run(pair, args, say=print):
     say(f"  sizes: real {pair.get('real_tokens', REAL_TOKENS)} tokens or the vendor client's floor F (its largest baseline + {MIN_BLOCK_TOKENS}, "
         f"to 1,000), whichever is larger; a floor window of its own when F is below {int(FLOOR_SHARE * 100)}% of real; "
         f"small {', '.join(map(str, SMALL_TOKENS))}; every priming within {int(SIZE_TOLERANCE * 100)}%")
-    say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window; a comparison "
-        f"with fewer than {R.min_counted(args.rounds)} of {args.rounds} counted rounds adds rounds up to the next stage, "
-        "within the meter's limits")
+    if getattr(args, "no_extend", False):
+        ext_note = "automatic extension disabled (--no-extend)"
+    elif pair.get("overnight"):
+        ext_note = "automatic extension disabled (overnight window)"
+    else:
+        ext_note = (f"a comparison with fewer than {R.min_counted(args.rounds)} of {args.rounds} counted rounds "
+                    "adds rounds up to the next stage, within the meter's limits")
+    say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window; {ext_note}")
     sess = session_arms(pair["arms"])
     if sess:
         fit = fit_sessions(args.rounds, pair["ages_s"], len(sess))
@@ -3073,7 +3078,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
             import parity_upstream as U
             return U.window_rows(os.path.join(gateway.dir, "writable"), w.sent)[0]
         w = Window(pair, drivers, write_raw, clock=clock, guards=guards,
-                   meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by, extend=not overnight,
+                   meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by,
+                   extend=(not overnight and not getattr(args, "no_extend", False)),
                    accounts_from=accounts_from if gateway else None)
         write_raw({"kind": "gateway", "settings": settings_rec})
         versions = window_versions(pair["arms"], drivers, args.extension, args.cache_keeper,
@@ -3430,6 +3436,9 @@ def main(argv=None):
     ap.add_argument("--size", default="real", choices=("real", "floor"))
     ap.add_argument("--arms", help="a subset of the route's arms, comma-separated (the reference always in)")
     ap.add_argument("--rounds", type=int, default=ROUNDS)
+    ap.add_argument("--no-extend", action="store_true",
+                    help="disable automatic 12 -> 24 round extension on undecided comparisons "
+                         "(e.g. for paid API-key windows without a USD ceiling)")
     ap.add_argument("--small", action="store_true", help="the pair's first window: Pi's arms add the small sizes")
     ap.add_argument("--smoke", action="store_true", help="the baselines and the sizes only")
     ap.add_argument("--port", type=int, default=0)
