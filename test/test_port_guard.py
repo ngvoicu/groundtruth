@@ -194,9 +194,7 @@ def free_ports(n):
 @contextlib.contextmanager
 def stand_in(port):
     """harness/ports.py with `port` as its one forbidden port (the real two never get a connection here)."""
-    import re
-    with mock.patch.object(ports, "FORBIDDEN_PORTS", (port,)), \
-            mock.patch.object(ports, "FORBIDDEN_IN_TEXT", re.compile(r":\s*%d(?!\d)" % port)):
+    with mock.patch.object(ports, "FORBIDDEN_PORTS", (port,)):
         yield
 
 
@@ -408,8 +406,9 @@ class OneOpener(unittest.TestCase):
                                                                              "anything (its urlopen never runs)",
     }
     ATTRS = {"urlopen", "build_opener", "install_opener", "OpenerDirector", "URLopener", "FancyURLopener", "urlretrieve",
-             "HTTPConnection", "HTTPSConnection", "HTTPHandler", "HTTPSHandler", "create_connection"}
-    MODULES = ("http.client", "requests", "httpx", "urllib3", "aiohttp", "pycurl", "websocket", "websockets")
+             "HTTPConnection", "HTTPSConnection", "HTTPHandler", "HTTPSHandler", "create_connection", "ServerProxy"}
+    MODULES = ("http.client", "xmlrpc.client", "requests", "httpx", "urllib3", "aiohttp", "pycurl", "websocket",
+               "websockets")
     TOOLS = ("curl", "wget", "nc", "ncat", "telnet", "httpie")
 
     @classmethod
@@ -429,7 +428,8 @@ class OneOpener(unittest.TestCase):
                     imports_socket |= a.name == "socket"
             elif isinstance(node, ast.ImportFrom):
                 mod = node.module or ""
-                if mod.startswith(cls.MODULES) or (mod == "http" and any(a.name == "client" for a in node.names)):
+                if mod.startswith(cls.MODULES) or (
+                        mod in ("http", "xmlrpc") and any(a.name == "client" for a in node.names)):
                     out.append(f"{line}: from {mod} import")
                 out += [f"{line}: from {mod} import {a.name}" for a in node.names if a.name in cls.ATTRS]
                 imports_socket |= mod == "socket"
@@ -480,12 +480,75 @@ class OneOpener(unittest.TestCase):
         self.assertTrue(test_ports.NoDefault.refuses_first(
             os.path.join(ROOT, "results", "logins-long-2026-11-17", "fieldtest.py")))
 
+    def test_non_destination_ports_in_path_query_and_fragment_are_allowed(self):
+        for p in FORBIDDEN:
+            allowed = (
+                f"https://example.com/items/ref:{p}/detail",
+                f"https://example.com/search?next=http://127.0.0.1:{p}/v1",
+                f"https://example.com/docs#section:{p}",
+                f"http://127.0.0.1:18530/v1/item:{p}?back=localhost:{p}#frag:{p}",
+                f"http://[::1]:18530/v1?ref=[::1]:{p}#{p}",
+                f"http://[::1]/path:{p}?q=:{p}#f:{p}",
+                f"http://[::1%25lo0]:18530/v1?q=:{p}",
+                f"127.0.0.1:18530/path:{p}?q=:{p}#f:{p}",
+                f"example.com/path:{p}?q=:{p}#f:{p}",
+                f"/local/path:{p}?q=:{p}#f:{p}",
+            )
+            for url in allowed:
+                self.assertEqual(ports.check_url(url), url, url)
+            refused = (
+                f"http://127.0.0.1:{p}/v1",
+                f"http://127.0.0.1:0{p}/v1",
+                f"http://127.0.0.1%3A{p}/v1",
+                f"http://127.0.0.1%3a{p}/v1",
+                f"http://user@localhost:{p}/",
+                f"http://user:pass@127.0.0.1%3A{p}/v1",
+                f"http://[::1]:{p}/v1",
+                f"http://[::1%25lo0]:{p}/v1",
+                f"https://gw.example:{p}/v1",
+                f"//127.0.0.1:{p}/v1",
+                f"127.0.0.1:{p}",
+                f"127.0.0.1:{p}/v1?ok=1",
+                f"localhost:{p}",
+                f"[::1]:{p}",
+                f"[::1]:{p}/v1",
+                f"127.0.0.1%3A{p}/v1",
+                f"http://127.0.0.1:{p}\\@example.com/",
+            )
+            for url in refused:
+                with self.assertRaisesRegex(SystemExit, "refused", msg=url):
+                    ports.check_url(url)
+        with self.assertRaisesRegex(SystemExit, "refused"):
+            ports.check_url("http://[::1/v1")
+        with mock.patch.object(ports, "FORBIDDEN_PORTS", (80,)):
+            with self.assertRaisesRegex(SystemExit, "refused"):
+                ports.check_url("http://example.com/v1")
+            self.assertEqual(ports.check_url("https://example.com/v1"), "https://example.com/v1")
+        with mock.patch.object(ports, "FORBIDDEN_PORTS", (443,)):
+            with self.assertRaisesRegex(SystemExit, "refused"):
+                ports.check_url("https://example.com/v1")
+            self.assertEqual(ports.check_url("http://example.com/v1"), "http://example.com/v1")
+        (port,) = free_ports(1)
+        srv = Server(port)
+        try:
+            p = FORBIDDEN[0]
+            url = f"http://127.0.0.1:{port}/path:{p}?next=http://127.0.0.1:{p}#sec:{FORBIDDEN[1]}"
+            with ports.open_url(url, timeout=10) as r:
+                self.assertEqual(r.read(), b"fixture")
+            self.assertEqual(srv.hits, 1)
+        finally:
+            srv.close()
+
     def test_the_rule_catches_each_way(self):
         ways = ["import urllib.request\nurllib.request.urlopen('https://x')\n",
                 "from urllib.request import urlopen\nurlopen('https://x')\n",
                 "import urllib.request as U\nU.build_opener().open('https://x')\n",
                 "import http.client\nhttp.client.HTTPSConnection('x').request('GET', '/')\n",
-                "from http import client\n", "import requests\nrequests.get('https://x')\n",
+                "from http import client\n",
+                "import xmlrpc.client\nxmlrpc.client.ServerProxy('https://x')\n",
+                "from xmlrpc import client\n",
+                "from xmlrpc.client import ServerProxy\nServerProxy('https://x')\n",
+                "import requests\nrequests.get('https://x')\n",
                 "import socket\ns = socket.socket()\ns.connect(('x', 1))\n",
                 "import socket\nsocket.create_connection(('x', 1))\n",
                 "import subprocess\nsubprocess.run(['curl', '-s', 'https://x'])\n",
@@ -526,6 +589,49 @@ class OnlyOnTheMac(unittest.TestCase):
                 ports.require_mac("x")
         if DARWIN:
             self.assertEqual(ports.sandboxed(["pi"], "P", "x"), ["sandbox-exec", "-p", "P", "pi"])
+
+    def test_missing_fcntl_reaches_platform_refusal(self):
+        harness_dir = os.path.join(ROOT, "harness")
+        for mod in ("agent_gateway", "discover", "workday"):
+            code = (
+                f"import sys; sys.path.insert(0, {harness_dir!r}); "
+                "sys.modules['fcntl'] = None; "
+                f"m = __import__({mod!r}); assert m.fcntl is None"
+            )
+            r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                               stdin=subprocess.DEVNULL)
+            self.assertEqual(r.returncode, 0, (mod, r.stderr))
+        argv = ["agent_gateway.py", "--model", "m", "--login", "codex", "--ages", "5", "--scratch", "/nowhere",
+                "--gateway-port", "18530", "--extension", "/nowhere", "--outfile", "/nowhere/o", "--budget", "1",
+                "--price-in", "1", "--price-cached", "1", "--price-write", "1", "--price-out", "1"]
+        code = (
+            f"import sys; sys.path.insert(0, {harness_dir!r}); "
+            f"sys.modules['fcntl'] = None; sys.argv = {argv!r}; "
+            "import agent_gateway; sys.platform = 'win32'; agent_gateway.main()"
+        )
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("refused: the harness runs only on macOS", r.stderr)
+        self.assertNotIn("ModuleNotFoundError", r.stderr)
+        with mock.patch.object(agent_gateway, "fcntl", None):
+            gw = agent_gateway.Run.__new__(agent_gateway.Run)
+            self.refused(lambda: gw.invoke("baseline", 1, "x"))
+            with mock.patch.object(agent_gateway.ports, "require_mac", lambda who: None), \
+                    self.assertRaisesRegex(SystemExit, "POSIX fcntl"):
+                gw.invoke("baseline", 1, "x")
+        import discover
+        with mock.patch.object(discover, "fcntl", None), tempfile.TemporaryDirectory() as home:
+            with self.assertRaisesRegex(discover.Failure, "POSIX fcntl"):
+                discover.take_lock(home)
+            self.assertFalse(os.path.exists(os.path.join(home, "discovery.lock")))
+        import workday
+        with mock.patch.object(workday, "fcntl", None), tempfile.TemporaryDirectory() as home:
+            self.refused(lambda: workday.claim(home, {"route": "openai-api", "date": "2026-12-09"}))
+            with mock.patch.object(workday.P.ports, "require_mac", lambda who: None), \
+                    self.assertRaisesRegex(SystemExit, "POSIX fcntl"):
+                workday.claim(home, {"route": "openai-api", "date": "2026-12-09"})
+            self.assertFalse(os.path.exists(os.path.join(home, "workday", "runs.jsonl.lock")))
 
     def test_every_arm(self):
         import datetime as dt

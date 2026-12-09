@@ -58,7 +58,10 @@ Exit 0: written, unchanged or published (asks in the last lines); 1: anything fa
 import argparse
 import base64
 import datetime as dt
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import ipaddress
 import json
@@ -684,6 +687,8 @@ def save_state(home, state, log):
 
 
 def take_lock(home):
+    if fcntl is None:
+        raise Failure("file locking requires POSIX fcntl")
     try:
         fd = os.open(os.path.join(home, "discovery.lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     except OSError:

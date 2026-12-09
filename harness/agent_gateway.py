@@ -46,7 +46,10 @@ every model request there instead of sending it (a look at what Pi sends, at no 
 """
 import argparse
 import datetime as dt
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import http.server
 import json
@@ -583,6 +586,9 @@ class Run:
         return accts, intended
 
     def invoke(self, role, sample, text):
+        if fcntl is None:
+            ports.require_mac("agent_gateway")
+            raise SystemExit("agent_gateway: refused: file locking requires POSIX fcntl")
         fcntl.flock(self.lockfile, fcntl.LOCK_EX)  # one request at a time on this login, across models
         try:
             res = self.pi.run(sample, text)

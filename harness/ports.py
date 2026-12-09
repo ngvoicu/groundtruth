@@ -18,9 +18,23 @@ import urllib.request
 
 FORBIDDEN_PORTS = (8317, 8787)   # the owner's live gateway, and a reserved one: never
 PORT_RANGE = (18500, 18599)      # the scratch gateways' ports
-# either port after a colon anywhere in a text (a host and port with no scheme, a URL in any spelling of the host)
-FORBIDDEN_IN_TEXT = re.compile(r":\s*(?:%s)(?!\d)" % "|".join(map(str, FORBIDDEN_PORTS)))
+DEFAULT_PORTS = {"http": 80, "https": 443}
+# bare host:port (with optional userinfo, IPv6 brackets, or hostname/IPv4) when a caller passes no scheme
+_HOSTPORT_RE = re.compile(r"^(?:[^\s/@]+@)?(?:\[[^\]]+\]|[A-Za-z0-9._-]+):\d+$")
 PORT_KEY = re.compile(r"port", re.I)
+
+
+def _parse_authority(netloc, scheme, url, who):
+    """Return (hostname, effective_port) for an authority string, defaulting http/https ports."""
+    try:
+        parsed = urllib.parse.urlsplit(f"//{netloc}")
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        raise SystemExit(f"{who}: {url!r} is refused: its port is not a number") from None
+    if port is None:
+        port = DEFAULT_PORTS.get(scheme)
+    return host, port
 
 
 def check_port(port, who="the gateway"):
@@ -33,14 +47,40 @@ def check_port(port, who="the gateway"):
 
 
 def check_url(url, who="--base-url"):
-    """A URL groundtruth sends to: never on port 8317 or 8787, whatever the host, and whether or not it has a scheme
-    (a host and port alone); a port that is no number is refused too. Returns it."""
+    """A URL groundtruth sends to: never targeting destination port 8317 or 8787, whatever the host formatting
+    (IPv6 brackets, percent-encoded authority, default scheme port, or a bare host:port without a scheme); a
+    malformed authority or non-numeric port is refused too. Ports appearing only in a path, query string, or
+    fragment are allowed. Returns it."""
+    s = url.strip()
+    prefix = re.split(r"[/?#]", s, maxsplit=1)[0]
     try:
-        port = urllib.parse.urlsplit(url).port
+        raw = urllib.parse.urlsplit(s)
     except ValueError:
-        raise SystemExit(f"{who}: {url!r} is refused: its port is not a number") from None
-    if port in FORBIDDEN_PORTS or FORBIDDEN_IN_TEXT.search(url):
-        raise SystemExit(f"{who}: port {port or 'in ' + repr(url)} is refused (the owner's live gateway, or reserved)")
+        raise SystemExit(f"{who}: {url!r} is refused: invalid URL authority") from None
+    scheme = raw.scheme.lower()
+    authorities = []
+    if raw.netloc or s.startswith("//") or "://" in s[:len(prefix) + 3]:
+        authorities.append(raw.netloc)
+    elif prefix and not s.startswith("/"):
+        if _HOSTPORT_RE.match(prefix):
+            authorities.append(prefix)
+        else:
+            unq = urllib.parse.unquote(prefix)
+            if _HOSTPORT_RE.match(unq):
+                authorities.append(unq)
+    for auth in authorities:
+        variants = [auth]
+        if scheme in DEFAULT_PORTS and "\\" in auth:
+            variants.append(auth.split("\\", 1)[0])
+        unq = urllib.parse.unquote(auth)
+        if unq != auth:
+            variants.append(unq)
+            if scheme in DEFAULT_PORTS and "\\" in unq:
+                variants.append(unq.split("\\", 1)[0])
+        for candidate in variants:
+            _, port = _parse_authority(candidate, scheme, url, who)
+            if port in FORBIDDEN_PORTS:
+                raise SystemExit(f"{who}: port {port} is refused (the owner's live gateway, or reserved)")
     return url
 
 

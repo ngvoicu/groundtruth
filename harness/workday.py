@@ -52,7 +52,10 @@ child names the user. Session files stay there and are never copied into the rep
 """
 import argparse
 import datetime as dt
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import json
 import math
@@ -290,6 +293,9 @@ def ledger(g):
 def claim(g, row, *, check_guards=False, results=(RESULTS,)):
     """The run's line in <client-home>/workday/runs.jsonl (mode 600), appended under an exclusive flock on
     runs.jsonl.lock so concurrent invocations cannot double-claim the same day."""
+    if fcntl is None:
+        P.ports.require_mac("workday")
+        raise SystemExit("workday: refused: file locking requires POSIX fcntl")
     path = ledger_path(g)
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     lock_path = path + ".lock"
