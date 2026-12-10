@@ -183,6 +183,7 @@ def main():
         raise SystemExit(why)
     THE_DAY = DAY.Day(t0)
     load_key(a.key_env)
+    os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     log = open(a.out, "a")
     u = urllib.parse.urlsplit(BASE)
     log.write(json.dumps({"kind": "start", "model": a.model, "format": a.format, "base": f"{u.hostname}:{u.port or ''}",

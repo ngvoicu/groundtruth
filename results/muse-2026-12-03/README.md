@@ -29,12 +29,28 @@ own system prompt but never the conversation"). So Muse Code was not sampled at 
   checked against its checksums, on a port in 18500 to 18599, on Provimux's defaults: no request-shaping setting
   copied from the live configuration (its 24-hour rule for `muse-*` is not in the scratch gateway). `versions.json`
   has the versions as read at 07:55.
-- **Pi's arms send no reasoning field** (`harness/parity.py --pi-thinking none`: no `--thinking`, no
-  `defaultThinkingLevel`). Through Provimux 8.1.8-pmx.4 a Meta login names no providers.dev entry before an answer,
-  so pi-provimux 105.0.13 registers the Muse models with `reasoning: false` (their only level: `off`), and its
-  one-shot guard refuses `pi -p --thinking low` before sending anything. With no level the request carries no
-  `reasoning` field (checked on the scratch gateway's request log) and Meta's default for the model applies.
-  Muse Code's arm keeps `--reasoning-effort low`. Each window's start line says so (`effort` `low`, `thinking`).
+- **Pi's arms ask no thinking level, and so send Pi's default, effort `medium`, after their first requests**
+  (`harness/parity.py --pi-thinking none`: no `--thinking`, no `defaultThinkingLevel`). Through Provimux 8.1.8-pmx.4 a
+  Meta login names no providers.dev entry before an answer, so pi-provimux 105.0.13 first registers the Muse models
+  with `reasoning: false` (their only level: `off`), and its one-shot guard refuses `pi -p --thinking low` before
+  sending anything. Asking no level does not keep the reasoning field off: once an answer has named the model's entry,
+  pi-provimux registers the model with its levels and Pi applies its own default, `medium`. Pi's requests as the
+  recorder saw them (`reasoning.effort`, by window; found after publishing, 2026-12-03 evening):
+
+  | window | Pi requests | no field | effort `medium` |
+  |---|---|---|---|
+  | M2r Ember (12:04) | 104 (gw 52, session 52) | 2 (gw's baseline and first priming) | 102 |
+  | M3r Wonder (12:59) | 110 (gw 53, session 57) | 2 (gw's baseline and first priming) | 108 |
+  | M1r Spark (12:02, stopped before its rounds) | 8 (gw 4, session 4) | 2 (gw's baseline and first priming) | 6 |
+
+  Every sample of both published windows (each priming and check, on `gw` and on `session`) was sent with effort
+  `medium`. The scratch gateway passed it on (Ember's request log carries `"reasoning":{"effort":"medium"}`; the
+  upstream rows' `changed by the gateway` removes nothing). Muse Code's arm kept `--reasoning-effort low`. The start
+  lines' `thinking` note and the summaries' `thinking:` line ("Pi arms no reasoning field") are the runner's words at
+  the time, kept as written; this paragraph replaces them.
+  In `observed.json` the two runs (`parity-2026-12-03-muse/ember-gw`, `…/wonder-gw`) still say `options.reasoning:
+  "low"` (with the `setting_id` made from it) and, in their `note`, "Pi's arms send no reasoning field"; their warm
+  counts, ages and lifetimes do not change. Correcting those two fields is a separate step.
 - **The reference is `gw`** (`harness/parity.py --reference gw --reference-why …`; the start line's `reference` and
   `reference_why`): Muse Code (`own`) stays in each window as a compared arm, its cold controls are recorded
   (`observable.own: false` in the end line) and, like any arm with no observable cache, it is left out of the rounds.
