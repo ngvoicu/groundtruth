@@ -360,7 +360,9 @@ test("6. tls-fake serves h2 (providers.dev + 304/503/skew), http/1.1 (anthropic)
 		const fake = await startTlsFake({ siteOrigin: site.origin });
 		sandbox.onCleanup(() => fake.stop());
 		// 6a. HTTP/2 on providers.dev proxying through site-proc + ETag/304 + 503 + skew
-		const metaResp = await h2Get("providers.dev", "/api/v2/meta", caPem);
+		const metaResp = await h2Get("providers.dev", "/api/v2/meta", caPem, {
+			"user-agent": "pi-e2e-harness-self/1.9.0",
+		});
 		assert.equal(metaResp.status, 200);
 		assert.equal(metaResp.alpn, "h2");
 		const metaJson = JSON.parse(metaResp.body) as { dataset_version: string };
@@ -383,6 +385,8 @@ test("6. tls-fake serves h2 (providers.dev + 304/503/skew), http/1.1 (anthropic)
 		assert.equal(skewed.status, 200);
 		assert.equal(JSON.parse(skewed.body).dataset_version, "e2e-skewed-99999999");
 		assert.equal(fake.getProvidersDevHits()["/api/v2/meta"], 4);
+		const metaReqs = fake.getRequests({ host: "providers.dev", path: "/api/v2/meta" });
+		assert.equal(metaReqs[0]?.headers["user-agent"], "pi-e2e-harness-self/1.9.0");
 
 		// 6b. HTTP/1.1 on api.anthropic.com
 		const anth = await h1Request({

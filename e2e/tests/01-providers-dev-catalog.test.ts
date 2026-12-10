@@ -37,7 +37,7 @@ function bumpInstant(iso: string, addSeconds: number): string {
 	return new Date(Date.parse(iso) + addSeconds * 1000).toISOString();
 }
 
-test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux, pi-provimux, standalone Keeper, and paired Pi 1.8.0", async () => {
+test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux, pi-provimux, standalone Keeper, and paired Pi 1.9.0", async () => {
 	assertInsideContainer();
 	assert.equal(getPdevSource(), "local");
 
@@ -256,7 +256,7 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 			assert.ok(ggEntry && ggEntry.limits.input_window > 0 && ggEntry.limits.max_output > 0);
 		}
 
-		// 1c. Standalone pi-cache-keeper in real Pi 1.8.0 session
+		// 1c. Standalone pi-cache-keeper in real Pi 1.9.0 session
 		const soloKeeperDir = sandbox.makeSubdir("agent-solo-keeper");
 		writeCredentialsFile(soloKeeperDir, {
 			anthropic: { type: "api_key", key: makeSyntheticKey("anth", "cat") },
@@ -296,7 +296,7 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 		assert.equal(soloDisk.snapshot.dataset_version, servedMeta.dataset_version);
 		assert.ok(soloDisk.providers.anthropic && soloDisk.providers.openai && soloDisk.providers.vercel);
 
-		// 1d. Paired Pi 1.8.0 session (pi-provimux + pi-cache-keeper)
+		// 1d. Paired Pi 1.9.0 session (pi-provimux + pi-cache-keeper)
 		const pairedDir = sandbox.makeSubdir("agent-paired");
 		writeProvimuxConfig(pairedDir, { baseUrl: pmx.baseUrl, apiKey: clientKey });
 		writeCredentialsFile(pairedDir, {

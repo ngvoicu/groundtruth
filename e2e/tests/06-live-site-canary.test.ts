@@ -210,7 +210,7 @@ test("[PSE-11] live https://providers.dev/api/v2 $0 canary: ETag/304, strict par
 					assert.equal(pkCat.hasProvider(s), true, "pi-cache-keeper missing live shard " + s);
 				}
 
-				// 3c. Paired Pi 1.8.0 session against real provimux + live providers.dev (0 paid LLM calls!)
+				// 3c. Paired Pi 1.9.0 session against real provimux + live providers.dev (0 paid LLM calls!)
 				const pairedDir = path.join(workRoot, "agent-paired");
 				const pairedCwd = path.join(workRoot, "cwd");
 				writeProvimuxConfig(pairedDir, { baseUrl: pmxBaseUrl, apiKey: clientKey });

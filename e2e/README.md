@@ -5,7 +5,7 @@ Isolated Linux Docker end-to-end integration tests exercising the real assembled
 - **`provimux`** Go gateway binary (built offline from a tagged ref)
 - **`site`** (`providers.dev`) Cloudflare Worker handler (`scripts/serve-local.ts`) over `data/published/`
 - **`pi-provimux`** and **`pi-cache-keeper`** `npm pack` `.tgz` tarballs extracted strictly outside `node_modules` (`ext-gateway` / `ext-keeper`)
-- **`@earendil-works/pi-coding-agent`** + **`@earendil-works/pi-ai`** (`1.8.0` by default)
+- **`@earendil-works/pi-coding-agent`** + **`@earendil-works/pi-ai`** (`1.9.0` by default)
 
 Offline tests run inside `--network none` with all 9 vendor LLM hosts plus `providers.dev` mapped to `127.0.0.1` and served by an ephemeral self-signed CA + HTTP/2 + HTTP/1.1 + WebSocket TLS fake on port `443`. Ports `8317` and `8787` are hard-refused, Docker never publishes ports (`-p`), and zero live paid LLM API requests are ever made.
 
@@ -48,7 +48,7 @@ IMAGE_NAME=pi-stack-e2e:1.9.0 BUILD_IMAGE=never ./scripts/run.sh
 Or trigger a rebuild directly through `run.sh`:
 
 ```bash
-BUILD_IMAGE=always PI_VERSION=1.8.0 ./scripts/run.sh
+BUILD_IMAGE=always PI_VERSION=1.9.0 ./scripts/run.sh
 ```
 
 ## 4. Run the Offline Suite (`PDEV_SOURCE=local`, `--network none`)
@@ -90,7 +90,7 @@ npm run test:live-site
 | `SITE_DIR` | *(unset)* | Host path to the `site` checkout containing `scripts/serve-local.ts` and `data/published/`, mounted read-only at `/opt/site`. |
 | `PI_PROVIMUX_TGZ` | *(unset)* | Host path to the packed `pi-provimux` `.tgz` tarball (or unpacked dir); alias: `E2E_GATEWAY_EXT`. |
 | `PI_CACHE_KEEPER_TGZ` | *(unset)* | Host path to the packed `pi-cache-keeper` `.tgz` tarball (or unpacked dir); alias: `E2E_KEEPER_EXT`. |
-| `PI_VERSION` | `1.8.0` | Docker `ARG PI_VERSION` used when building the image. |
+| `PI_VERSION` | `1.9.0` | Docker `ARG PI_VERSION` used when building the image. |
 | `IMAGE_NAME` | `pi-stack-e2e:local` | Docker image tag run by `scripts/run.sh`. |
 | `BUILD_IMAGE` | `auto` | `auto`, `always` (`1`/`true`), or `never` (`0`/`false`). |
 | `MOUNT_SOURCE` | `1` | Mount `src/` and `tests/` read-only into `/app` so edits run without rebuilding the image. |
