@@ -153,6 +153,9 @@ test("[PSE-08] 1. real provimux routing: non-null entry, SSE & JSON receipt stri
 		const { mod: p3Mod } = await loadExtensionModule<any>(
 			path.join(ext.gateway.dir, "extensions", "protocol3-transport.ts"),
 		);
+		const { mod: attemptTrackerMod } = await loadExtensionModule<any>(
+			path.join(ext.gateway.dir, "extensions", "attempt-tracker.ts"),
+		);
 
 		const agentDir = sandbox.makeSubdir("agent");
 		writeProvimuxConfig(agentDir, { baseUrl: pmx.baseUrl, apiKey: clientKey });
@@ -255,7 +258,7 @@ test("[PSE-08] 1. real provimux routing: non-null entry, SSE & JSON receipt stri
 			outputTokens: 8,
 			spoofAnsweredAttempt: true,
 		});
-		const tracker = new p3Mod.AttemptTracker({
+		const tracker = new attemptTrackerMod.AttemptTracker({
 			providerId: "provimux",
 			modelId: SINGLE_ALIAS,
 			registeredApi: "anthropic-messages",
@@ -644,10 +647,10 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 			getReadingsCatalog: () => observer.getBridge().getReadingsCatalog(),
 		};
 		const rr = new routeReaderMod.RouteReader(rrState, rrBridge);
-		rr.applyConfirmedOutcome(observer.outcomes[0]);
-		const provenAfter1 = rr.provenAnswerOf(model);
+		rr.answers.applyConfirmedOutcome(observer.outcomes[0]);
+		const provenAfter1 = rr.answers.provenAnswerOf(model);
 		assert.ok(provenAfter1?.account, "expected proven answer set after attributed turn");
-		const reportAfter1 = rr.reports.get(modelKey);
+		const reportAfter1 = rr.answers.reports.get(modelKey);
 		assert.ok(reportAfter1, "expected RouteReader report after attributed turn");
 
 		const servedAfter1 = rr.servedModel(model);
@@ -712,12 +715,16 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 		assert.equal(viewBeforeUnattr.goneBy, originalAnswerAt + lifetimeMs);
 		assert.equal(viewBeforeUnattr.unknown, undefined);
 
-		rr.applyConfirmedOutcome(unattr);
-		assert.equal(rr.provenAnswerOf(model), undefined, "unattributed_ordinary must clear proven answer");
-		assert.equal(rr.answeredBy.get(modelKey), undefined, "unattributed_ordinary must clear answeredBy attribution");
-		assert.equal(rr.liveNamed, undefined, "unattributed_ordinary must clear liveNamed attribution");
-		assert.equal(rr.unattributedKeys.has(modelKey), true);
-		const reportAfter2 = rr.reports.get(modelKey);
+		rr.answers.applyConfirmedOutcome(unattr);
+		assert.equal(rr.answers.provenAnswerOf(model), undefined, "unattributed_ordinary must clear proven answer");
+		assert.equal(
+			rr.answers.answeredBy.get(modelKey),
+			undefined,
+			"unattributed_ordinary must clear answeredBy attribution",
+		);
+		assert.equal(rr.answers.liveNamed, undefined, "unattributed_ordinary must clear liveNamed attribution");
+		assert.equal(rr.answers.unattributedKeys.has(modelKey), true);
+		const reportAfter2 = rr.answers.reports.get(modelKey);
 		assert.equal(reportAfter2?.seq, reportAfter1.seq + 1, "unattributed_ordinary must record a new route report");
 		assert.match(reportAfter2?.identity ?? "", /^unattributed ordinary turn \(uncorrelated\)/);
 		assert.equal(
