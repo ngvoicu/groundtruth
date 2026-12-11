@@ -254,20 +254,23 @@ own-client rule 9, the ladder's start, the audit gate.
 It reads, per run: `counts`, `all_warm_through_s`, `first_miss_s`, `tested_from_s`, `why_not`, `thin_ages_s`,
 `unchecked_between_s`, `unchecked_documented_age_s`, `setting_id`, `stands`; and `counting_rules` once.
 
-It drops:
+It drops (in the original v1 per-run hand-off; superseded for cache lifetimes by the pooled rule below):
 
-| Where | Today | After |
+| Where | Today | After (v1 hand-off) |
 |---|---|---|
 | `src/core/cache.ts`, `evaluationLifetime` | Walks the control and the ages itself | Returns what the evaluation carries from the run. `null` when `counts` is false |
 | `src/core/resolve.ts`, the loop over `observed.cache` | Takes the `latest` runs | Takes the runs that are `latest` or `stands` |
 | `src/core/resolve.ts`, `controlMissed` and the `lifetime-differs` warning | Compares its own walk with groundtruth's number, except where the control missed | Gone: there is one number. `src/core/schema.ts` refuses a run that contradicts itself instead (`counts` false with a number, a value above 0 that is not below its first miss, `stands` on a run that does not count) |
-| `src/core/cache.ts`, `cacheLifetime`, the row's key | Profile, lifetime asked, client, kind, who asked | Profile, client, kind, `setting_id`. A row's members are the runs that stand |
-| `src/core/safe.ts`, `measuredLifetime` | Counts every evaluation its own walk gives a value | Counts the evaluations with `counts` and `stands` |
+| `src/core/cache.ts`, `cacheLifetime`, the row's key | Profile, lifetime asked, client, kind, who asked | Profile, client, kind, `setting_id`. A row's members are the runs that stand (in v1; under the pooled rule below, `chosen` reflects `activePool` and the profile's `measured_s` comes from `pooledLifetime`, without requiring `stands`) |
+| `src/core/safe.ts`, `measuredLifetime` | Counts every evaluation its own walk gives a value | Counts the evaluations with `counts` and `stands` (in v1; under the pooled rule below, reads the binding pool from `activePool` / `pooledLifetime` across all counted eligible runs, without requiring `stands`) |
 
-It keeps, because these are about the entry and across runs rather than about a single run: which entry a run
-lands on, the retention profile (`profileOf`), which kind of client counts (`countingKind`), whether a documented
-lifetime is contradicted, and — across runs — the published pooled safe lifetime (`rely_on_s`), `hit_rate_inside`,
-and any proven-lower client per [`/docs/methodology/#pooled-lifetime`](https://providers.dev/docs/methodology/#pooled-lifetime).
+The table above reflects the original v1 per-run hand-off. What `providers.dev` keeps, because these are about
+the entry and across runs rather than about a single run: which entry a run lands on, the retention profile
+(`profileOf`), which kind of client counts (`countingKind` for limits; for cache lifetimes, `activePool` /
+`pooledLifetime` pools all counted eligible runs across client kinds on logins — including non-standing parity
+arms, without requiring `stands`), whether a documented lifetime is contradicted, and — across runs — the
+published pooled safe lifetime (`rely_on_s`), `hit_rate_inside`, and any proven-lower client per
+[`/docs/methodology/#pooled-lifetime`](https://providers.dev/docs/methodology/#pooled-lifetime).
 Per-run facts (`counts`, `all_warm_through_s`, `first_miss_s`, `stands`, `stale`, `replaced_by`) remain decided
 once in `harness/counting_rules.py` and `scripts/build_observed.py`, and are never re-decided per run by
 providers.dev.
