@@ -2,7 +2,7 @@
   "schema": 1,
   "repository": "https://github.com/ngvoicu/groundtruth",
   "providers": {
-    "claude-subscription": {"date": "2026-12-10", "client": "provimux", "models": [
+    "claude-subscription": {"date": "2026-12-11", "client": "provimux", "models": [
         {"id": "claude-fable-5", "name": "Claude Fable 5", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "claude-fable-5-1", "name": "Claude Fable 5.1", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "claude-fable-5-2", "name": "Claude Fable 5.2", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
@@ -19,7 +19,7 @@
         {"id": "claude-sonnet-5", "name": "Claude Sonnet 5", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}}
     ]},
-    "devin": {"date": "2026-12-10", "client": "provimux", "models": [
+    "devin": {"date": "2026-12-11", "client": "provimux", "models": [
         {"id": "claude-5-fable", "name": "Claude Fable 5", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "claude-fable-5-1", "name": "Claude Fable 5.1", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "claude-fable-5-2", "name": "Claude Fable 5.2", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
@@ -60,6 +60,7 @@
         {"id": "gpt-6-1-terra", "name": "GPT-6.1 Terra", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-6-2-astra", "name": "GPT-6.2 Astra", "context_window": 1050000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-6-2-sol", "name": "GPT-6.2 Sol", "context_window": 1050000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
+        {"id": "gpt-6-3-astra", "name": "GPT-6.3 Astra", "context_window": 1050000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-6-astra", "name": "GPT-6 Astra", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-6-luna", "name": "GPT-6 Luna", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["none", "low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-6-sol", "name": "GPT-6 Sol", "context_window": 1000000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["none", "low", "medium", "high", "xhigh", "max"]}},
@@ -78,11 +79,12 @@
         {"id": "swe-2", "name": "SWE-2", "context_window": 262000, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["medium", "high", "max"]}},
         {"id": "swe-2-1", "name": "SWE-2.1", "context_window": 262144, "max_output": 65536, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "swe-2-1-lightning", "name": "SWE-2.1 Ultrafast Lightning", "context_window": 262144, "max_output": 65536, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
+        {"id": "swe-2-1-priority", "name": "SWE-2.1 Priority", "context_window": 262144, "max_output": 65536, "input_modalities": ["text", "image"], "output_modalities": ["text"]},
         {"id": "swe-2-flash", "name": "SWE-2 Flash", "context_window": 262144, "max_output": 131072, "input_modalities": ["text"], "output_modalities": ["text"], "reasoning": {"levels": ["medium", "high", "max"]}},
         {"id": "swe-2-flash-lightning", "name": "SWE-2 Flash Medium Ultrafast Lightning", "context_window": 262144, "max_output": 131072, "input_modalities": ["text"], "output_modalities": ["text"], "reasoning": {"levels": ["medium", "high", "max"]}},
         {"id": "swe-2-lightning", "name": "SWE-2 Medium Ultrafast Lightning", "context_window": 262144, "max_output": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["medium", "high", "max"]}}
     ]},
-    "openai-codex": {"date": "2026-12-10", "client": "provimux", "models": [
+    "openai-codex": {"date": "2026-12-11", "client": "provimux", "models": [
         {"id": "gpt-5.6-luna", "name": "GPT-5.6-Luna", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-5.6-sol", "name": "GPT-5.6-Sol", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-5.6-terra", "name": "GPT-5.6-Terra", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
@@ -92,7 +94,8 @@
         {"id": "gpt-6.1-sol", "name": "GPT-6.1-Sol", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-6.1-terra", "name": "GPT-6.1 Terra", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
         {"id": "gpt-6.2-astra", "name": "GPT-6.2-Astra", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
-        {"id": "gpt-6.2-sol", "name": "GPT-6.2-Sol", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}}
+        {"id": "gpt-6.2-sol", "name": "GPT-6.2-Sol", "input_modalities": ["text", "image"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}},
+        {"id": "gpt-6.3-astra", "name": "GPT-6.3-Astra", "input_modalities": ["text", "image", "audio"], "output_modalities": ["text"], "reasoning": {"levels": ["low", "medium", "high", "xhigh", "max"]}}
     ]}
   }
 }
