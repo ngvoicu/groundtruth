@@ -33,7 +33,9 @@ bar by itself on a value whose other clients do not is `met: false` with `client
 
 P5 is the counting rules as they stand (2 on-time checks an age). The plan's 4 checks an age on ladders (6 at the
 edge) and 12 rounds in a comparison are how runs are made from 2026-12-02, not part of the bar a published run is
-read by.
+read by. The proof bar still judges each individual evaluation by its strict per-run lifetime (`all_warm_through_s`,
+where every check hit), so an entry can publish a pooled safe lifetime while remaining unproven until its required
+clients meet the proof bar.
 
 **Where the bar cannot apply** (`not_applicable`, the plan of 2026-12-01, section 1.1):
 - the Claude login's default lifetime and its 5 minutes through Provimux: every cache mark through Provimux on a

@@ -264,9 +264,13 @@ It drops:
 | `src/core/cache.ts`, `cacheLifetime`, the row's key | Profile, lifetime asked, client, kind, who asked | Profile, client, kind, `setting_id`. A row's members are the runs that stand |
 | `src/core/safe.ts`, `measuredLifetime` | Counts every evaluation its own walk gives a value | Counts the evaluations with `counts` and `stands` |
 
-It keeps, because these are about the entry and not about a run: which entry a run lands on, the retention profile
-(`profileOf`), which kind of client counts (`countingKind`), the lowest row of that kind, `below`, and whether a
-documented lifetime is contradicted.
+It keeps, because these are about the entry and across runs rather than about a single run: which entry a run
+lands on, the retention profile (`profileOf`), which kind of client counts (`countingKind`), whether a documented
+lifetime is contradicted, and — across runs — the published pooled safe lifetime (`rely_on_s`), `hit_rate_inside`,
+and any proven-lower client per [`/docs/methodology/#pooled-lifetime`](https://providers.dev/docs/methodology/#pooled-lifetime).
+Per-run facts (`counts`, `all_warm_through_s`, `first_miss_s`, `stands`, `stale`, `replaced_by`) remain decided
+once in `harness/counting_rules.py` and `scripts/build_observed.py`, and are never re-decided per run by
+providers.dev.
 
 The API grows and nothing in it changes type (a minor step from 1.11.1, with the structure record):
 
