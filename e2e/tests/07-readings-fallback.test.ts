@@ -21,6 +21,13 @@ import {
 	writeProvimuxConfig,
 } from "../src/harness/pi-session.ts";
 import {
+	assertReadingsMirror,
+	loadReadingsManifest,
+	PACKAGE_OWN,
+	pairedSides,
+	readingsFiles,
+} from "../src/harness/readings-manifest.ts";
+import {
 	allocatePort,
 	assertInsideContainer,
 	createSandbox,
@@ -770,7 +777,11 @@ test("[PRF-08] 6. PI_OFFLINE=1 sends no request and opens no socket on either le
 	}
 });
 
-test("[PRF-08] 7. installed pi-provimux and pi-cache-keeper share 12 readings/ files byte for byte; fallback.ts is pi-provimux's alone", async () => {
+// The main-branch mirror rule (RRC-04): the installed pair holds every file of the verified manifest at its sum on both
+// sides, and nothing else but each package's own (identity.ts; fallback.ts in pi-provimux only). It holds for tarballs
+// packed from main. A released pair need not hold it: pi-provimux 105.1.6 with pi-cache-keeper 0.13.5 differs in
+// evaluate.ts, index.ts, profile-evidence.ts and types.ts, and 09-readings-release-compat checks that pair by behaviour.
+test("[PRF-08] 7. installed pi-provimux and pi-cache-keeper hold the verified readings/ manifest byte for byte; identity.ts is each one's own, fallback.ts pi-provimux's alone", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-prf-shared-");
 	try {
@@ -779,23 +790,14 @@ test("[PRF-08] 7. installed pi-provimux and pi-cache-keeper share 12 readings/ f
 			gatewayArtifact: artifacts.gatewayExt,
 			keeperArtifact: artifacts.keeperExt,
 		});
-		const gatewayDir = path.join(gateway.dir, "extensions", "readings");
-		const keeperDir = path.join(keeper.dir, "readings");
-		const tsFiles = (dir: string) =>
-			fs
-				.readdirSync(dir)
-				.filter((file) => file.endsWith(".ts"))
-				.sort();
-		const keeperFiles = tsFiles(keeperDir);
-		const shared = keeperFiles.filter((file) => file !== "identity.ts");
+		const sides = pairedSides(gateway.dir, keeper.dir);
+		const [gatewayDir, keeperDir] = sides.map((side) => side.dir) as [string, string];
+		const manifest = loadReadingsManifest();
 
-		assert.equal(shared.length, 12, `shared readings files: ${shared.join(", ")}`);
-		assert.equal(keeperFiles.includes("fallback.ts"), false, "fallback.ts must never ship in pi-cache-keeper");
-		assert.deepEqual(tsFiles(gatewayDir), [...keeperFiles, "fallback.ts"].sort());
-		for (const file of shared) {
-			const same = fs.readFileSync(path.join(gatewayDir, file)).equals(fs.readFileSync(path.join(keeperDir, file)));
-			assert.ok(same, `readings/${file} differs between pi-provimux and pi-cache-keeper`);
-		}
+		assertReadingsMirror(manifest, sides);
+		assert.equal(readingsFiles(keeperDir).includes("fallback.ts"), false, "fallback.ts never ships in pi-cache-keeper");
+		assert.deepEqual(readingsFiles(gatewayDir), [...manifest.keys(), ...PACKAGE_OWN["pi-provimux"]].sort());
+		assert.deepEqual(readingsFiles(keeperDir), [...manifest.keys(), ...PACKAGE_OWN["pi-cache-keeper"]].sort());
 		const identity = (dir: string) => fs.readFileSync(path.join(dir, "identity.ts"), "utf8");
 		assert.ok(identity(gatewayDir).includes(`"${CACHE_FILE}"`));
 		assert.ok(identity(keeperDir).includes(`"${KEEPER_CACHE_FILE}"`));

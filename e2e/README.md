@@ -107,6 +107,24 @@ npm run test:live-site
 | `tests/04b-keeper-pin-and-compaction.test.ts` | Guarded `POST /v1/provimux/keeper/messages` `200`/`412`/`400` and post-restart `412` (`0` fallback calls); pooled alias refusal; unregistered/replayed one-shot permit block; `unpinned_responses` warming; full cached compaction in both extension load orders. |
 | `tests/05-isolation-and-lifecycle.test.ts` | Same-process multi-folder SDK host with shared `EventBus` & copied `sessionId`; reload during in-flight fetch isolation; `Symbol.for` runtime container hygiene; zero `PI_CACHE_RETENTION` mutation; Codex WS socket partitioning; pinned live URLs on second `modelRuntime.login()`; credentials store immutability & mode preservation. |
 | `tests/06-live-site-canary.test.ts` | Live `https://providers.dev/api/v2` `$0` canary (`PDEV_SOURCE=live` only) with `ETag`/`304`, strict parse across `provimux` and both extensions, and `preload.mjs` check for `0` non-loopback vendor connects. |
+| `tests/07-readings-fallback.test.ts` | Provimux readings fallback (`/v1/provimux/readings/v2`) when providers.dev is unreachable; `PI_OFFLINE=1`; #7: the installed tarballs hold the verified `readings/` manifest (`src/fixtures/readings-shared.sha256`) on both sides, the main-branch mirror rule, so pack both from `main`. |
+| `tests/08-readings-manifest.test.ts` | Host, no Docker. The manifest check refusing a missing, extra, divergent (one byte) or stale file and a malformed manifest; `pi-provimux` `main` and `pi-cache-keeper` `main` holding the manifest, which is byte-identical to both packages' copies. |
+| `tests/09-readings-release-compat.test.ts` | Host, no Docker. The released pair (`pi-provimux` `v105.1.6` + `pi-cache-keeper` `v0.13.5`) and the candidate pair (both `main`), unpacked from git, booted together in Pi 1.9.0 against in-process gateway and providers.dev answers: registration under the readings' names, the readings fallback, and the keeper refusing paid keep-warm refreshes on Tier 3 (`models.dev` / `pi.dev`) lifetimes unless included, while quoting Tier 1 and 2. |
+
+## Host Checks Without Docker (`08`, `09`)
+
+`08` and `09` run with Node alone, beside sibling `pi-provimux` and `pi-cache-keeper` git checkouts (`../pi-provimux` and `../pi-cache-keeper` from the repository root, or `PI_PROVIMUX_REPO` / `PI_CACHE_KEEPER_REPO`). They read tags and branches with `git archive`, make no npm or network request, and skip what needs a checkout when there is none (inside the container):
+
+```bash
+node --test --test-concurrency=1 tests/08-readings-manifest.test.ts tests/09-readings-release-compat.test.ts
+```
+
+`READINGS_MAIN_REF` (default `main`) is the ref `08` compares; `CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` (default `main`) the candidate pair of `09`.
+
+Two rules, kept apart:
+
+- **The `main` mirror** (`07` #7, `08`): every shared `readings/*.ts` is byte-identical in both packages and listed with its SHA-256 in `src/fixtures/readings-shared.sha256`, the same file as `pi-provimux/test/readings-shared.sha256` and `pi-cache-keeper/tests/readings-shared.sha256`; only `identity.ts` (each package's) and `fallback.ts` (`pi-provimux` only) are left out. A change to a shared file updates the file in both packages and the three manifests together.
+- **Released compatibility** (`09`): each package ships its own `readings/` copy, so a released pair need not be a byte mirror. `pi-provimux` 105.1.6 predates `rely_on_source` and differs from `pi-cache-keeper` 0.13.5 in `evaluate.ts`, `index.ts`, `profile-evidence.ts` and `types.ts`; the keeper reads the source with its own copy from the catalog the bridge shares, and decides the same with either `pi-provimux`.
 
 ## Typecheck, Lint & `scan_secrets.py` Rules
 
