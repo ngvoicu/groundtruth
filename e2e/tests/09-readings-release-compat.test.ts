@@ -1,27 +1,25 @@
 /**
- * RRC-06 (B): the released pair and the candidate pair, run together offline.
+ * RRC-06 (B): the 4 released and candidate package pairs, run together offline.
  *
- * - Released: pi-provimux 105.1.6 with pi-cache-keeper 0.13.5, each taken from its release tag (`v105.1.6`,
- *   `v0.13.5`) with `git archive`, keeping what `npm pack` keeps. No npm, no registry.
- * - Candidate: both `main` branches (`CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` name other refs).
+ * - `v105.1.5+v0.13.3`: historical matched pair (pre-`resolvedModelName` slug registration, 12-file `readings/` mirror,
+ *   pre-Tier-3-refusal keep-warm behavior, readings fallback & bridge catalog intact).
+ * - `v105.1.6+v0.13.4`: historical matched pair (`resolvedModelName` display-name registration, 13-file `readings/`
+ *   mirror, pre-Tier-3-refusal keep-warm behavior, readings fallback & bridge catalog intact).
+ * - `v105.1.6+v0.13.5`: current live released pair (`resolvedModelName`, readings fallback, AND Tier 3 paid keep-warm
+ *   refusal `REFUSED.importedLifetime` `halt: false` + `(imported)` footer; `pi-provimux 105.1.6` predates
+ *   `rely_on_source` and differs from `pi-cache-keeper 0.13.5` in 4 `readings/` files, yet the keeper enforces the
+ *   gate cleanly).
+ * - `candidate`: both `main` branches (`CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` name other refs;
+ *   `resolvedModelName`, readings fallback, `rely_on_source` on both sides, `main` manifest mirror, AND Tier 3 paid
+ *   keep-warm refusal).
  *
- * Each pair is booted in a real Pi 1.9.0 session (pi-provimux, pi-cache-keeper and a bridge observer) against
- * in-process answers: a Provimux gateway listing one Protocol 3 model per lifetime source, with its readings mirror,
- * and providers.dev itself (unreachable, then reachable). `fetch` is answered in this process and the preload denies
- * every other connect, so no request leaves it. The readings are `src/fixtures/readings-tiers.ts`: lifetimes stamped
- * `models.dev`, `pi.dev` (Tier 3), `provider-docs`, `providers.dev` (Tier 2), `measured` (Tier 1), one withheld, one
- * with no cache, and a subscription that includes its use on a models.dev lifetime.
- *
- * What it checks of each pair: pi-provimux registers every model under its providers.dev reading's name with the
- * readings' limits and prices, falling back to the gateway's readings while providers.dev is unreachable; the keeper
- * shares that catalog through `provimux:bridge:v3`, marks a Tier 3 lifetime imported, and its paid gate refuses a
- * keep-warm refresh on one (`REFUSED.importedLifetime`, `halt: false`) unless the subscription includes it, while it
- * quotes Tier 1 and Tier 2 lifetimes. A summary stays allowed on all of them.
- *
- * What differs between the pairs, and is stated, not called a bug: pi-provimux 105.1.6's own `readings/` predates
- * `rely_on_source` (evaluate.ts, index.ts, profile-evidence.ts and types.ts differ from pi-cache-keeper 0.13.5's), so
- * its route estimates carry no `rely_on_source`. The keeper reads the source itself, with its own `readings/`, from
- * the catalog and the route rows the bridge hands it, so it decides the same with either pi-provimux.
+ * Each pair is unpacked from its git ref with `git archive` (keeping what `npm pack` keeps; no npm, no registry) and
+ * booted in a real Pi 1.9.0 session (pi-provimux, pi-cache-keeper and a bridge observer) against in-process answers:
+ * a Provimux gateway listing one Protocol 3 model per lifetime source, with its readings mirror, and providers.dev
+ * itself (unreachable, then reachable). `fetch` is answered in this process and the preload denies every other
+ * connect, so no request leaves it. The readings are `src/fixtures/readings-tiers.ts`: lifetimes stamped `models.dev`,
+ * `pi.dev` (Tier 3), `provider-docs`, `providers.dev` (Tier 2), `measured` (Tier 1), one withheld, one with no cache,
+ * and a subscription that includes its use on a models.dev lifetime.
  *
  * Skipped where the sibling git repositories are not (inside the E2E container).
  *
@@ -53,8 +51,12 @@ import {
 	writeProvimuxConfig,
 } from "../src/harness/pi-session.ts";
 import {
+	assertReadingsMirror,
+	formatReadingsManifest,
 	loadReadingsManifest,
 	pairedSides,
+	parseReadingsManifest,
+	readingsFiles,
 	readingsMirrorProblems,
 	sha256Of,
 } from "../src/harness/readings-manifest.ts";
@@ -71,25 +73,72 @@ const KEEPER_CACHE_FILE = "cache-keeper-readings-v2.json";
 /** The four shared files pi-provimux 105.1.6 and pi-cache-keeper 0.13.5 ship in different versions. */
 const RELEASED_PAIR_DIFFERS = ["evaluate.ts", "index.ts", "profile-evidence.ts", "types.ts"];
 
+type MirrorExpectation =
+	| { readonly kind: "historical-mirror"; readonly hasProfileEvidence: boolean }
+	| { readonly kind: "released-divergent" }
+	| { readonly kind: "main-manifest" };
+
 interface PairSpec {
-	readonly label: "released" | "candidate";
+	readonly label: string;
 	readonly gatewayRef: string;
 	readonly keeperRef: string;
 	/** The package versions the refs must hold (released only: `main` keeps the last release's number). */
 	readonly versions?: { readonly gateway: string; readonly keeper: string };
+	/** `slug` (`v105.1.5`) vs `reading` (`v105.1.6`+ `resolvedModelName` display-name registration). */
+	readonly modelNaming: "slug" | "reading";
+	/** Whether `pi-provimux`'s own `readings/combineRoute` includes `rely_on_source` (`main`+). */
+	readonly gatewayRelyOnSource: boolean;
+	/** Whether `pi-cache-keeper` enforces `rely_on_source` and refuses paid Tier 3 refreshes (`v0.13.5`+). */
+	readonly keeperTier3Gate: boolean;
+	/** Footer cache label (`short 5m` in `v0.13.3`, single-tier `cache 5m` in `v0.13.4`+). */
+	readonly footerForm: "short" | "cache";
+	/** Which `readings/` mirror rule applies to this pair. */
+	readonly mirror: MirrorExpectation;
 }
 
 const PAIRS: readonly PairSpec[] = [
 	{
-		label: "released",
+		label: "v105.1.5+v0.13.3",
+		gatewayRef: "v105.1.5",
+		keeperRef: "v0.13.3",
+		versions: { gateway: "105.1.5", keeper: "0.13.3" },
+		modelNaming: "slug",
+		gatewayRelyOnSource: false,
+		keeperTier3Gate: false,
+		footerForm: "short",
+		mirror: { kind: "historical-mirror", hasProfileEvidence: false },
+	},
+	{
+		label: "v105.1.6+v0.13.4",
+		gatewayRef: "v105.1.6",
+		keeperRef: "v0.13.4",
+		versions: { gateway: "105.1.6", keeper: "0.13.4" },
+		modelNaming: "reading",
+		gatewayRelyOnSource: false,
+		keeperTier3Gate: false,
+		footerForm: "cache",
+		mirror: { kind: "historical-mirror", hasProfileEvidence: true },
+	},
+	{
+		label: "v105.1.6+v0.13.5",
 		gatewayRef: "v105.1.6",
 		keeperRef: "v0.13.5",
 		versions: { gateway: "105.1.6", keeper: "0.13.5" },
+		modelNaming: "reading",
+		gatewayRelyOnSource: false,
+		keeperTier3Gate: true,
+		footerForm: "cache",
+		mirror: { kind: "released-divergent" },
 	},
 	{
 		label: "candidate",
 		gatewayRef: process.env.CANDIDATE_GATEWAY_REF ?? "main",
 		keeperRef: process.env.CANDIDATE_KEEPER_REF ?? "main",
+		modelNaming: "reading",
+		gatewayRelyOnSource: true,
+		keeperTier3Gate: true,
+		footerForm: "cache",
+		mirror: { kind: "main-manifest" },
 	},
 ];
 
@@ -234,7 +283,8 @@ async function shutdown(session: Booted): Promise<void> {
 	}
 }
 
-const registeredName = (c: TierCase) => `${c.name} · acme ${c.access === "subscription" ? "sub" : "api"}`;
+const registeredName = (pair: PairSpec, c: TierCase) =>
+	`${pair.modelNaming === "slug" ? c.slug : c.name} · acme ${c.access === "subscription" ? "sub" : "api"}`;
 
 /** The keeper's verdicts on each case, from its own modules fed with what the bridge holds. */
 type Verdicts = Record<string, { source: unknown; billing: unknown; refresh: unknown; summary: boolean }>;
@@ -267,34 +317,49 @@ for (const pair of PAIRS) {
 			);
 		});
 
-		test("readings/ against the main manifest: the candidate holds it, the released pair is no byte mirror", {
+		test("readings/ mirror and manifest contract for this pair", {
 			skip,
 		}, () => {
 			const { gateway, keeper } = trees(pair);
 			const sides = pairedSides(gateway.dir, keeper.dir);
-			const problems = readingsMirrorProblems(loadReadingsManifest(), sides);
-			if (pair.label === "candidate") {
-				assert.deepEqual(problems, []);
+			if (pair.mirror.kind === "main-manifest") {
+				assert.deepEqual(readingsMirrorProblems(loadReadingsManifest(), sides), []);
 				return;
 			}
-			// Released: pi-cache-keeper 0.13.5 is main's keeper, and holds the manifest; pi-provimux 105.1.6 predates
-			// the rely_on_source mirror. Only these four files differ, and only on pi-provimux's side.
-			const [gatewayDir, keeperDir] = sides.map((side) => side.dir) as [string, string];
-			const differing = [...loadReadingsManifest().keys()].filter(
-				(file) => sha256Of(path.join(gatewayDir, file)) !== sha256Of(path.join(keeperDir, file)),
-			);
-			assert.deepEqual(differing, RELEASED_PAIR_DIFFERS);
-			assert.deepEqual(readingsMirrorProblems(loadReadingsManifest(), [sides[1]!]), [], "pi-cache-keeper 0.13.5");
-			for (const problem of problems) {
-				assert.match(
-					problem,
-					/^(content divergence: |pi-provimux: )readings\/(evaluate|index|profile-evidence|types)\.ts /,
+			if (pair.mirror.kind === "released-divergent") {
+				// Current released: pi-cache-keeper 0.13.5 is main's keeper, and holds the manifest; pi-provimux 105.1.6
+				// predates the rely_on_source mirror. Only these four files differ, and only on pi-provimux's side.
+				const manifest = loadReadingsManifest();
+				const problems = readingsMirrorProblems(manifest, sides);
+				const [gatewayDir, keeperDir] = sides.map((side) => side.dir) as [string, string];
+				const differing = [...manifest.keys()].filter(
+					(file) => sha256Of(path.join(gatewayDir, file)) !== sha256Of(path.join(keeperDir, file)),
 				);
+				assert.deepEqual(differing, RELEASED_PAIR_DIFFERS);
+				assert.deepEqual(readingsMirrorProblems(manifest, [sides[1]!]), [], "pi-cache-keeper 0.13.5");
+				for (const problem of problems) {
+					assert.match(
+						problem,
+						/^(content divergence: |pi-provimux: )readings\/(evaluate|index|profile-evidence|types)\.ts /,
+					);
+				}
+				console.log(`# ${pair.label} differs in readings/${RELEASED_PAIR_DIFFERS.join(", readings/")}`);
+				return;
 			}
-			console.log(`# released pair differs in readings/${RELEASED_PAIR_DIFFERS.join(", readings/")}`);
+			// Historical matched pair: both sides match each other byte-for-byte in their own shared readings/ set,
+			// independent of main's manifest (pre-rely_on_source, and for 105.1.5/0.13.3 pre-profile-evidence.ts).
+			const [gatewaySide, keeperSide] = sides as [(typeof sides)[number], (typeof sides)[number]];
+			const gatewayShared = readingsFiles(gatewaySide.dir).filter((file) => !gatewaySide.own.includes(file));
+			const keeperShared = readingsFiles(keeperSide.dir).filter((file) => !keeperSide.own.includes(file));
+			assert.deepEqual(gatewayShared, keeperShared);
+			assert.equal(gatewayShared.includes("profile-evidence.ts"), pair.mirror.hasProfileEvidence);
+			assert.equal(gatewayShared.length, pair.mirror.hasProfileEvidence ? 13 : 12);
+			const pairManifest = parseReadingsManifest(formatReadingsManifest(gatewaySide.dir, gatewayShared));
+			assertReadingsMirror(pairManifest, sides);
+			console.log(`# ${pair.label}: ${gatewayShared.length} shared readings/ files mirror byte-for-byte`);
 		});
 
-		test("providers.dev unreachable: registration, the gateway's readings, and the keeper's refusal of paid refreshes on Tier 3 lifetimes", {
+		test("providers.dev unreachable: registration, the gateway's readings, and the keeper's keep-warm gate", {
 			skip,
 		}, async () => {
 			const data = tiersDataset();
@@ -332,10 +397,11 @@ for (const pair of PAIRS) {
 				assert.equal(held.snapshot.dataset_version, data.snapshot.dataset_version);
 				assert.equal(fs.existsSync(path.join(agentDir, "tmp", KEEPER_CACHE_FILE)), false, "paired: one copy");
 
-				// pi-provimux: each model under its reading's name, with the readings' window, output and prices.
+				// pi-provimux: each model under its expected name (slug on v105.1.5, reading name on v105.1.6+), with the
+				// readings' window, output and prices.
 				for (const c of TIER_CASES) {
 					const model = booted.modelRuntime.getModel("provimux", c.slug)!;
-					assert.equal(model.name, registeredName(c), c.slug);
+					assert.equal(model.name, registeredName(pair, c), c.slug);
 					assert.deepEqual([model.contextWindow, model.maxTokens], [400_000, 64_000], c.slug);
 					const priced = c.billing === "included" ? [0, 0, 0, 0] : [3, 15, 0.3, 3.75];
 					const { input, output, cacheRead, cacheWrite } = model.cost;
@@ -355,6 +421,9 @@ for (const pair of PAIRS) {
 					load("bridge-client.ts"),
 					load("shown.ts"),
 				]);
+				if (!pair.keeperTier3Gate) {
+					assert.equal(Object.hasOwn(dispatch.REFUSED, "importedLifetime"), false, `${pair.label}: pre-Tier-3 gate`);
+				}
 				const at = new Date().toISOString();
 				const verdicts: Verdicts = {};
 				for (const c of TIER_CASES) {
@@ -383,15 +452,26 @@ for (const pair of PAIRS) {
 					const refresh = dispatch.mayDispatch(input);
 					const summary = dispatch.mayDispatch({ ...input, kind: "summary" });
 					const expected = EXPECTED[c.slug]!;
-					assert.equal(values.rely_on_source, expected.source, `${c.slug}: rely_on_source`);
 					assert.equal(values.raw_billing, expected.billing, `${c.slug}: billing`);
-					if (expected.refresh === "imported lifetime") {
-						assert.deepEqual(refresh, { ok: false, reason: dispatch.REFUSED.importedLifetime, halt: false }, c.slug);
-					} else if (expected.refresh === "no lifetime") {
-						assert.deepEqual(refresh, { ok: false, reason: dispatch.REFUSED.lifetime, halt: true }, c.slug);
+					if (pair.keeperTier3Gate) {
+						assert.equal(values.rely_on_source, expected.source, `${c.slug}: rely_on_source`);
+						if (expected.refresh === "imported lifetime") {
+							assert.deepEqual(refresh, { ok: false, reason: dispatch.REFUSED.importedLifetime, halt: false }, c.slug);
+						} else if (expected.refresh === "no lifetime") {
+							assert.deepEqual(refresh, { ok: false, reason: dispatch.REFUSED.lifetime, halt: true }, c.slug);
+						} else {
+							assert.equal(refresh.ok, true, `${c.slug}: ${refresh.reason}`);
+							assert.deepEqual([refresh.quote.entry, refresh.quote.lifetime.seconds], [c.entry, 300], c.slug);
+						}
 					} else {
-						assert.equal(refresh.ok, true, `${c.slug}: ${refresh.reason}`);
-						assert.deepEqual([refresh.quote.entry, refresh.quote.lifetime.seconds], [c.entry, 300], c.slug);
+						assert.equal(Object.hasOwn(values, "rely_on_source"), false, `${c.slug}: pre-rely_on_source`);
+						if (expected.refresh === "no lifetime") {
+							assert.deepEqual(refresh, { ok: false, reason: dispatch.REFUSED.lifetime, halt: true }, c.slug);
+						} else {
+							// Pre-Tier-3-refusal keepers (v0.13.3, v0.13.4) quote Tier 3 lifetimes as well as Tier 1/2.
+							assert.equal(refresh.ok, true, `${c.slug}: ${refresh.reason}`);
+							assert.deepEqual([refresh.quote.entry, refresh.quote.lifetime.seconds], [c.entry, 300], c.slug);
+						}
 					}
 					assert.equal(summary.ok, true, `${c.slug}: a summary stays allowed (${summary.reason})`);
 					verdicts[c.slug] = {
@@ -403,7 +483,8 @@ for (const pair of PAIRS) {
 				}
 				verdictsOf.set(pair.label, verdicts);
 
-				// The running keeper says so: the footer marks a Tier 3 lifetime, and /cache-keeper names its source.
+				// The running keeper says so: v0.13.5+ marks a Tier 3 lifetime `(imported)` in the footer and names its
+				// source in /cache-keeper; v0.13.3/v0.13.4 predate Tier 3 source tracking.
 				for (const [slug, source] of [
 					["atlas-md", "models.dev"],
 					["atlas-pi", "pi.dev"],
@@ -418,16 +499,17 @@ for (const pair of PAIRS) {
 						.join("\n");
 					const footer = booted.statuses.get("cache-keeper") ?? "";
 					assert.match(status, new RegExp(`^pi-cache-keeper · provimux/${slug}\\n`), slug);
-					if (source) {
+					if (pair.keeperTier3Gate && source) {
 						assert.ok(status.includes(`cache 5 min (imported from ${source}, not checked)`), `${slug}: ${status}`);
-						assert.match(footer, /cache 5m \(imported\)/, slug);
+						assert.match(footer, new RegExp(`${pair.footerForm} 5m \\(imported\\)`), slug);
 					} else {
 						assert.doesNotMatch(status, /imported/, slug);
-						assert.match(footer, /cache 5m(?! \(imported\))/, slug);
+						assert.ok(status.includes("cache 5 min"), `${slug}: ${status}`);
+						assert.match(footer, new RegExp(`${pair.footerForm} 5m(?! \\(imported\\))`), slug);
 					}
 				}
 
-				// pi-provimux's own route estimate: the one stated difference between the pairs.
+				// pi-provimux's own route estimate: main carries rely_on_source; v105.1.5 and v105.1.6 predate it.
 				const gatewayReadings = (
 					await loadExtensionModule<any>(path.join(trees(pair).gateway.dir, "extensions", "readings", "index.ts"))
 				).mod;
@@ -443,10 +525,14 @@ for (const pair of PAIRS) {
 						},
 						client: "agent+cliproxyapi",
 					});
-					if (pair.label === "released") {
-						assert.equal(Object.hasOwn(estimate, "rely_on_source"), false, `${c.slug}: 105.1.6 has no rely_on_source`);
-					} else {
+					if (pair.gatewayRelyOnSource) {
 						assert.equal(estimate.rely_on_source, EXPECTED[c.slug]!.source, `${c.slug}: pi-provimux's rely_on_source`);
+					} else {
+						assert.equal(
+							Object.hasOwn(estimate, "rely_on_source"),
+							false,
+							`${c.slug}: ${pair.gatewayRef} has no rely_on_source`,
+						);
 					}
 				}
 			} finally {
@@ -477,7 +563,7 @@ for (const pair of PAIRS) {
 				assert.deepEqual(net.unanswered, []);
 				assert.deepEqual(observer.getBridge().getReadingsCatalog().snapshot, data.snapshot);
 				for (const c of TIER_CASES) {
-					assert.equal(booted.modelRuntime.getModel("provimux", c.slug)?.name, registeredName(c), c.slug);
+					assert.equal(booted.modelRuntime.getModel("provimux", c.slug)?.name, registeredName(pair, c), c.slug);
 				}
 			} finally {
 				await shutdown(session);
@@ -487,9 +573,26 @@ for (const pair of PAIRS) {
 	});
 }
 
-test("RRC-06 (B): the keeper decides the same on the released pair and on the candidate pair", { skip }, () => {
-	const released = verdictsOf.get("released");
+test("RRC-06 (B): current released (v105.1.6+v0.13.5) and candidate decide the same", { skip }, () => {
+	const released = verdictsOf.get("v105.1.6+v0.13.5");
 	const candidate = verdictsOf.get("candidate");
 	assert.ok(released && candidate, "both pairs ran");
 	assert.deepEqual(released, candidate);
+});
+
+test("RRC-06 (B): historical matched pairs agree and predate Tier 3 refusal enforced by v0.13.5+", { skip }, () => {
+	const v133 = verdictsOf.get("v105.1.5+v0.13.3");
+	const v134 = verdictsOf.get("v105.1.6+v0.13.4");
+	const v135 = verdictsOf.get("v105.1.6+v0.13.5");
+	const candidate = verdictsOf.get("candidate");
+	assert.ok(v133 && v134 && v135 && candidate, "all 4 pairs ran");
+	assert.deepEqual(v133, v134);
+	for (const slug of ["atlas-md", "atlas-pi"] as const) {
+		assert.equal(v133[slug]?.source, undefined);
+		assert.equal((v133[slug]?.refresh as { ok?: boolean })?.ok, true);
+		assert.equal(v135[slug]?.source, EXPECTED[slug]!.source);
+		assert.equal((v135[slug]?.refresh as { ok?: boolean })?.ok, false);
+		assert.equal(candidate[slug]?.source, EXPECTED[slug]!.source);
+		assert.equal((candidate[slug]?.refresh as { ok?: boolean })?.ok, false);
+	}
 });
