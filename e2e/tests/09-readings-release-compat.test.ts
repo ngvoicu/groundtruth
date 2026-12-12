@@ -54,8 +54,11 @@ import {
 	assertReadingsMirror,
 	formatReadingsManifest,
 	loadReadingsManifest,
+	MANIFEST_FIXTURE,
 	pairedSides,
 	parseReadingsManifest,
+	type ReadingsManifest,
+	type ReadingsSide,
 	readingsFiles,
 	readingsMirrorProblems,
 	sha256Of,
@@ -70,6 +73,22 @@ const MIRROR_PREFIX = "/v1/provimux/readings/v2";
 const GATEWAY_KEY = ["sk", "e2e", "compat", "0".repeat(20)].join("-");
 const GATEWAY_CACHE_FILE = "providers-dev-readings-v2.json";
 const KEEPER_CACHE_FILE = "cache-keeper-readings-v2.json";
+/** The thirteen shared readings/ files shipped by pi-provimux 105.1.6 and pi-cache-keeper 0.13.5. */
+const RELEASED_SHARED_FILES = [
+	"cache.ts",
+	"client.ts",
+	"combine-route.ts",
+	"evaluate.ts",
+	"guards.ts",
+	"index.ts",
+	"observe.ts",
+	"profile-evidence.ts",
+	"reading-schema.ts",
+	"select.ts",
+	"source.ts",
+	"types.ts",
+	"validate.ts",
+] as const;
 /** The four shared files pi-provimux 105.1.6 and pi-cache-keeper 0.13.5 ship in different versions. */
 const RELEASED_PAIR_DIFFERS = ["evaluate.ts", "index.ts", "profile-evidence.ts", "types.ts"];
 
@@ -290,6 +309,65 @@ const registeredName = (pair: PairSpec, c: TierCase) =>
 type Verdicts = Record<string, { source: unknown; billing: unknown; refresh: unknown; summary: boolean }>;
 const verdictsOf = new Map<string, Verdicts>();
 
+function assertPairMirror(
+	mirror: MirrorExpectation,
+	sides: readonly ReadingsSide[],
+	loadMainManifest: () => ReadingsManifest = loadReadingsManifest,
+): { readonly sharedCount: number; readonly differing?: readonly string[] } {
+	if (mirror.kind === "main-manifest") {
+		const manifest = loadMainManifest();
+		assert.deepEqual(readingsMirrorProblems(manifest, sides), []);
+		return { sharedCount: manifest.size };
+	}
+	const [gatewaySide, keeperSide] = sides as [ReadingsSide, ReadingsSide];
+	const gatewayFiles = readingsFiles(gatewaySide.dir);
+	const keeperFiles = readingsFiles(keeperSide.dir);
+	assert.deepEqual(
+		gatewayFiles.filter((file) => gatewaySide.own.includes(file)),
+		[...gatewaySide.own].sort(),
+	);
+	assert.deepEqual(
+		keeperFiles.filter((file) => keeperSide.own.includes(file)),
+		[...keeperSide.own].sort(),
+	);
+	const gatewayShared = gatewayFiles.filter((file) => !gatewaySide.own.includes(file));
+	const keeperShared = keeperFiles.filter((file) => !keeperSide.own.includes(file));
+	assert.deepEqual(gatewayShared, keeperShared);
+	if (mirror.kind === "released-divergent") {
+		// Current released: compare the two released git trees' shared file sets and SHA-256 hashes directly against
+		// each other without consulting main's manifest. pi-provimux 105.1.6 predates rely_on_source and differs from
+		// pi-cache-keeper 0.13.5 in the 4 named files; the other 9 shared files are byte-identical.
+		assert.deepEqual(gatewayShared, [...RELEASED_SHARED_FILES]);
+		assert.deepEqual(keeperShared, [...RELEASED_SHARED_FILES]);
+		const differing: string[] = [];
+		const identical: string[] = [];
+		for (const file of gatewayShared) {
+			const gatewayFile = path.join(gatewaySide.dir, file);
+			const keeperFile = path.join(keeperSide.dir, file);
+			if (sha256Of(gatewayFile) === sha256Of(keeperFile)) {
+				assert.ok(fs.readFileSync(gatewayFile).equals(fs.readFileSync(keeperFile)), `${file}: byte-identical`);
+				identical.push(file);
+			} else {
+				differing.push(file);
+			}
+		}
+		assert.deepEqual(differing, RELEASED_PAIR_DIFFERS);
+		assert.equal(identical.length, 9);
+		assert.deepEqual(
+			identical,
+			RELEASED_SHARED_FILES.filter((file) => !RELEASED_PAIR_DIFFERS.includes(file)),
+		);
+		return { sharedCount: gatewayShared.length, differing };
+	}
+	// Historical matched pair: both sides match each other byte-for-byte in their own shared readings/ set,
+	// independent of main's manifest (pre-rely_on_source, and for 105.1.5/0.13.3 pre-profile-evidence.ts).
+	assert.equal(gatewayShared.includes("profile-evidence.ts"), mirror.hasProfileEvidence);
+	assert.equal(gatewayShared.length, mirror.hasProfileEvidence ? 13 : 12);
+	const pairManifest = parseReadingsManifest(formatReadingsManifest(gatewaySide.dir, gatewayShared));
+	assertReadingsMirror(pairManifest, sides);
+	return { sharedCount: gatewayShared.length };
+}
+
 for (const pair of PAIRS) {
 	describe(`RRC-06 (B) ${pair.label}: pi-provimux ${pair.gatewayRef} + pi-cache-keeper ${pair.keeperRef}`, () => {
 		test("both packages come from their git refs as npm packs them, with no network", { skip }, () => {
@@ -322,41 +400,12 @@ for (const pair of PAIRS) {
 		}, () => {
 			const { gateway, keeper } = trees(pair);
 			const sides = pairedSides(gateway.dir, keeper.dir);
-			if (pair.mirror.kind === "main-manifest") {
-				assert.deepEqual(readingsMirrorProblems(loadReadingsManifest(), sides), []);
-				return;
+			const result = assertPairMirror(pair.mirror, sides);
+			if (result.differing) {
+				console.log(`# ${pair.label} differs in readings/${result.differing.join(", readings/")}`);
+			} else if (pair.mirror.kind === "historical-mirror") {
+				console.log(`# ${pair.label}: ${result.sharedCount} shared readings/ files mirror byte-for-byte`);
 			}
-			if (pair.mirror.kind === "released-divergent") {
-				// Current released: pi-cache-keeper 0.13.5 is main's keeper, and holds the manifest; pi-provimux 105.1.6
-				// predates the rely_on_source mirror. Only these four files differ, and only on pi-provimux's side.
-				const manifest = loadReadingsManifest();
-				const problems = readingsMirrorProblems(manifest, sides);
-				const [gatewayDir, keeperDir] = sides.map((side) => side.dir) as [string, string];
-				const differing = [...manifest.keys()].filter(
-					(file) => sha256Of(path.join(gatewayDir, file)) !== sha256Of(path.join(keeperDir, file)),
-				);
-				assert.deepEqual(differing, RELEASED_PAIR_DIFFERS);
-				assert.deepEqual(readingsMirrorProblems(manifest, [sides[1]!]), [], "pi-cache-keeper 0.13.5");
-				for (const problem of problems) {
-					assert.match(
-						problem,
-						/^(content divergence: |pi-provimux: )readings\/(evaluate|index|profile-evidence|types)\.ts /,
-					);
-				}
-				console.log(`# ${pair.label} differs in readings/${RELEASED_PAIR_DIFFERS.join(", readings/")}`);
-				return;
-			}
-			// Historical matched pair: both sides match each other byte-for-byte in their own shared readings/ set,
-			// independent of main's manifest (pre-rely_on_source, and for 105.1.5/0.13.3 pre-profile-evidence.ts).
-			const [gatewaySide, keeperSide] = sides as [(typeof sides)[number], (typeof sides)[number]];
-			const gatewayShared = readingsFiles(gatewaySide.dir).filter((file) => !gatewaySide.own.includes(file));
-			const keeperShared = readingsFiles(keeperSide.dir).filter((file) => !keeperSide.own.includes(file));
-			assert.deepEqual(gatewayShared, keeperShared);
-			assert.equal(gatewayShared.includes("profile-evidence.ts"), pair.mirror.hasProfileEvidence);
-			assert.equal(gatewayShared.length, pair.mirror.hasProfileEvidence ? 13 : 12);
-			const pairManifest = parseReadingsManifest(formatReadingsManifest(gatewaySide.dir, gatewayShared));
-			assertReadingsMirror(pairManifest, sides);
-			console.log(`# ${pair.label}: ${gatewayShared.length} shared readings/ files mirror byte-for-byte`);
 		});
 
 		test("providers.dev unreachable: registration, the gateway's readings, and the keeper's keep-warm gate", {
@@ -595,4 +644,30 @@ test("RRC-06 (B): historical matched pairs agree and predate Tier 3 refusal enfo
 		assert.equal(candidate[slug]?.source, EXPECTED[slug]!.source);
 		assert.equal((candidate[slug]?.refresh as { ok?: boolean })?.ok, false);
 	}
+});
+
+test("RRC-06 (B): v105.1.6+v0.13.5 mirror check is independent of main's manifest while candidate enforces it", {
+	skip,
+}, () => {
+	const releasedSpec = PAIRS.find((p) => p.label === "v105.1.6+v0.13.5")!;
+	const candidateSpec = PAIRS.find((p) => p.label === "candidate")!;
+	const releasedTrees = trees(releasedSpec);
+	const candidateTrees = trees(candidateSpec);
+	const releasedSides = pairedSides(releasedTrees.gateway.dir, releasedTrees.keeper.dir);
+	const candidateSides = pairedSides(candidateTrees.gateway.dir, candidateTrees.keeper.dir);
+
+	const currentManifestText = fs.readFileSync(MANIFEST_FIXTURE, "utf8");
+	const cacheLine = currentManifestText.split("\n").find((line) => line.endsWith("  cache.ts"))!;
+	const differentManifest = parseReadingsManifest(
+		currentManifestText.replace(cacheLine, `${"0".repeat(64)}  cache.ts`),
+	);
+
+	// Passing a different main manifest (or throwing if consulted) does not affect v105.1.6+v0.13.5.
+	assertPairMirror(releasedSpec.mirror, releasedSides, () => differentManifest);
+	assertPairMirror(releasedSpec.mirror, releasedSides, () => {
+		throw new Error("loadReadingsManifest must not be called for v105.1.6+v0.13.5");
+	});
+
+	// Candidate (main + main) still strictly enforces the supplied main manifest.
+	assert.throws(() => assertPairMirror(candidateSpec.mirror, candidateSides, () => differentManifest));
 });
