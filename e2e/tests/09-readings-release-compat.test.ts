@@ -447,14 +447,13 @@ for (const pair of PAIRS) {
 				assert.equal(fs.existsSync(path.join(agentDir, "tmp", KEEPER_CACHE_FILE)), false, "paired: one copy");
 
 				// pi-provimux: each model under its expected name (slug on v105.1.5, reading name on v105.1.6+), with the
-				// readings' window, output and prices.
+				// readings' window, output and prices. The included plan registers its own card, as every entry does.
 				for (const c of TIER_CASES) {
 					const model = booted.modelRuntime.getModel("provimux", c.slug)!;
 					assert.equal(model.name, registeredName(pair, c), c.slug);
 					assert.deepEqual([model.contextWindow, model.maxTokens], [400_000, 64_000], c.slug);
-					const priced = c.billing === "included" ? [0, 0, 0, 0] : [3, 15, 0.3, 3.75];
 					const { input, output, cacheRead, cacheWrite } = model.cost;
-					assert.deepEqual([input, output, cacheRead, cacheWrite], priced, c.slug);
+					assert.deepEqual([input, output, cacheRead, cacheWrite], [3, 15, 0.3, 3.75], c.slug);
 				}
 
 				// pi-cache-keeper: the catalog the bridge shares is the gateway's generation.

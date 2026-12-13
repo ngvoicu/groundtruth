@@ -186,11 +186,10 @@ function reading(c: TierCase, position: number): Record<string, unknown> {
 		pricing: {
 			stamp: { source: "providers.dev", date: TIERS_DAY },
 			billing: [{ when: {}, value: c.billing }],
-			reference:
-				c.billing === "included"
-					? { status: "known", ref: c.entry.replace(/^acme-plan\//, "acme/"), rates: RATES }
-					: null,
-			rates: c.billing === "included" ? { text: [], other: [], withheld: [] } : RATES,
+			// An included text plan is published with a card of its own, compiled from its API reference's rates; the
+			// reference then names that entry and repeats no rates, the two cards being the same.
+			reference: c.billing === "included" ? { status: "known", ref: c.entry.replace(/^acme-plan\//, "acme/") } : null,
+			rates: RATES,
 			conditions: [],
 		},
 		source_conflicts: [],
