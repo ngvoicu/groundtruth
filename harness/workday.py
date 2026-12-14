@@ -45,7 +45,8 @@ that Pi's recorder sees, and before the first request the newest saved reading o
 
 The pilot (`--pilot`, section 2): arm C alone through the scenario's first work block, the meter read before and
 after; its rate, kept in <client-home>/workday/pilots.jsonl, sizes the day, and a Codex plan's day starts only when the
-pilot projects it to end under the reserve. Its raw files stay in the work folder: a pilot is not a run.
+pilot projects it to end under the reserve, or when the owner accepts a day without a pilot (`--skip-pilot`: no
+projection, the reserve alone stops it). Its raw files stay in the work folder: a pilot is not a run.
 
 The work folder (homes, clones, sessions, the gateway) is outside the home folder, under /tmp, so that no path of a
 child names the user. Session files stay there and are never copied into the repository.
@@ -499,10 +500,11 @@ def project_points(pilot, scenario, arms, reference=None):
     return day * rate
 
 
-def guard_meter(route, reserve, g, scenario, arms, model, now, pilot_mode=False):
+def guard_meter(route, reserve, g, scenario, arms, model, now, pilot_mode=False, skip_pilot=False):
     """The plan's meter before the day, in words (no reading is printed): the newest saved reading of the current
     period under --reserve; on the Codex plan, a pilot of the model whose projection keeps the day under the reserve
-    (the pilot itself needs none). --go reads the meter fresh again before the first request (DayMeter.start)."""
+    (the pilot itself needs none; --skip-pilot waives it, the reserve alone guards the day). --go reads the meter
+    fresh again before the first request (DayMeter.start)."""
     if route_kind(route) == "key":
         return ("meter", True, "a key: no plan's meter")
     if reserve is None:
@@ -520,6 +522,9 @@ def guard_meter(route, reserve, g, scenario, arms, model, now, pilot_mode=False)
     words += f"; {src}; readings private, in <client-home>/workday/<run>/meter.jsonl"
     if pilot_mode or route != "codex-subscription":
         return ("meter", True, words)
+    if skip_pilot:
+        return ("meter", True, words + "; the pilot was skipped by --skip-pilot: no projection sizes the day, the "
+                                       "reserve alone stops it")
     pilot = latest_pilot(g, route, model)
     if not pilot:
         return ("meter", False, words + "; no pilot of this model yet: the day is sized by a pilot first (--pilot)")
@@ -808,7 +813,8 @@ def guards(args, scenario, plan):
         guard_subscription(args.route, getattr(args, "reserve", None), getattr(args, "account_free", None), g,
                            plan["now"]),
         guard_meter(args.route, getattr(args, "reserve", None), g, scenario, plan["arms"], args.model, plan["now"],
-                    pilot_mode=bool(getattr(args, "pilot", False))),
+                    pilot_mode=bool(getattr(args, "pilot", False)),
+                    skip_pilot=bool(getattr(args, "skip_pilot", False))),
         guard_ports(plan["port"]),
         guard_pins(plan["pins"]),
         guard_levels(scenario, plan["arms"], plan["pins"]),
@@ -1528,6 +1534,14 @@ def make_meter(route, reserve, private, g, clock=time.time, say=print, login=Non
     return DayMeter(route, reserve, private, fresh=fresh, clock=clock, say=say, projected=projected)
 
 
+def day_projection(args, g, scenario, arms):
+    """What the pilot projects the day to move the Codex plan's meter by (DayMeter's `projected`); None on another
+    route, for the pilot itself, and with --skip-pilot (the reserve alone guards the day)."""
+    if args.route != "codex-subscription" or getattr(args, "pilot", False) or getattr(args, "skip_pilot", False):
+        return None
+    return project_points(latest_pilot(g, args.route, args.model), scenario, arms)
+
+
 def own_tokens(arm_dir):
     """The input tokens (uncached, read and written) arm C's requests carried, from its recorder files: a pilot's
     size, which its rate is per."""
@@ -1585,11 +1599,9 @@ def run_day(args):
             H.refresh(args.route, g, ROOT)      # the client's own status in its state folder, as a parity window
             login = H.read_login(args.route, g)
             H.check_fresh(login, sched["end"])
-            projected = None
-            if args.route == "codex-subscription" and not pilot_mode:
-                projected = project_points(latest_pilot(g, args.route, args.model), scenario, plan["arms"])
             meter = make_meter(args.route, args.reserve, private_dir(g, plan["run_id"]), g,
-                               say=lambda *a: say(*a, log=log), login=login, projected=projected)
+                               say=lambda *a: say(*a, log=log), login=login,
+                               projected=day_projection(args, g, scenario, plan["arms"]))
         say("installing the arms' clients and Provimux at their pins", log=log)
         tools = WA.install_tools(wd, plan["pins"])
         shutil.copy2(WA.RECORDER, os.path.join(wd, "recorder.ts"))
@@ -1865,7 +1877,8 @@ def pilot(args):
 
 def parser():
     """--scenario, --route, --model, --side-model, --arms, --start, --dry-run, --go, --ceiling-usd, --reserve,
-    --account-free, --pilot, --pin, --port, --workdir, --client-home; the commands report, validate, gateway-down."""
+    --account-free, --pilot or --skip-pilot, --pin, --port, --workdir, --client-home; the commands report, validate,
+    gateway-down."""
     ap = argparse.ArgumentParser(prog="workday.py", description="The working-day benchmark's runner.")
     ap.add_argument("--scenario", required=True, help="a file of plan/workday/, as <id>-<major>.<minor>")
     ap.add_argument("--route", required=True)
@@ -1876,9 +1889,13 @@ def parser():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--go", action="store_true")
-    ap.add_argument("--pilot", action="store_true",
-                    help="arm C alone through the first work block, the meter read before and after (with --dry-run "
-                         "or --go)")
+    pilot_choice = ap.add_mutually_exclusive_group()
+    pilot_choice.add_argument("--pilot", action="store_true",
+                              help="arm C alone through the first work block, the meter read before and after (with "
+                                   "--dry-run or --go)")
+    pilot_choice.add_argument("--skip-pilot", action="store_true",
+                              help="the Codex plan's day without a pilot's projection, the owner's choice: the "
+                                   "reserve alone stops it")
     ap.add_argument("--ceiling-usd", type=ceiling_arg)
     ap.add_argument("--reserve", type=float)
     ap.add_argument("--account-free")

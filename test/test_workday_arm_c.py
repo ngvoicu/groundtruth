@@ -6,6 +6,8 @@ guard and the pilot. Nothing here sends a model request or touches the network.
     python3 -m unittest discover -s test -p "test_workday_arm_c.py"
 """
 import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -521,6 +523,118 @@ class Pilot(unittest.TestCase):
                                       "--pilot", "--dry-run"])
         with self.assertRaises(SystemExit):
             W.pilot(args)
+
+
+class SkipPilot(unittest.TestCase):
+    """--skip-pilot: the Codex plan's day without a pilot's projection, the owner's choice. It waives the pilot and
+    nothing else: --reserve is still needed, a saved reading at the reserve still refuses, and during the day the
+    meter still stops the run at the reserve. A stale pilot that would refuse the day shows the projection is gone."""
+
+    ARMS = ["C", "K", "KP"]
+
+    def stale_pilot(self, g, points=5.0):
+        """A pilot of the model whose projection (about 60 points) would take a day from 30 past a reserve of 80."""
+        block = W.ref_tokens(W.reference_of(DAY1), "A", {s["id"] for s in W.first_block(DAY1)})
+        W.private_write_row(W.pilots_path(g), {"route": "codex-subscription", "model": "gpt-6.2-sol",
+                                               "date": "2026-12-01", "points": points, "tokens": block})
+
+    def saved(self, g, reading):
+        W.private_write_row(os.path.join(g, "workday", "r", "meter.jsonl"),
+                            {"route": "codex-subscription", "at": at(8, 0), "reading": reading, "reset_at": None})
+
+    def guard(self, g, reserve=80, **kw):
+        return W.guard_meter("codex-subscription", reserve, g, DAY1, self.ARMS, "gpt-6.2-sol", at(9, 0), **kw)[1:]
+
+    def args(self, *more):
+        return argparse.Namespace(**{"route": "codex-subscription", "model": "gpt-6.2-sol", "pilot": False,
+                                     "skip_pilot": False, **dict(more)})
+
+    def test_without_it_the_codex_day_still_needs_a_pilot(self):
+        with tempfile.TemporaryDirectory() as g:
+            ok, words = self.guard(g)
+            self.assertFalse(ok)
+            self.assertIn("no pilot of this model yet", words)
+            self.stale_pilot(g)
+            self.saved(g, 30.0)
+            ok, words = self.guard(g)
+            self.assertFalse(ok)
+            self.assertIn("projects the day past the reserve", words)
+
+    def test_it_waives_the_pilot_and_says_so(self):
+        with tempfile.TemporaryDirectory() as g:
+            ok, words = self.guard(g, skip_pilot=True)
+            self.assertTrue(ok, words)
+            self.assertIn("no saved reading", words)
+            self.assertIn("the pilot was skipped by --skip-pilot", words)
+            self.stale_pilot(g)
+            self.saved(g, 30.0)
+            ok, words = self.guard(g, skip_pilot=True)
+            self.assertTrue(ok, words)
+            self.assertIn("the pilot was skipped by --skip-pilot", words)
+            self.assertNotIn("30", words)
+
+    def test_it_still_needs_the_reserve_and_refuses_a_saved_reading_at_it(self):
+        with tempfile.TemporaryDirectory() as g:
+            self.assertEqual(self.guard(g, reserve=None, skip_pilot=True), (False, "no --reserve"))
+            self.saved(g, 85.0)
+            ok, words = self.guard(g, skip_pilot=True)
+            self.assertFalse(ok)
+            self.assertIn("at or above the reserve", words)
+            self.assertNotIn("85", words)
+            self.saved(g, 80.0)
+            self.assertFalse(self.guard(g, skip_pilot=True)[0])
+
+    def test_it_cannot_go_with_the_pilot(self):
+        base = ["--scenario", "working-day-1.0", "--route", "codex-subscription", "--model", "gpt-6.2-sol",
+                "--dry-run"]
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            W.parser().parse_args(base + ["--pilot", "--skip-pilot"])
+        self.assertIn("--skip-pilot: not allowed with argument --pilot", err.getvalue())
+        args = W.parser().parse_args(base + ["--skip-pilot"])
+        self.assertEqual((args.skip_pilot, args.pilot), (True, False))
+        self.assertFalse(W.parser().parse_args(base).skip_pilot)
+
+    def test_the_day_s_meter_gets_no_projection_and_still_stops_at_the_reserve(self):
+        with tempfile.TemporaryDirectory() as g, tempfile.TemporaryDirectory() as private:
+            self.stale_pilot(g)
+            projected = W.day_projection(self.args(), g, DAY1, self.ARMS)
+            self.assertGreater(30.0 + projected, 80)
+            self.assertIsNone(W.day_projection(self.args(("skip_pilot", True)), g, DAY1, self.ARMS))
+            self.assertIsNone(W.day_projection(self.args(("pilot", True)), g, DAY1, ["C"]))
+            self.assertIsNone(W.day_projection(self.args(("route", "claude-subscription")), g, DAY1, self.ARMS))
+            said = []
+            m = W.make_meter("codex-subscription", 80, private, g, clock=lambda: at(10, 0), say=said.append,
+                             fresh=lambda: (30.0, None), projected=projected)
+            self.assertIn("pilot projects", m.start())
+            readings = iter([(30.0, None), (80.0, None)])
+            m = W.make_meter("codex-subscription", 80, private, g, clock=lambda: at(10, 0), say=said.append,
+                             fresh=lambda: next(readings),
+                             projected=W.day_projection(self.args(("skip_pilot", True)), g, DAY1, self.ARMS))
+            self.assertIsNone(m.start())
+            m.sent()
+            self.assertEqual(m.see(80.0, None, "codex-cli"), "the plan's meter reached the reserve")
+            self.assertEqual(m.end(), [])
+            self.assertEqual(m.stopped, "the plan's meter reached the reserve")
+        self.assertFalse(any(any(ch.isdigit() for ch in line) for line in said))     # no reading is ever said
+
+    def test_the_full_day_s_dry_run(self):
+        with tempfile.TemporaryDirectory() as g:
+            os.makedirs(os.path.join(g, "codex-cli"), mode=0o700)
+            open(os.path.join(g, "codex-cli", "auth.json"), "w").close()
+            os.chmod(os.path.join(g, "codex-cli", "auth.json"), 0o600)
+            self.stale_pilot(g)
+            self.saved(g, 30.0)
+            more = ("--reserve", "80", "--account-free", "the owner, test")
+            text, checks = DryRuns.run_dry(self, DryRuns.args(self, "codex-subscription", "gpt-6.2-sol", *more), g)
+            self.assertFalse(checks["meter"][0])
+            self.assertIn("meter", text.splitlines()[-1])
+            text, checks = DryRuns.run_dry(
+                self, DryRuns.args(self, "codex-subscription", "gpt-6.2-sol", "--skip-pilot", *more), g)
+        self.assertTrue(checks["meter"][0])
+        self.assertIn("the pilot was skipped by --skip-pilot", text)
+        self.assertNotIn("meter", text.splitlines()[-1].partition("--go would refuse:")[2])
+        self.assertIn("Run 2026-12-02-codex-subscription-gpt-6.2-sol", text)
 
 
 # --- pins, environments, logins, what is published ------------------------------------------------------------------

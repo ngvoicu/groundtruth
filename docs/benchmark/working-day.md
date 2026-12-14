@@ -460,7 +460,8 @@ Fable, $3.27 to $3.87 on Sonnet. Claude Code's own prompt is larger than Pi's, s
   million input tokens, nearly all of them cache reads. If the meter counts a cached token in full, that is 32
   points; if at a tenth, about 4. So cell 4 starts with a **pilot**: arm C alone through the first work block (12
   steps, 70 minutes), the meter read before and after. The pilot's rate sizes the day, and the day runs only if it
-  ends under the reserve.
+  ends under the reserve. `--skip-pilot` overrides that gate when the owner accepts a day without a pilot's
+  projection: the reserve alone then stops it.
 - On the Codex plan providers.dev's safe short lifetime for GPT-6.2 Sol is 150 seconds, so nearly every step may
   come back cold in every arm. The ceiling is that case.
 
@@ -503,6 +504,7 @@ python3 harness/workday.py --scenario working-day-1.0 --route openai-api --model
 | `--ceiling-usd N` | The most the run may cost: a positive finite amount. Below the dry run's ceiling the run does not start; the dry run recommends its ceiling × 1.3. During the day a plain monitor holds it (section 3.3): a step is sent only while the priced spend is below it, and the day stops the moment the spend reaches it |
 | `--reserve N`, `--account-free "who, when"` | On a subscription: the meter reading at which the run stops, and who said the account is free that day |
 | `--pilot` | The first work block only, for one arm: a subscription's meter rate |
+| `--skip-pilot` | The Codex plan's day with no pilot first, the owner's choice: no projection, the reserve alone stops it. Not with `--pilot` |
 
 Other commands: `report <run>` (build `run.json` again from the raw files, offline), `validate <run or workday.json>`,
 `gateway-down <run>` (after a crash).
