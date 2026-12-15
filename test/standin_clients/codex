@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A stand-in for the Codex CLI's `codex exec --json` (test/test_workday_arm_c.py). Sends nothing anywhere. It prints
 the events of one turn and appends to the thread's session file in $CODEX_HOME/sessions what the Codex CLI writes
-there: a token_count with no usage (rate limits only), two requests' token_counts (the first repeated, as Codex does
-when its rate limits update) with the plan's rate limits, and on the second step a compacted record.
+there: the turn's task_started, a token_count with no usage (rate limits only), two requests' token_counts (the first
+repeated, as Codex does when its rate limits update) with the plan's rate limits, on the second step a compacted
+record, and the turn's task_complete.
 STANDIN_REFUSE: OpenAI's refusal of Codex on an organisation's key, before any request. Every call is noted in
 $CODEX_HOME/calls.jsonl with its arguments and the names (never the values) of its environment."""
 import datetime as dt
@@ -62,7 +63,8 @@ def tc(last, sec, info=True):
         sec)
 
 
-rows = [line({"type": "turn_context", "payload": {"turn_id": f"t{steps}", "model": argv[argv.index("-m") + 1]}}, 0),
+rows = [line({"type": "event_msg", "payload": {"type": "task_started", "turn_id": f"t{steps}"}}, 0),
+        line({"type": "turn_context", "payload": {"turn_id": f"t{steps}", "model": argv[argv.index("-m") + 1]}}, 0),
         line({"type": "event_msg", "payload": {"type": "token_count", "info": None,
                                                "rate_limits": {"primary": {"used_percent": 12.5}}}}, 0)]
 last1 = {"input_tokens": 9000 * steps, "cached_input_tokens": 8000 * steps, "cache_write_input_tokens": 0,
@@ -76,6 +78,7 @@ if steps == 2:
 last2 = {"input_tokens": 9500 * steps, "cached_input_tokens": 9000 * steps, "cache_write_input_tokens": 0,
          "output_tokens": 80, "reasoning_output_tokens": 0}
 rows.append(tc(last2, 6))
+rows.append(line({"type": "event_msg", "payload": {"type": "task_complete", "turn_id": f"t{steps}"}}, 6.009))
 with open(path, "a") as f:
     f.write("\n".join(rows) + "\n")
 out({"type": "thread.started", "thread_id": tid})

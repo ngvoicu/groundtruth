@@ -43,6 +43,7 @@ sys.path.insert(0, HERE)
 import clients as CL  # noqa: E402
 import parity as P  # noqa: E402
 import ports as PT  # noqa: E402
+import scan_secrets as SS  # noqa: E402
 import workday_schema as WS  # noqa: E402
 
 PI_PACKAGE = "@earendil-works/pi-coding-agent"      # Pi itself, from npm, into the run's folder
@@ -1287,8 +1288,11 @@ class CodexSession(OwnSession):
 
     Its requests: the thread's own session file (CODEX_HOME/sessions/.../rollout-*-<thread>.jsonl), read after each
     step from where the last one ended: every token_count whose running total moved is one request, with its
-    last_token_usage. Its compactions: the session file's compacted records. The file's rate_limits (the plan's
-    meter) go to the private meter only; the session file itself is never copied out of the work folder."""
+    last_token_usage. The file gives no time a request was sent: a turn's first request is dated at the turn's
+    task_started, each later one at the first record after the token_count before it. A request's end is its
+    token_count, written once the tools it called are done. Its compactions: the session file's compacted records. The
+    file's rate_limits (the plan's meter) go to the private meter only; the session file itself is never copied out of
+    the work folder."""
 
     client = "codex"
     COMPACTED = ("compacted", "context_compacted")
@@ -1341,9 +1345,10 @@ class CodexSession(OwnSession):
             if not isinstance(d, dict):
                 continue
             t = self.ts(d, t_now)
-            if start is None:
-                start = t
             p = d.get("payload") if isinstance(d.get("payload"), dict) else {}
+            # the turn before ends with records of its own after its last token_count: they start no request
+            if start is None or p.get("type") == "task_started":
+                start = t
             if d.get("type") in self.COMPACTED or p.get("type") in self.COMPACTED:
                 self.native_compaction(t, "codex", None)
                 self.say(f"[{self.arm}/{self.name}] compaction")
@@ -1484,7 +1489,6 @@ HOME_IN_TEXT = re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+")
 SHA12_RE = re.compile(r"^sha12:[0-9a-f]{12}$")
 NEUTRAL_ACCOUNT_RE = re.compile(r"^[a-z]+(-[a-z0-9]+)*-\d+$")
 RAW_ACCOUNT_ID = re.compile(r"\b[as]\.[a-z0-9]{12,}\b")
-RAW_RESPONSE_ID = re.compile(r"\b(?:resp_[A-Za-z0-9_-]{12,}|msg_[A-Za-z0-9_-]{12,}|req_[A-Za-z0-9_-]{12,}|chatcmpl-[A-Za-z0-9_-]{12,})\b")
 
 
 def sha12(value):
@@ -1509,7 +1513,9 @@ def public_response_id(value):
 
 
 def public_text(text, home=None):
-    """A text as it may be published: no home folder's path (it names the owner), no plan's quota figure."""
+    """A text as it may be published: no home folder's path (it names the owner), no plan's quota figure, and every
+    identifier the secret scan refuses (the provider's: a response, an item, an account; a client's session) as its
+    sha12 tag."""
     if not isinstance(text, str) or not text:
         return text
     home = os.path.expanduser("~") if home is None else home
@@ -1517,6 +1523,8 @@ def public_text(text, home=None):
         text = text.replace(home, "<home>")
     text = HOME_IN_TEXT.sub("<home>", text)
     text = QUOTA_IN_TEXT.sub(lambda m: m.group(1) + "<quota>", text)
+    for identifier in (SS.PROVIDER_ID, SS.SESSION_ID):
+        text = identifier.sub(lambda m: sha12(m.group(0)), text)
     return WEEKLY_FIGURE.sub(lambda m: (m.group(1) or "") + "<quota>", text)
 
 
@@ -1533,9 +1541,10 @@ def public_value(v, home=None):
 def public_line(line, home=None):
     """One line of a raw .jsonl file as it may be published: without any header of a plan's meter in `limit_headers`
     (and its name in `header_names`, kept), without any field of a plan's quota anywhere (QUOTA_KEY: a header, a
-    client's refusal, a setting), without the home folder's path or a quota figure in any text (tool results, logs,
-    errors), and None for an event that is a meter reading (Claude Code's rate_limit_event). A line that is not JSON
-    passes through public_text."""
+    client's refusal, a setting), without the home folder's path, a quota figure or a raw identifier (the provider's, a
+    session's) in any text or field name (tool results, logs, errors, the items a usage attributes tokens to), and None
+    for an event that is a meter reading (Claude Code's rate_limit_event). A line that is not JSON passes through
+    public_text."""
     try:
         d = json.loads(line)
     except ValueError:
@@ -1558,8 +1567,6 @@ def public_line(line, home=None):
     out = line.rstrip("\n") if kept == json.loads(line) else json.dumps(kept)
     if RAW_ACCOUNT_ID.search(out):
         out = RAW_ACCOUNT_ID.sub(lambda m: sha12(m.group(0)), out)
-    if RAW_RESPONSE_ID.search(out):
-        out = RAW_RESPONSE_ID.sub(lambda m: sha12(m.group(0)), out)
     return out
 
 

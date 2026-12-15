@@ -97,15 +97,24 @@ TOKEN_SHAPES = re.compile(
     r")"
 )
 HOME_PATH = re.compile(r"(?<![A-Za-z0-9_}-])/(Users|home)/[A-Za-z0-9._-]+(?=/|[\"' \t\r\n):,;]|$)")  # a personal folder path names the account and the folder layout
-# Live gateway account markers, raw provider object/org IDs, and quota/rate-limit header/meter values.
+# Live gateway account markers, raw provider object/item/org IDs, a client's session IDs (harness/workday_arms.py
+# publishes the IDs of both kinds as their sha12 tags), and quota/rate-limit header/meter values.
 # Checked everywhere outside the repository's own synthetic test suites and fixtures (test/, e2e/).
 ACCOUNT_MARKER = re.compile(r"(?<![A-Za-z0-9._-])[as]\.[a-z2-7]{20}(?![A-Za-z0-9._-])")
 PROVIDER_ID = re.compile(
     r"(?<![A-Za-z0-9_-])(?:"
     r"(?:resp|msg|req|wrksp|acct)_[A-Za-z0-9_-]{8,}"
+    r"|(?:at|call|ctc|fc|rs)_[0-9a-f]{20,}"  # a Responses item's: hex only, words start the same way (at_least_...)
     r"|(?:chatcmpl|org)-[A-Za-z0-9_-]{8,}"
     r")"
 )
+SESSION_ID = re.compile(r"(?<![0-9a-f])[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![0-9a-f])", re.I)  # a UUID
+# Published with their session IDs before the scan knew them: these files only, at these places only.
+PUBLISHED_WITH_SESSION_IDS = tuple("/results/" + f for f in (
+    "harness-2026-11-07/H1.jsonl", "harness-2026-11-07/H3.jsonl", "harness-2026-11-07/H5.jsonl",
+    "workday/2026-12-01-openai-api-gpt-6.2-astra/K/cache-keeper.jsonl",
+    "workday/2026-12-01-openai-api-gpt-6.2-astra/KP/cache-keeper.jsonl",
+    "workday/2026-12-01-openai-api-gpt-6.2-astra/N/cached-compaction.jsonl"))
 QUOTA_HEADER_VALUE = re.compile(
     r'"(?:x-codex-[^"]*(?:used-percent|reset-after-seconds|reset-at|window-minutes)'
     r'|anthropic-ratelimit-[^"]*)"\s*:\s*"?[0-9]'
@@ -521,6 +530,10 @@ def main():
                     found.append("a raw gateway account marker")
                 if PROVIDER_ID.search(text):
                     found.append("a raw provider identifier")
+                # an own-client night's console logs name its sessions and stay local (files_in, `all_logs`)
+                console_log = own and listed is None and "logs" in rel.split(os.sep)
+                if SESSION_ID.search(text) and not console_log and not real.endswith(PUBLISHED_WITH_SESSION_IDS):
+                    found.append("a client's session id")
                 if QUOTA_HEADER_VALUE.search(text):
                     found.append("a quota or rate-limit header value")
             found += client_findings(rel, text)

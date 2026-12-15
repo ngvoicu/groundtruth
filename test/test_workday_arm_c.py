@@ -23,6 +23,7 @@ import day as D  # noqa: E402
 import ports as PT  # noqa: E402
 import workday as W  # noqa: E402
 import workday_arms as WA  # noqa: E402
+from test_scan_secrets import scan  # noqa: E402
 from test_workday import DAY1, SMOKE, at  # noqa: E402
 
 STANDIN = os.path.join(HERE, "standin_clients")
@@ -178,12 +179,73 @@ class Codex(unittest.TestCase):
         answers = [r for r in rec if r["ev"] == "answer"]
         self.assertEqual([a["usage"]["input_tokens"] for a in answers], [9000, 9500, 18000, 19000])
         self.assertEqual(answers[0]["usage"]["input_tokens_details"]["cached_tokens"], 8000)
-        self.assertEqual(rec[0]["t"], "2026-12-02T08:05:00.000Z")
+        # the second step's first request is the second step's: not dated at the first one's task_complete (08:05:06)
+        self.assertEqual([r["t"][11:19] for r in rec if r["ev"] == "request"],
+                         ["08:05:00", "08:05:03", "08:10:00", "08:10:03"])
         self.assertEqual(len(s.compactions), 1)                         # the second step's compacted record
         self.assertEqual(s.context()["context"], 19000)
         self.assertNotIn("item.updated", events)
         self.assertNotIn("rate_limits", events)
         self.assertIn((13.5, 1797000000.0, "codex-cli"), m.seen)
+
+    # a thread's session file as the Codex CLI 0.177 writes it, (seconds from 08:00, record, payload type): three turns,
+    # a 30-minute and a 54-minute break between them, each turn's records after its last token_count included
+    ROLLOUT = ((0, "session_meta", None), (0.1, "event_msg", "task_started"), (0.2, "turn_context", None),
+               (0.3, "event_msg", "user_message"), (9, "response_item", "custom_tool_call"),
+               (9.1, "token_usage_record", None), (12, "response_item", "custom_tool_call_output"),
+               (12.1, "event_msg", "token_count"), (15, "response_item", "message"), (15.1, "event_msg", "token_count"),
+               (15.109, "event_msg", "task_complete"),
+               (1815, "event_msg", "thread_settings_applied"), (1815.2, "event_msg", "task_started"),
+               (1815.3, "event_msg", "user_message"), (1822, "event_msg", "token_count"),
+               (1822.004, "event_msg", "task_complete"),
+               (5062, "event_msg", "task_started"), (5062.1, "event_msg", "user_message"),
+               (5070, "event_msg", "token_count"), (5070.009, "event_msg", "task_complete"))
+    SENT = [0.1, 15, 1815.2, 5062]
+    DONE = [12.1, 15.1, 1822, 5070]
+
+    def rollout(self, skip=()):
+        out, prompt = [], 0
+        for sec, kind, payload in self.ROLLOUT:
+            if payload in skip:
+                continue
+            p = {"type": payload} if payload else {}
+            if payload == "token_count":
+                prompt += 1000
+                p["info"] = {"total_token_usage": {"input_tokens": prompt}, "last_token_usage": {"input_tokens": prompt}}
+            out.append(json.dumps({"timestamp": WA.iso_ms(at(8, 0) + sec), "type": kind, "payload": p}) + "\n")
+        return "".join(out).encode()
+
+    def requests_of(self, data, cuts):
+        """The requests' times sent and done, in seconds from 08:00, the session file read at each length of `cuts`."""
+        with tempfile.TemporaryDirectory() as root:
+            s, d = self.session(root)
+            s.handle = "0123456789ab"
+            path = os.path.join(d, "state", "sessions", "2026", "12", "02", f"rollout-x-{s.handle}.jsonl")
+            os.makedirs(os.path.dirname(path))
+            for cut in cuts:
+                with open(path, "wb") as f:
+                    f.write(data[:cut])
+                s.read_rollout(0)
+            s.close()
+            rec = rows(os.path.join(d, "records", "main-recorder.jsonl"))
+        secs = [round(WA.CodexSession.ts({"timestamp": r["t"]}, 0) - at(8, 0), 3) for r in rec]
+        self.assertEqual([r["ev"] for r in rec], ["request", "answer"] * (len(rec) // 2))
+        return secs[::2], secs[1::2]
+
+    def test_a_request_is_dated_in_the_turn_that_sent_it_across_breaks(self):
+        data = self.rollout()
+        self.assertEqual(self.requests_of(data, [len(data)]), (self.SENT, self.DONE))
+
+    def test_the_session_file_read_as_it_grows_gives_the_same_requests(self):
+        data = self.rollout()
+        records = [i + 1 for i, b in enumerate(data) if b == ord("\n")]
+        for cuts in (records, [*range(1, len(data), 37), len(data)]):       # at each record's end, and inside records
+            self.assertEqual(self.requests_of(data, cuts), (self.SENT, self.DONE))
+
+    def test_a_session_file_without_turn_records_still_gives_its_requests(self):
+        data = self.rollout(skip=("task_started", "task_complete", "thread_settings_applied"))
+        sent, done = self.requests_of(data, [len(data)])
+        self.assertEqual((sent, done), ([0, 15, 1815.3, 5062.1], self.DONE))
 
     def test_the_report_prices_its_rows_as_openai_usage(self):
         import workday_report as WR
@@ -863,6 +925,59 @@ class Published(unittest.TestCase):
             with open(os.path.join(dest, "main-recorder.jsonl")) as f:
                 text = f.read()
         self.assertNotIn("unified-7d", text)
+
+    def test_no_raw_provider_id_reaches_a_published_file(self):
+        """The items an answer's usage attributes its tokens to are named by OpenAI's ids: each one is published as its
+        sha12 tag, the same id as the same tag, and the scan refuses the raw file and passes the published one."""
+        ids = [kind + "_" + "0123456789abcdef" * 3 + "ab" for kind in ("fc", "rs", "at", "ctc", "call", "msg")]
+        answers = [{"ev": "answer", "response_id": "resp_" + "0123456789abcdef" * 3 + n,
+                    "usage": {"input_tokens": 60, "attribution": {"items": {i: {"input_tokens": 10} for i in ids}}}}
+                   for n in ("01", "02")]
+        with tempfile.TemporaryDirectory() as root:
+            d, dest = arm_dir(root, "K"), os.path.join(root, "public")
+            with open(os.path.join(d, "records", "main-recorder.jsonl"), "w") as f:
+                f.write("".join(json.dumps(a) + "\n" for a in answers))
+            with open(os.path.join(d, "records", "day.log"), "w") as f:
+                f.write(f"the tool call {ids[0]} failed\n")
+            WA.copy_public(d, dest)
+            WA.copy_text_public(os.path.join(d, "records", "day.log"), os.path.join(dest, "day.log"))
+            published = rows(os.path.join(dest, "main-recorder.jsonl"))
+            with open(os.path.join(dest, "day.log")) as f:
+                log = f.read()
+            scans = [scan(folder, root) for folder in (os.path.join(d, "records"), dest)]
+        tags = [WA.sha12(i) for i in ids]
+        self.assertEqual([list(a["usage"]["attribution"]["items"]) for a in published], [tags, tags])
+        self.assertEqual([a["response_id"] for a in published], [WA.sha12(a["response_id"]) for a in answers])
+        self.assertEqual(log, f"the tool call {tags[0]} failed\n")
+        self.assertEqual([s.returncode for s in scans], [1, 0], scans[1].stdout + scans[1].stderr)
+        self.assertEqual(scans[0].stdout.count("a raw provider identifier"), 2)
+        self.assertEqual(WA.public_text("at_least_one_request, call_the_tool"), "at_least_one_request, call_the_tool")
+
+    def test_a_session_is_published_under_one_tag(self):
+        """Pi's session ids (the extension's log names them) are published as their sha12 tags: one tag for a session
+        in every line, file and export, another for another session; a session's name in the run stays."""
+        main, side = ("01a2b3c4-d5e6-" + "7f80-9a1b-2c3d4e5f607" + n for n in "12")
+        with tempfile.TemporaryDirectory() as root:
+            d = arm_dir(root, "K")
+            os.makedirs(os.path.join(d, "agent"))
+            with open(os.path.join(d, "agent", "cache-keeper.jsonl"), "w") as f:
+                f.write("".join(json.dumps({"event": "warm", "session": s}) + "\n" for s in (main, side, main)))
+            with open(os.path.join(d, "records", "steps.jsonl"), "w") as f:
+                f.write(json.dumps({"id": "s-01", "to": "side", "answer": f"see sessions/side/x_{side}.jsonl"}) + "\n")
+            exports = []
+            for name in ("public", "public-again"):
+                WA.copy_public(d, os.path.join(root, name))
+                exports.append({f: rows(os.path.join(root, name, f)) for f in ("cache-keeper.jsonl", "steps.jsonl")})
+            scans = [scan(folder, root).returncode for folder in (os.path.join(d, "agent"), os.path.join(root, "public"))]
+        tags = [WA.sha12(s) for s in (main, side)]
+        self.assertEqual(len(set(tags)), 2)
+        self.assertEqual([r["session"] for r in exports[0]["cache-keeper.jsonl"]], [tags[0], tags[1], tags[0]])
+        self.assertEqual(exports[0]["steps.jsonl"],
+                         [{"id": "s-01", "to": "side", "answer": f"see sessions/side/x_{tags[1]}.jsonl"}])
+        self.assertEqual(exports[0], exports[1])
+        line = json.dumps(exports[0]["cache-keeper.jsonl"][0])
+        self.assertEqual(WA.public_line(line), line)                # already a tag: as it is
+        self.assertEqual(scans, [1, 0])
 
     def test_the_meter_s_header_is_read_from_a_recorder_privately(self):
         with tempfile.TemporaryDirectory() as wd:

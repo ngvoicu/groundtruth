@@ -19,6 +19,7 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(REPO, "harness"))
 sys.path.insert(0, HERE)
 import day as D  # noqa: E402
+import scan_secrets as SS  # noqa: E402
 import workday as W  # noqa: E402
 import workday_arms as WA  # noqa: E402
 from test_workday import ASTRA, DAY1, LUNA, RUN1, SMOKE, at, run1_prices, snap  # noqa: E402
@@ -930,6 +931,16 @@ class PublicLineIdentityScrub(unittest.TestCase):
             self.assertIsNone(raw_acct.search(text), path)
             self.assertIsNone(raw_resp.search(text), path)
             self.assertIsNone(raw_rl.search(text), path)
+
+    def test_no_run_after_run_1_has_a_raw_session_or_provider_id(self):
+        import glob
+        for path in sorted(glob.glob(os.path.join(os.path.dirname(RUN1), "*", "**", "*"), recursive=True)):
+            if not os.path.isfile(path) or path.startswith(RUN1 + os.sep):     # run 1 came before the rule
+                continue
+            with open(path, errors="replace") as f:
+                text = f.read()
+            for identifier in (SS.SESSION_ID, SS.PROVIDER_ID):
+                self.assertFalse(bool(identifier.search(text)), path)       # names the file, never the value
 
 
 if __name__ == "__main__":

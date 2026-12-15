@@ -15,7 +15,7 @@ SCAN = os.path.join(HERE, "..", "harness", "scan_secrets.py")
 TOKEN = "sk-" + "A1b2" * 6
 
 
-def scan(target, cwd, **extra):
+def scan(target, cwd, *options, **extra):
     # No key file of this machine is read: every source points at a path that does not exist.
     missing = os.path.join(cwd, "missing")
     env = {k: v for k, v in os.environ.items() if k not in ("CACHE_PROBE_KEY", "GROUNDTRUTH_CLIENT_HOME", "META_API_KEY")
@@ -23,7 +23,7 @@ def scan(target, cwd, **extra):
     env.update(SCAN_CLIENT_KEYS=missing, SCAN_KEYS_FILE=missing, SCAN_CONFIG=missing, SCAN_LOGINS=missing + "/*.json",
                SCAN_FINGERPRINTS=missing + "/fingerprints.json")
     env.update(extra)
-    return subprocess.run([sys.executable, SCAN, target], capture_output=True, text=True, env=env, cwd=cwd)
+    return subprocess.run([sys.executable, SCAN, *options, target], capture_output=True, text=True, env=env, cwd=cwd)
 
 
 def write(path, text):
@@ -238,6 +238,8 @@ class HardenedPatterns(unittest.TestCase):
             "wrksp.jsonl": ('{"w": "' + "wrksp_" + "0123456789ab" + '"}', "a raw provider identifier"),
             "acct_id.jsonl": ('{"a": "' + "acct_" + "0123456789ab" + '"}', "a raw provider identifier"),
             "org_id.jsonl": ('{"o": "' + "org-" + "0123456789ab" + '"}', "a raw provider identifier"),
+            **{f"{kind}_id.jsonl": ('{"items": {"' + kind + "_" + "0123456789abcdef" * 3 + 'ab": {"input_tokens": 43}}}',
+                                    "a raw provider identifier") for kind in ("at", "call", "ctc", "fc", "rs")},
             "codex_quota.jsonl": ('{"x-codex-primary-' + 'used-percent": "12"}', "a quota or rate-limit header value"),
             "anth_quota.jsonl": ('{"anthropic-' + 'ratelimit-unified-7d-utilization": "0.42"}', "a quota or rate-limit header value"),
             "meter_num.jsonl": ('{"reading_' + 'first": 12.5}', "a quota or rate-limit header value"),
@@ -253,13 +255,46 @@ class HardenedPatterns(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, f"{name}: {r.stdout + r.stderr}")
                 self.assertIn(expected, r.stdout, name)
 
+    def test_a_session_id_passes_only_in_the_files_published_with_theirs(self):
+        line = '{"event": "warm", "session": "' + "01a2b3c4-d5e6-" + '7f80-9a1b-2c3d4e5f6071"}\n'
+        run1 = "results/workday/2026-12-01-openai-api-gpt-6.2-astra"
+        cases = {f"{run1}/K/cache-keeper.jsonl": 0,
+                 f"{run1}/K/steps.jsonl": 1,                             # another file of that run
+                 "results/workday/2027-01-02-x/K/cache-keeper.jsonl": 1,  # another run
+                 "workday/2026-12-01-openai-api-gpt-6.2-astra/public/K/cache-keeper.jsonl": 1}  # that run exported again
+        for rel, code in cases.items():
+            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as tmp:
+                tree = os.path.join(tmp, "tree")
+                write(os.path.join(tree, rel), line)
+                for target in (tree, os.path.dirname(os.path.join(tree, rel))):    # the whole tree, and the folder alone
+                    r = scan(target, tmp)
+                    self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                    self.assertEqual("a client's session id" in r.stdout, bool(code))
+
+    def test_a_night_s_console_log_may_name_its_sessions_its_public_files_may_not(self):
+        session = "01a2b3c4-d5e6-" + "7f80-9a1b-2c3d4e5f6071"
+        with tempfile.TemporaryDirectory() as tmp:
+            night = os.path.join(tmp, "results", "night-2027-01-04")
+            write(os.path.join(night, "logs", "cx.log"), f"detail: session 1: {session}\n")
+            write(os.path.join(night, "cx.jsonl"), '{"session": 1}\n')
+            r = scan(night, tmp, "--own-clients")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("2 files scanned", r.stdout)                  # the log is scanned, for everything else
+            write(os.path.join(night, "cx.jsonl"), '{"session": "' + session + '"}\n')
+            r = scan(night, tmp, "--own-clients")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("cx.jsonl: a client's session id", r.stdout)
+            self.assertNotIn("cx.log", r.stdout)
+
     def test_header_names_and_relative_home_subpaths_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             tree = os.path.join(tmp, "tree")
             write(os.path.join(tree, "results", "run", "clean.jsonl"),
                   '{"limit_header_names": ["x-codex-primary-used-percent"], "reading_first": null}\n')
             write(os.path.join(tree, "docs", "note.md"),
-                  "uses $G/home/sample-dir and {arm_dir}/home/.npm and header anthropic-ratelimit-unified-7d-utilization\n")
+                  "uses $G/home/sample-dir and {arm_dir}/home/.npm and header anthropic-ratelimit-unified-7d-utilization\n"
+                  "at_least_one_request_before_the_break, rs_256, call_the_tool_again, fc_0123456789ab, format_" +
+                  "0123456789abcdef" * 2 + " and sha12:0123456789ab\n")
             r = scan(tree, tmp)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
