@@ -1,0 +1,4 @@
+model_reasoning_effort = "medium"
+cli_auth_credentials_store = "file"
+model_provider = "openai"
+check_for_update_on_startup = false

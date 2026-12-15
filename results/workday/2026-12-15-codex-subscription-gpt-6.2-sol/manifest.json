@@ -1,0 +1,227 @@
+{
+ "schema": "workday-manifest-1",
+ "id": "2026-12-15-codex-subscription-gpt-6.2-sol",
+ "kind": "benchmark",
+ "written_by": "harness/workday.py at 190fec7",
+ "scenario": {
+  "id": "working-day",
+  "version": "1.0",
+  "sha256": "ab230a990ab680968dd0082379139495a1668e5f0b10621c4be10198d6848f8b"
+ },
+ "date": "2026-12-15",
+ "clock": {
+  "timezone": "Europe/Bucharest",
+  "start": "08:30"
+ },
+ "route": {
+  "id": "codex-subscription",
+  "kind": "subscription",
+  "provider": "openai-codex",
+  "plan": null
+ },
+ "models": {
+  "main": "gpt-6.2-sol",
+  "side": "gpt-6.2-sol"
+ },
+ "thinking": "medium",
+ "pins": [
+  {
+   "name": "@earendil-works/pi-coding-agent",
+   "version": "1.10.0",
+   "kind": "npm",
+   "integrity": "sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg==",
+   "used_by": [
+    "K",
+    "KP"
+   ]
+  },
+  {
+   "name": "@openai/codex",
+   "version": "0.177.4",
+   "kind": "npm",
+   "integrity": "sha512-lfogbYX9uDPAxBbIsVx1RbkYqwmi3Ir8EtY5O/yc3C2/lw0wFT91gNxh52Pv3jAymVjG67t5xByWEms3IX7rpw==",
+   "used_by": [
+    "C"
+   ]
+  },
+  {
+   "name": "pi-cache-keeper",
+   "version": "0.13.5",
+   "kind": "npm",
+   "integrity": "sha512-V+NHvBjuyk2rzo7XdoKlAV6WtquVF1wJrU+vgLldSmAaugu7IvyvpZkV27s03AYqY37QS12lHbV9Hnu8rd5gAw==",
+   "used_by": [
+    "K",
+    "KP"
+   ]
+  },
+  {
+   "name": "pi-provimux",
+   "version": "105.1.6",
+   "kind": "npm",
+   "integrity": "sha512-+zBKEa01ienHk1rn3eyPoaUCQvgJ85ZjuPHZkkWQJFVkjg5yIt1SWuJ1cY87xhePBHxR77Z+FrZyr7uJe2C3Ag==",
+   "used_by": [
+    "KP"
+   ]
+  },
+  {
+   "name": "provimux",
+   "version": "8.1.25-pmx.1",
+   "kind": "binary",
+   "integrity": "sha256:a98439e347071a5962337e22efdcc08058f265dce1e87ed82d35a437e6a1755a",
+   "used_by": [
+    "KP"
+   ]
+  }
+ ],
+ "noise": {
+  "margin_pct": 10.0,
+  "basis": "provisional",
+  "calibration_runs": [],
+  "spread_pct": null,
+  "arms": null
+ },
+ "arms": [
+  {
+   "id": "C",
+   "profile": "C",
+   "label": "The vendor's own client",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "codex-cli",
+    "version": "0.177.4"
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {
+    "model_reasoning_effort": "medium",
+    "cli_auth_credentials_store": "file",
+    "model_provider": "openai",
+    "check_for_update_on_startup": false
+   },
+   "settings_sha256": "4fa89da01cd922462cfa49ee196b2d724ae5ae90b4b4108a4f580c0b9fe13681",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-sol",
+     "entry": "openai-codex/gpt-6.2-sol",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "gpt-6.2-sol",
+     "entry": "openai-codex/gpt-6.2-sol",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": null
+  },
+  {
+   "id": "K",
+   "profile": "K",
+   "label": "Pi with pi-cache-keeper",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.10.0"
+   },
+   "packages": [
+    {
+     "name": "pi-cache-keeper",
+     "version": "0.13.5"
+    }
+   ],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium",
+    "packages": [
+     "npm:pi-cache-keeper@0.13.5"
+    ],
+    "cacheKeeper": {
+     "keepWarmMinutes": 240,
+     "compactAtTokens": 136000
+    }
+   },
+   "settings_sha256": "563e8a5d9109500c9ac053c9ce8177ca70b31eca244fc612f74b85c129596a7f",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-sol",
+     "entry": "openai-codex/gpt-6.2-sol",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "gpt-6.2-sol",
+     "entry": "openai-codex/gpt-6.2-sol",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": "cache-keeper.jsonl"
+  },
+  {
+   "id": "KP",
+   "profile": "KP",
+   "label": "Pi with pi-cache-keeper, through Provimux",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.10.0"
+   },
+   "packages": [
+    {
+     "name": "pi-cache-keeper",
+     "version": "0.13.5"
+    },
+    {
+     "name": "pi-provimux",
+     "version": "105.1.6"
+    }
+   ],
+   "through": "provimux",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium",
+    "packages": [
+     "npm:pi-cache-keeper@0.13.5",
+     "npm:pi-provimux@105.1.6"
+    ],
+    "cacheKeeper": {
+     "keepWarmMinutes": 240,
+     "compactAtTokens": 136000
+    }
+   },
+   "settings_sha256": "225360413e7a1ab4beaa70a1c8bfee797e69bab6a199abaa97f558e8effa9ff8",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-sol",
+     "entry": "openai-codex/gpt-6.2-sol",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "gpt-6.2-sol",
+     "entry": "openai-codex/gpt-6.2-sol",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": "cache-keeper.jsonl"
+  }
+ ]
+}

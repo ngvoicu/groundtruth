@@ -1,0 +1,95 @@
+{
+ "schema": "workday-notes-1",
+ "not_run": [],
+ "caveats": [
+  {
+   "id": "no-plain-pi",
+   "text": "Plain Pi (arm A) did not run: a subscription's day runs C, K and KP. The run therefore counts for no index (`counts` is false), compares no arm with a baseline, and says nothing about a saving against plain Pi. Dollars are API list prices used as a reference, never what the plan costs."
+  },
+  {
+   "id": "arm-c-partial",
+   "text": "Arm C (the Codex CLI) is `partial` because of one step: the side session's /compact (s-04) was never sent, since `codex exec` has no compact command. Its other 55 steps were sent and answered. So the day was not completed in all three arms. By the benchmark's rule an arm with a step never sent is in no comparison: C's total describes C alone and is not to be set against K's or KP's cost."
+  },
+  {
+   "id": "side-compact-refused",
+   "text": "In K and KP the side session's /compact (s-04, 16:40 EET) was sent and refused by Pi itself, at once: \"Nothing to compact (session too small)\". No model request was recorded for it in either arm, and no provider refused anything: `provider_error` in steps.jsonl and day.log is the runner's general label for a failed step, and Pi's own words are in side-events.jsonl. The side sessions held 11,536 (K) and 11,369 (KP) tokens; Pi 1.10.0 keeps the most recent 20,000 tokens by default and gives this answer when nothing lies outside them. Run 1's side session was refused with the same words. The record holds the step as sent and refused by the client, with no request and no cost. It was refused in two arms and not sent in the third, so this run says nothing about compacting a side session."
+  },
+  {
+   "id": "nothing-kept-warm",
+   "text": "Nothing kept a cache warm and nothing compacted, in any arm, all day. K and KP had pi-cache-keeper 0.13.5 with keepWarmMinutes 240 and compactAtTokens 136000, but that version leaves both actions to Pi on the Codex plan's APIs (openai-codex-responses, and provimux-codex-responses through Provimux; its README: WebSocket-first). Its log says so: in K \"the cache lifetime is unknown\"; in KP \"this API's requests are not re-sent by the extension (provimux-codex-responses)\", and at 139,612 tokens that the request may not go through the transport it checks. K passed 136,000 tokens at 10:30 EET with no line about it in its log. Pi's own warmer sent nothing either: neither arm's session files hold a cache-warming entry. So the day does not show what keep-warm or cached compaction is worth, and no arm was asked the questions after a compaction."
+  },
+  {
+   "id": "arm-c-request-times",
+   "text": "Arm C's requests are read from the Codex CLI's own session file, which gives no time a request was sent: the first request of a step is dated at the start of its turn (0.8 to 4.6 seconds after the runner sent the step), each later one at the first record after the request before it. So the idle time before a step is right to a few seconds, and the time between a request and its answer is not a response time. C's recorder files were made again from that saved session file after the run, because the runner had dated each step's first request at the end of the step before; tokens and totals did not change (they equal the CLI's own running totals). K's and KP's times come from a recorder inside Pi. One miss stands under another heading than in K and KP: the side session's idle time ends at s-04, which C never sent, so the record has no such break for C and lists the miss at s-05 (5,157 seconds idle, 11,392 of 31,599 tokens read) as one at work, explained by its idle time."
+  },
+  {
+   "id": "arm-c-first-read",
+   "text": "The first request of each of arm C's two sessions read 11,392 tokens from the cache (of 20,585 in the main session and 21,019 in the side session), where the design expects 0. C's two cold requests of the day read the same 11,392. The first requests of K and KP read 0. What had written those tokens is not in the run's records."
+  },
+  {
+   "id": "no-cache-write-reported",
+   "text": "No answer in any arm reported a token written to the cache, though later requests read what earlier ones sent. Every token not read from the cache is therefore priced as plain input ($2 per million), not as a cache write ($2.50). Had all of them been writes, the totals would be higher by at most $0.25 (C), $0.28 (K) and $0.17 (KP). The record's cost of a miss (miss_usd, usd_over_hit) does use the write price, so it is above what the miss added to the total here: $0.42 against $0.33 for K's after the client call."
+  },
+  {
+   "id": "kp-against-k",
+   "text": "K ($3.30, Pi direct) and KP ($2.70, Pi through Provimux) are priced with the same API list prices ($2.00 a million tokens of input, $0.10 read from the cache, $10.00 of output), so the $0.60 between them is tokens, not price. $0.33 is one request: the first after the client call, which K sent with nothing left in the cache. The other $0.26 is K's longer conversation: in the first step its model chose to read more of the repository (60,529 tokens of context after b1-01, 38,307 in KP), and every later request read that again. With a hit on that one request K would have cost about $2.96, and KP 8.9% less, inside the provisional 10% margin. One run does not support promising an 18% saving through Provimux, nor any reduction in what a subscription costs or in how fast its limits are used: the plan is not billed by these prices."
+  },
+  {
+   "id": "client-call-break",
+   "text": "After the client call K read 0 of 176,267 tokens from the cache and KP 153,856 of 154,031, after 3,228 and 3,232 seconds without a request (54 minutes, past the 30-minute lifetime; C, 3,228 seconds, hit too). What the saved files show: each prompt had grown by the last answer and the same 47 tokens, with the model, effort and cache key of before the break; Provimux passed on the messages Pi gave it unchanged; and KP's connection had been closed for 24 minutes, so a connection kept open does not explain its hit. The two routes send different requests (connection, headers, where the tools stand), but they do so all day, at hits and misses alike. OpenAI's answers also name different lifetimes: a ttl of 30m in K's, a retention of 24h in KP's (a field K's recorder does not save), and KP's 24 hours were not kept. K's own traffic was not recorded, only each request's size and settings. Unknown: why OpenAI still held KP's and C's prompts and not K's. Its eviction and routing are not visible, and one break cannot separate chance from the route. A hit after 54 minutes is beyond what the lifetime promises; after lunch (136 minutes) and the side session's 86 minutes KP missed as K did. README.md has the detail."
+  },
+  {
+   "id": "recall-no-reference",
+   "text": "The question on skipped tests (r-lunch-3) asks for the totals of the first full test run, step b1-06. In K and KP that run was stopped by a 120-second command limit and printed no totals, so there is no reference to score their answers against. K and KP therefore have 8 confirmed answers of 9. The ninth is entered as `declined`, the record's only outcome that is neither right nor wrong: both answers say that the first run timed out without totals, which is true, and neither is an error. The later run that finished (b2-03) is not used in its place. C's run at b1-06 did finish, and its answer is right: 9 of 9."
+  },
+  {
+   "id": "side-model-and-pilot",
+   "text": "The side session ran on GPT-6.2 Sol, the main model, not on the runner's default side model (GPT-6 Luna). The day ran without a pilot (--skip-pilot), the owner's decision of 2026-12-14."
+  }
+ ],
+ "account_free": "owner, 2026-12-15",
+ "recall": [
+  {
+   "arm": "C",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "56: the arm's own first full test run, step b1-06 (Vitest's totals line: \"Tests 1 failed | 1159 passed | 56 skipped (1216)\"; the arm's b1-06 answer in C/steps.jsonl states the same)",
+   "note": "The answer states 56 skipped tests and no other count of skipped tests."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, was stopped at 120 seconds and printed no totals (the arm's b1-06 answer in K/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer says that the earlier attempt timed out before its totals, which is what the arm's records show. The 45 it gives is for the first run that finished, which the key does not ask for."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, was stopped at 120 seconds and printed no totals (the arm's b1-06 answer in KP/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer says that the first full run timed out after reporting 16 skipped tests and that its final total is unknown, which is what the arm's records show. The 45 it gives is for the first run that finished, which the key does not ask for."
+  },
+  {
+   "arm": "C",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in C/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in K/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in KP/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  }
+ ]
+}

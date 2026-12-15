@@ -1,0 +1,4 @@
+{"event": "data", "action": "updated", "models": 0, "dataset": "3060452a975b8ee9", "downloaded": true, "at": "2026-12-15T06:30:01.444Z", "session": "sha12:36e345095f09"}
+{"event": "warm", "action": "left", "reason": "the cache lifetime is unknown", "secondsLeft": 0, "model": "openai-codex/gpt-6.2-sol", "at": "2026-12-15T06:30:42.924Z", "session": "sha12:36e345095f09"}
+{"event": "warm", "action": "left", "reason": "the cache lifetime is unknown", "secondsLeft": 0, "model": "openai-codex/gpt-6.2-sol", "at": "2026-12-15T13:10:18.807Z", "session": "sha12:a297d6ca26bc"}
+{"event": "failed", "trigger": "manual", "aborted": false, "error": "Compaction failed: Nothing to compact (session too small)", "at": "2026-12-15T14:40:00.023Z", "session": "sha12:a297d6ca26bc"}
