@@ -504,6 +504,16 @@ session adds its keep-warm requests. A pair decided at 12 rounds costs one windo
 A route where the first pair's `small` rows show no effect of size (expected on Anthropic, whose cache holds for
 its lifetime) drops them for its other pairs; the table is the most it can be.
 
+**The request cap** (`--max-requests N`, added 2026-12-16). These counts, and the dry run's, are estimates: they
+count one control priming and one re-send an arm, and a control primed again at its corrected length, or a second
+control after a cold one, adds up to 3 an arm (a window planned at 27 requests can send 28). With `--max-requests`,
+every request is counted before it is booked or sent, request N+1 is never sent, and a priming is sent only while its
+check's request is still free. At the cap the rounds prime nothing more, the primed samples are still checked, and the
+window ends stopped with `request_cap` (`max_requests`, `requests_sent`, `requests_refused_by_cap`) in its end line.
+It holds Pi direct arms only: the recorder ends each `pi -p` before a second provider request (`GT_MAX_CALLS=1`), and
+`--go` refuses any other arm with the flag. The dry run states the estimate, the controls' worst case and the cap
+apart.
+
 ### 5.2 Quota and money
 
 - **Codex plan.** The 111 requests before AB3 moved the weekly meter from 32% to 34% at 8k to 24k tokens a request: about

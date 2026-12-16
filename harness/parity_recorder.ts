@@ -5,7 +5,10 @@
 // - the cache lifetime an Anthropic Messages request asks (`cache_ttl`, its cache_control breakpoints' ttl), by which
 //   a write is priced when the answer does not split its writes by lifetime;
 // - the run's boundaries (`agent_start`, `settled`) and Pi's warming decisions (`warming`), so that a long session's
-//   requests between two runs (keep-warm) are told from a run's own, in the order Pi made them, in one file.
+//   requests between two runs (keep-warm) are told from a run's own, in the order Pi made them, in one file;
+// - GT_MAX_CALLS=<n> (harness/parity.py --max-requests): the provider requests one Pi process may make. A request past
+//   them is never sent: the recorder writes `blocked` and ends Pi at before_provider_request, which Pi runs before the
+//   request leaves. (Throwing there would not stop it: Pi logs a handler's error and sends the request.)
 // It never records a header's value except as "equal to the session id" (true/false), a hash of the ChatGPT account
 // id, and the values of limit headers; never the body, never a token.
 import { createHash } from "node:crypto";
@@ -76,8 +79,22 @@ export function cacheTtl(payload: unknown): string | (string | null)[] | null {
 	return [...seen].sort((a, b) => String(a).localeCompare(String(b)));
 }
 
+/** The exit code of a Pi process ended by a blocked request (GT_MAX_CALLS). */
+export const BLOCKED_EXIT = 75;
+
+function block(call: number, maxCalls: number): never {
+	// Pi catches an extension error and proceeds. Even a failed append must end the process.
+	try {
+		rec({ ev: "blocked", call, max_calls: maxCalls });
+	} finally {
+		process.exit(BLOCKED_EXIT);
+	}
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: the extension API is loaded by Pi
 export default function (pi: any): void {
+	const maxCalls = /^\d+$/.test(process.env.GT_MAX_CALLS ?? "") ? Number(process.env.GT_MAX_CALLS) : undefined;
+	let calls = 0;
 	pi.on("before_provider_headers", (event: any, ctx: any) => {
 		const sid: string = ctx.sessionManager.getSessionId();
 		if (ADD_THREAD_ID) event.headers["thread-id"] = sid;
@@ -99,6 +116,11 @@ export default function (pi: any): void {
 		});
 	});
 	pi.on("before_provider_request", (event: any, ctx: any) => {
+		calls++;
+		if (maxCalls !== undefined && calls > maxCalls) {
+			// past the requests harness/parity.py allows this Pi process: never sent (Pi awaits this hook before the request)
+			block(calls, maxCalls);
+		}
 		const sid: string = ctx.sessionManager.getSessionId();
 		let p = event.payload ?? {};
 		let replaced = false;

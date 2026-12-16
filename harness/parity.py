@@ -7,6 +7,7 @@ its arms interleaved:
     python3 harness/parity.py --route codex-subscription --model gpt-6.2-sol --dry-run     # sends nothing
     python3 harness/parity.py --route codex-subscription --model gpt-6.2-sol --go          # the window
     python3 harness/parity.py --route codex-subscription --model gpt-6.2-sol --go --smoke  # the baselines only
+    python3 harness/parity.py --route openai-api --model gpt-6.2-sol --arms pi --go --rounds 3 --max-requests 21
     python3 harness/parity.py gateway-down --scratch <G>/parity/<window>                    # after a crash
 
 What one window does, in order:
@@ -48,6 +49,16 @@ What one window does, in order:
    once (`fit_sessions`).
 7. **The end**: every planned sample has one outcome (`counted`, `not counted` with its reasons, `not checked` or
    `not primed` with the reason sending stopped); the window's comparisons by harness/parity_rule.py.
+
+**The request cap** (`--max-requests N`, `RequestCap`): the dry run's count is an estimate (window_requests: one
+control priming and one re-send an arm), and a control primed again at its corrected length (step 4) or a second
+control after a cold one adds up to 3 an arm. With the flag, every request (baseline, control, sample, check) is
+counted in Window.call before anything is booked for it, under the window's lock: request N+1 is never sent. A
+priming takes its check's slot with its own, so none is sent that its check cannot follow; at the cap the rounds prime
+nothing more, the samples primed are still checked, and the window ends stopped (`request_cap` in its end line:
+`max_requests`, `requests_sent`, `requests_refused_by_cap`). It counts one provider request a turn, so only Pi direct
+arms are accepted, each Pi process held to one provider request (GT_MAX_CALLS=1). It is one command's ceiling: it
+does not carry over to another window.
 
 The arms are drivers (`Driver`): `own` the vendor's client (harness/clients.py's drivers), `pi` and `gw` Pi straight
 to the provider and through the scratch gateway (as harness/codex_cache_ab.py), `session` the long session (task P5).
@@ -452,6 +463,21 @@ def price(requests_by_tokens, per_request):
 def requests_estimate(pair, rounds=ROUNDS, small=False):
     """Requests of one window (window_requests, added up)."""
     return sum(window_requests(pair, rounds, small).values())
+
+
+# Each arm's control may take up to 3 primings and 2 re-sends (Window.size_arm) where the estimate counts 1 and 1.
+CONTROL_EXTRA_REQUESTS = 3
+
+
+def request_cap_refusal(pair):
+    """Why `--max-requests` cannot hold this window, or None. The cap counts one provider request a driver turn, and
+    only Pi direct can be held to that: the recorder ends Pi before a second request leaves (GT_MAX_CALLS=1). A vendor
+    client may send several requests a turn, a long session sends keep-warm requests between turns, and the scratch
+    gateway may retry upstream."""
+    for arm in pair["arms"]:
+        if arm != "pi":
+            return f"--max-requests: arm {arm} cannot be held to one provider request a turn (only Pi direct)"
+    return None
 
 
 def points_estimate(pair, rounds=ROUNDS, small=False, target=None):
@@ -1657,15 +1683,22 @@ def sanitize_stderr_excerpt(text, env=None, paths=(), limit=STDERR_EXCERPT_LIMIT
     return s
 
 
+PI_BLOCKED_EXIT = 75   # harness/parity_recorder.ts BLOCKED_EXIT: Pi ended before a request past GT_MAX_CALLS
+
+
 class PiDriver(Driver):
     """Pi, `pi -p`, warming off, SSE, its own agent folder, home and temporary folder under the scratch folder,
     confined by sandbox-exec, the recorder extension (harness/codex_cache_ab_recorder.ts). `pi`: Pi's own provider for
-    the route; `gw`: pi-provimux to the scratch gateway. As harness/codex_cache_ab.py's arms b and d."""
+    the route; `gw`: pi-provimux to the scratch gateway. As harness/codex_cache_ab.py's arms b and d.
+
+    `max_calls` (--max-requests: 1): the provider requests one `pi -p` may make. The recorder ends Pi before a further
+    one is sent (GT_MAX_CALLS, exit PI_BLOCKED_EXIT), and the turn stops the window."""
 
     PROVIDER = {"codex-subscription": "openai-codex", "claude-subscription": "anthropic", "anthropic-api": "anthropic",
                 "openai-api": "openai", "openrouter": "openrouter"}
 
-    def __init__(self, arm, route, model, effort, scratch, credential_env, gateway=None, extension=None, env_extra=None):
+    def __init__(self, arm, route, model, effort, scratch, credential_env, gateway=None, extension=None, env_extra=None,
+                 max_calls=None):
         self.arm, self.route, self.model, self.effort = arm, route, model, effort
         self.client = "pi" if arm == "pi" else "pi+cliproxyapi"
         self.s = scratch
@@ -1678,6 +1711,9 @@ class PiDriver(Driver):
         self.gateway = gateway
         self.extension = extension
         self.env_extra = dict(env_extra or {})
+        self.max_calls = max_calls
+        if max_calls is not None:
+            self.env_extra["GT_MAX_CALLS"] = str(int(max_calls))
         self.n = 0
         self._lock = threading.Lock()
         self.agent = os.path.join(scratch, f"agent-{arm}")
@@ -1740,6 +1776,11 @@ class PiDriver(Driver):
         resps = [r for r in recs if r.get("ev") == "response"]
         answers = [r for r in recs if r.get("ev") == "answer"]
         receipts = [r for r in recs if r.get("ev") == "receipt"]
+        blocked = [r for r in recs if r.get("ev") == "blocked"]
+        # a request past max_calls: the recorder ended Pi before it was sent. The turn is not an answer.
+        stopped = self.max_calls is not None and (code == PI_BLOCKED_EXIT or bool(blocked))
+        if stopped:
+            answers = []
         last = answers[-1] if answers else {}
         usage = norm_usage(last.get("usage"))
         lim = {}
@@ -1778,6 +1819,13 @@ class PiDriver(Driver):
             out["stderr_excerpt"] = sanitize_stderr_excerpt(err or "", env=env, paths=redact_paths)
         if self.arm == "gw" and "apikey" in out["auth_kinds"] and self.route in LOGIN_CLIENT:
             out["stop"] = "an API key answered through the scratch gateway on a login's arm"
+        if stopped:
+            out["blocked_calls"] = len(blocked) or 1
+            if not reqs:
+                # the recorder may have lost every row: the allowed calls counted, the count marked unconfirmed
+                out.update(calls=self.max_calls, calls_unconfirmed=True)
+            out["stop"] = (f"{self.arm}: Pi blocked a provider request (exit {PI_BLOCKED_EXIT} or blocked row), never "
+                           "sent, Pi ended")
         return out
 
     def baseline(self, sid, timeout=None):
@@ -1833,14 +1881,71 @@ def _install_sigterm(clock=None):
 
 # --- the window -----------------------------------------------------------------------------------------------------
 
+class RequestCap:
+    """The window's hard ceiling on provider requests (`--max-requests`). Window.call asks it before anything is
+    booked for a request (`refusal`) and counts the request as it is sent (`take`), both under the window's lock, so
+    concurrent check workers cannot pass it together. One driver turn is one provider request: go() holds every arm
+    to that (request_cap_refusal).
+
+    A priming takes its check's slot with its own: a priming is sent only when its check can follow, and the check
+    spends the slot its priming took. A priming that is never checked (failed, off its size, abandoned) gives the
+    slot back (`release`). Whatever asks (a baseline, a control's priming primed again, a sample, a check), request
+    `most + 1` is never sent."""
+
+    def __init__(self, most):
+        self.most = most
+        self.sent = 0
+        self.refused = 0
+        self.held = set()       # the primed sessions whose check's slot is taken
+        self._lock = threading.Lock()
+
+    def refusal(self, role, sid):
+        """Why a `role` request for session `sid` may not be sent (counted as refused), or None."""
+        with self._lock:
+            if role == "prime":
+                need, what = 2, "a priming needs 2 (its own and its check's)"
+            elif role in CHECK_ROLES and sid in self.held:
+                need, what = 0, None
+            else:
+                need, what = 1, f"a {role} needs 1"
+            left = self.most - self.sent - len(self.held)
+            if need <= left:
+                return None
+            self.refused += 1
+            return (f"request cap (--max-requests {self.most}): {self.sent} sent, {len(self.held)} held for checks "
+                    f"still due, {left} free; {what}")
+
+    def take(self, role, sid):
+        """The request, counted as it is sent. The last gate: never past `most`, whatever was booked before."""
+        with self._lock:
+            if self.sent >= self.most:
+                self.refused += 1
+                raise Stop(f"request cap (--max-requests {self.most}): {self.sent} sent; nothing more is sent")
+            if role in CHECK_ROLES:
+                self.held.discard(sid)
+            self.sent += 1
+            if role == "prime":
+                self.held.add(sid)
+
+    def release(self, sid):
+        """A priming that will not be checked: its check's slot is free again."""
+        with self._lock:
+            self.held.discard(sid)
+
+    def record(self):
+        with self._lock:
+            return {"max_requests": self.most, "requests_sent": self.sent, "requests_refused_by_cap": self.refused}
+
+
 class Window:
     """One window of one pair: baselines, sizes, controls, rounds, every sample accounted for. Everything it sends goes
     through a driver, after the guards (`guards`: callables returning a reason to stop, or None) and the rate."""
 
     def __init__(self, pair, drivers, write, clock=None, guards=(), meter=None, rounds=ROUNDS, small=False,
                  round_gap=ROUND_GAP_S, control_age=CONTROL_AGE_S, tag=None, say=print, extend=True, end_by=None,
-                 accounts_from=None):
+                 accounts_from=None, max_requests=None):
         self.p, self.d, self.write = pair, drivers, write
+        self.cap = RequestCap(max_requests) if max_requests else None   # --max-requests: the one count, Window.call
         self.clock = clock or Clock()
         self.guards, self.meter = list(guards), meter
         self.rounds, self.small, self.gap, self.control_age = rounds, small, round_gap, control_age
@@ -1965,12 +2070,18 @@ class Window:
                     left = (day_end(t0, self.p.get("limits")) if self.p.get("overnight") else self.end_by) - t0
                     if left < MIN_LEFT_S:
                         raise Stop(f"{local(self.end_by):%H:%M} local: no time left in the day for a request")
+                # the request cap before anything is booked for the request (its session's record, a ledger row)
+                why = self.cap and self.cap.refusal(role, sid)
+                if why:
+                    raise Stop(why)
                 # a control's session id ends in -c-<n> (self.sid(arm, "c", n))
                 s = self.sent.setdefault(sid, {"arm": arm, "role_hint": "baseline" if role == "baseline" else
                                                "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
                                                "expected": {"prime": 0, "check": 0}})
                 if self.meter:
                     self.meter.before_send(arm, role, t0)   # its ledger row, on disk before it is sent
+                if self.cap:
+                    self.cap.take(role, sid)
                 self.in_flight += 1
             except Stop as e:
                 self._record_stop(e)
@@ -1983,6 +2094,8 @@ class Window:
         with self._lock:
             try:
                 r["t0"] = t0
+                if self.cap and role == "prime" and not r.get("ok"):
+                    self.cap.release(sid)   # a failed priming is never checked, by any caller: its check's slot back
                 made = (r.get("calls") or 0) + len(r.get("keep_warm") or [])
                 for e in efforts_of(r):
                     tally = self.efforts_sent.setdefault(arm, {})
@@ -2084,6 +2197,7 @@ class Window:
             sid = self.sid(arm, "c", primes)
             pr = self.call(arm, "prime", sid, lambda to, a=arm, s=sid, w=words: _driver_call(self.d[a].prime, s, w, timeout=to))
             if not pr.get("ok") or not pr.get("usage"):
+                self.unchecked(arm, sid)
                 continue
             got = pr["usage"]["input"]
             rec = {"kind": "sizing", "arm": arm, "control": primes, "words": words, "target": target}
@@ -2092,8 +2206,7 @@ class Window:
                 # and retry without learning a new tokens-per-word estimate from a multi-request turn.
                 self.write({**rec, "calls": calls, "priming_tokens": pr.get("first_input"),
                             "last_request_tokens": got, "tokens_per_word": round(tpw, 4)})
-                if hasattr(self.d[arm], "abandon"):
-                    self.d[arm].abandon(sid)
+                self.unchecked(arm, sid)
                 continue
             tpw = max((got - b) / float(words), 0.01)
             self.tpw[arm] = tpw
@@ -2101,8 +2214,7 @@ class Window:
             self.write({**rec, "priming_tokens": got, "off": round(off, 4), "tokens_per_word": round(tpw, 4)})
             sized += 1
             if off > SIZE_TOLERANCE:
-                if hasattr(self.d[arm], "abandon"):   # a long session's priming that is never checked: ended now
-                    self.d[arm].abandon(sid)
+                self.unchecked(arm, sid)
                 if sized >= 2:
                     raise Stop(f"{arm}: its priming is {got} tokens, {off * 100:.1f}% off the target {target} after "
                                "the corrected length: stopped before any sample is primed")
@@ -2125,6 +2237,14 @@ class Window:
             if checked >= 2:
                 self.observable[arm] = False
                 return
+
+    def unchecked(self, arm, sid):
+        """A control's priming that is never checked: its check's slot back to the request cap, and a long session's
+        process ended now."""
+        if self.cap:
+            self.cap.release(sid)
+        if hasattr(self.d[arm], "abandon"):
+            self.d[arm].abandon(sid)
 
     def warm(self, arm, pr, cr):
         """Warm: the cache read covers the arm's baseline and at least half of the block (probe.py, codex_cache_ab.py)."""
@@ -2354,10 +2474,13 @@ class Window:
     def _run_plan_concurrent(self, plan, first):
         """Dispatch due checks concurrently at their exact due time on a bounded worker pool while primes run in
         sequence on the calling thread. A check is queued only after its own prime returns; on stop, no new checks or
-        primes are dispatched and all in-flight worker threads join before returning."""
+        primes are dispatched and all in-flight worker threads join before returning. At the request cap
+        (room_for_sample) no sample is primed any more, the due checks still run, and the cap's Stop is raised once
+        they have."""
         due = []          # (due time, seq, sample id, prime result)
         seq = 0
         primes_done = False
+        capped = None     # the request cap's reason to prime no more: the primed samples are still checked
         scale = getattr(self.clock, "scale", 1.0)
         pool = concurrent.futures.ThreadPoolExecutor(max_workers=MAX_CHECK_WORKERS,
                                                      thread_name_prefix="parity-check")
@@ -2404,6 +2527,9 @@ class Window:
                     for arm, size, target, age in items:
                         with self._lock:
                             self._check_stopped()
+                            capped = self.room_for_sample()
+                            if capped:
+                                break
                             rec = self.samples[self.sid(arm, size, f"{age}s", f"r{rnd}")]
                             words = words_for(target, self.baseline[arm], self.tpw[arm])
                             rec["words"] = words
@@ -2420,6 +2546,8 @@ class Window:
                             seq += 1
                             heapq.heappush(due, (pr["t0"] + age, seq, sid, pr))
                             self._cond.notify_all()
+                    if capped:
+                        break
             except Stop as e:
                 self._record_stop(e)
             except BaseException as e:
@@ -2431,6 +2559,13 @@ class Window:
                 dispatcher.join()
                 pool.shutdown(wait=True)
         self._check_stopped()
+        if capped:
+            raise Stop(capped)
+
+    def room_for_sample(self):
+        """The request cap's reason to prime no more samples (no room for one more priming and its check), or None.
+        The samples primed already are still checked: each priming took its check's slot."""
+        return self.cap.refusal("prime", None) if self.cap else None
 
     def run_plan(self, plan, first):
         self.project(self.plan_requests(plan), first)
@@ -2442,6 +2577,7 @@ class Window:
             self._run_plan_concurrent(plan, first)
             return
         due = []          # (due time, sample id, prime result)
+        capped = None
         start = self.clock.time()
         for i, items in enumerate(plan):
             rnd = first + i
@@ -2452,6 +2588,9 @@ class Window:
             for arm, size, target, age in items:
                 while due and due[0][0] <= self.clock.time():
                     self.check_due(due)
+                capped = self.room_for_sample()
+                if capped:
+                    break
                 rec = self.samples[self.sid(arm, size, f"{age}s", f"r{rnd}")]
                 words = words_for(target, self.baseline[arm], self.tpw[arm])
                 rec["words"] = words
@@ -2463,8 +2602,12 @@ class Window:
                     continue
                 rec["primed"] = now_iso(pr["t0"])
                 heapq.heappush(due, (pr["t0"] + age, rec["sample"], id(pr), pr))
+            if capped:
+                break
         while due:
             self.check_due(due)
+        if capped:
+            raise Stop(capped)
 
     def check_due(self, due):
         t, sid, _, pr = heapq.heappop(due)
@@ -2532,9 +2675,14 @@ class Window:
                    "meter": None if not self.meter else {"reading_first": self.meter.first,
                                                          "reading_last": self.meter.last},
                    "session_rounds": self.session_rounds_planned() or None,
-                   "efforts_sent": self.efforts_sent or None}
+                   "efforts_sent": self.efforts_sent or None,
+                   **({"request_cap": self.cap.record()} if self.cap else {})}
         self.write(summary)
         self.say(f"end: {reason}; {len(self.samples)} samples: {counts}")
+        if self.cap:
+            cap = summary["request_cap"]
+            self.say(f"requests: {cap['requests_sent']} sent of at most {cap['max_requests']} (--max-requests); "
+                     f"refused by the cap: {cap['requests_refused_by_cap']}")
         if self.efforts_sent:
             self.say(f"efforts sent (Pi's requests, by the recorder): {json.dumps(self.efforts_sent, sort_keys=True)}")
         return summary
@@ -2625,6 +2773,20 @@ def dry_run(pair, args, say=print):
         ext_note = (f"a comparison with fewer than {R.min_counted(args.rounds)} of {args.rounds} counted rounds "
                     "adds rounds up to the next stage, within the meter's limits")
     say(f"  rounds: {args.rounds}, at least {ROUND_GAP_S} s apart; about {est} requests in the window; {ext_note}")
+    smoke = getattr(args, "smoke", False)
+    if not smoke:
+        say(f"  requests: about {est} is an estimate, not a bound: an arm whose control is primed again sends up to "
+            f"{CONTROL_EXTRA_REQUESTS} more ({est + CONTROL_EXTRA_REQUESTS * len(pair['arms'])} in all)")
+    cap = getattr(args, "max_requests", None)
+    n = len(pair["arms"]) if smoke else est   # this command's own count: --smoke sends a baseline an arm
+    if cap is None:
+        say("  hard request cap: none (--max-requests not given)")
+    else:
+        why = request_cap_refusal(pair)
+        say(f"  hard request cap: {cap} requests (--max-requests): request {cap + 1} is never sent, and a priming only "
+            "when its check's request is free; the command then stops"
+            + (f"; --go refused: {why}" if why else "")
+            + (f"; below this command's estimate of {n}: its last samples would not be primed" if cap < n else ""))
     sess = session_arms(pair["arms"])
     if sess:
         fit = fit_sessions(args.rounds, pair["ages_s"], len(sess))
@@ -2945,6 +3107,10 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         why = not_built(pair["route"], arm)
         if why:
             raise NotBuilt(f"--go: arm {arm}: {why}")
+    max_requests = getattr(args, "max_requests", None)
+    why = max_requests and request_cap_refusal(pair)
+    if why:
+        raise SystemExit(f"--go: {why}: refused")
     overnight = bool(pair.get("overnight"))
     lock = args.tvs_lock or tvs_lock_path()
     if not lock:
@@ -3073,7 +3239,9 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 # Pi asks for 1 hour on Anthropic's formats with PI_CACHE_RETENTION=long; 5 minutes is its default
                 extra = {"PI_CACHE_RETENTION": "long"} if lt == "1h" else dict(ttl_env)
                 drivers[arm] = PiDriver(arm, pair["route"], pair["model"], pi_effort(pair), scratch,
-                                        token if arm == "pi" else {}, gateway, args.extension, extra)
+                                        token if arm == "pi" else {}, gateway, args.extension, extra,
+                                        # a request cap: one provider call a Pi turn, the one the cap counted
+                                        max_calls=1 if max_requests else None)
         raw = open(os.path.join(scratch, "raw.jsonl"), "a", buffering=1)
         os.chmod(raw.name, 0o600)
         raw_lock = threading.Lock()
@@ -3096,7 +3264,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         w = Window(pair, drivers, write_raw, clock=clock, guards=guards,
                    meter=meter, rounds=args.rounds, small=args.small, say=say, end_by=end_by,
                    extend=(not overnight and not getattr(args, "no_extend", False)),
-                   accounts_from=accounts_from if gateway else None)
+                   accounts_from=accounts_from if gateway else None, max_requests=max_requests)
         write_raw({"kind": "gateway", "settings": settings_rec})
         versions = window_versions(pair["arms"], drivers, args.extension, args.cache_keeper,
                                    settings_rec.get("provimux") if isinstance(settings_rec, dict) else None, scratch)
@@ -3427,6 +3595,16 @@ def limits_mode(argv, say=print, run=None, status_run=None, clock=None):
         night.release()
 
 
+def max_requests_arg(text):
+    try:
+        n = int(text)
+    except ValueError:
+        n = 0
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be a positive whole number of requests")
+    return n
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["limits"]:
@@ -3458,6 +3636,11 @@ def main(argv=None):
                          "(e.g. for paid API-key windows without a USD ceiling)")
     ap.add_argument("--small", action="store_true", help="the pair's first window: Pi's arms add the small sizes")
     ap.add_argument("--smoke", action="store_true", help="the baselines and the sizes only")
+    ap.add_argument("--max-requests", type=max_requests_arg, metavar="N",
+                    help="hard ceiling on the provider requests this command sends, calibration included: request "
+                         "N+1 is never sent, and a priming only when its check's request is free; the window then "
+                         "stops (`request_cap` in its end line). Pi direct arms only. Not given: no ceiling of its own "
+                         "(the dry run's count is an estimate)")
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--tvs-lock", help="the Team vs Solo round's lock folder (found next to groundtruth by default)")
     ap.add_argument("--live-config", default="/opt/homebrew/etc/provimux.conf")
