@@ -56,7 +56,7 @@ function isLoopbackIp(ip: string): boolean {
 	return lower === "::1" || lower.startsWith("127.") || lower.startsWith("::ffff:127.");
 }
 
-test("[PSE-11] live https://providers.dev/api/v2 $0 canary: ETag/304, strict parse in provimux + both Pi extensions, 0 non-loopback vendor connects", {
+test("[PSE-11] live https://providers.dev/api/v3 $0 canary: ETag/304, /api/v2 gone, strict parse in provimux + both Pi extensions, 0 non-loopback vendor connects", {
 	skip: !isLive ? "skipped unless PDEV_SOURCE=live (use npm run test:live-site)" : false,
 }, async () => {
 	assertInsideContainer();
@@ -111,7 +111,7 @@ test("[PSE-11] live https://providers.dev/api/v2 $0 canary: ETag/304, strict par
 		const combinedCaPath = path.join(sandbox.workDir, "combined-ca.pem");
 		fs.writeFileSync(combinedCaPath, `${tls.rootCertificates.join("\n")}\n${localCaPem}\n`, { mode: 0o644 });
 
-		// 2. Boot unmodified real provimux v8.1.17-pmx.1 against live https://providers.dev/api/v2
+		// 2. Boot unmodified real provimux against live https://providers.dev/api/v3
 		const clientKey = ["pmx", "e2e", "live", "canary01"].join("-");
 		const pool = buildDefaultClaudePool({
 			upstreamModel: "claude-sonnet-5-5",
@@ -165,22 +165,29 @@ test("[PSE-11] live https://providers.dev/api/v2 $0 canary: ETag/304, strict par
 				const pmxBaseUrl = ${JSON.stringify(pmx.baseUrl)};
 				const clientKey = ${JSON.stringify(clientKey)};
 
-				// 3a. Live /api/v2/meta + ETag/304 revalidation
-				const metaRes = await fetch("https://providers.dev/api/v2/meta", {
+				// 3a. Live /api/v3/meta + ETag/304 revalidation
+				const metaRes = await fetch("https://providers.dev/api/v3/meta", {
 					headers: { Accept: "application/json" },
 				});
-				assert.equal(metaRes.status, 200, "expected HTTP 200 from live /api/v2/meta");
+				assert.equal(metaRes.status, 200, "expected HTTP 200 from live /api/v3/meta");
 				const etag = metaRes.headers.get("etag");
-				assert.ok(etag && etag.length > 0, "expected ETag header from live /api/v2/meta");
+				assert.ok(etag && etag.length > 0, "expected ETag header from live /api/v3/meta");
 				const metaJson = await metaRes.json();
-				assert.equal(metaJson.contract_version, 2);
+				assert.equal(metaJson.contract_version, 3);
 				assert.ok(typeof metaJson.dataset_version === "string" && metaJson.dataset_version.length > 0);
 
-				const revalRes = await fetch("https://providers.dev/api/v2/meta", {
+				const revalRes = await fetch("https://providers.dev/api/v3/meta", {
 					headers: { Accept: "application/json", "If-None-Match": etag },
 				});
-				assert.equal(revalRes.status, 304, "expected HTTP 304 on live /api/v2/meta revalidation");
+				assert.equal(revalRes.status, 304, "expected HTTP 304 on live /api/v3/meta revalidation");
 				await revalRes.body?.cancel();
+
+				// The v2 API is gone: every /api/v2 path answers 404
+				for (const gone of ["/api/v2/meta", "/api/v2/readings/anthropic"]) {
+					const res = await fetch("https://providers.dev" + gone, { headers: { Accept: "application/json" } });
+					assert.equal(res.status, 404, "expected HTTP 404 from live " + gone);
+					await res.body?.cancel();
+				}
 
 				// 3b. Strict parse of live flagship shards in unpacked pi-provimux & pi-cache-keeper
 				const ext = await unpackAndLoadExtensions(path.join(workRoot, "ext"));

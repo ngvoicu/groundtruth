@@ -151,14 +151,14 @@ test("[PSE-10] 1a. same-process concurrent isolated folders (distinct keys & dis
 		const keeperSyms = globalSyms.filter((s) => /cache.?keeper/i.test(String(s.description ?? "")));
 		assert.deepEqual(
 			keeperSyms,
-			[Symbol.for("pi-cache-keeper.runtime.v2")],
-			`expected ONLY Symbol.for("pi-cache-keeper.runtime.v2"), found: ${keeperSyms.map((s) => String(s)).join(", ")}`,
+			[Symbol.for("pi-cache-keeper.runtime.v3")],
+			`expected ONLY Symbol.for("pi-cache-keeper.runtime.v3"), found: ${keeperSyms.map((s) => String(s)).join(", ")}`,
 		);
 		const pmxSyms = globalSyms.filter((s) => /provimux|cliproxy/i.test(String(s.description ?? "")));
 		assert.deepEqual(
 			pmxSyms,
-			[Symbol.for("pi-provimux.runtime.v3")],
-			`expected ONLY Symbol.for("pi-provimux.runtime.v3"), found: ${pmxSyms.map((s) => String(s)).join(", ")}`,
+			[Symbol.for("pi-provimux.runtime.v4")],
+			`expected ONLY Symbol.for("pi-provimux.runtime.v4"), found: ${pmxSyms.map((s) => String(s)).join(", ")}`,
 		);
 
 		// Warm-miss and lineWriter isolation despite identical copied sessionId
@@ -331,7 +331,7 @@ test("[PSE-10] 1b. dirA session.reload() during in-flight fetch preserves siblin
 		profA.warmMisses.counts.set(`provimux/${SINGLE_ALIAS}`, 2);
 		const writerB = profB.lineWriters.get(SHARED_SESSION_ID);
 
-		const cachePathB = path.join(dirB, "tmp", "providers-dev-readings-v2.json");
+		const cachePathB = path.join(dirB, "tmp", "providers-dev-readings.json");
 		await waitUntil(() => fs.existsSync(cachePathB), { label: "dirB cache file" });
 		const diskBBefore = fs.readFileSync(cachePathB, "utf8");
 		const notifBBefore = bootB.notifications.length;
@@ -342,7 +342,7 @@ test("[PSE-10] 1b. dirA session.reload() during in-flight fetch preserves siblin
 		});
 		let inFlightHit = false;
 		fake.setCustomHandler(async (rec, res) => {
-			if (rec.host === "providers.dev" && rec.path === "/api/v2/meta") {
+			if (rec.host === "providers.dev" && rec.path === "/api/v3/meta") {
 				inFlightHit = true;
 				await slowMetaGate;
 				res.writeHead(503, { "content-type": "application/json" });

@@ -1,7 +1,7 @@
 """Unit tests for gateway protocol-3 `provimux.answered_attempt` account attribution.
 
 Covers `parity_upstream.py` (HTTP SSE LF/CRLF, multi-line data, non-stream JSON, WebSocket envelope,
-`request_id` verification, legacy v2 header precedence), `parity_recorder.ts` (`provimux:bridge:v3`
+`request_id` verification, legacy v2 header precedence), `parity_recorder.ts` (`provimux:bridge:v4`
 discover/ready and `message_end` `confirmedAttemptKey` fallback + dedup), `parity.py` (`PiDriver._run`),
 `parity_session.py` (`phases` and `SessionDriver._result`), `workday_arms.public_line` scrubbing,
 `agent_gateway.py` (`Relay` SSE/JSON fallback, mismatch rejection, legacy precedence, `public_row` scrubbing),
@@ -445,15 +445,15 @@ function makePi() {
 const pi1 = makePi();
 const listeners1 = new Set();
 const bridge1 = {
-  version: 3,
+  version: 4,
   onConfirmedTurnOutcome(fn) { listeners1.add(fn); return () => listeners1.delete(fn); },
 };
-pi1.events.on("provimux:bridge:v3", (m) => {
-  if (m.kind === "discover" && m.version === 3) m.reply(bridge1);
+pi1.events.on("provimux:bridge:v4", (m) => {
+  if (m.kind === "discover" && m.version === 4) m.reply(bridge1);
 });
 register(pi1);
 const sym = Symbol("confirmed");
-globalThis[Symbol.for("pi-provimux.runtime.v3")] = { confirmedAttemptKey: sym };
+globalThis[Symbol.for("pi-provimux.runtime.v4")] = { confirmedAttemptKey: sym };
 const receipt1 = { account: acctA, request_id: "r1", attempt_id: "a1" };
 for (const fn of listeners1) {
   fn({ kind: "unattributed_ordinary", reason: "no_receipt" });
@@ -466,11 +466,11 @@ pi1.emitHook("session_shutdown");
 const pi2 = makePi();
 register(pi2);
 const listeners2 = new Set();
-pi2.events.emit("provimux:bridge:v3", {
+pi2.events.emit("provimux:bridge:v4", {
   kind: "ready",
-  version: 3,
+  version: 4,
   agentDir,
-  bridge: { version: 3, onConfirmedTurnOutcome(fn) { listeners2.add(fn); return () => listeners2.delete(fn); } },
+  bridge: { version: 4, onConfirmedTurnOutcome(fn) { listeners2.add(fn); return () => listeners2.delete(fn); } },
 });
 for (const fn of listeners2) fn({ kind: "attributed", receipt: { account: acctB, request_id: "r2", attempt_id: "a2" } });
 pi2.emitHook("session_shutdown");
@@ -788,14 +788,14 @@ function makePi() {
 }
 
 const sym = Symbol("confirmed_ab");
-globalThis[Symbol.for("pi-provimux.runtime.v3")] = { confirmedAttemptKey: sym };
+globalThis[Symbol.for("pi-provimux.runtime.v4")] = { confirmedAttemptKey: sym };
 
 // 1. Bridge discover + dedup against message_end confirmedAttemptKey
 const pi1 = makePi();
 const l1 = new Set();
-pi1.events.on("provimux:bridge:v3", (m) => {
-  if (m.kind === "discover" && m.version === 3) {
-    m.reply({ version: 3, onConfirmedTurnOutcome(fn) { l1.add(fn); return () => l1.delete(fn); } });
+pi1.events.on("provimux:bridge:v4", (m) => {
+  if (m.kind === "discover" && m.version === 4) {
+    m.reply({ version: 4, onConfirmedTurnOutcome(fn) { l1.add(fn); return () => l1.delete(fn); } });
   }
 });
 register(pi1);
@@ -811,11 +811,11 @@ pi1.emitHook("session_shutdown");
 const pi2 = makePi();
 register(pi2);
 const l2 = new Set();
-pi2.events.emit("provimux:bridge:v3", {
+pi2.events.emit("provimux:bridge:v4", {
   kind: "ready",
-  version: 3,
+  version: 4,
   agentDir,
-  bridge: { version: 3, onConfirmedTurnOutcome(fn) { l2.add(fn); return () => l2.delete(fn); } },
+  bridge: { version: 4, onConfirmedTurnOutcome(fn) { l2.add(fn); return () => l2.delete(fn); } },
 });
 for (const fn of l2) fn({ kind: "attributed", receipt: { account: acctB, request_id: "r2", attempt_id: "a2" } });
 pi2.emitHook("session_shutdown");

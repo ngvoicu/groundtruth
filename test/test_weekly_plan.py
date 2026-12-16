@@ -248,21 +248,16 @@ class Window(unittest.TestCase):
 
 
 def listing(provider, *rows):
-    """A provider's v2 readings document as providers.dev serves it (/api/v2/readings/<provider>): only the listing
-    `offers` fields the plan reads, with others beside them."""
-    return {
-        "meta": {"contract_version": 2, "dataset_version": "fixture", "generated_at": "2026-11-30T00:00:00.000Z"},
-        "data": {
-            "provider": provider,
-            "listing": {"basis": "listed", "listed_at": DATE},
-            "readings": [
-                {"provider": provider, "model": i, "entry": False, "offers": [
-                    {"id": i, "name": i, "owner": owner, "canonical": canonical, "released": released,
-                     "context_window": None, "position": pos}]}
-                for pos, (i, released, owner, canonical) in enumerate(rows)
-            ],
-        },
-    }
+    """A provider's listing as providers.dev serves it in /api/v3/planning (`data.providers[].listing`), in the
+    listing's own order: each row's id, and its released day, canonical id and owner where it states them."""
+    out = []
+    for i, released, owner, canonical in rows:
+        row = {"id": i}
+        for key, value in (("released", released), ("canonical", canonical), ("owner", owner)):
+            if value is not None:
+                row[key] = value
+        out.append(row)
+    return out
 
 
 class ListingDates(unittest.TestCase):
@@ -327,37 +322,28 @@ class ListingDates(unittest.TestCase):
         self.assertEqual(item(plan, "openrouter", "a/x")["state"], P.UNDATED)
 
     def test_the_listing_s_shape(self):
-        doc = listing("devin", ("a", "2026-11-02", "openai", "openai/a"), ("b", "2026-11", None, None),
-                      ("c", None, None, None))
-        doc["data"]["readings"].reverse()  # offers are restored in `position` order
-        rows = P.listing_rows(doc)
-        self.assertEqual(rows, [{"id": "a", "released": "2026-11-02", "canonical": "openai/a", "owner": "openai"},
+        doc = listing("devin", ("c", None, None, None), ("a", "2026-11-02", "openai", "openai/a"),
+                      ("b", "2026-11", None, None)) + [{"id": "d", "removed_on": "2026-12-01"}, {"name": "no id"}]
+        rows = P.listing_rows(doc)  # in the listing's own order; a removed row stays, a row with no id is none
+        self.assertEqual(rows, [{"id": "c", "released": None, "canonical": None, "owner": None},
+                                {"id": "a", "released": "2026-11-02", "canonical": "openai/a", "owner": "openai"},
                                 {"id": "b", "released": None, "canonical": None, "owner": None},
-                                {"id": "c", "released": None, "canonical": None, "owner": None}])
-        self.assertEqual(P.listing_rows({"data": {"provider": "x", "readings": None}}), [])
+                                {"id": "d", "released": None, "canonical": None, "owner": None}])
         self.assertEqual(P.listing_rows(None), [])
 
     def test_a_copy_of_the_site_reads_the_listings_of_the_logins_and_the_labs(self):
         with tempfile.TemporaryDirectory() as folder:
-            snap = {"contract_version": 2, "dataset_version": "fixture", "generated_at": "2026-11-30T00:00:00.000Z"}
-            meta = {**snap, "directory": {"providers": ["devin", "mistral", "openai", "openrouter"], "pi_routes": []}}
-            index = {"meta": snap, "providers": [], "entries": [
-                {"provider": "openrouter", "model": "openai/gpt-x", "canonical_id": "openai/gpt-x",
-                 "release_date": None, "type": "chat"}]}
-            os.makedirs(os.path.join(folder, "readings"))
-            with open(os.path.join(folder, "meta.json"), "w") as f:
-                json.dump(meta, f)
-            with open(os.path.join(folder, "index.json"), "w") as f:
-                json.dump(index, f)
-            with open(os.path.join(folder, "readings", "openrouter.json"), "w") as f:
-                json.dump({"meta": snap, "data": {"provider": "openrouter", "listing": None, "readings": [
-                    {"provider": "openrouter", "model": "openai/gpt-x", "canonical_id": "openai/gpt-x",
-                     "release_date": None, "type": "chat", "entry": True, "offers": []}]}}, f)
-            for p, rows in (("devin", [("swe-9", None, "openai", None)]), ("openai", [("swe-9", "2026-11-21", None,
-                                                                                    None)]),
-                            ("mistral", [("m", "2026-11-01", None, None)])):
-                with open(os.path.join(folder, "readings", f"{p}.json"), "w") as f:
-                    json.dump(listing(p, *rows), f)
+            snap = {"contract_version": 3, "dataset_version": "fixture", "generated_at": "2026-11-30T00:00:00.000Z"}
+            providers = [
+                {"provider": "devin", "entries": [], "listing": listing("devin", ("swe-9", None, "openai", None))},
+                {"provider": "mistral", "entries": [], "listing": listing("mistral", ("m", "2026-11-01", None, None))},
+                {"provider": "openai", "entries": [],
+                 "listing": listing("openai", ("swe-9", "2026-11-21", None, None))},
+                {"provider": "openrouter", "entries": [{"model": "openai/gpt-x", "canonical_id": "openai/gpt-x",
+                                                        "type": "chat"}], "listing": []},
+            ]
+            with open(os.path.join(folder, "planning.json"), "w") as f:
+                json.dump({"meta": snap, "data": {"providers": providers}}, f)
             s = P.load_site(folder)
             self.assertEqual(sorted(s["listings"]), ["devin", "openai"])  # mistral is no entry's lab, no owner
             listed = {"providers": {"devin": {"date": DATE, "models": [{"id": "swe-9"}]}}}

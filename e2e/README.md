@@ -16,8 +16,10 @@ Build the static Linux arm64 binary from a `git archive` inside an offline (`--n
 ```bash
 ./scripts/build-provimux.sh \
   --repo /path/to/provimux-repo \
-  --ref v8.1.17-pmx.1
+  --ref <git-ref>
 ```
+
+`--ref` is required: the suites read `/v1/provimux/readings/v3`, so it names a Provimux that serves it, and the two tarballs below are packs of `pi-provimux` and `pi-cache-keeper` that read `/api/v3` and speak `provimux:bridge:v4`.
 
 Outputs `e2e/.artifacts/provimux-linux-arm64` (gitignored) and records the exact resolved commit in `provimux-linux-arm64.sha256ref`. Pass `--force` to rebuild unconditionally, or `--out <path>` to write elsewhere.
 
@@ -55,8 +57,8 @@ BUILD_IMAGE=always PI_VERSION=1.9.0 ./scripts/run.sh
 
 ```bash
 SITE_DIR=/path/to/site \
-PI_PROVIMUX_TGZ=.artifacts/pi-provimux-105.1.1.tgz \
-PI_CACHE_KEEPER_TGZ=.artifacts/pi-cache-keeper-0.12.4.tgz \
+PI_PROVIMUX_TGZ=.artifacts/pi-provimux-<version>.tgz \
+PI_CACHE_KEEPER_TGZ=.artifacts/pi-cache-keeper-<version>.tgz \
 ./scripts/run.sh
 ```
 
@@ -64,8 +66,8 @@ Run a single test file by passing its container-relative path:
 
 ```bash
 SITE_DIR=/path/to/site \
-PI_PROVIMUX_TGZ=.artifacts/pi-provimux-105.1.1.tgz \
-PI_CACHE_KEEPER_TGZ=.artifacts/pi-cache-keeper-0.12.4.tgz \
+PI_PROVIMUX_TGZ=.artifacts/pi-provimux-<version>.tgz \
+PI_CACHE_KEEPER_TGZ=.artifacts/pi-cache-keeper-<version>.tgz \
 ./scripts/run.sh tests/03-bridge-coalescing.test.ts
 ```
 
@@ -73,11 +75,11 @@ Test files execute sequentially (`--test-concurrency=1`) because the TLS vendor 
 
 ## 5. Run the `$0` Live Canary (`PDEV_SOURCE=live`)
 
-Checks read-only static JSON on `https://providers.dev/api/v2` while disabling external DNS inside the container (`--dns 127.0.0.1`), pinning `providers.dev` to its host-resolved IPv4 via `--add-host`, keeping **all 9 vendor LLM hosts mapped to `127.0.0.1`**, refusing any target other than `tests/06-live-site-canary.test.ts`, and recording every Node socket connect via `src/harness/preload.mjs`:
+Checks read-only static JSON on `https://providers.dev/api/v3` (and that `/api/v2` answers `404`) while disabling external DNS inside the container (`--dns 127.0.0.1`), pinning `providers.dev` to its host-resolved IPv4 via `--add-host`, keeping **all 9 vendor LLM hosts mapped to `127.0.0.1`**, refusing any target other than `tests/06-live-site-canary.test.ts`, and recording every Node socket connect via `src/harness/preload.mjs`:
 
 ```bash
-PI_PROVIMUX_TGZ=.artifacts/pi-provimux-105.1.1.tgz \
-PI_CACHE_KEEPER_TGZ=.artifacts/pi-cache-keeper-0.12.4.tgz \
+PI_PROVIMUX_TGZ=.artifacts/pi-provimux-<version>.tgz \
+PI_CACHE_KEEPER_TGZ=.artifacts/pi-cache-keeper-<version>.tgz \
 npm run test:live-site
 ```
 
@@ -100,16 +102,16 @@ npm run test:live-site
 | File | Coverage |
 | --- | --- |
 | `tests/00-harness-self.test.ts` | Container guard, forbidden ports, `--network none` egress block, `preload.mjs`, child env sanitization, TLS/h2/h1/WS/zstd fake, offline `provimux` boot. |
-| `tests/01-providers-dev-catalog.test.ts` | Flagship `/api/v2/` shards across `provimux`, `pi-provimux`, standalone Keeper, and paired Pi; conditional regimes; `304` revalidation & `503` fail-open; skew single-retry & offline/503 disk fallback. |
+| `tests/01-providers-dev-catalog.test.ts` | Flagship `/api/v3/` shards across `provimux`, `pi-provimux`, standalone Keeper, and paired Pi; conditional regimes; `304` revalidation & `503` fail-open; skew single-retry & offline/503 disk fallback. |
 | `tests/02-mixed-accounts.test.ts` | Provimux single-model alias alongside 6 direct vendor accounts at real default URLs; zero key/header bleed; byte-identical decoded request bodies; `models.json` `modelOverrides` sync & mode preservation; `cacheWarming: "idle"` ownership; `cli.js` subprocess smoke run. |
-| `tests/03-bridge-coalescing.test.ts` | `provimux:bridge:v3` in both load orders; single `/meta` & shard fetch; `0600` cache files; standalone Keeper/gateway caches; `--api-key` `rebindPending` hold & settlement; `force`/`shouldCommit` forwarding; wrong-key fail-closed; `/v1/models` protocol negotiation (`3`, `406`, native). |
+| `tests/03-bridge-coalescing.test.ts` | `provimux:bridge:v4` in both load orders; single `/meta` & shard fetch; `0600` cache files; standalone Keeper/gateway caches; `--api-key` `rebindPending` hold & settlement; `force`/`shouldCommit` forwarding; wrong-key fail-closed; `/v1/models` protocol negotiation (`3`, `406`, native). |
 | `tests/04a-routing-and-receipts.test.ts` | Equal-priority synthetic Claude OAuth + fallback API key; SSE & JSON receipt stripping; `included` to `usage_credits` transition; Bolt Savings v2; tool-call 2-request/2-receipt count; OAuth refresh on `platform.claude.com`; upstream spoof stripping; missing correlation, SSE EOF, & Codex WS drop fail-closed; `unattributed_ordinary` clearing; marker stability across `kv.db` restart. |
 | `tests/04b-keeper-pin-and-compaction.test.ts` | Guarded `POST /v1/provimux/keeper/messages` `200`/`412`/`400` and post-restart `412` (`0` fallback calls); pooled alias refusal; unregistered/replayed one-shot permit block; `unpinned_responses` warming; full cached compaction in both extension load orders. |
 | `tests/05-isolation-and-lifecycle.test.ts` | Same-process multi-folder SDK host with shared `EventBus` & copied `sessionId`; reload during in-flight fetch isolation; `Symbol.for` runtime container hygiene; zero `PI_CACHE_RETENTION` mutation; Codex WS socket partitioning; pinned live URLs on second `modelRuntime.login()`; credentials store immutability & mode preservation. |
-| `tests/06-live-site-canary.test.ts` | Live `https://providers.dev/api/v2` `$0` canary (`PDEV_SOURCE=live` only) with `ETag`/`304`, strict parse across `provimux` and both extensions, and `preload.mjs` check for `0` non-loopback vendor connects. |
-| `tests/07-readings-fallback.test.ts` | Provimux readings fallback (`/v1/provimux/readings/v2`) when providers.dev is unreachable; `PI_OFFLINE=1`; #7: the installed tarballs hold the verified `readings/` manifest (`src/fixtures/readings-shared.sha256`) on both sides, the main-branch mirror rule, so pack both from `main`. |
+| `tests/06-live-site-canary.test.ts` | Live `https://providers.dev/api/v3` `$0` canary (`PDEV_SOURCE=live` only) with `ETag`/`304`, `/api/v2` answering `404`, strict parse across `provimux` and both extensions, and `preload.mjs` check for `0` non-loopback vendor connects. |
+| `tests/07-readings-fallback.test.ts` | Provimux readings fallback (`/v1/provimux/readings/v3`) when providers.dev is unreachable; `PI_OFFLINE=1`; #7: the installed tarballs hold the verified `readings/` manifest (`src/fixtures/readings-shared.sha256`) on both sides, the main-branch mirror rule, so pack both from `main`. |
 | `tests/08-readings-manifest.test.ts` | Host, no Docker. The manifest check refusing a missing, extra, divergent (one byte) or stale file and a malformed manifest; `pi-provimux` `main` and `pi-cache-keeper` `main` holding the manifest, which is byte-identical to both packages' copies. |
-| `tests/09-readings-release-compat.test.ts` | Host, no Docker. All 4 release and candidate pairs (`v105.1.5` + `v0.13.3`, `v105.1.6` + `v0.13.4`, `v105.1.6` + `v0.13.5`, and both `main`), unpacked from git, booted together in Pi 1.9.0 against in-process gateway and providers.dev answers: version-specific registration (`slug` on `105.1.5`, reading name on `105.1.6`+), the readings fallback, historical `readings/` mirror parity, and Tier 3 (`models.dev` / `pi.dev`) paid keep-warm refusal enforced on `v0.13.5`/`main` (while `v0.13.3`/`v0.13.4` predate it). |
+| `tests/09-readings-release-compat.test.ts` | Host, no Docker. The candidate pair (both `main` by default), unpacked from git and booted together in Pi 1.9.0 over `provimux:bridge:v4` against in-process gateway (`/v1/provimux/readings/v3`) and providers.dev (`/api/v3`) answers: the manifest on both sides, every fixture shard held to both packages' own v3 validators, reading-name registration, the readings fallback with its format-2 cache (the v2 copy removed), and Tier 3 (`models.dev` / `pi.dev`) paid keep-warm refusal. |
 
 ## Host Checks Without Docker (`08`, `09`)
 
@@ -119,12 +121,12 @@ npm run test:live-site
 node --test --test-concurrency=1 tests/08-readings-manifest.test.ts tests/09-readings-release-compat.test.ts
 ```
 
-`READINGS_MAIN_REF` (default `main`) is the ref `08` compares; `CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` (default `main`) the candidate pair of `09`.
+`READINGS_MAIN_REF` (default `main`) is the ref `08` compares in both checkouts; `CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` (default `main`) the candidate pair of `09`. `HEAD` names each checkout's own current commit, for a pair of branches under review.
 
 Two rules, kept apart:
 
 - **The `main` mirror** (`07` #7, `08`): every shared `readings/*.ts` is byte-identical in both packages and listed with its SHA-256 in `src/fixtures/readings-shared.sha256`, the same file as `pi-provimux/test/readings-shared.sha256` and `pi-cache-keeper/tests/readings-shared.sha256`; only `identity.ts` (each package's) and `fallback.ts` (`pi-provimux` only) are left out. A change to a shared file updates the file in both packages and the three manifests together.
-- **Released compatibility** (`09`): each package ships its own `readings/` copy, so a released pair need not hold `main`'s manifest. Historical matched pairs (`105.1.5`/`0.13.3` with 12 shared files and `105.1.6`/`0.13.4` with 13) mirror each other byte-for-byte and predate Tier 3 keep-warm refusal; `pi-provimux` 105.1.6 predates `rely_on_source` and differs from `pi-cache-keeper` 0.13.5 in `evaluate.ts`, `index.ts`, `profile-evidence.ts` and `types.ts`, yet `0.13.5` reads the source with its own copy from the catalog the bridge shares and enforces the same Tier 3 refusal as `main`.
+- **The candidate pair** (`09`): the two refs under test, unpacked from git, must hold the manifest and work together end to end. Released packages read `/api/v2`, which the site now answers with `404`, and pair over `provimux:bridge:v3`, which the candidates no longer speak, so no released pair is checked.
 
 ## Typecheck, Lint & `scan_secrets.py` Rules
 

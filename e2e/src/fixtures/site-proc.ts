@@ -8,21 +8,20 @@ import { allocatePort, buildChildEnv, releasePort, terminateChild } from "../har
 export interface MinimalReadingSpec {
 	provider: string;
 	model: string;
-	access: "api" | "subscription" | "gateway";
-	owner?: string;
+	access: "api" | "subscription";
 	name?: string;
 	contextWindow?: number;
 	maxOutput?: number;
 }
 
-export interface MinimalV2FixtureOptions {
+export interface MinimalSiteFixtureOptions {
 	datasetVersion?: string;
 	generatedAt?: string;
 	readings?: readonly MinimalReadingSpec[];
 	extraProviders?: readonly string[];
 }
 
-export interface MinimalV2Fixture {
+export interface MinimalSiteFixture {
 	readonly datasetVersion: string;
 	readonly generatedAt: string;
 	readonly routes: ReadonlyMap<string, string>;
@@ -31,17 +30,25 @@ export interface MinimalV2Fixture {
 	handleRequest(req: http.IncomingMessage, res: http.ServerResponse): void;
 }
 
+/** providers.dev's public API, the only contract the fake site answers. */
+export const SITE_API = "/api/v3";
+
+export interface Snapshot {
+	readonly contract_version: 3;
+	readonly dataset_version: string;
+	readonly generated_at: string;
+}
+
 const DEFAULT_MINIMAL_READINGS: readonly MinimalReadingSpec[] = [
-	{ provider: "anthropic", model: "claude-sonnet-4-6", access: "api", owner: "anthropic" },
-	{ provider: "anthropic", model: "claude-opus-4-6", access: "api", owner: "anthropic" },
-	{ provider: "claude-subscription", model: "claude-sonnet-4-6", access: "subscription", owner: "anthropic" },
-	{ provider: "claude-subscription", model: "claude-opus-4-6", access: "subscription", owner: "anthropic" },
-	{ provider: "openai", model: "gpt-5.2", access: "api", owner: "openai", contextWindow: 400000, maxOutput: 128000 },
+	{ provider: "anthropic", model: "claude-sonnet-4-6", access: "api" },
+	{ provider: "anthropic", model: "claude-opus-4-6", access: "api" },
+	{ provider: "claude-subscription", model: "claude-sonnet-4-6", access: "subscription" },
+	{ provider: "claude-subscription", model: "claude-opus-4-6", access: "subscription" },
+	{ provider: "openai", model: "gpt-5.2", access: "api", contextWindow: 400000, maxOutput: 128000 },
 	{
 		provider: "openai-codex",
 		model: "gpt-5.3-codex",
 		access: "subscription",
-		owner: "openai",
 		contextWindow: 400000,
 		maxOutput: 128000,
 	},
@@ -49,92 +56,65 @@ const DEFAULT_MINIMAL_READINGS: readonly MinimalReadingSpec[] = [
 		provider: "google",
 		model: "gemini-2.5-pro",
 		access: "api",
-		owner: "google",
 		contextWindow: 1048576,
 		maxOutput: 65536,
 	},
-	{
-		provider: "openrouter",
-		model: "anthropic/claude-sonnet-4-6",
-		access: "api",
-		owner: "anthropic",
-	},
+	{ provider: "openrouter", model: "anthropic/claude-sonnet-4-6", access: "api" },
 ];
 
-export function buildMinimalReadingEntry(spec: MinimalReadingSpec, position = 0): Record<string, unknown> {
-	const contextWindow = spec.contextWindow ?? 200000;
-	const maxOutput = spec.maxOutput ?? 64000;
-	const displayName = spec.name ?? `Synthetic ${spec.model}`;
-	const owner = spec.owner ?? spec.provider;
-
+/** One catalog entry as `/api/v3/readings/{provider}` publishes it: no price and no cache stated (both unknown). */
+export function buildMinimalReading(spec: MinimalReadingSpec): Record<string, unknown> {
 	return {
-		provider: spec.provider,
 		model: spec.model,
-		name: displayName,
+		name: spec.name ?? `Synthetic ${spec.model}`,
 		access: spec.access,
-		canonical_id: null,
-		type: null,
-		release_date: null,
-		family: null,
-		entry: true,
-		offers: [
-			{
-				id: spec.model,
-				entry: { provider: spec.provider, model: spec.model },
-				position,
-				name: displayName,
-				owner,
-				canonical: null,
-				released: null,
-				context_window: contextWindow,
-				max_input: contextWindow,
-				max_output: maxOutput,
-				aliases: [],
-				variants: [],
-				plans: [],
-				input_modalities: ["text"],
-				output_modalities: ["text"],
-				reasoning: null,
-				web_search: null,
-				hidden: null,
-				removed_on: null,
-			},
-		],
-		pi: [],
 		limits: {
-			context: contextWindow,
-			input_cap: null,
-			input_window: contextWindow,
-			max_output: maxOutput,
+			input_window: { value: spec.contextWindow ?? 200000, source: "models.dev" },
+			max_output: { value: spec.maxOutput ?? 64000, source: "models.dev" },
 		},
-		limit_notes: {
-			input_window: { source: null, date: null, at_least: false, reason: null },
-			max_output: { source: null, date: null, at_least: false, reason: null },
+		modalities: { input: ["text"], output: ["text"] },
+	};
+}
+
+/** A complete `/api/v3/meta` for `providers` (each with its readings), every source healthy at `generated_at`. */
+export function buildMeta(
+	snapshot: Snapshot,
+	providers: ReadonlyMap<string, readonly Record<string, unknown>[]>,
+): Record<string, unknown> {
+	const ids = [...providers.keys()].sort();
+	const entries = [...providers.values()].flat().filter((reading) => reading.listing_only !== true);
+	const healthy = { ok: true, fetched_at: snapshot.generated_at, checked_at: snapshot.generated_at };
+	return {
+		...snapshot,
+		counts: {
+			entries: entries.length,
+			providers: ids.length,
+			models: new Set(entries.map((reading) => reading.model)).size,
+			evaluated_entries: 0,
+			corrected_entries: 0,
+			added_providers: 0,
+			cache_evaluations: 0,
+			limit_evaluations: 0,
 		},
-		modalities: {
-			input: ["text"],
-			output: ["text"],
+		sources: {
+			models: healthy,
+			pi: healthy,
+			listed: healthy,
+			measurements: healthy,
+			workday: { ok: true },
+			provider_docs: { ok: true },
 		},
-		recommended_api: null,
-		apis: {},
-		controls: {
-			"cache.retention": { support: "unknown", default: [], options: null },
-			service_tier: { support: "unknown", default: [], options: null },
-		},
-		cache: {
-			support: "unknown",
-			short_profile: null,
-			long_profile: null,
-			profiles: {},
-			regimes: [],
-		},
-		pricing: {
-			rates: { text: [], other: [], withheld: [] },
-			billing: [],
-			reference: null,
-			stamp: { source: null, date: null },
-			conditions: [],
-		},
+		directory: { providers: ids, pi_routes: [] },
+		providers: ids.map((id) => {
+			const own = (providers.get(id) ?? []).filter((reading) => reading.listing_only !== true);
+			const access = new Set(own.map((reading) => reading.access));
+			return {
+				id,
+				name: id,
+				access: access.size === 1 ? [...access][0] : "unknown",
+				entry_count: own.length,
+			};
+		}),
 	};
 }
 
@@ -155,19 +135,15 @@ function matchesIfNoneMatch(header: string | string[] | undefined, etag: string)
 	return false;
 }
 
-export function createMinimalV2Fixture(opts: MinimalV2FixtureOptions = {}): MinimalV2Fixture {
+export function createMinimalSiteFixture(opts: MinimalSiteFixtureOptions = {}): MinimalSiteFixture {
 	const datasetVersion = opts.datasetVersion ?? "e2e-minimal-20261206";
 	const generatedAt = opts.generatedAt ?? "2026-12-06T00:00:00Z";
-	const snapshot = {
-		contract_version: 2,
-		dataset_version: datasetVersion,
-		generated_at: generatedAt,
-	};
+	const snapshot: Snapshot = { contract_version: 3, dataset_version: datasetVersion, generated_at: generatedAt };
 
 	const grouped = new Map<string, Record<string, unknown>[]>();
 	for (const spec of opts.readings ?? DEFAULT_MINIMAL_READINGS) {
 		const list = grouped.get(spec.provider) ?? [];
-		list.push(buildMinimalReadingEntry(spec, list.length));
+		list.push(buildMinimalReading(spec));
 		grouped.set(spec.provider, list);
 	}
 	for (const extra of opts.extraProviders ?? []) {
@@ -184,22 +160,11 @@ export function createMinimalV2Fixture(opts: MinimalV2FixtureOptions = {}): Mini
 		etags.set(route, computeStrongEtag(serialized));
 	};
 
-	register("/api/v2/meta", {
-		...snapshot,
-		directory: {
-			providers,
-			pi_routes: [],
-		},
-	});
-
+	register(`${SITE_API}/meta`, buildMeta(snapshot, grouped));
 	for (const provider of providers) {
-		register(`/api/v2/readings/${provider}`, {
+		register(`${SITE_API}/readings/${provider}`, {
 			meta: snapshot,
-			data: {
-				provider,
-				listing: { basis: "listed", listed_at: null },
-				readings: grouped.get(provider) ?? [],
-			},
+			data: { provider, readings: grouped.get(provider) ?? [] },
 		});
 	}
 
@@ -253,10 +218,10 @@ export interface SiteProcessOptions {
 	siteDir?: string;
 	/** Preferred loopback port (hard-refuses 8317 and 8787). */
 	port?: number;
-	/** When true (or when `siteDir` is omitted), fall back to the minimal in-memory v2 server. */
+	/** When true (or when `siteDir` is omitted), fall back to the minimal in-memory server. */
 	fallbackToMinimal?: boolean;
-	/** Options used when running the minimal in-memory v2 fallback server. */
-	minimalFixture?: MinimalV2FixtureOptions;
+	/** Options used when running the minimal in-memory fallback server. */
+	minimalFixture?: MinimalSiteFixtureOptions;
 	/** Startup readiness timeout in milliseconds for `serve-local.ts`. */
 	readyTimeoutMs?: number;
 	/** Ephemeral directories for the allow-listed subprocess environment. */
@@ -271,7 +236,7 @@ export interface SiteProcessHandle {
 	readonly mode: "subprocess" | "minimal";
 	readonly port: number;
 	readonly origin: string;
-	readonly fixture: MinimalV2Fixture | null;
+	readonly fixture: MinimalSiteFixture | null;
 	getLogs(): string;
 	stop(): Promise<void>;
 }
@@ -288,7 +253,7 @@ export async function startSiteProcess(opts: SiteProcessOptions = {}): Promise<S
 	const port = await allocatePort({ preferred: opts.port, host: "127.0.0.1" });
 
 	if (!hasServeScript || serveScript === null || !siteDir) {
-		const fixture = createMinimalV2Fixture(opts.minimalFixture);
+		const fixture = createMinimalSiteFixture(opts.minimalFixture);
 		const server = http.createServer((req, res) => fixture.handleRequest(req, res));
 		try {
 			await new Promise<void>((resolve, reject) => {

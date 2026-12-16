@@ -280,8 +280,8 @@ The API grows and nothing in it changes type (a minor step from 1.11.1, with the
 - every cache evaluation gains `counts`, `lifetime_s` (number or `null`), `first_miss_s`, `tested_from_s`,
   `why_not`, `thin_ages_s`, `unchecked_documented_age_s`, `unchecked_between_s`, `setting_id` and `stands`;
 - every measured lifetime item gains `setting_id` and `request_settings` (the whole setting, for the row's words);
-- `/api/v2/meta` exposes `counting_rules`, as groundtruth gives it, so that the methodology prints the 2 and the 3
-  from the data and has no number of its own.
+- providers.dev's build reads `counting_rules`, as groundtruth gives it, so that the methodology prints the 2 and
+  the 3 from the data and has no number of its own (API v3's `/api/v3/meta` does not carry it).
 
 A held-back evaluation is in no lifetime item, as an evaluation with no age is today: `lifetime_s` of an item stays
 a number.

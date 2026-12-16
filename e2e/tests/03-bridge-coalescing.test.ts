@@ -89,9 +89,9 @@ for (const order of ["gateway-first", "keeper-first"] as const) {
 			assert.deepEqual(booted.loadErrors, []);
 			assert.deepEqual(booted.extensionErrors, []);
 
-			const pmxCachePath = path.join(agentDir, "tmp", "providers-dev-readings-v2.json");
-			const keeperCachePath = path.join(agentDir, "tmp", "cache-keeper-readings-v2.json");
-			await waitUntil(() => fs.existsSync(pmxCachePath), { label: "providers-dev-readings-v2.json written" });
+			const pmxCachePath = path.join(agentDir, "tmp", "providers-dev-readings.json");
+			const keeperCachePath = path.join(agentDir, "tmp", "cache-keeper-readings.json");
+			await waitUntil(() => fs.existsSync(pmxCachePath), { label: "providers-dev-readings.json written" });
 			// Allow any async follow-up from Keeper session_start to settle.
 			await new Promise((r) => setTimeout(r, 200));
 
@@ -104,26 +104,28 @@ for (const order of ["gateway-first", "keeper-first"] as const) {
 
 			const hits = fake.getProvidersDevHits();
 			assert.equal(
-				hits["/api/v2/meta"],
+				hits["/api/v3/meta"],
 				1,
-				`expected exactly 1 GET /api/v2/meta in ${order}, got ${JSON.stringify(hits)}`,
+				`expected exactly 1 GET /api/v3/meta in ${order}, got ${JSON.stringify(hits)}`,
 			);
 			for (const shard of ["anthropic", "claude-subscription"]) {
 				assert.equal(
-					hits[`/api/v2/readings/${shard}`],
+					hits[`/api/v3/readings/${shard}`],
 					1,
-					`expected exactly 1 GET /api/v2/readings/${shard} in ${order}, got ${JSON.stringify(hits)}`,
+					`expected exactly 1 GET /api/v3/readings/${shard} in ${order}, got ${JSON.stringify(hits)}`,
 				);
 			}
 
-			assert.equal(fs.existsSync(keeperCachePath), false, "paired mode must NEVER write cache-keeper-readings-v2.json");
-			assert.equal(fs.statSync(pmxCachePath).mode & 0o777, 0o600, "providers-dev-readings-v2.json must have mode 0600");
+			assert.equal(fs.existsSync(keeperCachePath), false, "paired mode must NEVER write cache-keeper-readings.json");
+			assert.equal(fs.statSync(pmxCachePath).mode & 0o777, 0o600, "providers-dev-readings.json must have mode 0600");
 
 			const disk = JSON.parse(fs.readFileSync(pmxCachePath, "utf8")) as {
+				format: number;
 				snapshot: { dataset_version: string; generated_at: string };
 				meta: { body: { dataset_version: string; generated_at: string } };
 				providers: Record<string, { body: { meta: { dataset_version: string; generated_at: string } } }>;
 			};
+			assert.equal(disk.format, 2, "readings cache format 2 holds /api/v3 assets");
 			assert.equal(disk.meta.body.dataset_version, disk.snapshot.dataset_version);
 			for (const [prov, entry] of Object.entries(disk.providers)) {
 				assert.equal(
@@ -139,7 +141,7 @@ for (const order of ["gateway-first", "keeper-first"] as const) {
 	});
 }
 
-test("[PSE-07] 2. standalone Keeper writes cache-keeper-readings-v2.json (0600); standalone pi-provimux writes providers-dev-readings-v2.json (0600)", async () => {
+test("[PSE-07] 2. standalone Keeper writes cache-keeper-readings.json (0600); standalone pi-provimux writes providers-dev-readings.json (0600)", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-standalone-");
 	try {
@@ -168,10 +170,10 @@ test("[PSE-07] 2. standalone Keeper writes cache-keeper-readings-v2.json (0600);
 		});
 		sandbox.onCleanup(() => kBoot.shutdown());
 
-		const kCache = path.join(keeperDir, "tmp", "cache-keeper-readings-v2.json");
+		const kCache = path.join(keeperDir, "tmp", "cache-keeper-readings.json");
 		await waitUntil(() => fs.existsSync(kCache), { label: "standalone keeper cache file" });
 		assert.equal(fs.statSync(kCache).mode & 0o777, 0o600);
-		assert.equal(fs.existsSync(path.join(keeperDir, "tmp", "providers-dev-readings-v2.json")), false);
+		assert.equal(fs.existsSync(path.join(keeperDir, "tmp", "providers-dev-readings.json")), false);
 
 		// Standalone pi-provimux
 		const clientKey = ["pmx", "e2e", "solo", "key01"].join("-");
@@ -199,10 +201,10 @@ test("[PSE-07] 2. standalone Keeper writes cache-keeper-readings-v2.json (0600);
 		});
 		sandbox.onCleanup(() => gBoot.shutdown());
 
-		const gCache = path.join(gwDir, "tmp", "providers-dev-readings-v2.json");
+		const gCache = path.join(gwDir, "tmp", "providers-dev-readings.json");
 		await waitUntil(() => fs.existsSync(gCache), { label: "standalone gateway cache file" });
 		assert.equal(fs.statSync(gCache).mode & 0o777, 0o600);
-		assert.equal(fs.existsSync(path.join(gwDir, "tmp", "cache-keeper-readings-v2.json")), false);
+		assert.equal(fs.existsSync(path.join(gwDir, "tmp", "cache-keeper-readings.json")), false);
 	} finally {
 		await sandbox.dispose();
 	}
@@ -286,7 +288,7 @@ test("[PSE-07] 3. --api-key holds rebindPending: true until first session_start 
 	}
 });
 
-test("[PSE-07] 4a. host provimux:bridge:v3 forwards force and shouldCommit properly", async () => {
+test("[PSE-07] 4a. host provimux:bridge:v4 forwards force and shouldCommit properly", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-bridge-host-opts-");
 	try {
@@ -325,15 +327,15 @@ test("[PSE-07] 4a. host provimux:bridge:v3 forwards force and shouldCommit prope
 		sandbox.onCleanup(() => booted.shutdown());
 
 		const hostBridge = observer.getBridge();
-		assert.ok(hostBridge, "expected ProvimuxBridgeV3 host");
-		const cachePath = path.join(agentDir, "tmp", "providers-dev-readings-v2.json");
+		assert.ok(hostBridge, "expected ProvimuxBridgeV4 host");
+		const cachePath = path.join(agentDir, "tmp", "providers-dev-readings.json");
 		await waitUntil(() => fs.existsSync(cachePath), { label: "initial cache file" });
 
 		fake.clearRecordings();
 		const beforeDisk = fs.readFileSync(cachePath, "utf8");
 		let hostShouldCommitCalled = 0;
 		const newerGen = "2026-12-06T23:59:59.000Z";
-		fake.setProvidersDevDefault({ mode: "skew", datasetVersion: "e2e-force-host-v2", generatedAt: newerGen });
+		fake.setProvidersDevDefault({ mode: "skew", datasetVersion: "e2e-force-host", generatedAt: newerGen });
 		await hostBridge.ensureReadingsProviders(["anthropic"], {
 			force: true,
 			shouldCommit: () => {
@@ -341,7 +343,7 @@ test("[PSE-07] 4a. host provimux:bridge:v3 forwards force and shouldCommit prope
 				return false;
 			},
 		});
-		assert.equal(fake.getProvidersDevHits()["/api/v2/meta"], 1, "host bridge must revalidate /meta when force: true");
+		assert.equal(fake.getProvidersDevHits()["/api/v3/meta"], 1, "host bridge must revalidate /meta when force: true");
 		assert.ok(hostShouldCommitCalled > 0, "host bridge must invoke shouldCommit()");
 		assert.equal(
 			fs.readFileSync(cachePath, "utf8"),
@@ -353,7 +355,7 @@ test("[PSE-07] 4a. host provimux:bridge:v3 forwards force and shouldCommit prope
 	}
 });
 
-test("[PSE-07] 4b. pi-cache-keeper ProvimuxBridgeClient forwards force and shouldCommit across provimux:bridge:v3", async () => {
+test("[PSE-07] 4b. pi-cache-keeper ProvimuxBridgeClient forwards force and shouldCommit across provimux:bridge:v4", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-bridge-client-opts-");
 	try {
@@ -392,7 +394,7 @@ test("[PSE-07] 4b. pi-cache-keeper ProvimuxBridgeClient forwards force and shoul
 		});
 		sandbox.onCleanup(() => booted.shutdown());
 
-		const cachePath = path.join(agentDir, "tmp", "providers-dev-readings-v2.json");
+		const cachePath = path.join(agentDir, "tmp", "providers-dev-readings.json");
 		await waitUntil(() => fs.existsSync(cachePath), { label: "initial cache file" });
 
 		const { ProvimuxBridgeClient } = ext.keeperMod;
@@ -422,7 +424,7 @@ test("[PSE-07] 4b. pi-cache-keeper ProvimuxBridgeClient forwards force and shoul
 		const beforeClientDisk = fs.readFileSync(cachePath, "utf8");
 		let clientShouldCommitCalled = 0;
 		const newestGen = "2026-12-06T23:59:59.500Z";
-		fake.setProvidersDevDefault({ mode: "skew", datasetVersion: "e2e-force-client-v3", generatedAt: newestGen });
+		fake.setProvidersDevDefault({ mode: "skew", datasetVersion: "e2e-force-client", generatedAt: newestGen });
 		await client.ensureReadingsProviders(["anthropic"], {
 			force: true,
 			shouldCommit: () => {
@@ -431,9 +433,9 @@ test("[PSE-07] 4b. pi-cache-keeper ProvimuxBridgeClient forwards force and shoul
 			},
 		});
 		assert.equal(
-			fake.getProvidersDevHits()["/api/v2/meta"],
+			fake.getProvidersDevHits()["/api/v3/meta"],
 			1,
-			"pi-cache-keeper ProvimuxBridgeClient must forward force: true to host bridge (triggers GET /api/v2/meta)",
+			"pi-cache-keeper ProvimuxBridgeClient must forward force: true to host bridge (triggers GET /api/v3/meta)",
 		);
 		assert.ok(
 			clientShouldCommitCalled > 0,

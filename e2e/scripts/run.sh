@@ -228,7 +228,7 @@ if [[ -n "$KEEPER_EXT" ]]; then
 	fi
 fi
 
-PMX_REF_LABEL="${PROVIMUX_REF:-v8.1.17-pmx.1}"
+PMX_REF_LABEL="${PROVIMUX_REF:-}"
 if [[ "$PROVIMUX_BIN_EXPLICIT" == "1" ]]; then
 	PMX_REF_LABEL="$(basename "$PROVIMUX_BIN")"
 fi

@@ -171,7 +171,7 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 		assert.equal(uniqueTtls.length, 1, `expected uniform block_ttls, got ${JSON.stringify(blockTtls)}`);
 		const expectedTtl = uniqueTtls[0]!;
 
-		// Hook KeeperPinController against the real provimux:bridge:v3 host
+		// Hook KeeperPinController against the real provimux:bridge:v4 host
 		const bridgeClient = makeFakeKeeperBridgeClient(ext.keeperMod, bus, agentDir);
 		sandbox.onCleanup(() => bridgeClient.dispose());
 		const provenMap = new Map<string, any>();
@@ -364,7 +364,7 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 						systemPrompt: "sys",
 						messages: [{ role: "user", content: [{ type: "text", text: "warm" }], timestamp: Date.now() }],
 					},
-					{ maxTokens: 1, sessionId: "e2e-resp-warm-01", fetch: respGuard.fetch },
+					{ maxTokens: 1, sessionId: "e2e-resp-warm", fetch: respGuard.fetch },
 				)
 				.result();
 			assert.notEqual(warmMsg.stopReason, "error", `unpinned_responses failed: ${warmMsg.errorMessage}`);

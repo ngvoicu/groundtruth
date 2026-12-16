@@ -33,7 +33,7 @@ method is named in the plan, never left out without a word.
 - **owner** (2026-11-26): only models released in the **31 days before the night** (the night's date is the plan's
   only clock: a model released on the night's date minus 31 days or later is inside). The release date is read, in
   order, from: providers.dev's entry on the route (`release_date`); for a login's own id, the `released` of its row
-  in the login's own listing on providers.dev (`offers` in `/api/v2/readings/<provider>`;
+  in the login's own listing on providers.dev (`data.providers[].listing` in `/api/v3/planning`;
   "listed release"); the lab's own model's date where exactly one is known. Never a model released earlier.
   - The lab's date: the lab's own entry on providers.dev, else the lab's own listing row (`released`; the listings
     read are those of every lab that is some entry's canonical lab, and of every owner the logins' listings name),

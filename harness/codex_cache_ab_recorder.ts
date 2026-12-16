@@ -9,8 +9,8 @@ import { appendFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-const PROVIMUX_BRIDGE_CHANNEL = "provimux:bridge:v3";
-const PROVIMUX_RUNTIME_KEY = Symbol.for("pi-provimux.runtime.v3");
+const PROVIMUX_BRIDGE_CHANNEL = "provimux:bridge:v4";
+const PROVIMUX_RUNTIME_KEY = Symbol.for("pi-provimux.runtime.v4");
 
 const OUT = process.env.GT_RECORD;
 const ADD_THREAD_ID = process.env.GT_ADD_THREAD_ID === "1";
@@ -106,8 +106,8 @@ export default function (pi: any): void {
 	});
 	// Gateway protocol 3: X-Provimux-Account is omitted and pi-provimux strips the terminal
 	// `provimux.answered_attempt` frame before Pi's stream hooks run, exposing the verified receipt on
-	// `provimux:bridge:v3` (`onConfirmedTurnOutcome`) and on the assistant message via
-	// `globalThis[Symbol.for("pi-provimux.runtime.v3")].confirmedAttemptKey`.
+	// `provimux:bridge:v4` (`onConfirmedTurnOutcome`) and on the assistant message via
+	// `globalThis[Symbol.for("pi-provimux.runtime.v4")].confirmedAttemptKey`.
 	const seenReceipts = new Set<string>();
 	const recordReceipt = (receipt: unknown): void => {
 		if (!receipt || typeof receipt !== "object") return;
@@ -140,7 +140,7 @@ export default function (pi: any): void {
 	let unsubOutcome: (() => void) | undefined;
 	const attachBridge = (bridge: any): void => {
 		if (bridgeAttached || !bridge || typeof bridge !== "object") return;
-		if (bridge.version !== 3 || typeof bridge.onConfirmedTurnOutcome !== "function") return;
+		if (bridge.version !== 4 || typeof bridge.onConfirmedTurnOutcome !== "function") return;
 		bridgeAttached = true;
 		unsubOutcome = bridge.onConfirmedTurnOutcome((outcome: any) => {
 			if (outcome?.kind === "attributed") recordReceipt(outcome.receipt);
@@ -151,7 +151,7 @@ export default function (pi: any): void {
 		try {
 			pi.events.emit(PROVIMUX_BRIDGE_CHANNEL, {
 				kind: "discover",
-				version: 3,
+				version: 4,
 				agentDir: resolve(rawAgentDir),
 				reply: (bridge: unknown) => attachBridge(bridge),
 			});
@@ -164,7 +164,7 @@ export default function (pi: any): void {
 		try {
 			unsubBridge = pi.events.on(PROVIMUX_BRIDGE_CHANNEL, (msg: any) => {
 				if (bridgeAttached || !msg || typeof msg !== "object") return;
-				if (msg.kind !== "ready" || msg.version !== 3 || msg.instanceScope !== undefined) return;
+				if (msg.kind !== "ready" || msg.version !== 4 || msg.instanceScope !== undefined) return;
 				if (typeof msg.agentDir !== "string" || canonicalDir(msg.agentDir) !== canonicalDir(rawAgentDir)) return;
 				attachBridge(msg.bridge);
 			});

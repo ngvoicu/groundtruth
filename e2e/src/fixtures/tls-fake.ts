@@ -7,7 +7,7 @@ import type tls from "node:tls";
 import zlib from "node:zlib";
 import { type RawData, type WebSocket, WebSocketServer } from "ws";
 import { assertAllowedPort } from "../harness/sandbox.ts";
-import { createMinimalV2Fixture, type MinimalV2Fixture, type MinimalV2FixtureOptions } from "./site-proc.ts";
+import { createMinimalSiteFixture, type MinimalSiteFixture, type MinimalSiteFixtureOptions } from "./site-proc.ts";
 
 export type IncomingFakeReq = http2.Http2ServerRequest;
 export type OutgoingFakeRes = http2.Http2ServerResponse;
@@ -184,9 +184,9 @@ export interface TlsFakeOptions {
 	certPem?: string | Buffer;
 	host?: string;
 	port?: number;
-	/** Origin of `site-proc.ts`, e.g. `http://127.0.0.1:18511`. If omitted, uses built-in minimal v2 fixture. */
+	/** Origin of `site-proc.ts`, e.g. `http://127.0.0.1:18511`. If omitted, uses the built-in minimal fixture. */
 	siteOrigin?: string;
-	minimalSiteFixture?: MinimalV2FixtureOptions;
+	minimalSiteFixture?: MinimalSiteFixtureOptions;
 	/** Hostnames forced to negotiate `http/1.1` via ALPNCallback (defaults to `["chatgpt.com"]` for Codex WS). */
 	forceHttp1Hosts?: readonly string[];
 	/** Status returned for `pi.dev` requests (default `404`). */
@@ -726,7 +726,7 @@ export class TlsVendorFake {
 	private readonly providersDevHits = new Map<string, number>();
 
 	private siteOrigin: string | null;
-	private readonly inlineFixture: MinimalV2Fixture;
+	private readonly inlineFixture: MinimalSiteFixture;
 	private piDevStatus: 404 | 503;
 
 	private reqSeq = 0;
@@ -781,7 +781,7 @@ export class TlsVendorFake {
 		this.host = opts.host ?? "127.0.0.1";
 		this.port = assertAllowedPort(opts.port ?? 443);
 		this.siteOrigin = opts.siteOrigin ?? null;
-		this.inlineFixture = createMinimalV2Fixture(opts.minimalSiteFixture);
+		this.inlineFixture = createMinimalSiteFixture(opts.minimalSiteFixture);
 		this.piDevStatus = opts.piDevStatus ?? 404;
 		this.forceHttp1Hosts = new Set((opts.forceHttp1Hosts ?? ["chatgpt.com"]).map((h) => h.toLowerCase()));
 

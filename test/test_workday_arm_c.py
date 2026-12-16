@@ -555,8 +555,7 @@ class Pilot(unittest.TestCase):
 
     def test_its_price_is_its_block_s(self):
         import test_workday as TW
-        p = TW.snap([TW.entry("openai/gpt-6.2-sol", 2, 0.1, 2.5, 10), TW.entry("openai/gpt-6-luna", 0.1, 0.01,
-                                                                                  0.125, 0.5)])
+        p = TW.snap([TW.entry("gpt-6.2-sol", 2, 0.1, 2.5, 10), TW.entry("gpt-6-luna", 0.1, 0.01, 0.125, 0.5)])
         m = {"main": "gpt-6.2-sol", "side": "gpt-6-luna"}
         day = W.estimate(DAY1, p, m, ["C"], "openai-api", at(8, 30))
         block = W.estimate(W.pilot_scenario(DAY1), p, m, ["C"], "openai-api", at(8, 30))
@@ -757,7 +756,7 @@ class Arms(unittest.TestCase):
         _, _, lookup, _ = load_examples_fixture()
         opus = lookup[("anthropic", "claude-opus-5-5")]
         haiku = lookup[("anthropic", "claude-haiku-5-5")]
-        snap_meta = {"contract_version": 2, "dataset_version": "snap-ant", "generated_at": "2026-12-07T11:32:03Z"}
+        snap_meta = {"contract_version": 3, "dataset_version": "snap-ant", "generated_at": "2026-12-07T11:32:03Z"}
 
         def fake_view(spec):
             versions = {
@@ -805,7 +804,7 @@ class Arms(unittest.TestCase):
             self.assertNotIn("published-lists: false", cfg)
             self.assertIn("  port: 18555\n", cfg)
 
-            site_dir = os.path.join(root, "site", "v2")
+            site_dir = os.path.join(root, "site", "v3")
             os.makedirs(os.path.join(site_dir, "readings"))
             with open(os.path.join(site_dir, "meta.json"), "w") as f:
                 json.dump({**snap_meta, "directory": {"providers": ["anthropic"], "pi_routes": []}}, f)

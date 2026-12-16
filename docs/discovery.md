@@ -1,8 +1,8 @@
 # Daily discovery: `listed.json`
 
 Every day at 22:30 the owner's Mac adds what each of his logins' vendors offers to `listed.json` at the root of this
-repository on GitHub, and providers.dev publishes it in the provider's v2 readings (`/api/v2/readings/{provider}`) at its next
-daily sync. The design is section 9.1 (way A) of Provimux's `model-lists.md`; this is step G1 of its section 10.
+repository on GitHub, and providers.dev publishes it at its next daily sync: the listing rows in `/api/v3/planning`
+(`data.providers[].listing`), and the listed models' readings (`listing_only`) in `/api/v3/readings/{provider}`. The design is section 9.1 (way A) of Provimux's `model-lists.md`; this is step G1 of its section 10.
 
 **The one exception to the port rule.** Every other part of groundtruth refuses ports 8317 and 8787
 (`harness/ports.py`, `test/test_ports.py`): nothing is measured through the owner's live gateway. Discovery alone

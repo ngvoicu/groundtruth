@@ -37,7 +37,7 @@ function bumpInstant(iso: string, addSeconds: number): string {
 	return new Date(Date.parse(iso) + addSeconds * 1000).toISOString();
 }
 
-test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux, pi-provimux, standalone Keeper, and paired Pi 1.9.0", async () => {
+test("[PSE-05] 1. real siteWorker /api/v3 flagship shards align across provimux, pi-provimux, standalone Keeper, and paired Pi 1.9.0", async () => {
 	assertInsideContainer();
 	assert.equal(getPdevSource(), "local");
 
@@ -51,8 +51,8 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 		const fake = await startTlsFake({ siteOrigin: site.origin });
 		sandbox.onCleanup(() => fake.stop());
 
-		// Query real served /api/v2/meta through https://providers.dev
-		const metaRes = await fetch("https://providers.dev/api/v2/meta", { headers: { Accept: "application/json" } });
+		// Query real served /api/v3/meta through https://providers.dev
+		const metaRes = await fetch("https://providers.dev/api/v3/meta", { headers: { Accept: "application/json" } });
 		assert.equal(metaRes.status, 200);
 		const servedMeta = (await metaRes.json()) as {
 			contract_version: number;
@@ -60,18 +60,18 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 			generated_at: string;
 			directory: { providers: string[]; pi_routes: unknown[] };
 		};
-		assert.equal(servedMeta.contract_version, 2);
+		assert.equal(servedMeta.contract_version, 3);
 		assert.ok(servedMeta.dataset_version.length > 0);
 		for (const shard of FLAGSHIP_SHARDS) {
-			assert.ok(servedMeta.directory.providers.includes(shard), `missing flagship shard ${shard} in /api/v2/meta`);
+			assert.ok(servedMeta.directory.providers.includes(shard), `missing flagship shard ${shard} in /api/v3/meta`);
 		}
 		assert.equal(
 			servedMeta.directory.providers.includes("provimux"),
 			false,
-			"provimux must not appear as a listed provider shard in /api/v2/meta",
+			"provimux must not appear as a listed provider shard in /api/v3/meta",
 		);
 
-		// 1a. Real provimux v8.1.17-pmx.1
+		// 1a. Real provimux
 		const clientKey = ["pmx", "e2e", "cat", "key01"].join("-");
 		const pool = buildDefaultClaudePool({ upstreamModel: UPSTREAM_CLAUDE_MODEL, singleAlias: SINGLE_ALIAS });
 		const pmx = await startProvimuxProcess({
@@ -93,8 +93,8 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 		assert.equal(lists.json?.readings?.state, "held");
 		assert.equal(lists.json?.readings?.dataset_version, servedMeta.dataset_version);
 		assert.equal(lists.json?.readings?.last_failure ?? null, null);
-		// Confirm vercel has no provimux entry row (provimux does not fetch vercel as a gateway entry shard)
-		assert.equal(fake.getProvidersDevHits()["/api/v2/readings/vercel"], undefined);
+		// provimux reads only the providers its own entries name: never vercel's shard
+		assert.equal(fake.getProvidersDevHits()["/api/v3/readings/vercel"], undefined);
 
 		// 1b. Unpacked pi-provimux & pi-cache-keeper ReadingsClients + real evaluateReading selectors
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
@@ -115,24 +115,22 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 				assert.equal(catalog.hasProvider(shard), true, `${label} missing loaded shard ${shard}`);
 			}
 
-			// Verify vercel shard parses strictly and has no provimux entry row
-			const vercelOffers = catalog.offers("vercel") ?? [];
-			assert.ok(vercelOffers.length > 0, `${label}: expected vercel offers`);
-			assert.equal(
-				vercelOffers.some((o: any) => o.entry?.provider === "provimux"),
-				false,
-				`${label}: vercel must have no provimux entry row`,
-			);
+			// The vercel shard parses strictly, and Pi's vercel-ai-gateway key reaches its reading through the Pi routes
+			// the directory publishes (each reading's Pi ids are derived from them, not published per reading)
 			const vercelClaude = catalog.lookup("vercel/anthropic/claude-sonnet-5.5");
 			assert.ok(vercelClaude, `${label}: expected vercel/anthropic/claude-sonnet-5.5`);
-			assert.ok(vercelClaude.limits.input_window > 0 && vercelClaude.limits.max_output > 0);
+			assert.ok(vercelClaude.limits.input_window.value > 0 && vercelClaude.limits.max_output.value > 0);
+			assert.ok(
+				catalog
+					.piLookup("vercel-ai-gateway", "api_key", "anthropic/claude-sonnet-5.5")
+					.some((r: any) => r.provider === "vercel" && r.model === "anthropic/claude-sonnet-5.5"),
+				`${label}: vercel-ai-gateway reaches vercel/anthropic/claude-sonnet-5.5`,
+			);
 
 			// Valid limits, prices, and reasoning/effort lists across flagship entries
 			const anthSonnet = catalog.lookup(`anthropic/${UPSTREAM_CLAUDE_MODEL}`);
 			assert.ok(anthSonnet, `${label}: expected anthropic/${UPSTREAM_CLAUDE_MODEL}`);
-			assert.ok(
-				anthSonnet.limits.context > 0 && anthSonnet.limits.input_window > 0 && anthSonnet.limits.max_output > 0,
-			);
+			assert.ok(anthSonnet.limits.input_window.value > 0 && anthSonnet.limits.max_output.value > 0);
 			const anthEval = rMod.evaluateReading(
 				anthSonnet,
 				{
@@ -147,10 +145,13 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 			);
 			assert.equal(anthEval.billing, "per_use");
 			assert.ok(anthEval.price[0] > 0 && anthEval.price[1] > 0 && anthEval.price[2] > 0 && anthEval.price[3] > 0);
-			const efforts = anthSonnet.offers?.[0]?.reasoning?.efforts ?? anthSonnet.controls?.["reasoning.effort"]?.options;
-			if (efforts !== undefined && efforts !== null) {
-				assert.ok(Array.isArray(efforts) && efforts.length > 0, `${label}: effort list must be non-empty when present`);
-			}
+			// Effort levels: null when unknown, [] when unsupported, else the levels by name
+			const efforts = anthSonnet.effort_levels;
+			assert.ok(
+				efforts === null ||
+					(Array.isArray(efforts) && efforts.every((e: unknown) => typeof e === "string" && e !== "")),
+				`${label}: effort levels must be null or a list of names`,
+			);
 
 			// Conditional regime 1: Claude subscription included (1h) vs usage_credits (5m) + inherited reference pricing
 			const subSonnet = catalog.lookup(`claude-subscription/${UPSTREAM_CLAUDE_MODEL}`);
@@ -197,7 +198,7 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 			// Conditional regime 2: OpenAI <=272K vs >272K pricing tier
 			const oaAstra = catalog.lookup("openai/gpt-6-astra");
 			assert.ok(oaAstra, `${label}: expected openai/gpt-6-astra`);
-			assert.ok(oaAstra.limits.input_window > 272_000);
+			assert.ok(oaAstra.limits.input_window.value > 272_000);
 			const oaSmall = rMod.evaluateReading(
 				oaAstra,
 				{
@@ -251,9 +252,9 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 
 			// Google & OpenRouter flagship entries valid
 			const orEntry = catalog.lookup("openrouter/anthropic/claude-fable-5.2");
-			assert.ok(orEntry && orEntry.limits.input_window > 0 && orEntry.limits.max_output > 0);
+			assert.ok(orEntry && orEntry.limits.input_window.value > 0 && orEntry.limits.max_output.value > 0);
 			const ggEntry = catalog.lookup("google/gemini-3.1-flash-lite");
-			assert.ok(ggEntry && ggEntry.limits.input_window > 0 && ggEntry.limits.max_output > 0);
+			assert.ok(ggEntry && ggEntry.limits.input_window.value > 0 && ggEntry.limits.max_output.value > 0);
 		}
 
 		// 1c. Standalone pi-cache-keeper in real Pi 1.9.0 session
@@ -274,7 +275,7 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 			extensionFactories: [ext.createCacheKeeperExtension({ agentDir: soloKeeperDir })],
 		});
 		sandbox.onCleanup(() => soloBoot.shutdown());
-		const soloCache = path.join(soloKeeperDir, "tmp", "cache-keeper-readings-v2.json");
+		const soloCache = path.join(soloKeeperDir, "tmp", "cache-keeper-readings.json");
 		await waitUntil(
 			() => {
 				if (!fs.existsSync(soloCache)) return false;
@@ -290,9 +291,11 @@ test("[PSE-05] 1. real siteWorker /api/v2 flagship shards align across provimux,
 			{ label: "solo keeper disk cache with round-2 pi_routes vercel shard" },
 		);
 		const soloDisk = JSON.parse(fs.readFileSync(soloCache, "utf8")) as {
+			format: number;
 			snapshot: { dataset_version: string };
 			providers: Record<string, unknown>;
 		};
+		assert.equal(soloDisk.format, 2);
 		assert.equal(soloDisk.snapshot.dataset_version, servedMeta.dataset_version);
 		assert.ok(soloDisk.providers.anthropic && soloDisk.providers.openai && soloDisk.providers.vercel);
 
@@ -363,7 +366,7 @@ test("[PSE-05] 2. provimux performs 304 ETag revalidation across restart and fai
 		const origSiteOrigin = site.origin;
 		fake.clearRecordings();
 		fake.setCustomHandler((rec, res) => {
-			if (rec.host === "providers.dev" && rec.path === "/api/v2/meta" && rec.headers["if-none-match"]) {
+			if (rec.host === "providers.dev" && rec.path === "/api/v3/meta" && rec.headers["if-none-match"]) {
 				saw304Meta = true;
 				res.writeHead(304, {
 					etag: String(rec.headers["if-none-match"]),
@@ -376,16 +379,14 @@ test("[PSE-05] 2. provimux performs 304 ETag revalidation across restart and fai
 		});
 
 		await pmx.stop({ release: false });
-		// Backdate fetched_at so provimux definitely revalidates immediately on start instead of skipping within TTL.
+		// provimux revalidates at every start, whatever the cache's age; the file is read, never rewritten here.
 		const cached = JSON.parse(fs.readFileSync(cacheFile, "utf8")) as Record<string, unknown>;
-		if (typeof cached.fetched_at === "string") {
-			cached.fetched_at = "2026-12-01T00:00:00Z";
-			fs.writeFileSync(cacheFile, JSON.stringify(cached));
-		}
+		assert.equal(cached.format, 2, "provimux keeps /api/v3 assets in current.json format 2");
+		assert.equal(typeof cached.checked_at, "string");
 		await pmx.start();
 		await waitUntil(() => saw304Meta, {
 			timeoutMs: 8000,
-			label: "provimux 304 If-None-Match revalidation on /api/v2/meta",
+			label: "provimux 304 If-None-Match revalidation on /api/v3/meta",
 		});
 		const afterReval = await pmx.getModelLists();
 		assert.equal(afterReval.json?.readings?.state, "held");
@@ -460,14 +461,14 @@ test("[PSE-05] 3. both Pi extensions recover from mid-round snapshot skew in a s
 		const fake = await startTlsFake({ siteOrigin: site.origin });
 		sandbox.onCleanup(() => fake.stop());
 
-		const baseMeta = (await (await fetch("https://providers.dev/api/v2/meta")).json()) as {
+		const baseMeta = (await (await fetch("https://providers.dev/api/v3/meta")).json()) as {
 			dataset_version: string;
 			generated_at: string;
 		};
-		const v2Version = "e2e-skew-v2-20261206";
-		const v2GeneratedAt = bumpInstant(baseMeta.generated_at, 60);
-		const v3Version = "e2e-skew-v3-20261206";
-		const v3GeneratedAt = bumpInstant(baseMeta.generated_at, 120);
+		const skewVersion = "e2e-skew-a-20261206";
+		const skewGeneratedAt = bumpInstant(baseMeta.generated_at, 60);
+		const laterVersion = "e2e-skew-b-20261206";
+		const laterGeneratedAt = bumpInstant(baseMeta.generated_at, 120);
 
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
 		const [gwReadings, pkReadings] = await Promise.all([
@@ -480,11 +481,11 @@ test("[PSE-05] 3. both Pi extensions recover from mid-round snapshot skew in a s
 			["pi-cache-keeper", pkReadings.mod],
 		] as const) {
 			// 3a. Snapshot-skew single-retry recovery:
-			// Attempt 0: /meta returns v1, /readings/anthropic returns v2 (skew!) -> triggers single retry.
-			// Attempt 1: /meta returns v2, /readings/anthropic and /readings/openai both return v2 -> clean commit.
+			// Attempt 0: /meta returns the served version, /readings/anthropic the skew version -> triggers single retry.
+			// Attempt 1: /meta, /readings/anthropic and /readings/openai all return the skew version -> clean commit.
 			fake.reset();
-			fake.enqueueProvidersDevPathRule("/api/v2/meta", { mode: "proxy" });
-			fake.setProvidersDevDefault({ mode: "skew", datasetVersion: v2Version, generatedAt: v2GeneratedAt });
+			fake.enqueueProvidersDevPathRule("/api/v3/meta", { mode: "proxy" });
+			fake.setProvidersDevDefault({ mode: "skew", datasetVersion: skewVersion, generatedAt: skewGeneratedAt });
 
 			const dir = sandbox.makeSubdir(`skew-${label}`);
 			const warnings: string[] = [];
@@ -493,54 +494,58 @@ test("[PSE-05] 3. both Pi extensions recover from mid-round snapshot skew in a s
 				onWarning: (m: string) => warnings.push(m),
 			});
 			const recovered = await client.ensureProviders(["anthropic", "openai"]);
-			assert.equal(recovered.snapshot?.dataset_version, v2Version, `${label}: expected single-retry recovery to v2`);
+			assert.equal(
+				recovered.snapshot?.dataset_version,
+				skewVersion,
+				`${label}: expected single-retry recovery to the skew version`,
+			);
 			assert.equal(recovered.hasProvider("anthropic"), true);
 			assert.equal(recovered.hasProvider("openai"), true);
-			assert.equal(fake.getProvidersDevHits()["/api/v2/meta"], 2, `${label}: expected exactly 1 retry (2 /meta hits)`);
+			assert.equal(fake.getProvidersDevHits()["/api/v3/meta"], 2, `${label}: expected exactly 1 retry (2 /meta hits)`);
 
 			const disk = JSON.parse(fs.readFileSync(client.cachePath, "utf8")) as {
 				snapshot: { dataset_version: string; generated_at: string };
 				providers: Record<string, { body: { meta: { dataset_version: string; generated_at: string } } }>;
 			};
-			assert.equal(disk.snapshot.dataset_version, v2Version);
+			assert.equal(disk.snapshot.dataset_version, skewVersion);
 			for (const [p, entry] of Object.entries(disk.providers)) {
-				assert.equal(entry.body.meta.dataset_version, v2Version, `${label}: blended shard ${p} detected!`);
+				assert.equal(entry.body.meta.dataset_version, skewVersion, `${label}: blended shard ${p} detected!`);
 			}
 
-			// 3b. Persistent skew across both attempts MUST NOT blend v2 and v3
+			// 3b. Persistent skew across both attempts MUST NOT blend two dataset versions
 			fake.reset();
-			fake.setProvidersDevPathRule("/api/v2/meta", {
+			fake.setProvidersDevPathRule("/api/v3/meta", {
 				mode: "skew",
-				datasetVersion: v3Version,
-				generatedAt: v3GeneratedAt,
+				datasetVersion: laterVersion,
+				generatedAt: laterGeneratedAt,
 			});
-			fake.setProvidersDevPathRule("/api/v2/readings/anthropic", {
+			fake.setProvidersDevPathRule("/api/v3/readings/anthropic", {
 				mode: "skew",
-				datasetVersion: v2Version,
-				generatedAt: v2GeneratedAt,
+				datasetVersion: skewVersion,
+				generatedAt: skewGeneratedAt,
 			});
-			fake.setProvidersDevPathRule("/api/v2/readings/openai", {
+			fake.setProvidersDevPathRule("/api/v3/readings/openai", {
 				mode: "skew",
-				datasetVersion: v3Version,
-				generatedAt: v3GeneratedAt,
+				datasetVersion: laterVersion,
+				generatedAt: laterGeneratedAt,
 			});
 			const afterPersistentSkew = await client.ensureProviders(["anthropic", "openai"], { force: true });
 			assert.equal(
 				afterPersistentSkew.snapshot?.dataset_version,
-				v2Version,
-				`${label}: persistent skew must keep coherent prior snapshot v2`,
+				skewVersion,
+				`${label}: persistent skew must keep the coherent prior snapshot`,
 			);
 			const diskAfterSkew = JSON.parse(fs.readFileSync(client.cachePath, "utf8")) as {
 				snapshot: { dataset_version: string };
 			};
-			assert.equal(diskAfterSkew.snapshot.dataset_version, v2Version);
+			assert.equal(diskAfterSkew.snapshot.dataset_version, skewVersion);
 
 			// 3c. PI_OFFLINE=1 disk-cache fallback (0 HTTP requests)
 			fake.reset();
 			process.env.PI_OFFLINE = "1";
 			const offlineClient = new rMod.ReadingsClient({ agentDir: dir });
 			const offlineCatalog = await offlineClient.ensureProviders(["anthropic", "openai"], { force: true });
-			assert.equal(offlineCatalog.snapshot?.dataset_version, v2Version, `${label}: offline disk fallback`);
+			assert.equal(offlineCatalog.snapshot?.dataset_version, skewVersion, `${label}: offline disk fallback`);
 			assert.equal(offlineCatalog.hasProvider("anthropic"), true);
 			assert.deepEqual(fake.getProvidersDevHits(), {}, `${label}: PI_OFFLINE=1 must send 0 HTTP requests`);
 			delete process.env.PI_OFFLINE;
@@ -554,7 +559,11 @@ test("[PSE-05] 3. both Pi extensions recover from mid-round snapshot skew in a s
 				onWarning: (m: string) => fallbackWarnings.push(m),
 			});
 			const fallbackCatalog = await fallbackClient.ensureProviders(["anthropic", "openai"], { force: true });
-			assert.equal(fallbackCatalog.snapshot?.dataset_version, v2Version, `${label}: 503 must preserve cached snapshot`);
+			assert.equal(
+				fallbackCatalog.snapshot?.dataset_version,
+				skewVersion,
+				`${label}: 503 must preserve cached snapshot`,
+			);
 			assert.equal(fallbackCatalog.hasProvider("anthropic"), true);
 			assert.ok(
 				fallbackWarnings.some((w) => w.includes("503")),

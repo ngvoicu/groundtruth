@@ -21,7 +21,8 @@ import { loadExtensionFactory, loadExtensionModule, type UnpackedExtension, unpa
 import { assertNoForbiddenStateOverlap } from "./sandbox.ts";
 
 export const DEFAULT_SYSTEM_PROMPT = "You are a deterministic E2E test assistant. Reply briefly.";
-export const BRIDGE_CHANNEL = "provimux:bridge:v3";
+export const BRIDGE_CHANNEL = "provimux:bridge:v4";
+export const BRIDGE_VERSION = 4;
 
 export interface ArtifactPaths {
 	readonly provimuxBin: string;
@@ -243,7 +244,7 @@ export interface BridgeObserver {
 	resetCounts(): void;
 }
 
-/** Tiny test observer extension subscribing on `provimux:bridge:v3` and Pi stream events. */
+/** Tiny test observer extension subscribing on `provimux:bridge:v4` and Pi stream events. */
 export function createBridgeObserver(opts: { agentDir: string; instanceScope?: string }): BridgeObserver {
 	const canonDir = fs.existsSync(opts.agentDir) ? fs.realpathSync.native(opts.agentDir) : path.resolve(opts.agentDir);
 	let bridge: any | undefined;
@@ -284,13 +285,13 @@ export function createBridgeObserver(opts: { agentDir: string; instanceScope?: s
 		const unsubReady = pi.events.on(BRIDGE_CHANNEL, (raw: unknown) => {
 			if (!raw || typeof raw !== "object") return;
 			const msg = raw as Record<string, unknown>;
-			if (msg.kind === "ready" && msg.version === 3 && matchesScope(msg.agentDir, msg.instanceScope)) {
+			if (msg.kind === "ready" && msg.version === BRIDGE_VERSION && matchesScope(msg.agentDir, msg.instanceScope)) {
 				attach(msg.bridge, "ready");
 			}
 		});
 		pi.events.emit(BRIDGE_CHANNEL, {
 			kind: "discover",
-			version: 3,
+			version: BRIDGE_VERSION,
 			agentDir: canonDir,
 			...(opts.instanceScope !== undefined ? { instanceScope: opts.instanceScope } : {}),
 			reply: (found: any) => attach(found, "discover"),

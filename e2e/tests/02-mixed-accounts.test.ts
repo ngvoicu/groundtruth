@@ -492,7 +492,7 @@ test("[PSE-06] 3. pi-cache-keeper models.json modelOverrides sync preserves unre
 		});
 		sandbox.onCleanup(() => boot.shutdown());
 
-		const keeperCachePath = path.join(agentDir, "tmp", "cache-keeper-readings-v2.json");
+		const keeperCachePath = path.join(agentDir, "tmp", "cache-keeper-readings.json");
 		await waitUntil(() => fs.existsSync(keeperCachePath), {
 			timeoutMs: 10_000,
 			label: "standalone keeper cache write",
@@ -583,7 +583,7 @@ test("[PSE-06] 4. dedicated cacheWarming='idle' test verifies cache_warming_deci
 		sandbox.onCleanup(() => bootOwned.shutdown());
 
 		const anthOwned = bootOwned.modelRuntime.getModel("anthropic", UPSTREAM_CLAUDE_MODEL)!;
-		await waitUntil(() => fs.existsSync(path.join(dirOwned, "tmp", "providers-dev-readings-v2.json")), {
+		await waitUntil(() => fs.existsSync(path.join(dirOwned, "tmp", "providers-dev-readings.json")), {
 			label: "paired readings loaded for owned idle test",
 		});
 		await bootOwned.session.setModel(anthOwned);
@@ -747,9 +747,9 @@ test("[PSE-06] 5. real Pi cli.js subprocess smoke run loads unpacked tarball dir
 		const denied = netEntries.filter((e) => !e.allowed);
 		assert.deepEqual(denied, [], `unexpected denied connects in CLI subprocess: ${JSON.stringify(denied)}`);
 		assert.equal(
-			fs.existsSync(path.join(sandbox.agentDir, "tmp", "cache-keeper-readings-v2.json")),
+			fs.existsSync(path.join(sandbox.agentDir, "tmp", "cache-keeper-readings.json")),
 			false,
-			"paired CLI run must not write standalone cache-keeper-readings-v2.json",
+			"paired CLI run must not write standalone cache-keeper-readings.json",
 		);
 	} finally {
 		await sandbox.dispose();

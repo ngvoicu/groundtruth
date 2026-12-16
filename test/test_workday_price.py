@@ -1,15 +1,16 @@
-"""harness/workday_price.py held to providers.dev's API v2 readings contract:
-- every one of the 346 worked examples (585 expected fields) in test/fixtures/reading-examples.json
-  (`/api/v2/examples.json`), pinned by SHA-256 in harness/reading-examples.pin.json, with zero skips;
+"""harness/workday_price.py held to providers.dev's API v3 readings contract:
+- every one of the 213 worked examples (543 expected fields) in test/fixtures/reading-examples.json
+  (`/api/v3/examples.json`), pinned by SHA-256 in harness/reading-examples.pin.json, with zero skips, and v3's cache
+  shorthands as the fixture's readings use them (`retention.default: null`, `support: "no"`, a bare `"yes"`);
 - `price_entry` projection across conditional pricing regimes (size tiers >200K/>272K, service tiers,
   date_range, utc_window peak/off-peak, tiered cache-write prices, subscription API-equivalent reference prices,
-  listing-only refusal, open-ended promotional condition refusal);
-- requirement G0 refusals: active introductory price, open-ended promotional price, dated price change inside
+  listing-only refusal, `price.promotional` refusal);
+- requirement G0 refusals: active introductory price, a price flagged promotional, dated price change inside
   the run's day or replay window (both key and subscription routes), peak/off-peak utc_window transition inside
   the run's day, stale snapshot past next_change.at, and unknown rates;
-- snapshot client (`/api/v2/meta` + `/api/v2/readings/{provider}`, zero `?fresh=` query parameters, single
+- snapshot client (`/api/v3/meta` + `/api/v3/readings/{provider}`, zero `?fresh=` query parameters, single
   no-cache retry on mismatch or HTTP 503, local snapshot folder loading);
-- Run 1 (`2026-12-01`) replay to the exact cent from both its stored snapshot and projected API v2 readings.
+- Run 1 (`2026-12-01`) replay to the exact cent from both its stored snapshot and projected API v3 readings.
 
     python3 -m unittest discover -s test -p "test_*.py"
 """
@@ -43,7 +44,7 @@ EVAL_KEYS = {
     "access", "billing", "reference", "reference_ref", "price",
     "input", "output", "cache_read", "cache_write",
     "retention_s", "rely_on_s", "recommended_api", "registration",
-    "limits", "output_kinds", "withheld", "conditions",
+    "limits", "output_kinds", "conditions", "promotional",
 }
 SETTLED_KEYS = {"settled_mode", "billing", "block_ttls", "write_tokens", "write_usd"}
 PRICE_INDEX = {"input": 0, "output": 1, "cache_read": 2, "cache_write": 3}
@@ -54,7 +55,7 @@ def toks(uncached=0, read=0, write=0, out=0):
 
 
 def assert_matches(tc, actual, expected, path):
-    """Exact match on primitives and lists; subset match on nested dicts (matching providers.dev's v2 oracle)."""
+    """Exact match on primitives and lists; subset match on nested dicts (providers.dev's oracle: toMatchObject)."""
     if isinstance(expected, dict):
         tc.assertIsInstance(actual, dict, f"{path}: expected dict, got {actual!r}")
         for k, v in expected.items():
@@ -88,6 +89,10 @@ def load_examples_fixture():
     return raw, doc, lookup, by_id
 
 
+def priced(lookup, provider, model, gen):
+    return WP.price_entry(provider, lookup[(provider, model)], generated_at=gen)
+
+
 class TheExamples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -101,13 +106,13 @@ class TheExamples(unittest.TestCase):
             alt = self.by_id[case["snapshot_case"]]["snapshot"]
         if alt is not None:
             meta = alt["meta"]
-            self.assertEqual(meta["contract_version"], 2, case["id"])
-            data = alt["data"]
-            reading = next(r for r in data["readings"] if r["model"] == mod)
+            self.assertEqual(meta["contract_version"], 3, case["id"])
+            self.assertEqual(alt["data"]["provider"], prov, case["id"])
+            reading = next(r for r in alt["data"]["readings"] if r["model"] == mod)
             return reading, meta["generated_at"]
         return self.lookup[(prov, mod)], self.doc["generated_at"]
 
-    def test_the_copy_is_the_pinned_v2_examples(self):
+    def test_the_copy_is_the_pinned_v3_examples(self):
         self.assertEqual(hashlib.sha256(self.raw).hexdigest(), PIN["sha256"],
                          "test/fixtures/reading-examples.json changed: verify the rules, then pin the new copy")
         self.assertEqual(len(self.raw), PIN["bytes"])
@@ -116,9 +121,42 @@ class TheExamples(unittest.TestCase):
         self.assertEqual(self.doc["generated_at"], PIN["generated_at"])
         self.assertEqual(len(self.doc["cases"]), PIN["cases"])
         self.assertEqual([p["provider"] for p in self.doc["providers"]], self.doc["directory"]["providers"])
-        self.assertEqual(len(self.doc["providers"]), 45)
+        self.assertEqual(len(self.doc["providers"]), 40)
 
-    def test_all_346_v2_worked_examples_with_zero_skips(self):
+    def test_the_cache_shorthands_as_the_fixture_s_readings_use_them(self):
+        unstated, no, bare = [], [], []
+        for prov in self.doc["providers"]:
+            for r in prov["readings"]:
+                cache = r.get("cache")
+                expanded = WP.expand_cache(cache)
+                if cache is None:
+                    self.assertEqual((expanded["support"], expanded["profiles"], expanded["regimes"]),
+                                     ("unknown", {}, []))
+                elif cache["support"] == "no":
+                    no.append(r)
+                    self.assertEqual((expanded["short_profile"], expanded["long_profile"], expanded["regimes"],
+                                      expanded["retention_support"]), ("short", "long", [], "unsupported"))
+                    self.assertEqual(expanded["profiles"]["short"], {"rely_on_s": 0, "retention_s": 0})
+                elif cache["support"] == "yes" and "profiles" not in cache:
+                    bare.append(r)
+                    self.assertEqual((expanded["short_profile"], expanded["profiles"], expanded["regimes"]),
+                                     ("implicit", {"implicit": {}}, [{"when": {}, "value": "implicit"}]))
+                retention = (cache or {}).get("retention")
+                if retention is not None and "default" in retention:
+                    self.assertIsNone(retention["default"])
+                    unstated.append(f"{prov['provider']}/{r['model']}")
+                    # an unstated default is never the short profile
+                    self.assertIsNone(expanded["retention_default"])
+                    self.assertIsNotNone(expanded["short_profile"])
+                elif retention is not None:
+                    self.assertEqual(expanded["retention_default"], expanded["short_profile"])
+        self.assertEqual((len(unstated), len(no), len(bare)), (6, 52, 440))
+        self.assertEqual(sorted({ref.split("/")[0] for ref in unstated}), ["aimlapi", "alibaba", "alibaba-cn"])
+        # profiles without regimes: one unconditional regime of the short profile
+        self.assertEqual(WP.expand_cache({"support": "yes", "short_profile": "5m", "profiles": {"5m": {}}})["regimes"],
+                         [{"when": {}, "value": "5m"}])
+
+    def test_all_213_v3_worked_examples_with_zero_skips(self):
         evaluated = 0
         asserted_fields = 0
         for case in self.doc["cases"]:
@@ -127,16 +165,17 @@ class TheExamples(unittest.TestCase):
                 reading, generated_at = self.resolve_case(case)
                 facts = WP.normalize_facts(case["facts"])
                 for k, v in case["facts"].items():
-                    self.assertIn(k, PL._FACT_KEYS, f"{cid}: unknown fact {k}")
+                    self.assertIn(k, WP.FACT_KEYS, f"{cid}: unknown fact {k}")
                     if v is not None:
                         self.assertEqual(facts[k], v, f"{cid}: fact {k}")
                 if "body" in case:
-                    observed = WP.observe_cache_body(reading, facts, case["body"], case.get("block"))
+                    observed = WP.observe_cache_body(case["route"]["provider"], reading, facts, case["body"],
+                                                     case.get("block"))
                     assert_matches(self, facts, observed, f"{cid}.observe_cache_body")
                 if "observation" in case and "observed_attempt" in case and "answer" in case:
                     attempt = WP.observe_claude_answer(case["observed_attempt"], case["observation"])
-                    settled = WP.settle_claude_write(
-                        reading, facts, generated_at, case["answer"], attempt, case.get("total"))
+                    settled = WP.settle_claude_write(case["route"]["provider"], reading, facts, generated_at,
+                                                     case["answer"], attempt, case.get("total"))
                     for k, want in case["expect"].items():
                         self.assertIn(k, SETTLED_KEYS, f"{cid}: unsupported settled key {k}")
                         assert_matches(self, settled[k], want, f"{cid}.{k}")
@@ -157,13 +196,13 @@ class TheExamples(unittest.TestCase):
                         assert_matches(self, actual, want, f"{cid}.{k}")
                         asserted_fields += 1
                 evaluated += 1
-        self.assertEqual(evaluated, 346)
-        self.assertEqual(asserted_fields, 585)
+        self.assertEqual(evaluated, 213)
+        self.assertEqual(asserted_fields, 543)
 
-    def test_price_entry_projects_v2_conditional_regimes(self):
+    def test_price_entry_projects_v3_conditional_regimes(self):
         gen = self.doc["generated_at"]
         # >272K tier + service tiers + ultrafast dated change (2027-03-01)
-        astra = WP.price_entry(self.lookup[("openai", "gpt-6.2-astra")], generated_at=gen)
+        astra = priced(self.lookup, "openai", "gpt-6.2-astra", gen)
         self.assertEqual(WS.check_shape(astra, "workday-run-1", "#/$defs/price_entry"), [])
         self.assertEqual(astra["billing"], "per_use")
         self.assertIsNone(astra["introductory"])
@@ -183,7 +222,7 @@ class TheExamples(unittest.TestCase):
                          ({"input": 48, "output": 240, "cache_read": 2.4, "cache_write": 60}, 1800))
 
         # >200K input size tier
-        gem = WP.price_entry(self.lookup[("google", "gemini-3.1-pro-preview")], generated_at=gen)
+        gem = priced(self.lookup, "google", "gemini-3.1-pro-preview", gen)
         self.assertEqual(WS.check_shape(gem, "workday-run-1", "#/$defs/price_entry"), [])
         self.assertEqual(WP.in_effect(gem, {"input_tokens": 200000, "lifetime": None, "at": "2026-12-13T10:00:00Z"})[0],
                          {"input": 2, "output": 12, "cache_read": 0.2, "cache_write": None})
@@ -191,7 +230,7 @@ class TheExamples(unittest.TestCase):
                          {"input": 4, "output": 18, "cache_read": 0.4, "cache_write": None})
 
         # Anthropic tiered cache-write prices (5m vs 1h) + >100K Haiku tier
-        haiku = WP.price_entry(self.lookup[("anthropic", "claude-haiku-5-5")], generated_at=gen)
+        haiku = priced(self.lookup, "anthropic", "claude-haiku-5-5", gen)
         self.assertEqual(WS.check_shape(haiku, "workday-run-1", "#/$defs/price_entry"), [])
         self.assertEqual(WP.in_effect(haiku, {"input_tokens": 50000, "lifetime": "5m", "at": "2026-12-13T10:00:00Z"}),
                          ({"input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.125}, 300))
@@ -199,17 +238,17 @@ class TheExamples(unittest.TestCase):
                          ({"input": 0.5, "output": 2.5, "cache_read": 0.05, "cache_write": 1}, 3600))
 
         # Subscription API-equivalent reference prices (Claude subscription & Codex)
-        csub = WP.price_entry(self.lookup[("claude-subscription", "claude-opus-5-5")], generated_at=gen)
+        csub = priced(self.lookup, "claude-subscription", "claude-opus-5-5", gen)
         self.assertEqual(WS.check_shape(csub, "workday-run-1", "#/$defs/price_entry"), [])
         self.assertEqual((csub["billing"], csub["price_from"]), ("reference", "anthropic/claude-opus-5-5"))
-        codex = WP.price_entry(self.lookup[("openai-codex", "gpt-6.2-sol")], generated_at=gen)
+        codex = priced(self.lookup, "openai-codex", "gpt-6.2-sol", gen)
         self.assertEqual(WS.check_shape(codex, "workday-run-1", "#/$defs/price_entry"), [])
         self.assertEqual((codex["billing"], codex["price_from"]), ("reference", "openai/gpt-6.2-sol"))
         # Unkeyed implicit write rate works with any default lifetime
         self.assertAlmostEqual(WP.price_request(codex, toks(0, 0, 1000, 0), None, "2026-12-13T10:00:00Z"), 0.0025)
 
         # Active introductory price (Vertex Gemini 3.8 Flash: intro until 2027-01-01)
-        flash = WP.price_entry(self.lookup[("google-vertex", "gemini-3.8-flash")], generated_at=gen)
+        flash = priced(self.lookup, "google-vertex", "gemini-3.8-flash", gen)
         self.assertEqual(WS.check_shape(flash, "workday-run-1", "#/$defs/price_entry"), [])
         self.assertEqual(flash["introductory"], {"list_from": "2027-01-01", "price_in": 0.75, "price_out": 3.75})
         self.assertEqual(WP.in_effect(flash, {"input_tokens": 1000, "lifetime": None, "at": "2026-12-13T10:00:00Z"})[0],
@@ -218,24 +257,45 @@ class TheExamples(unittest.TestCase):
                          {"input": 1.5, "output": 7.5, "cache_read": 0.15, "cache_write": None})
 
         # Future dated cache-write addition (Vertex Gemini 4 Neon: 2027-01-12)
-        neon = WP.price_entry(self.lookup[("google-vertex", "gemini-4-neon")], generated_at=gen)
+        neon = priced(self.lookup, "google-vertex", "gemini-4-neon", gen)
         self.assertEqual(WS.check_shape(neon, "workday-run-1", "#/$defs/price_entry"), [])
         self.assertEqual(neon["next_change"]["at"], "2027-01-12T00:00:00Z")
 
-        # Open-ended promotional pricing condition refused by G0
+        # A price flagged promotional (`price.promotional: true`) refused by G0
+        healthcare = self.lookup[("openai", "gpt-6-astra-healthcare")]
+        self.assertIs(healthcare["price"]["promotional"], True)
         with self.assertRaises(SystemExit) as ctx:
-            WP.price_entry(self.lookup[("openai", "gpt-6-astra-healthcare")], generated_at=gen)
+            WP.price_entry("openai", healthcare, generated_at=gen)
         self.assertIn("promotional", str(ctx.exception))
 
         # Subscription without known reference price refused
         with self.assertRaises(SystemExit):
-            WP.price_entry(self.lookup[("alibaba-coding-plan", "kimi-k2.5")], generated_at=gen)
+            priced(self.lookup, "alibaba-coding-plan", "kimi-k2.5", gen)
 
-        # Listing-only row (`entry: false`) refused
+        # Listing-only row (`listing_only: true`) refused
         listing_only = copy.deepcopy(self.lookup[("openai", "gpt-6.2-astra")])
-        listing_only["entry"] = False
+        listing_only["listing_only"] = True
         with self.assertRaises(SystemExit):
-            WP.price_entry(listing_only, generated_at=gen)
+            WP.price_entry("openai", listing_only, generated_at=gen)
+
+    def test_only_the_typed_flag_refuses_a_promotional_price(self):
+        gen = self.doc["generated_at"]
+        day = WR.day_bounds("2026-12-13", "Europe/Bucharest")
+        astra = self.lookup[("openai", "gpt-6.2-astra")]
+        # the flag alone refuses, whatever the conditions say
+        flagged = copy.deepcopy(astra)
+        flagged["price"].pop("conditions", None)
+        flagged["price"]["promotional"] = True
+        with self.assertRaises(SystemExit) as ctx:
+            WP.price_entry("openai", flagged, generated_at=gen)
+        self.assertIn("promotional", str(ctx.exception))
+        self.assertIn("promotional", WP.reading_day_refusal("openai", flagged, *day, generated_at=gen))
+        # promotional prose without the flag is a human note: priced
+        prose = copy.deepcopy(self.lookup[("openai", "gpt-6-astra-healthcare")])
+        del prose["price"]["promotional"]
+        self.assertTrue(any("promotional" in c for c in prose["price"]["conditions"]))
+        self.assertEqual(WP.price_entry("openai", prose, generated_at=gen)["billing"], "per_use")
+        self.assertIsNone(WP.reading_day_refusal("openai", prose, *day, generated_at=gen))
 
 
 def entry_of(ref, **change):
@@ -280,14 +340,16 @@ class Refusals(unittest.TestCase):
         past = entry_of("x/intro", introductory={"list_from": "2026-11-01", "price_in": 1, "price_out": 5})
         self.assertIsNone(WP.day_refusal(past, *DAY))
 
-    def test_v2_introductory_and_promotional_readings_refused(self):
+    def test_v3_introductory_and_promotional_readings_refused(self):
         flash_r = self.lookup[("google-vertex", "gemini-3.8-flash")]
         dec13 = WR.day_bounds("2026-12-13", "Europe/Bucharest")
         jan02 = WR.day_bounds("2027-01-02", "Europe/Bucharest")
-        self.assertIn("introductory", WP.reading_day_refusal(flash_r, *dec13, generated_at=self.doc["generated_at"]))
-        self.assertIsNone(WP.reading_day_refusal(flash_r, *jan02, generated_at="2027-01-02T00:00:00Z"))
+        self.assertIn("introductory", WP.reading_day_refusal("google-vertex", flash_r, *dec13,
+                                                             generated_at=self.doc["generated_at"]))
+        self.assertIsNone(WP.reading_day_refusal("google-vertex", flash_r, *jan02, generated_at="2027-01-02T00:00:00Z"))
         hc_r = self.lookup[("openai", "gpt-6-astra-healthcare")]
-        self.assertIn("promotional", WP.reading_day_refusal(hc_r, *dec13, generated_at=self.doc["generated_at"]))
+        self.assertIn("promotional", WP.reading_day_refusal("openai", hc_r, *dec13,
+                                                            generated_at=self.doc["generated_at"]))
 
     def test_a_dated_change_inside_the_day_or_replay_window(self):
         change = {"at": "2026-12-01T15:00:00Z", "rates": entry_of("x")["rates"], "tiers": None}
@@ -315,26 +377,27 @@ class Refusals(unittest.TestCase):
         tier_change = entry_of("x/tier", service_tiers=[{"value": "priority", "rates": [], "tiers": [],
                                                           "next_change": change}])
         self.assertIsNotNone(WP.day_refusal(tier_change, *DAY))
-        # Real v2 reading: openai/gpt-6.2-astra ultrafast changes on 2027-03-01T00:00:00Z (02:00 EET)
+        # Real v3 reading: openai/gpt-6.2-astra ultrafast changes on 2027-03-01T00:00:00Z (02:00 EET)
         astra_r = self.lookup[("openai", "gpt-6.2-astra")]
-        self.assertIsNone(WP.reading_day_refusal(astra_r, *WR.day_bounds("2026-12-13", "Europe/Bucharest"),
+        self.assertIsNone(WP.reading_day_refusal("openai", astra_r, *WR.day_bounds("2026-12-13", "Europe/Bucharest"),
                                                  generated_at=self.doc["generated_at"]))
         self.assertIn("2027-03-01T00:00:00Z",
-                      WP.reading_day_refusal(astra_r, *WR.day_bounds("2027-03-01", "Europe/Bucharest"),
+                      WP.reading_day_refusal("openai", astra_r, *WR.day_bounds("2027-03-01", "Europe/Bucharest"),
                                              generated_at=self.doc["generated_at"]))
 
     def test_utc_window_peak_transition_inside_weekday_run_refused(self):
         ds_r = self.lookup[("deepseek", "deepseek-v4-pro")]
         # Verify Monday 2026-12-14 has a peak transition (01:00Z) inside the day -> refused
         mon = WR.day_bounds("2026-12-14", "Europe/Bucharest")
-        self.assertIn("inside the run's day", WP.reading_day_refusal(ds_r, *mon, generated_at="2026-12-14T00:00:00Z"))
-        ds_mon = WP.price_entry(ds_r, generated_at="2026-12-14T00:00:00Z")
+        self.assertIn("inside the run's day",
+                      WP.reading_day_refusal("deepseek", ds_r, *mon, generated_at="2026-12-14T00:00:00Z"))
+        ds_mon = WP.price_entry("deepseek", ds_r, generated_at="2026-12-14T00:00:00Z")
         self.assertEqual(ds_mon["next_change"]["at"], "2026-12-14T01:00:00Z")
         self.assertIn("inside the run's day", WP.day_refusal(ds_mon, *mon))
         # Sunday 2026-12-13 is off-peak all day (2026-12-12T22:00Z .. 2026-12-13T22:00Z) -> accepted on Sunday
         sun = WR.day_bounds("2026-12-13", "Europe/Bucharest")
-        self.assertIsNone(WP.reading_day_refusal(ds_r, *sun, generated_at="2026-12-13T00:00:00Z"))
-        ds_sun = WP.price_entry(ds_r, generated_at="2026-12-13T00:00:00Z")
+        self.assertIsNone(WP.reading_day_refusal("deepseek", ds_r, *sun, generated_at="2026-12-13T00:00:00Z"))
+        ds_sun = WP.price_entry("deepseek", ds_r, generated_at="2026-12-13T00:00:00Z")
         self.assertEqual(ds_sun["next_change"]["at"], "2026-12-14T01:00:00Z")
         self.assertIsNone(WP.day_refusal(ds_sun, *sun))
 
@@ -379,34 +442,29 @@ class TheSnapshot(unittest.TestCase):
         astra = self.lookup[("openai", "gpt-6.2-astra")]
         calls = []
 
+        def snap(version, gen):
+            return {"contract_version": 3, "dataset_version": version, "generated_at": gen}
+
         def fake_get(path, fresh):
             calls.append((path, fresh))
-            self.assertNotIn("?fresh=", path)
-            self.assertNotIn("&fresh=", path)
-            if path == "/api/v2/meta":
-                ver = "v1" if not fresh else "v2"
-                gen = "2026-12-07T10:00:00Z" if not fresh else "2026-12-07T11:00:00Z"
-                return {"contract_version": 2, "dataset_version": ver, "generated_at": gen,
-                        "directory": {"providers": ["openai"]}}, ver
-            if path == "/api/v2/readings/openai":
-                if not fresh:
-                    # Simulate publication rollover mismatch
-                    return {"meta": {"contract_version": 2, "dataset_version": "v2",
-                                     "generated_at": "2026-12-07T11:00:00Z"},
-                            "data": {"provider": "openai", "readings": [astra]}}, "v2"
-                return {"meta": {"contract_version": 2, "dataset_version": "v2",
-                                 "generated_at": "2026-12-07T11:00:00Z"},
-                        "data": {"provider": "openai", "readings": [astra]}}, "v2"
+            self.assertNotIn("?", path)
+            if path == "/api/v3/meta":
+                ver, gen = ("d1", "2026-12-07T10:00:00Z") if not fresh else ("d2", "2026-12-07T11:00:00Z")
+                return {**snap(ver, gen), "directory": {"providers": ["openai"], "pi_routes": []}}, ver
+            if path == "/api/v3/readings/openai":
+                # a publication rolling over: the reading is already of the next dataset
+                return {"meta": snap("d2", "2026-12-07T11:00:00Z"),
+                        "data": {"provider": "openai", "readings": [astra]}}, "d2"
             raise AssertionError(f"unexpected path {path}")
 
         meta, readings = WP.fetch_reading("openai", get=fake_get)
-        self.assertEqual(meta["dataset_version"], "v2")
+        self.assertEqual(meta, snap("d2", "2026-12-07T11:00:00Z"))
         self.assertEqual(len(readings), 1)
         self.assertEqual(calls, [
-            ("/api/v2/meta", False),
-            ("/api/v2/readings/openai", False),
-            ("/api/v2/meta", True),
-            ("/api/v2/readings/openai", True),
+            ("/api/v3/meta", False),
+            ("/api/v3/readings/openai", False),
+            ("/api/v3/meta", True),
+            ("/api/v3/readings/openai", True),
         ])
 
         # HTTP 503 also triggers a single fresh retry
@@ -414,45 +472,57 @@ class TheSnapshot(unittest.TestCase):
 
         def fake_503(path, fresh):
             seen_503.append((path, fresh))
-            if not fresh and path.startswith("/api/v2/readings/"):
+            if not fresh and path.startswith("/api/v3/readings/"):
                 raise urllib.error.HTTPError(path, 503, "Unavailable", {}, io.BytesIO(b""))
-            if path == "/api/v2/meta":
-                return {"contract_version": 2, "dataset_version": "v2", "generated_at": "2026-12-07T11:00:00Z",
-                        "directory": {"providers": ["openai"]}}, "v2"
-            return {"meta": {"contract_version": 2, "dataset_version": "v2", "generated_at": "2026-12-07T11:00:00Z"},
-                    "data": {"provider": "openai", "readings": [astra]}}, "v2"
+            if path == "/api/v3/meta":
+                return {**snap("d2", "2026-12-07T11:00:00Z"), "directory": {"providers": ["openai"]}}, "d2"
+            return {"meta": snap("d2", "2026-12-07T11:00:00Z"),
+                    "data": {"provider": "openai", "readings": [astra]}}, "d2"
 
         meta2, _ = WP.fetch_reading("openai", get=fake_503)
-        self.assertEqual(meta2["dataset_version"], "v2")
+        self.assertEqual(meta2["dataset_version"], "d2")
         self.assertEqual(len(seen_503), 4)
 
-    def test_fetch_reading_rejects_bad_contract_version_and_persistent_skew(self):
-        with self.assertRaises(PL.SiteDataError):
-            WP.fetch_reading("openai", get=lambda p, f: ({"contract_version": 1, "dataset_version": "x"}, "x"))
+    def test_fetch_reading_rejects_other_contracts_persistent_skew_and_a_404(self):
+        snap = {"dataset_version": "x", "generated_at": "2026-12-07T10:00:00Z"}
+        for contract in (2, None):
+            with self.assertRaises(PL.SiteDataError):
+                WP.fetch_reading("openai", get=lambda p, f, c=contract: ({**snap, "contract_version": c}, "x"))
 
         def always_skewed(path, fresh):
-            if path == "/api/v2/meta":
-                return {"contract_version": 2, "dataset_version": "v1", "generated_at": "2026-12-07T10:00:00Z",
-                        "directory": {"providers": ["openai"]}}, "v1"
-            return {"meta": {"contract_version": 2, "dataset_version": "v1", "generated_at": "2026-12-07T11:00:00Z"},
-                    "data": {"provider": "openai", "readings": []}}, "v1"
+            if path == "/api/v3/meta":
+                return {"contract_version": 3, "dataset_version": "d1", "generated_at": "2026-12-07T10:00:00Z",
+                        "directory": {"providers": ["openai"]}}, "d1"
+            return {"meta": {"contract_version": 3, "dataset_version": "d1", "generated_at": "2026-12-07T11:00:00Z"},
+                    "data": {"provider": "openai", "readings": []}}, "d1"
 
         with self.assertRaises(PL.SiteDataError):
             WP.fetch_reading("openai", get=always_skewed)
+
+        def gone(path, fresh):
+            if path == "/api/v3/meta":
+                return {"contract_version": 3, "dataset_version": "d1", "generated_at": "2026-12-07T10:00:00Z",
+                        "directory": {"providers": ["openai"]}}, "d1"
+            raise urllib.error.HTTPError(path, 404, "Not Found", {}, io.BytesIO(b""))
+
+        with self.assertRaises(PL.SiteDataError) as ctx:
+            WP.fetch_reading("openai", get=gone)
+        self.assertNotIsInstance(ctx.exception, PL.Inconsistent)
+        self.assertIn("HTTP 404", str(ctx.exception))
 
     def test_load_reading_and_offline_snapshot(self):
         opus = self.lookup[("anthropic", "claude-opus-5-5")]
         haiku = self.lookup[("anthropic", "claude-haiku-5-5")]
         with tempfile.TemporaryDirectory() as tmp:
-            v2 = os.path.join(tmp, "v2")
-            os.makedirs(os.path.join(v2, "readings"))
-            snap_meta = {"contract_version": 2, "dataset_version": "snap1", "generated_at": "2026-12-07T11:32:03.430Z"}
-            with open(os.path.join(v2, "meta.json"), "w") as f:
+            v3 = os.path.join(tmp, "v3")
+            os.makedirs(os.path.join(v3, "readings"))
+            snap_meta = {"contract_version": 3, "dataset_version": "snap1", "generated_at": "2026-12-07T11:32:03.430Z"}
+            with open(os.path.join(v3, "meta.json"), "w") as f:
                 json.dump({**snap_meta, "directory": {"providers": ["anthropic"], "pi_routes": []}}, f)
-            with open(os.path.join(v2, "readings", "anthropic.json"), "w") as f:
+            with open(os.path.join(v3, "readings", "anthropic.json"), "w") as f:
                 json.dump({"meta": snap_meta, "data": {"provider": "anthropic", "readings": [opus, haiku]}}, f)
             out = WP.snapshot("anthropic-api", ["claude-opus-5-5", "claude-haiku-5-5"], site_data=tmp)
-            self.assertEqual(out["source"], "https://providers.dev/api/v2/readings/anthropic")
+            self.assertEqual(out["source"], "https://providers.dev/api/v3/readings/anthropic")
             self.assertEqual(out["dataset_version"], "snap1")
             self.assertEqual(out["generated_at"], "2026-12-07T11:32:03Z")
             self.assertEqual([e["ref"] for e in out["entries"]],
@@ -460,17 +530,23 @@ class TheSnapshot(unittest.TestCase):
             for e in out["entries"]:
                 self.assertEqual(WS.check_shape(e, "workday-run-1", "#/$defs/price_entry"), [])
             # Skewed local reading stops immediately
-            with open(os.path.join(v2, "readings", "anthropic.json"), "w") as f:
+            with open(os.path.join(v3, "readings", "anthropic.json"), "w") as f:
                 json.dump({"meta": {**snap_meta, "dataset_version": "other"},
                            "data": {"provider": "anthropic", "readings": [opus]}}, f)
             with self.assertRaises(PL.SiteDataError):
-                WP.snapshot("anthropic-api", ["claude-opus-5-5"], site_data=v2)
+                WP.snapshot("anthropic-api", ["claude-opus-5-5"], site_data=v3)
+            # A v2 copy is no snapshot of this contract
+            with open(os.path.join(v3, "readings", "anthropic.json"), "w") as f:
+                json.dump({"meta": {**snap_meta, "contract_version": 2},
+                           "data": {"provider": "anthropic", "readings": [opus]}}, f)
+            with self.assertRaises(PL.SiteDataError):
+                WP.snapshot("anthropic-api", ["claude-opus-5-5"], site_data=v3)
 
-    def test_a_v2_reading_as_the_api_answers_it(self):
+    def test_a_v3_reading_as_the_api_answers_it(self):
         astra_r = self.lookup[("openai", "gpt-6.2-astra")]
-        e = WP.price_entry(astra_r, generated_at=self.doc["generated_at"])
+        e = WP.price_entry("openai", astra_r, generated_at=self.doc["generated_at"])
         self.assertEqual(WS.check_shape(e, "workday-run-1", "#/$defs/price_entry"), [])
-        self.assertEqual(len(e["rates"]), 5)                       # web_search is in rates.other, not text
+        self.assertEqual(len(e["rates"]), 5)                       # web_search is in price.other, not text
         self.assertEqual(WP.in_effect(e, {"input_tokens": 300000, "lifetime": "12h", "service_tier": None, "at": AT}),
                          ({"input": 16, "output": 60, "cache_read": 0.8, "cache_write": 40}, 43200))
         self.assertEqual(WP.lifetime_in_effect(e, None, None), (1800, "default"))
@@ -516,13 +592,13 @@ class Replay(unittest.TestCase):
         self.assertEqual(out["K"]["refreshes"], {"expected": 11, "ceiling": 11})
         self.assertEqual(out["A"]["cold"], {"expected": 3, "ceiling": 3})
 
-    def test_run_1_replayed_from_v2_readings_matches_exact_cent(self):
+    def test_run_1_replayed_from_v3_readings_matches_exact_cent(self):
         gen = self.doc["generated_at"]
-        v2_target = {
-            "main": WP.price_entry(self.lookup[("openai", "gpt-6.2-astra")], generated_at=gen),
-            "side": WP.price_entry(self.lookup[("openai", "gpt-6.2-sol")], generated_at=gen),
+        v3_target = {
+            "main": priced(self.lookup, "openai", "gpt-6.2-astra", gen),
+            "side": priced(self.lookup, "openai", "gpt-6.2-sol", gen),
         }
-        out = WP.replay(self.ref, self.arms(), v2_target, at=self.run1_at)
+        out = WP.replay(self.ref, self.arms(), v3_target, at=self.run1_at)
         record = WS.read_json(os.path.join(RUN1, "run.json"))
         for a in record["arms"]:
             if a["totals"] is None:

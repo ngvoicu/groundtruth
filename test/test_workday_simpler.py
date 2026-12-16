@@ -144,7 +144,7 @@ class TheMonitor(unittest.TestCase):
         --ceiling-usd (its ceiling x 1.3) every arm sends every step and the day is not stopped. The step projections
         stopped this day at $8.37 of $13 when four arms dispatched b5-02 together."""
         sol = next(e for e in run1_prices()["entries"] if e["ref"] == "openai/gpt-6.2-sol")
-        prices = dict(snap([LUNA]), entries=[sol, WP.price_entry(LUNA)])
+        prices = dict(snap([LUNA]), entries=[sol, WP.price_entry("openai", LUNA)])
         models = {"main": "gpt-6.2-sol", "side": "gpt-6-luna"}
         arms = ["A", "A.2", "A.3", "A.4"]
         start = at(8, 30, day=3)

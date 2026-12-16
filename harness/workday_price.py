@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """The working-day benchmark's prices (docs/benchmark/working-day.md, sections 1.3 and 3.4).
 
-List prices come from providers.dev's API v2 (`/api/v2/meta` and `/api/v2/readings/{provider}`) on the run date and
-are stored with the run: `snapshot` reads a version-consistent snapshot via `harness/plan.py`'s HTTP discipline
-(`Accept-Encoding: gzip`, `Cache-Control: no-cache` / `Pragma: no-cache` on single retry, zero `?fresh=` query
-parameters, every socket routed through `ports.open_url`). `load_reading` reads the same contract from a local v2
-snapshot folder (`data/published/v2`) without touching the network.
+List prices come from providers.dev's API v3 (`/api/v3/meta` and `/api/v3/readings/{provider}`) on the run date and
+are stored with the run: `snapshot` reads a version-consistent snapshot over `harness/plan.py`'s HTTP discipline
+(`Accept-Encoding: gzip`, `Cache-Control: no-cache` / `Pragma: no-cache` on its single retry, no query parameter,
+every socket routed through `ports.open_url`). `load_reading` reads the same contract from a local v3 snapshot folder
+(`data/published/v3`) without touching the network.
 
-The module implements the full API v2 decision-table evaluator (`evaluate_reading`, `select_rule`, `price_rule`,
+The module implements API v3's reading evaluator (`select_rule`, `price_rule`, `expand_cache`, `evaluate_reading`,
 `observe_cache_body`, `forecast_claude_block`, `capture_block_ttls`, `observe_claude_answer`, `settle_claude_write`),
-matching providers.dev's `src/core/v2/{rules,pricing,readings,wire-facts,claude}.ts`. `test/test_workday_price.py`
-holds it to every worked example in `test/fixtures/reading-examples.json` (`/api/v2/examples.json`, pinned by
-SHA-256 in `harness/reading-examples.pin.json`).
+matching providers.dev's `src/core/v3/{select,readings,wire-facts,claude}.ts`. `test/test_workday_price.py` holds it
+to every worked example in `test/fixtures/reading-examples.json` (`/api/v3/examples.json`, pinned by SHA-256 in
+`harness/reading-examples.pin.json`).
 
-The benchmark prices a request only from rates in effect all day (requirement G0). It refuses an entry with an active
-introductory or open-ended promotional price, a dated change (`date_range` / `next_change.at`) or time-of-day window
-(`utc_window`) transition falling inside the run's day or replay window (`day_refusal`, `reading_day_refusal`), and
-any request whose price a rule leaves unknown (`price_request`).
+The benchmark prices a request only from rates in effect all day (requirement G0). It refuses an entry whose price is
+flagged promotional (`price.promotional`), an active introductory price, a dated change (`date_range` /
+`next_change.at`) or time-of-day window (`utc_window`) transition falling inside the run's day or replay window
+(`day_refusal`, `reading_day_refusal`), and any request whose price a rule leaves unknown (`price_request`).
 """
 import datetime as dt
 import json
@@ -34,30 +34,28 @@ if HERE not in sys.path:
 import plan as PL  # noqa: E402
 
 SITE = PL.SITE
-V2_BASE = PL.V2_BASE
-META_API = f"{SITE}{V2_BASE}/meta"
-ENTRIES_API = f"{SITE}{V2_BASE}/entries"
-READINGS_API = f"{SITE}{V2_BASE}/readings"
-EXAMPLES_API = f"{SITE}{V2_BASE}/examples.json"
+V3_BASE = PL.V3_BASE
+READINGS_API = f"{SITE}{V3_BASE}/readings"
 
 ROUTE_PROVIDER = {"openai-api": "openai", "anthropic-api": "anthropic", "openrouter": "openrouter",
                   "claude-subscription": "claude-subscription", "codex-subscription": "openai-codex"}
 PARTS = ("input", "output", "cache_read", "cache_write")
 CLAUDE_TTLS = ("5m", "1h")
 DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
-_INSTANT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
-_STR_FACTS = ("billing_mode", "api", "service_tier", "region", "cache_hint")
-_PROMO_CONDITION = re.compile(r"\b(?:introductory|promotional)\b", re.I)
+FACT_KEYS = ("billing_mode", "api", "service_tier", "batch", "region", "cache_hint", "request_option",
+             "input_tokens", "at")
+REQUEST_OPTIONS = ("caching:auto", "caching:other", "cache:explicit", "cache:implicit")
+_INSTANT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?Z$")
 _MIN_DAY = dt.date(1, 1, 1)
-_MAX_DAY = dt.date(9999, 12, 31)
 _SENTINEL_END = 3652060  # date(9999, 12, 31).toordinal() + 1
+_ZERO_PROFILE = {"rely_on_s": 0, "retention_s": 0}
 
 
 class Refused(ValueError):
-    """A price the benchmark will not give: unknown, introductory, or not the same all day."""
+    """A price the benchmark will not give: unknown, introductory or promotional, or not the same all day."""
 
 
-# --- API v2 decision-table evaluator (providers.dev src/core/v2/) ---------------------------------------------------
+# --- API v3 reading evaluator (providers.dev src/core/v3/) ----------------------------------------------------------
 
 def _num(x):
     return PL._num(x)
@@ -68,38 +66,34 @@ def _duration_s(text):
     return int(m.group(1)) * DURATION_UNITS[m.group(2)] if m else None
 
 
-def _valid_instant(value):
+def is_instant(value):
+    """An ISO UTC instant with a real calendar day (src/core/v3/select.ts: isInstant)."""
     if not isinstance(value, str) or not _INSTANT_RE.match(value):
         return False
     try:
-        dt.datetime.fromisoformat(value[:-1] + "+00:00")
+        dt.date.fromisoformat(value[:10])
     except ValueError:
         return False
     return True
 
 
+def _valid_fact(key, value):
+    if key == "batch":
+        return isinstance(value, bool)
+    if key == "input_tokens":
+        return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 2 ** 53 - 1
+    if key == "at":
+        return is_instant(value)
+    if key == "request_option":
+        return value in REQUEST_OPTIONS
+    return isinstance(value, str) and value != ""
+
+
 def normalize_facts(raw):
-    """Keep valid, non-null v2 request facts (matching src/core/v2/rules.ts: normalizeFacts)."""
+    """Keep the valid, non-null request facts (src/core/v3/select.ts: normalizeFacts)."""
     if not isinstance(raw, dict):
         return {}
-    clean = {}
-    for key in _STR_FACTS:
-        v = raw.get(key)
-        if isinstance(v, str) and v != "":
-            clean[key] = v
-    ro = raw.get("request_option")
-    if isinstance(ro, str) and ro in PL._REQUEST_OPTIONS:
-        clean["request_option"] = ro
-    b = raw.get("batch")
-    if isinstance(b, bool):
-        clean["batch"] = b
-    tok = raw.get("input_tokens")
-    if isinstance(tok, int) and not isinstance(tok, bool) and tok >= 0:
-        clean["input_tokens"] = tok
-    at = raw.get("at")
-    if _valid_instant(at):
-        clean["at"] = at
-    return clean
+    return {k: raw[k] for k in FACT_KEYS if raw.get(k) is not None and _valid_fact(k, raw[k])}
 
 
 def _canonical(value):
@@ -117,16 +111,55 @@ def _canonical(value):
 
 
 def structural_key(value):
-    """Canonical JSON representation matching src/core/v2/rules.ts: structuralKey."""
+    """Canonical JSON representation (src/core/v3/select.ts: structuralKey)."""
     return json.dumps(_canonical(value), sort_keys=True, separators=(",", ":"))
 
 
 def instant_key(at):
-    """Lexicographic key for ISO UTC instants, matching src/core/v2/rules.ts: instantKey."""
+    """Lexicographic key for ISO UTC instants (src/core/v3/select.ts: instantKey)."""
     whole, _, frac = at[:-1].partition(".")
     if len(whole) == 16:
         whole += ":00"
     return f"{whole}.{frac.rstrip('0')}"
+
+
+def tests_fact(when, key):
+    if key == "input_tokens":
+        return "context_tokens_gt" in when
+    if key == "at":
+        return "date_range" in when or "utc_window" in when
+    return key in when
+
+
+def _matches(when, facts, key):
+    if key == "input_tokens":
+        return facts["input_tokens"] > when["context_tokens_gt"]
+    if key != "at":
+        return facts[key] == when[key]
+    day = facts["at"][:10]
+    dr = when.get("date_range")
+    if dr and ((dr.get("from") is not None and day < dr["from"]) or
+               (dr.get("until") is not None and day >= dr["until"])):
+        return False
+    uw = when.get("utc_window")
+    if not uw:
+        return True
+    instant = dt.datetime.fromisoformat(facts["at"].replace("Z", "+00:00"))
+    minute = instant.hour * 60 + instant.minute
+    return instant.isoweekday() in uw["days"] and uw["start"] <= minute < uw["end"]
+
+
+def match(when, facts):
+    """True, False, or None where a fact the guard tests is missing (src/core/v3/select.ts: match)."""
+    missing = False
+    for key in FACT_KEYS:
+        if not tests_fact(when, key):
+            continue
+        if key not in facts:
+            missing = True
+        elif not _matches(when, facts, key):
+            return False
+    return None if missing else True
 
 
 def _instants(predicates):
@@ -148,37 +181,46 @@ def _instants(predicates):
             if uw["end"] < 1440:
                 minutes.add(uw["end"])
     days = sorted(boundaries)
-    sorted_minutes = sorted(minutes)
-    span = 7 if has_window else 1
+    span = 7 if has_window else 1      # without a window the weekday never matters: one day per segment is enough
     for i in range(len(days) - 1):
-        lo, hi = days[i], min(days[i + 1], days[i] + span)
-        for ordinal in range(lo, hi):
+        for ordinal in range(days[i], min(days[i + 1], days[i] + span)):
             d = dt.date.fromordinal(ordinal).isoformat()
-            for minute in sorted_minutes:
+            for minute in sorted(minutes):
                 hh, mm = divmod(minute, 60)
                 yield f"{d}T{hh:02d}:{mm:02d}:00.000Z"
 
 
-def _representatives(key, predicates):
+def representatives(key, predicates):
+    """One value of `key` per outcome the guards can give (src/core/v3/select.ts: representatives)."""
     if key == "at":
         return _instants(predicates)
-    return PL._representatives(key, predicates)
+    if key == "batch":
+        return (False, True)
+    if key == "input_tokens":
+        return sorted({0} | {w["context_tokens_gt"] + 1 for w in predicates if "context_tokens_gt" in w})
+    literals = list(dict.fromkeys(w[key] for w in predicates if key in w))
+    if key == "request_option":
+        other = next((opt for opt in REQUEST_OPTIONS if opt not in literals), None)
+        return literals if other is None else literals + [other]
+    other = "_"
+    while other in literals:
+        other += "_"
+    return literals + [other]
 
 
 def _select_from(table, start, facts, project):
     for i in range(start, len(table)):
         row = table[i]
         when = row.get("when") or {}
-        result = PL._match_when(when, facts)
+        result = match(when, facts)
         if result is False:
             continue
         if result is True:
             return project(row.get("value"))
-        key = next(name for name in PL._FACT_KEYS if name not in facts and PL._tests_fact(when, name))
-        predicates = [r.get("when") or {} for r in table[i:]]
+        key = next(name for name in FACT_KEYS if name not in facts and tests_fact(when, name))
         outcome = None
         signature = None
-        for rep in _representatives(key, predicates):
+        for rep in representatives(key, [r.get("when") or {} for r in table[i:]]):
             candidate = _select_from(table, i, {**facts, key: rep}, project)
             sig = structural_key(candidate)
             if signature is not None and sig != signature:
@@ -190,30 +232,56 @@ def _select_from(table, start, facts, project):
 
 
 def select_rule(table, facts, project=None):
-    """Evaluate a v2 decision table (src/core/v2/rules.ts: select)."""
-    fn = (lambda v: v) if project is None else project
-    return _select_from(table or [], 0, normalize_facts(facts), fn)
+    """Evaluate a decision table: the first matching rule wins; an omitted fact gives a value only when every outcome
+    it could have gives the same (src/core/v3/select.ts: select)."""
+    return _select_from(table or [], 0, normalize_facts(facts), project or (lambda v: v))
 
 
 def price_rule(table, raw_facts, generated_at, project):
-    """Evaluate a v2 pricing decision table with the pre-snapshot guard (src/core/v2/rules.ts: price)."""
+    """A pricing decision table, never before the snapshot's own time (src/core/v3/select.ts: price)."""
     facts = normalize_facts(raw_facts)
-    at = facts.get("at")
-    if at is None or not _valid_instant(generated_at) or instant_key(at) < instant_key(generated_at):
+    if "at" not in facts or instant_key(facts["at"]) < instant_key(generated_at):
         return None
     return _select_from(table or [], 0, facts, project)
 
 
 def write_price(card, profile_id):
-    """Cache-write price for `profile_id` from a v2 text card (src/core/v2/pricing.ts: writePrice)."""
-    if not isinstance(card, dict) or profile_id is None:
-        return None
-    writes = card.get("cache_write")
-    if not isinstance(writes, dict):
+    """Cache-write price for `profile_id` from a text card (src/core/v3/select.ts: writePrice)."""
+    writes = card.get("cache_write") if isinstance(card, dict) else None
+    if not isinstance(writes, dict) or profile_id is None:
         return None
     if profile_id in writes:
         return _num(writes[profile_id])
     return _num(writes.get("*"))
+
+
+def expand_cache(cache):
+    """A reading's `cache` with v3's shorthands spelled out (src/core/v3/select.ts: expandCache): omitted is unknown;
+    `{support: "no"}` is two 0-second profiles; a bare `{support: "yes"}` is one implicit profile; regimes default to
+    the short profile; a retention without `default` defaults to the short profile, and `default: null` is a default
+    providers.dev does not know (never the short profile)."""
+    if not isinstance(cache, dict):
+        return {"support": "unknown", "short_profile": None, "long_profile": None, "profiles": {}, "regimes": [],
+                "retention_support": "unknown", "retention_default": None, "retention_options": []}
+    if cache.get("support") == "no":
+        return {"support": "no", "short_profile": "short", "long_profile": "long",
+                "profiles": {"short": dict(_ZERO_PROFILE), "long": dict(_ZERO_PROFILE)}, "regimes": [],
+                "retention_support": "unsupported", "retention_default": None, "retention_options": []}
+    bare_yes = cache.get("support") == "yes" and "profiles" not in cache
+    short = "implicit" if bare_yes else cache.get("short_profile")
+    out = {
+        "support": cache.get("support"),
+        "short_profile": short,
+        "long_profile": cache.get("long_profile"),
+        "profiles": {"implicit": {}} if bare_yes else (cache.get("profiles") or {}),
+        "regimes": cache["regimes"] if "regimes" in cache else ([{"when": {}, "value": short}] if short else []),
+    }
+    retention = cache.get("retention")
+    if not isinstance(retention, dict):
+        return {**out, "retention_support": "unknown", "retention_default": None, "retention_options": []}
+    unstated = "default" in retention and retention["default"] is None
+    return {**out, "retention_support": "supported", "retention_default": None if unstated else short,
+            "retention_options": retention.get("options") or []}
 
 
 def _at_pointer(value, pointer):
@@ -227,37 +295,37 @@ def _at_pointer(value, pointer):
     return cur
 
 
-def observe_cache_body(reading, facts, body, block=None):
-    """Normalize an observed cacheable request/prefix (src/core/v2/wire-facts.ts: observeCacheBody)."""
+def observe_cache_body(provider, reading, facts, body, block=None):
+    """Normalize an observed cacheable request/prefix (src/core/v3/wire-facts.ts: observeCacheBody). Alibaba's Qwen 4
+    bodies (wire-facts.ts: qwenCache) are not read here: no worked example holds one and the benchmark sends none."""
     if not isinstance(body, dict):
         return {}
     clean = normalize_facts(facts)
-    if reading.get("provider") == "vercel":
+    if provider == "vercel":
         ttl = body.get("cache_ttl")
         return {
             "request_option": "caching:auto" if body.get("caching") == "auto" else "caching:other",
             "cache_hint": ttl if isinstance(ttl, str) and ttl != "" else "none",
         }
-    if reading.get("provider") == "openai" and clean.get("api") == "responses":
+    if provider == "openai" and clean.get("api") == "responses":
         ttl = _at_pointer(block, "/prompt_cache_breakpoint/ttl")
         if ttl is None:
             ttl = _at_pointer(body, "/prompt_cache_options/ttl")
         return {"cache_hint": ttl if isinstance(ttl, str) and ttl != "" else "none"}
-    options = ((reading.get("controls") or {}).get("cache.retention") or {}).get("options") or []
-    ordered = sorted(options, key=lambda o: len(o.get("settings") or []), reverse=True)
-    for opt in ordered:
+    options = expand_cache(reading.get("cache"))["retention_options"]
+    for opt in sorted(options, key=lambda o: len(o.get("settings") or []), reverse=True):
         settings = opt.get("settings") or []
-        if not settings or PL._match_when(opt.get("when") or {}, clean) is not True:
+        if not settings or match(opt.get("when") or {}, clean) is not True:
             continue
         if all(s.get("location") == "body"
                and _at_pointer(body if s.get("scope") == "request" else block, s["path"]) == s.get("value")
                for s in settings):
-            return {"cache_hint": opt.get("value") or "none"}
+            return {"cache_hint": opt.get("profile") or "none"}
     return {"cache_hint": "none"}
 
 
 def capture_block_ttls(body):
-    """Observe markers in the final Claude request body in wire order (src/core/v2/claude.ts: captureBlockTtls)."""
+    """Observe markers in the final Claude request body in wire order (src/core/v3/claude.ts: captureBlockTtls)."""
     if not isinstance(body, dict):
         return None
     slots = [body]
@@ -286,7 +354,7 @@ def capture_block_ttls(body):
 
 
 def forecast_claude_block(forecast, block):
-    """Forecast cache_hint or unknown rewrite for a Claude block (src/core/v2/claude.ts: forecastClaudeBlock)."""
+    """Forecast cache_hint or unknown rewrite for a Claude block (src/core/v3/claude.ts: forecastClaudeBlock)."""
     ttl = block.get("ttl")
     preserved = block.get("preserved")
     if ttl and preserved:
@@ -303,7 +371,7 @@ def forecast_claude_block(forecast, block):
 
 
 def observe_claude_answer(attempt, observation):
-    """Build an AnsweredAttempt from a Claude response observation (src/core/v2/claude.ts: observeClaudeAnswer)."""
+    """Build an AnsweredAttempt from a Claude response observation (src/core/v3/claude.ts: observeClaudeAnswer)."""
     def accepts(val):
         return isinstance(val, str) and val.strip().lower() in ("allowed", "allowed_warning")
 
@@ -318,15 +386,14 @@ def observe_claude_answer(attempt, observation):
             "block_ttls": capture_block_ttls(observation.get("body"))}
 
 
-def settle_claude_write(reading, facts, generated_at, answer, receipt, total):
-    """Value Claude cache-write tokens from an answering attempt receipt (src/core/v2/claude.ts: settleClaudeWrite)."""
+def settle_claude_write(provider, reading, facts, generated_at, answer, receipt, total):
+    """Value Claude cache-write tokens from an answering attempt receipt (src/core/v3/claude.ts: settleClaudeWrite)."""
     unknown = {"settled_mode": None, "billing": None, "block_ttls": None, "write_tokens": None, "write_usd": None}
-    ref = f"{reading['provider']}/{reading['model']}"
     if (answer.get("request_id") != receipt.get("request_id")
             or answer.get("attempt_id") != receipt.get("attempt_id")
             or answer.get("account") != receipt.get("account")
             or answer.get("entry") != receipt.get("entry")
-            or receipt.get("entry") != ref):
+            or receipt.get("entry") != f"{provider}/{reading['model']}"):
         return unknown
     block_ttls = receipt.get("block_ttls")
     billing_mode = receipt.get("billing_mode")
@@ -338,7 +405,7 @@ def settle_claude_write(reading, facts, generated_at, answer, receipt, total):
         ttl = block_ttls[0]
         other = "1h" if ttl == "5m" else "5m"
         wt = write_tokens or {}
-        if (wt.get(ttl) if ttl in wt else total) == total and (wt.get(other) or 0) == 0:
+        if (wt.get(ttl) if wt.get(ttl) is not None else total) == total and (wt.get(other) or 0) == 0:
             write_tokens = {"5m": 0, "1h": 0, ttl: total}
     write_usd = None if write_tokens is None else 0.0
     for ttl in CLAUDE_TTLS:
@@ -357,51 +424,33 @@ def settle_claude_write(reading, facts, generated_at, answer, receipt, total):
 
 
 def registration_of(reading, api):
-    """Effective client registration fields for a v2 reading (src/core/v2/entries.ts: registration)."""
-    offers = sorted(reading.get("offers") or [],
-                    key=lambda o: o["position"] if isinstance(o.get("position"), int)
-                    and not isinstance(o.get("position"), bool) else 0)
-    provider, model = reading.get("provider"), reading.get("model")
-    listing = next((o for o in offers if isinstance(o.get("entry"), dict)
-                    and o["entry"].get("provider") == provider and o["entry"].get("model") == model), None)
-    if listing is None:
-        listing = next((o for o in offers if o.get("id") == model), None)
-    apis = reading.get("apis") or {}
-    spec = apis.get(api) if isinstance(api, str) and api in apis else None
-    reasoning = (listing or {}).get("reasoning") if isinstance(listing, dict) else None
-    if spec is not None and spec.get("effort_levels") is not None:
-        effort_levels = spec["effort_levels"]
-    elif isinstance(reasoning, dict):
-        effort_levels = [] if reasoning.get("supported") is False else reasoning.get("levels")
-    else:
-        effort_levels = None
-    modalities = reading.get("modalities") or {}
+    """Client registration facts of a reading on an optional API (src/core/v3/readings.ts: readingRegistration)."""
+    valid = api if api is not None and api in (reading.get("apis") or []) else None
+    updates = reading.get("effort_updates")
     return {
-        "input_kinds": (listing.get("input_modalities") if isinstance(listing, dict)
-                        and listing.get("input_modalities") is not None else modalities.get("input")),
-        "effort_levels": effort_levels,
-        "effort_default": spec.get("effort_default") if isinstance(spec, dict) else None,
-        "effort_updates": spec.get("effort_updates") if isinstance(spec, dict) else None,
+        "input_kinds": (reading.get("modalities") or {}).get("input"),
+        "effort_levels": reading.get("effort_levels"),
+        "effort_default": None if valid is None else reading.get("effort_default"),
+        "effort_updates": None if valid is None else (updates[valid] if isinstance(updates, dict)
+                                                      and valid in updates else False),
     }
 
 
 def evaluate_reading(reading, facts, generated_at, client=None, unknown_rewrite=False):
-    """Evaluate a v2 ModelReading against request facts (src/core/v2/readings.ts: evaluateReading)."""
-    cache = reading.get("cache") or {}
-    profiles = cache.get("profiles") or {}
-    profile_id = None if unknown_rewrite else select_rule(cache.get("regimes") or [], facts)
-    profile = profiles.get(profile_id) if profile_id is not None else None
-    pricing = reading.get("pricing") or {}
-    rates = ((pricing.get("rates") or {}).get("text")) or []
-    clean = normalize_facts(facts)
-    apis = reading.get("apis") or {}
-    api = clean.get("api") if isinstance(clean.get("api"), str) and clean.get("api") in apis else None
-    reference = pricing.get("reference")
-    prices = [
-        price_rule(rates, facts, generated_at,
-                   lambda card, m=meter: _num(card.get(m)) if isinstance(card, dict) else None)
-        for meter in ("input", "output", "cache_read")
-    ]
+    """Evaluate a v3 Reading against request facts (src/core/v3/readings.ts: evaluateReading)."""
+    cache = expand_cache(reading.get("cache"))
+    profile_id = None if unknown_rewrite else select_rule(cache["regimes"], facts)
+    profile = cache["profiles"].get(profile_id) if profile_id is not None else None
+    profile = profile if isinstance(profile, dict) else {}
+    price = reading.get("price") or {}
+    rates = price.get("text") or []
+    apis = reading.get("apis") or []
+    api = facts.get("api") if isinstance(facts.get("api"), str) and facts.get("api") in apis else None
+    through = profile.get("through") or {}
+    through_client = through[client]["rely_on_s"] if client is not None and client in through else None
+    prices = [price_rule(rates, facts, generated_at,
+                         lambda card, m=meter: _num(card.get(m)) if isinstance(card, dict) else None)
+              for meter in ("input", "output", "cache_read")]
     if unknown_rewrite:
         prices.append(None)
     else:
@@ -410,28 +459,27 @@ def evaluate_reading(reading, facts, generated_at, client=None, unknown_rewrite=
             lambda card: (_num((card.get("cache_write") or {}).get("*")) if isinstance(card, dict) else None)
             if profile_id is None else write_price(card, profile_id),
         ))
-    through = (profile.get("through") or {}) if isinstance(profile, dict) else {}
-    rely_on_s = (through.get(client) if client is not None and client in through else None)
-    if rely_on_s is None and isinstance(profile, dict):
-        rely_on_s = profile.get("rely_on_s")
+    reference = price.get("reference")
+    limits = reading.get("limits") or {}
     return {
         "access": reading.get("access"),
-        "billing": select_rule(pricing.get("billing") or [], facts),
+        "billing": select_rule(price.get("billing") or [], facts),
         "reference": reference,
-        "reference_ref": reference.get("ref") if isinstance(reference, dict) else None,
+        "reference_ref": reference.get("ref") if isinstance(reference, dict) and reference.get("status") == "known"
+        else None,
         "price": prices,
-        "retention_s": profile.get("retention_s") if isinstance(profile, dict) else None,
-        "rely_on_s": rely_on_s,
-        "recommended_api": reading.get("recommended_api"),
+        "retention_s": profile.get("retention_s"),
+        "rely_on_s": through_client if through_client is not None else profile.get("rely_on_s"),
+        "recommended_api": apis[0] if apis else None,
         "registration": registration_of(reading, api),
-        "limits": reading.get("limits"),
+        "limits": {k: (limits.get(k) or {}).get("value") for k in ("input_window", "max_output")},
         "output_kinds": (reading.get("modalities") or {}).get("output"),
-        "withheld": (pricing.get("rates") or {}).get("withheld") or [],
-        "conditions": pricing.get("conditions") or [],
+        "conditions": price.get("conditions") or [],
+        "promotional": price.get("promotional") is True,
     }
 
 
-# --- API v2 fetching & local snapshot loading (reusing harness/plan.py) ---------------------------------------------
+# --- API v3 fetching & local snapshot loading (over harness/plan.py) -----------------------------------------------
 
 def _check_generated_at(label, doc, expected):
     snap = doc.get("meta") if isinstance(doc.get("meta"), dict) else doc
@@ -441,29 +489,27 @@ def _check_generated_at(label, doc, expected):
     return got
 
 
-def _unwrap_readings(label, doc):
-    data = doc.get("data") if isinstance(doc, dict) and isinstance(doc.get("data"), dict) else doc
+def _unwrap_readings(label, doc, provider):
+    data = doc.get("data")
     readings = data.get("readings") if isinstance(data, dict) else None
-    if not isinstance(readings, list):
-        raise PL.SiteDataError(f"providers.dev: {label} is missing its readings list")
+    if not isinstance(readings, list) or data.get("provider") != provider:
+        raise PL.SiteDataError(f"providers.dev: {label} is not the readings of {provider}")
     return readings
 
 
 def fetch_reading(provider, get=PL.fetch_json):
-    """Fetch one provider's v2 readings from `/api/v2/meta` and `/api/v2/readings/{provider}`, verified as a single
-    snapshot (`contract_version == 2`, matching `dataset_version` and `generated_at`). Retries once past caches with
-    `Cache-Control: no-cache` / `Pragma: no-cache` (never a `?fresh=` query param) on mismatch or HTTP 503.
-    Returns `(meta, readings)`."""
-    encoded = urllib.parse.quote(provider, safe="")
-    rpath = f"{V2_BASE}/readings/{encoded}"
+    """Fetch one provider's readings from `/api/v3/meta` and `/api/v3/readings/{provider}`, verified as a single
+    snapshot (`contract_version` 3, the same `dataset_version` and `generated_at`). Reads both again once past caches
+    with `Cache-Control: no-cache` / `Pragma: no-cache` (never a query parameter) on a mismatch or HTTP 503.
+    Returns `(snapshot, readings)`."""
+    meta_path = f"{V3_BASE}/meta"
+    rpath = f"{V3_BASE}/readings/{urllib.parse.quote(provider, safe='')}"
 
-    def get_checked(path, fresh, allow_404=False):
+    def get_checked(path, fresh):
         try:
             return get(path, fresh)
         except urllib.error.HTTPError as e:
             e.close()
-            if allow_404 and e.code == 404:
-                return None, None
             if e.code == 503:
                 raise PL.Inconsistent(f"providers.dev: {path} answered HTTP 503 (snapshot incomplete)") from None
             raise PL.SiteDataError(f"providers.dev: {path} answered HTTP {e.code}") from None
@@ -471,30 +517,17 @@ def fetch_reading(provider, get=PL.fetch_json):
     first = None
     for fresh in (False, True):
         try:
-            meta, mhdr = get_checked(f"{V2_BASE}/meta", fresh)
-            if not isinstance(meta, dict):
-                raise PL.SiteDataError("providers.dev: /api/v2/meta is not a JSON object")
-            if meta.get("contract_version") != 2:
-                raise PL.SiteDataError(
-                    f"providers.dev: /api/v2/meta has contract_version {meta.get('contract_version')!r}; expected 2")
-            version = PL._check_snapshot("/api/v2/meta", meta, mhdr)
+            meta, mhdr = get_checked(meta_path, fresh)
+            version = PL.check_snapshot(meta_path, meta, mhdr)
+            known = (meta.get("directory") or {}).get("providers")
+            if not isinstance(known, list) or provider not in known:
+                raise PL.Inconsistent(f"providers.dev: provider {provider!r} is not in {meta_path} directory")
+            doc, rhdr = get_checked(rpath, fresh)
+            PL.check_snapshot(rpath, doc, rhdr, version)
             generated_at = meta.get("generated_at")
-            known = ((meta.get("directory") or {}).get("providers"))
-            if isinstance(known, list) and provider not in known:
-                raise PL.Inconsistent(f"providers.dev: provider {provider!r} is not in /api/v2/meta directory")
-            doc, rhdr = get_checked(rpath, fresh, allow_404=True)
-            if doc is None:
-                if isinstance(known, list) and provider in known:
-                    raise PL.Inconsistent(f"providers.dev: {rpath} returned HTTP 404 although listed in /api/v2/meta")
-                raise PL.SiteDataError(f"providers.dev: no readings for provider {provider!r} (HTTP 404)")
-            PL._check_snapshot(rpath, doc, rhdr, version)
             _check_generated_at(rpath, doc, generated_at)
-            snap_meta = doc.get("meta") if isinstance(doc.get("meta"), dict) else meta
-            return {
-                "contract_version": 2,
-                "dataset_version": version or snap_meta.get("dataset_version"),
-                "generated_at": generated_at or snap_meta.get("generated_at"),
-            }, _unwrap_readings(rpath, doc)
+            return ({"contract_version": PL.CONTRACT_VERSION, "dataset_version": version, "generated_at": generated_at},
+                    _unwrap_readings(rpath, doc, provider))
         except PL.Inconsistent as e:
             if fresh:
                 raise PL.SiteDataError(
@@ -503,39 +536,27 @@ def fetch_reading(provider, get=PL.fetch_json):
 
 
 def load_reading(folder, provider):
-    """Read one provider's v2 readings from a local snapshot folder (`data/published/v2`, parent `data/published`, or
-    a directory holding `readings/<provider>.json`). Stops immediately on any snapshot mismatch."""
-    root = PL._v2_root(folder)
-    meta_path = os.path.join(root, "meta.json")
+    """Read one provider's readings from a local v3 snapshot folder (`data/published/v3`, its parent
+    `data/published`, or `dist/data/v3/<generation>`). Stops at once on any snapshot mismatch."""
+    root = PL.v3_root(folder)
     rlabel = f"readings/{provider}.json"
     rpath = os.path.join(root, "readings", f"{provider}.json")
     if not os.path.isfile(rpath):
         raise PL.SiteDataError(f"providers.dev: missing {rlabel} in {root}")
-    meta = None
-    version = None
-    generated_at = None
+    version = generated_at = None
+    meta_path = os.path.join(root, "meta.json")
     if os.path.isfile(meta_path):
-        meta = PL._load_json_strict(meta_path, "meta.json")
-        if meta.get("contract_version") != 2:
-            raise PL.SiteDataError(
-                f"providers.dev: meta.json has contract_version {meta.get('contract_version')!r}; expected 2")
-        version = PL._check_snapshot("meta.json", meta)
+        meta = PL.load_json_strict(meta_path, "meta.json")
+        version = PL.check_snapshot("meta.json", meta)
         generated_at = meta.get("generated_at")
-    doc = PL._load_json_strict(rpath, rlabel)
-    snap = doc.get("meta") if isinstance(doc, dict) and isinstance(doc.get("meta"), dict) else {}
-    if snap.get("contract_version") != 2:
-        raise PL.SiteDataError(
-            f"providers.dev: {rlabel} has contract_version {snap.get('contract_version')!r}; expected 2")
-    version = PL._check_snapshot(rlabel, doc, expected_version=version)
+    doc = PL.load_json_strict(rpath, rlabel)
+    version = PL.check_snapshot(rlabel, doc, expected_version=version)
     generated_at = _check_generated_at(rlabel, doc, generated_at) or generated_at
-    return {
-        "contract_version": 2,
-        "dataset_version": version,
-        "generated_at": generated_at,
-    }, _unwrap_readings(rlabel, doc)
+    return ({"contract_version": PL.CONTRACT_VERSION, "dataset_version": version, "generated_at": generated_at},
+            _unwrap_readings(rlabel, doc, provider))
 
 
-# --- projecting a v2 ModelReading into the run's price_entry snapshot -----------------------------------------------
+# --- projecting a v3 Reading into the run's price_entry snapshot ----------------------------------------------------
 
 def _iso(s):
     """An ISO time as the run's schema writes it: seconds, Z."""
@@ -577,41 +598,36 @@ def _card_to_rates(card, profiles):
     return out
 
 
-def _tier_base_facts(reading, tier_value, tokens, at_iso):
-    facts = {"service_tier": tier_value, "batch": False, "region": "global", "input_tokens": tokens, "at": at_iso}
-    rec = reading.get("recommended_api")
-    if isinstance(rec, str) and rec:
-        facts["api"] = rec
+def request_scope(provider, reading):
+    """The request facts a run fixes for a reading whatever its size, time or tier: the recommended API (`apis[0]`),
+    the plan's own billing on a subscription, and Alibaba's implicit cache."""
+    scope = {"batch": False, "region": "global"}
+    apis = reading.get("apis") or []
+    if apis:
+        scope["api"] = apis[0]
     if reading.get("access") == "subscription":
-        facts["billing_mode"] = "included"
-    if reading.get("provider") in ("alibaba", "alibaba-cn"):
-        facts["request_option"] = "cache:implicit"
-    return facts
+        scope["billing_mode"] = "included"
+    if provider in ("alibaba", "alibaba-cn"):
+        scope["request_option"] = "cache:implicit"
+    return scope
 
 
-def _tier_matches_scope(when, reading, tier_value):
-    probe = {"service_tier": tier_value, "batch": False, "region": "global"}
-    rec = reading.get("recommended_api")
-    if isinstance(rec, str) and rec:
-        probe["api"] = rec
-    if reading.get("access") == "subscription":
-        probe["billing_mode"] = "included"
-    if reading.get("provider") in ("alibaba", "alibaba-cn"):
-        probe["request_option"] = "cache:implicit"
-    for key in ("billing_mode", "api", "service_tier", "batch", "region", "request_option"):
-        if key in when and key in probe and when[key] != probe[key]:
-            return False
-    return True
+def _tier_facts(scope, tier_value, tokens, at_iso):
+    return {**scope, "service_tier": tier_value, "input_tokens": tokens, "at": at_iso}
 
 
-def _extract_schedule_at(text_rows, reading, profiles, tier_value, thresholds, at_iso):
-    base_card = select_rule(text_rows, _tier_base_facts(reading, tier_value, 0, at_iso))
-    base_rates = _card_to_rates(base_card, profiles)
+def _in_scope(when, scope, tier_value):
+    probe = {**scope, "service_tier": tier_value}
+    return all(when[k] == probe[k] for k in ("billing_mode", "api", "service_tier", "batch", "region", "request_option")
+               if k in when and k in probe)
+
+
+def _extract_schedule_at(text_rows, scope, profiles, tier_value, thresholds, at_iso):
+    base_rates = _card_to_rates(select_rule(text_rows, _tier_facts(scope, tier_value, 0, at_iso)), profiles)
     prev_key = structural_key(base_rates)
     tiers = []
     for th in thresholds:
-        card = select_rule(text_rows, _tier_base_facts(reading, tier_value, th + 1, at_iso))
-        rates = _card_to_rates(card, profiles)
+        rates = _card_to_rates(select_rule(text_rows, _tier_facts(scope, tier_value, th + 1, at_iso)), profiles)
         key = structural_key(rates)
         if rates and key != prev_key:
             tiers.append({"input_tokens_above": int(th), "rates": rates})
@@ -619,33 +635,29 @@ def _extract_schedule_at(text_rows, reading, profiles, tier_value, thresholds, a
     return base_rates, tiers
 
 
-def _detect_introductory(text_rows, reading, ref_day):
-    """Detect an active introductory price encoded as a `{from: null, until: list_from}` standard-tier rule
-    (providers.dev `src/core/v2/pricing.ts: compileRates` lines 227-238): before `list_from`, input/output are set
-    with no cache prices, while on `list_from` regular list rates take effect."""
+def _detect_introductory(text_rows, scope, ref_day):
+    """Detect an active introductory price encoded as a `{from: null, until: list_from}` standard-tier rule: before
+    `list_from`, input/output are set with no cache prices (or cheaper), while on `list_from` the regular list rates
+    take effect."""
     untils = set()
     for row in text_rows:
         when = row.get("when") or {}
         dr = when.get("date_range")
-        if not dr or dr.get("from") is not None or not dr.get("until"):
-            continue
-        if not _tier_matches_scope(when, reading, "standard"):
+        if not dr or dr.get("from") is not None or not dr.get("until") or not _in_scope(when, scope, "standard"):
             continue
         if ref_day is None or dr["until"] > ref_day:
             untils.add(dr["until"])
     for until in sorted(untils):
         before_day = (dt.date.fromisoformat(until) - dt.timedelta(days=1)).isoformat()
-        before = select_rule(text_rows, _tier_base_facts(reading, "standard", 0, f"{before_day}T00:00:00Z"))
-        after = select_rule(text_rows, _tier_base_facts(reading, "standard", 0, f"{until}T00:00:00Z"))
+        before = select_rule(text_rows, _tier_facts(scope, "standard", 0, f"{before_day}T00:00:00Z"))
+        after = select_rule(text_rows, _tier_facts(scope, "standard", 0, f"{until}T00:00:00Z"))
         if not isinstance(before, dict) or not isinstance(after, dict):
             continue
         b_in, b_out = _num(before.get("input")), _num(before.get("output"))
         a_in, a_out = _num(after.get("input")), _num(after.get("output"))
         b_read = _num(before.get("cache_read"))
         b_writes = {k: _num(v) for k, v in (before.get("cache_write") or {}).items() if _num(v) is not None}
-        if b_in is None and b_out is None:
-            continue
-        if structural_key(before) == structural_key(after):
+        if (b_in is None and b_out is None) or structural_key(before) == structural_key(after):
             continue
         no_cache_intro = (b_read is None and not b_writes)
         cheaper_intro = ((b_in is not None and a_in is not None and b_in < a_in)
@@ -655,10 +667,10 @@ def _detect_introductory(text_rows, reading, ref_day):
     return None
 
 
-def _next_change_for_tier(text_rows, reading, profiles, tier_value, thresholds, base_instant, base_rates, base_tiers):
+def _next_change_for_tier(text_rows, scope, profiles, tier_value, thresholds, base_instant, base_rates, base_tiers):
     """Earliest timestamp strictly after `base_instant` where either a `date_range` boundary or a `utc_window`
     transition changes `(rates, tiers)` for `tier_value`."""
-    scoped = [r.get("when") or {} for r in text_rows if _tier_matches_scope(r.get("when") or {}, reading, tier_value)]
+    scoped = [r.get("when") or {} for r in text_rows if _in_scope(r.get("when") or {}, scope, tier_value)]
     base_day = base_instant[:10]
     candidates = set()
     window_minutes = set()
@@ -671,10 +683,7 @@ def _next_change_for_tier(text_rows, reading, profiles, tier_value, thresholds, 
         uw = w.get("utc_window")
         if uw:
             window_minutes.add(uw["start"])
-            if uw["end"] < 1440:
-                window_minutes.add(uw["end"])
-            else:
-                window_minutes.add(0)
+            window_minutes.add(uw["end"] if uw["end"] < 1440 else 0)
     if window_minutes:
         start_day = dt.date.fromisoformat(base_day)
         for offset in range(8):
@@ -686,138 +695,107 @@ def _next_change_for_tier(text_rows, reading, profiles, tier_value, thresholds, 
                     candidates.add(cand)
     base_key = structural_key([base_rates, base_tiers])
     for cand in sorted(candidates):
-        r_new, t_new = _extract_schedule_at(text_rows, reading, profiles, tier_value, thresholds, cand)
+        r_new, t_new = _extract_schedule_at(text_rows, scope, profiles, tier_value, thresholds, cand)
         if structural_key([r_new, t_new]) != base_key:
             return {"at": cand, "rates": r_new,
                     "tiers": t_new if structural_key(t_new) != structural_key(base_tiers) else None}
     return None
 
 
-def _promotional_condition(reading):
-    for cond in (reading.get("pricing") or {}).get("conditions") or []:
-        if isinstance(cond, str) and _PROMO_CONDITION.search(cond):
-            return cond
-    return None
-
-
-def _retention_control(reading, profiles, short_id, long_id):
-    ctrl = ((reading.get("controls") or {}).get("cache.retention"))
-    if not isinstance(ctrl, dict):
+def _retention_control(cache, scope):
+    """The run's view of a reading's retention control: each option the recommended API can send (its value is the
+    profile it selects), and the default (None where providers.dev states none)."""
+    if cache["retention_support"] != "supported":
         return None
-    raw_opts = ctrl.get("options")
-    if ctrl.get("support") != "supported" and not raw_opts:
-        return None
-    rec_api = reading.get("recommended_api")
-    facts = {"api": rec_api} if isinstance(rec_api, str) and rec_api else {}
+    profiles = cache["profiles"]
+    api = scope.get("api")
     opts = []
-    seen = set()
-    for prefer_api in ((True, False) if rec_api else (False,)):
-        for o in raw_opts or []:
-            val = o.get("value")
-            if not isinstance(val, str) or val in seen:
-                continue
-            w = o.get("when") or {}
-            if prefer_api and "api" in w and w["api"] != rec_api:
-                continue
-            if not prefer_api and rec_api and "api" in w and w["api"] != rec_api:
-                continue
-            seen.add(val)
-            pid = o.get("profile") or val
-            kind = "short" if pid == short_id else "long" if pid == long_id else None
-            opts.append({"value": val, "retention_s": _profile_lifetime_s(pid, profiles), "profile": kind})
-    default_val = select_rule(ctrl.get("default") or [], facts)
-    if default_val is not None:
-        default_val = str(default_val)
-    if not opts and default_val is None and ctrl.get("support") != "supported":
-        return None
-    return {"options": opts, "default": default_val}
+    for o in cache["retention_options"]:
+        pid = o.get("profile")
+        when = o.get("when") or {}
+        if not isinstance(pid, str) or any(x["value"] == pid for x in opts) or (
+                api and "api" in when and when["api"] != api):
+            continue
+        kind = "short" if pid == cache["short_profile"] else "long" if pid == cache["long_profile"] else None
+        opts.append({"value": pid, "retention_s": _profile_lifetime_s(pid, profiles), "profile": kind})
+    return {"options": opts, "default": cache["retention_default"]}
 
 
 def _resolve_billing(reading, ref):
-    pricing = reading.get("pricing") or {}
-    billing_table = pricing.get("billing") or []
-    is_sub = reading.get("access") == "subscription"
-    reference = pricing.get("reference") if isinstance(pricing.get("reference"), dict) else None
-    if is_sub:
-        own_billing = select_rule(billing_table, {"service_tier": "standard", "batch": False})
-        if own_billing == "per_use":
+    price = reading.get("price") or {}
+    billing_table = price.get("billing") or []
+    reference = price.get("reference") if isinstance(price.get("reference"), dict) else None
+    if reading.get("access") == "subscription":
+        if select_rule(billing_table, {"service_tier": "standard", "batch": False}) == "per_use":
             return "per_use", None
-        inc_billing = select_rule(billing_table, {"billing_mode": "included", "service_tier": "standard",
-                                                  "batch": False})
         if reference and reference.get("status") == "known" and isinstance(reference.get("ref"), str):
             return "reference", reference["ref"]
-        if inc_billing == "per_use":
+        if select_rule(billing_table, {"billing_mode": "included", "service_tier": "standard",
+                                       "batch": False}) == "per_use":
             return "per_use", None
         raise SystemExit(f"prices: {ref} has no list or reference price on providers.dev: refused")
-    b = select_rule(billing_table, {"service_tier": "standard", "batch": False})
-    if b != "per_use":
+    if select_rule(billing_table, {"service_tier": "standard", "batch": False}) != "per_use":
         raise SystemExit(f"prices: {ref} has no list price on providers.dev: refused")
     return "per_use", None
 
 
 def _ref_day_of(reading, generated_at):
-    if isinstance(generated_at, str) and len(generated_at) >= 10:
-        return generated_at[:10]
-    stamp_date = ((reading.get("pricing") or {}).get("stamp") or {}).get("date")
-    if isinstance(stamp_date, str) and len(stamp_date) >= 10:
-        return stamp_date[:10]
+    for stamp in (generated_at, (reading.get("price") or {}).get("date")):
+        if isinstance(stamp, str) and len(stamp) >= 10:
+            return stamp[:10]
     return "1970-01-01"
 
 
-def price_entry(reading, generated_at=None):
-    """Project one API v2 `ModelReading` (`entry: true`) into the run's `price_entry` snapshot shape
-    (`docs/benchmark/schema/workday-run.schema.json#/$defs/price_entry`). Refuses listing-only entries, entries with
-    no list/reference input+output price, and entries carrying an open-ended promotional/introductory condition."""
-    if not isinstance(reading, dict) or "provider" not in reading or "model" not in reading:
-        raise SystemExit("prices: expected an API v2 provider reading object with provider and model")
-    ref = f"{reading['provider']}/{reading['model']}"
-    if reading.get("entry") is False:
+def _promotional_refusal(ref, reading):
+    if (reading.get("price") or {}).get("promotional") is True:
+        conditions = "; ".join((reading.get("price") or {}).get("conditions") or [])
+        return f"{ref}: its price is promotional ({conditions or 'price.promotional'})"
+    return None
+
+
+def price_entry(provider, reading, generated_at=None):
+    """Project one API v3 `Reading` of `provider` into the run's `price_entry` snapshot shape
+    (`docs/benchmark/schema/workday-run.schema.json#/$defs/price_entry`). Refuses listing-only rows, readings with no
+    list or reference input+output price, and readings whose price is flagged promotional (`price.promotional`)."""
+    if not isinstance(reading, dict) or not isinstance(reading.get("model"), str):
+        raise SystemExit("prices: expected an API v3 reading object with its model")
+    ref = f"{provider}/{reading['model']}"
+    if reading.get("listing_only") is True:
         raise SystemExit(f"prices: {ref} is listing-only on providers.dev (no entry): refused")
-    promo = _promotional_condition(reading)
+    promo = _promotional_refusal(ref, reading)
     if promo:
-        raise SystemExit(f"prices: {ref}: introductory/promotional price with no regular list price ({promo}): refused")
+        raise SystemExit(f"prices: {promo}, with no regular list price: refused")
     billing, price_from = _resolve_billing(reading, ref)
-    pricing = reading.get("pricing") or {}
-    text_rows = ((pricing.get("rates") or {}).get("text")) or []
+    price = reading.get("price") or {}
+    text_rows = price.get("text") or []
     if not text_rows and billing == "reference":
-        ref_obj = pricing.get("reference") or {}
-        text_rows = ((ref_obj.get("rates") or {}).get("text")) or []
-    cache = reading.get("cache") or {}
-    profiles = cache.get("profiles") or {}
-    short_id = cache.get("short_profile")
-    long_id = cache.get("long_profile")
-    cache_short_s = _num((profiles.get(short_id) or {}).get("rely_on_s")) if isinstance(short_id, str) else None
-    cache_long_s = _num((profiles.get(long_id) or {}).get("rely_on_s")) if isinstance(long_id, str) else None
-    if cache_short_s is not None:
-        cache_short_s = int(cache_short_s)
-    if cache_long_s is not None:
-        cache_long_s = int(cache_long_s)
+        text_rows = (price.get("reference") or {}).get("text") or []
+    cache = expand_cache(reading.get("cache"))
+    profiles = cache["profiles"]
 
+    def rely_on(pid):
+        s = _num((profiles.get(pid) or {}).get("rely_on_s")) if isinstance(pid, str) else None
+        return None if s is None else int(s)
+
+    scope = request_scope(provider, reading)
     ref_day = _ref_day_of(reading, generated_at)
-    intro = _detect_introductory(text_rows, reading, ref_day)
-    base_day = intro["list_from"] if intro else ref_day
-    base_instant = f"{base_day}T00:00:00Z"
+    intro = _detect_introductory(text_rows, scope, ref_day)
+    base_instant = f"{intro['list_from'] if intro else ref_day}T00:00:00Z"
 
-    def thresholds_for(tier_value):
-        return sorted({int(w["context_tokens_gt"]) for r in text_rows
-                       for w in (r.get("when") or {},)
-                       if "context_tokens_gt" in w and _tier_matches_scope(w, reading, tier_value)})
+    def schedule(tier_value):
+        thresholds = sorted({int(w["context_tokens_gt"]) for w in (r.get("when") or {} for r in text_rows)
+                             if "context_tokens_gt" in w and _in_scope(w, scope, tier_value)})
+        rates, tiers = _extract_schedule_at(text_rows, scope, profiles, tier_value, thresholds, base_instant)
+        change = _next_change_for_tier(text_rows, scope, profiles, tier_value, thresholds, base_instant, rates, tiers)
+        return rates, tiers, change
 
-    std_thresholds = thresholds_for("standard")
-    rates, tiers = _extract_schedule_at(text_rows, reading, profiles, "standard", std_thresholds, base_instant)
+    rates, tiers, next_change = schedule("standard")
     if not any(r["meter"] == "input" for r in rates) or not any(r["meter"] == "output" for r in rates):
         raise SystemExit(f"prices: {ref} has no list price on providers.dev: refused")
-    next_change = _next_change_for_tier(text_rows, reading, profiles, "standard", std_thresholds,
-                                        base_instant, rates, tiers)
-
-    other_tiers = sorted({(r.get("when") or {}).get("service_tier") for r in text_rows
-                          if isinstance((r.get("when") or {}).get("service_tier"), str)
-                          and (r.get("when") or {}).get("service_tier") != "standard"})
     service_tiers = []
-    for st in other_tiers:
-        st_th = thresholds_for(st)
-        st_rates, st_tiers = _extract_schedule_at(text_rows, reading, profiles, st, st_th, base_instant)
-        st_change = _next_change_for_tier(text_rows, reading, profiles, st, st_th, base_instant, st_rates, st_tiers)
+    for st in sorted({w["service_tier"] for w in (r.get("when") or {} for r in text_rows)
+                      if isinstance(w.get("service_tier"), str) and w["service_tier"] != "standard"}):
+        st_rates, st_tiers, st_change = schedule(st)
         if st_rates or st_tiers or st_change is not None:
             service_tiers.append({"value": st, "rates": st_rates, "tiers": st_tiers, "next_change": st_change})
 
@@ -830,16 +808,16 @@ def price_entry(reading, generated_at=None):
         "next_change": next_change,
         "introductory": intro,
         "service_tiers": service_tiers,
-        "retention": _retention_control(reading, profiles, short_id, long_id),
-        "cache_short_s": cache_short_s,
-        "cache_long_s": cache_long_s,
+        "retention": _retention_control(cache, scope),
+        "cache_short_s": rely_on(cache["short_profile"]),
+        "cache_long_s": rely_on(cache["long_profile"]),
     }
 
 
 def snapshot(route, models, now=None, fetch=None, site_data=None):
-    """Read the entries a run will use from `/api/v2/readings/{provider}` (or a local v2 snapshot folder when
+    """Read the entries a run will use from `/api/v3/readings/{provider}` (or a local v3 snapshot folder when
     `site_data` is given) and return the run's `prices` block (`docs/benchmark/schema/workday-run.schema.json`).
-    Refuses listing-only models, unpriced models, or inconsistent snapshots."""
+    Refuses listing-only, unpriced or promotional models, and inconsistent snapshots."""
     provider = ROUTE_PROVIDER.get(route)
     if not provider:
         raise SystemExit(f"prices: route {route}: its entries on providers.dev are not mapped yet")
@@ -847,40 +825,39 @@ def snapshot(route, models, now=None, fetch=None, site_data=None):
         meta, readings = load_reading(site_data, provider)
     else:
         meta, readings = (fetch or fetch_reading)(provider)
-    by_model = {r.get("model"): r for r in readings if isinstance(r, dict) and r.get("entry") is True}
-    generated_at = _iso((meta or {}).get("generated_at"))
+    by_model = {r.get("model"): r for r in readings if isinstance(r, dict) and r.get("listing_only") is not True}
+    generated_at = _iso(meta.get("generated_at"))
     out = []
     for m in dict.fromkeys(models):
         r = by_model.get(m)
         if not r:
             raise SystemExit(f"prices: providers.dev has no entry {provider}/{m}: refused")
-        out.append(price_entry(r, generated_at=generated_at))
-    read_at = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    encoded = urllib.parse.quote(provider, safe="")
+        out.append(price_entry(provider, r, generated_at=generated_at))
     return {
-        "source": f"{READINGS_API}/{encoded}",
-        "dataset_version": (meta or {}).get("dataset_version"),
+        "source": f"{READINGS_API}/{urllib.parse.quote(provider, safe='')}",
+        "dataset_version": meta.get("dataset_version"),
         "generated_at": generated_at,
-        "read_at": read_at,
+        "read_at": (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "reader": None,
         "entries": out,
     }
 
 
-def reading_day_refusal(reading, first_ts, last_ts, generated_at=None):
-    """Requirement G0 directly over a raw API v2 `ModelReading`: refuses an active introductory price, an open-ended
-    promotional condition, any `date_range` boundary changing effective rates inside `[first_ts, last_ts]` (standard
-    or service tier), or any `utc_window` transition changing standard rates inside `[first_ts, last_ts]`."""
-    ref = f"{reading.get('provider')}/{reading.get('model')}"
-    promo = _promotional_condition(reading)
+def reading_day_refusal(provider, reading, first_ts, last_ts, generated_at=None):
+    """Requirement G0 directly over a raw API v3 `Reading`: refuses a price flagged promotional, an active introductory
+    price, any `date_range` boundary changing effective rates inside `[first_ts, last_ts]` (standard or service tier),
+    or any `utc_window` transition changing standard rates inside `[first_ts, last_ts]`."""
+    ref = f"{provider}/{reading.get('model')}"
+    promo = _promotional_refusal(ref, reading)
     if promo:
-        return f"{ref}: an introductory/promotional price is in effect ({promo}): the benchmark does not price it"
-    text_rows = (((reading.get("pricing") or {}).get("rates") or {}).get("text")) or []
-    profiles = ((reading.get("cache") or {}).get("profiles")) or {}
+        return f"{promo}: the benchmark does not price it"
+    text_rows = (reading.get("price") or {}).get("text") or []
+    profiles = expand_cache(reading.get("cache"))["profiles"]
+    scope = request_scope(provider, reading)
     first_dt = dt.datetime.fromtimestamp(first_ts, tz=dt.timezone.utc)
     last_dt = dt.datetime.fromtimestamp(last_ts, tz=dt.timezone.utc)
     ref_day = generated_at[:10] if isinstance(generated_at, str) and len(generated_at) >= 10 else first_dt.date().isoformat()
-    intro = _detect_introductory(text_rows, reading, ref_day)
+    intro = _detect_introductory(text_rows, scope, ref_day)
     if intro and first_ts < _ts(intro["list_from"]):
         return f"{ref}: an introductory price is in effect until {intro['list_from']}: the benchmark does not price it"
 
@@ -890,7 +867,7 @@ def reading_day_refusal(reading, first_ts, last_ts, generated_at=None):
         and (r.get("when") or {}).get("service_tier") != "standard"
     })
     for tv in tiers_to_check:
-        scoped = [r.get("when") or {} for r in text_rows if _tier_matches_scope(r.get("when") or {}, reading, tv)]
+        scoped = [r.get("when") or {} for r in text_rows if _in_scope(r.get("when") or {}, scope, tv)]
         thresholds = sorted({int(w["context_tokens_gt"]) for w in scoped if "context_tokens_gt" in w})
         bounds = set()
         for w in scoped:
@@ -920,8 +897,8 @@ def reading_day_refusal(reading, first_ts, last_ts, generated_at=None):
         for cand in sorted(bounds):
             before_iso = (dt.datetime.fromisoformat(cand.replace("Z", "+00:00"))
                           - dt.timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-            r0, t0 = _extract_schedule_at(text_rows, reading, profiles, tv, thresholds, before_iso)
-            r1, t1 = _extract_schedule_at(text_rows, reading, profiles, tv, thresholds, cand)
+            r0, t0 = _extract_schedule_at(text_rows, scope, profiles, tv, thresholds, before_iso)
+            r1, t1 = _extract_schedule_at(text_rows, scope, profiles, tv, thresholds, cand)
             if structural_key([r0, t0]) != structural_key([r1, t1]):
                 return f"{ref}: its price changes at {cand}, inside the run's day: the benchmark does not price it"
     return None

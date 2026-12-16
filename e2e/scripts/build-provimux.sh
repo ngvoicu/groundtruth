@@ -6,7 +6,7 @@ E2E_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 GT_ROOT="$(cd "$E2E_DIR/.." && pwd)"
 
 GO_IMAGE="${GO_IMAGE:-golang:1.26.10}"
-PROVIMUX_REF="${PROVIMUX_REF:-v8.1.17-pmx.1}"
+PROVIMUX_REF="${PROVIMUX_REF:-}"
 OUT_BIN="${OUT_BIN:-$E2E_DIR/.artifacts/provimux-linux-arm64}"
 FORCE_REBUILD="${FORCE_REBUILD:-0}"
 PROVIMUX_REPO="${PROVIMUX_REPO:-}"
@@ -30,11 +30,17 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		*)
-			echo "usage: build-provimux.sh [--repo <dir>] [--ref <git-ref>] [--out <path>] [--force]" >&2
+			echo "usage: build-provimux.sh --ref <git-ref> [--repo <dir>] [--out <path>] [--force]" >&2
 			exit 2
 			;;
 	esac
 done
+
+# No default: the suites read /v1/provimux/readings/v3, so the ref must name a Provimux that serves it.
+if [[ -z "$PROVIMUX_REF" ]]; then
+	echo "error: pass --ref <git-ref> (or PROVIMUX_REF): a Provimux that serves /v1/provimux/readings/v3" >&2
+	exit 2
+fi
 
 if [[ -z "$PROVIMUX_REPO" ]]; then
 	if [[ -d "$GT_ROOT/../provimux/.git" || -f "$GT_ROOT/../provimux/.git" ]]; then

@@ -29,68 +29,57 @@ def at(h, m, s=0, day=2):
 
 SMOKE = W.load_scenario("working-day-smoke-1.0")
 DAY1 = W.load_scenario("working-day-1.0")
-LUNA = {
-    "provider": "openai", "model": "gpt-6-luna", "entry": True, "access": "api", "recommended_api": "responses",
-    "apis": {"responses": {}}, "offers": [], "modalities": {"input": ["text"], "output": ["text"]},
-    "controls": {
-        "cache.retention": {
-            "support": "supported",
-            "default": [{"when": {}, "value": "30m"}],
-            "options": [
-                {"value": "30m", "when": {"api": "responses"}, "settings": [], "profile": "30m"},
-                {"value": "12h", "when": {"api": "responses"}, "settings": [], "profile": "12h"},
-            ],
-        },
-        "service_tier": {"support": "unsupported", "default": [], "options": []},
-    },
+LUNA = {    # an API v3 reading of openai, as /api/v3/readings/openai answers it
+    "model": "gpt-6-luna", "name": "GPT-6 Luna", "access": "api", "apis": ["responses"],
+    "modalities": {"input": ["text"], "output": ["text"]},
     "cache": {
         "support": "yes", "short_profile": "30m", "long_profile": "12h",
         "profiles": {
-            "30m": {"retention_s": 1800, "rely_on_s": 1800, "through": {}},
-            "12h": {"retention_s": 43200, "rely_on_s": 43200, "through": {}},
+            "30m": {"retention_s": 1800, "rely_on_s": 1800},
+            "12h": {"retention_s": 43200, "rely_on_s": 43200},
         },
         "regimes": [
             {"when": {"cache_hint": "30m"}, "value": "30m"},
             {"when": {"api": "responses", "cache_hint": "12h"}, "value": "12h"},
             {"when": {"cache_hint": "none"}, "value": "30m"},
         ],
+        "retention": {"options": [
+            {"profile": "30m", "when": {"api": "responses"}, "settings": []},
+            {"profile": "12h", "when": {"api": "responses"}, "settings": []},
+        ]},
     },
-    "pricing": {
+    "price": {
+        "source": "provider-docs", "date": "2026-12-01",
         "billing": [{"when": {}, "value": "per_use"}],
-        "reference": None,
-        "stamp": {"source": "provider-docs", "date": "2026-12-01"},
-        "conditions": [],
-        "rates": {
-            "text": [
-                {"when": {"service_tier": "standard", "context_tokens_gt": 272000, "region": "global"},
-                 "value": {"input": 0.2, "output": 0.75, "cache_read": 0.02,
-                           "cache_write": {"30m": 0.25, "12h": 0.5}}},
-                {"when": {"service_tier": "standard", "region": "global"},
-                 "value": {"input": 0.1, "output": 0.5, "cache_read": 0.01,
-                           "cache_write": {"30m": 0.125, "12h": 0.25}}},
-            ],
-            "other": [
-                {"meter": "web_search", "currency": "USD", "unit": "search", "per": 1000,
-                 "rates": [{"when": {}, "value": 10}]},
-            ],
-            "withheld": [],
-        },
+        "text": [
+            {"when": {"service_tier": "standard", "context_tokens_gt": 272000, "region": "global"},
+             "value": {"input": 0.2, "output": 0.75, "cache_read": 0.02, "cache_write": {"30m": 0.25, "12h": 0.5}}},
+            {"when": {"service_tier": "standard", "region": "global"},
+             "value": {"input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": {"30m": 0.125, "12h": 0.25}}},
+        ],
+        "other": [
+            {"meter": "web_search", "currency": "USD", "unit": "search", "per": 1000,
+             "rates": [{"when": {}, "value": 10}]},
+        ],
     },
 }
 
 
-def entry(ref, inp, read, write, out):
+def entry(model, inp, read, write, out):
+    """LUNA's reading renamed `model`, at these base prices."""
     e = json.loads(json.dumps(LUNA))
-    e["provider"], e["model"] = ref.split("/", 1)
-    base = e["pricing"]["rates"]["text"][1]["value"]
+    e["model"] = model
+    base = e["price"]["text"][1]["value"]
     base["input"], base["cache_read"], base["output"] = inp, read, out
     base["cache_write"] = {"30m": write, "12h": 2 * write}
     return e
 
 
-def snap(entries):
+def snap(readings, provider="openai"):
+    """A run's `prices` block over v3 readings of one provider."""
     return {"source": "test", "dataset_version": "x", "generated_at": "2026-12-01T23:09:28Z",
-            "read_at": "2026-12-02T06:00:00Z", "reader": None, "entries": [WP.price_entry(e) for e in entries]}
+            "read_at": "2026-12-02T06:00:00Z", "reader": None,
+            "entries": [WP.price_entry(provider, r) for r in readings]}
 
 
 # --- the scenario and the schedule ----------------------------------------------------------------------------------
@@ -435,28 +424,35 @@ class GuardCeiling(unittest.TestCase):
 
 class Prices(unittest.TestCase):
     def test_an_entry_as_the_run_s_schema_has_it(self):
-        e = WP.price_entry(LUNA)
+        e = WP.price_entry("openai", LUNA)
+        self.assertEqual(e["ref"], "openai/gpt-6-luna")
         self.assertEqual(e["billing"], "per_use")
         self.assertEqual((e["cache_short_s"], e["cache_long_s"]), (1800, 43200))
         self.assertIn({"meter": "cache_write", "lifetime_s": 1800, "usd_per_million": 0.125}, e["rates"])
         self.assertFalse(any(r["meter"] == "web_search" for r in e["rates"]))
         self.assertEqual(e["tiers"][0]["input_tokens_above"], 272000)
+        self.assertEqual(e["retention"], {"default": "30m", "options": [
+            {"value": "30m", "retention_s": 1800, "profile": "short"},
+            {"value": "12h", "retention_s": 43200, "profile": "long"}]})
 
     def test_an_entry_without_a_price_is_refused(self):
         e = json.loads(json.dumps(LUNA))
-        e["pricing"]["rates"]["text"] = []
+        e["price"]["text"] = []
         with self.assertRaises(SystemExit):
-            WP.price_entry(e)
+            WP.price_entry("openai", e)
 
     def test_a_snapshot_of_the_route_s_entries(self):
         s = WP.snapshot("openai-api", ["gpt-6-luna", "gpt-6-luna"],
-                        fetch=lambda p: ({"contract_version": 2, "dataset_version": "d",
+                        fetch=lambda p: ({"contract_version": 3, "dataset_version": "d",
                                           "generated_at": "2026-12-01T23:09:28.535Z"}, [LUNA]))
         self.assertEqual((s["dataset_version"], s["generated_at"], len(s["entries"])),
                          ("d", "2026-12-01T23:09:28Z", 1))
-        self.assertEqual(s["source"], "https://providers.dev/api/v2/readings/openai")
+        self.assertEqual(s["source"], "https://providers.dev/api/v3/readings/openai")
         with self.assertRaises(SystemExit):
-            WP.snapshot("openai-api", ["gpt-7"], fetch=lambda p: ({"contract_version": 2}, [LUNA]))
+            WP.snapshot("openai-api", ["gpt-7"], fetch=lambda p: ({"contract_version": 3}, [LUNA]))
+        with self.assertRaises(SystemExit):     # a listing-only row is no entry
+            WP.snapshot("openai-api", ["gpt-6-luna"], fetch=lambda p: ({"contract_version": 3},
+                                                                       [dict(LUNA, listing_only=True)]))
 
 
 RUN1 = os.path.join(REPO, "results", "workday", "2026-12-01-openai-api-gpt-6.2-astra")
@@ -491,8 +487,8 @@ class Estimate(unittest.TestCase):
         self.assertIn("replayed per request", e["method"])
 
     def test_c_is_priced_as_the_baseline_with_its_client_s_level_and_marked(self):
-        p = snap([entry("claude-subscription/claude-opus-5-5", 4, 0.2, 5, 20),
-                  entry("claude-subscription/claude-sonnet-5-5", 2, 0.1, 2.5, 10)])
+        p = snap([entry("claude-opus-5-5", 4, 0.2, 5, 20), entry("claude-sonnet-5-5", 2, 0.1, 2.5, 10)],
+                 provider="claude-subscription")
         for x in p["entries"]:      # Anthropic's two levels: 5 minutes and the hour
             x["rates"] = [r for r in x["rates"] if r["meter"] != "cache_write"] + [
                 {"meter": "cache_write", "lifetime_s": 300, "usd_per_million": 5 if "opus" in x["ref"] else 2.5},

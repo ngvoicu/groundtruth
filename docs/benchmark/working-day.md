@@ -172,8 +172,8 @@ records, as `harness/clients.py` reads them.
 
 ### 1.3 Prices
 
-**List prices, from providers.dev, on the run date.** At its start the run reads the provider's v2 readings from
-`https://providers.dev/api/v2/readings/{provider}` (pinned against `https://providers.dev/api/v2/meta` for snapshot
+**List prices, from providers.dev, on the run date.** At its start the run reads the provider's v3 readings from
+`https://providers.dev/api/v3/readings/{provider}` (pinned against `https://providers.dev/api/v3/meta` for snapshot
 consistency: `contract_version`, `dataset_version`, and `generated_at`) and stores what it needs of them in the run:
 `dataset_version`, `generated_at`, and per entry the rates in effect, the price by size and the safe cache
 lifetimes. A run's dollars are never worked out again from later prices; the tokens are published, so anyone can.
@@ -186,10 +186,11 @@ lifetimes. A run's dollars are never worked out again from later prices; the tok
   the recorder keeps (`cache_ttl`): a 1-hour request whose answer gives no split by lifetime is priced at the
   1-hour rate, and so is a keep-warm refresh of its session.
 
-The decision tables from `/api/v2/readings/{provider}` are evaluated directly by `harness/workday_price.py` and held
-offline to every worked example in `/api/v2/examples.json` (pinned in `harness/reading-examples.pin.json`). Entries
-with an active introductory or open-ended promotional price, or a dated or time-of-day price change falling inside the
-run's day, are refused.
+The decision tables from `/api/v3/readings/{provider}` are evaluated directly by `harness/workday_price.py` and held
+offline to every worked example in `/api/v3/examples.json` (pinned in `harness/reading-examples.pin.json`). Entries
+whose price providers.dev flags promotional (`price.promotional: true`), with an active introductory price, or with a
+dated or time-of-day price change falling inside the run's day, are refused. A price's `conditions` are words for
+people: they never refuse an entry on their own.
 
 **A subscription** is counted at its entry's reference price (`billing: reference`, `price_from` naming the API
 entry), which is the API list price of the same model. It is labelled as a reference, never as what the plan costs.

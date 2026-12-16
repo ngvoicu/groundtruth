@@ -511,7 +511,7 @@
      "items": {
       "$ref": "#/$defs/tier"
      },
-     "description": "The price by size of request (`context_tokens_gt` tiers from the provider's v2 reading). A part a tier does not state keeps the rate below it; a tier that states a write replaces the writes below it."
+     "description": "The price by size of request (`context_tokens_gt` tiers from the provider's reading). A part a tier does not state keeps the rate below it; a tier that states a write replaces the writes below it."
     },
     "next_change": {
      "$ref": "#/$defs/change"
@@ -1627,7 +1627,7 @@
      "description": "null: the tiers before the change hold."
     }
    },
-   "description": "Earliest dated or time-of-day price change from the provider's v2 reading: from `at` these rates. The benchmark refuses an entry whose change falls inside the run's day."
+   "description": "Earliest dated or time-of-day price change from the provider's reading: from `at` these rates. The benchmark refuses an entry whose change falls inside the run's day."
   },
   "failure": {
    "type": [

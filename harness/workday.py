@@ -1903,7 +1903,7 @@ def parser():
     ap.add_argument("--port", type=int, help="the scratch gateway's port, 18500 to 18599")
     ap.add_argument("--workdir", help=f"the work folder's parent (default {WORK_ROOT})")
     ap.add_argument("--client-home", help="default: GROUNDTRUTH_CLIENT_HOME")
-    ap.add_argument("--site-data", help="local providers.dev API v2 snapshot folder (offline pricing)")
+    ap.add_argument("--site-data", help="local providers.dev API v3 snapshot folder (offline pricing)")
     return ap
 
 
