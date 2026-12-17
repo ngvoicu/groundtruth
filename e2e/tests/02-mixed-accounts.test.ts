@@ -529,6 +529,7 @@ test("[PSE-06] 3. pi-cache-keeper models.json modelOverrides sync preserves unre
 test("[PSE-06] 4. dedicated cacheWarming='idle' test verifies cache_warming_decision ownership", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-warm-own-");
+	const prevRetention = process.env.PI_CACHE_RETENTION;
 	try {
 		const artifacts = resolveArtifacts();
 		const site = await startSiteProcess({ siteDir: artifacts.siteDir });
@@ -605,7 +606,9 @@ test("[PSE-06] 4. dedicated cacheWarming='idle' test verifies cache_warming_deci
 			`expected Keeper to take ownership and stop Pi's idle warmer (got ${JSON.stringify(decisionOwned)})`,
 		);
 
-		// Case B: keepWarmMinutes = 0 -> Keeper declines the idle period and returns undefined (leaving idle warming to Pi)
+		// Case B: keepWarmMinutes = 0 -> Keeper declines the idle period. It leaves idle warming to Pi only where Pi's
+		// warmer times its refreshes by the tier of the cache in use (the 1h write here): PI_CACHE_RETENTION="long".
+		// With it unset, Pi times by the 5m tier and Keeper tells it to stop.
 		const dirPi = sandbox.makeSubdir("agent-warm-pi");
 		writeProvimuxConfig(dirPi, { baseUrl: pmx.baseUrl, apiKey: secrets.provimuxClientKey });
 		writeCredentialsFile(dirPi, { anthropic: { type: "api_key", key: secrets.anthropicKey } });
@@ -630,19 +633,32 @@ test("[PSE-06] 4. dedicated cacheWarming='idle' test verifies cache_warming_deci
 		await new Promise((r) => setTimeout(r, 50));
 
 		const runnerPi = (bootPi.session as any)._extensionRunner;
-		const decisionPi = await runnerPi.emitCacheWarmingDecision({
-			type: "cache_warming_decision",
-			action: "warm",
-			warmCost: 0.001,
-			missCost: 0.01,
-			continuationProbability: 0.8,
-		});
+		const askPi = () =>
+			runnerPi.emitCacheWarmingDecision({
+				type: "cache_warming_decision",
+				action: "warm",
+				warmCost: 0.001,
+				missCost: 0.01,
+				continuationProbability: 0.8,
+			});
+		// Asked first: a stop latches nothing, while a warm answer records Pi's refresh.
+		delete process.env.PI_CACHE_RETENTION;
+		const decisionMismatched = await askPi();
 		assert.equal(
-			decisionPi,
+			decisionMismatched,
+			"stop",
+			`expected Keeper with keepWarmMinutes=0 to stop Pi's warmer timing the 5m tier on a 1h cache (got ${JSON.stringify(decisionMismatched)})`,
+		);
+		process.env.PI_CACHE_RETENTION = "long";
+		const decisionMatching = await askPi();
+		assert.equal(
+			decisionMatching,
 			"warm",
-			`expected Keeper with keepWarmMinutes=0 to leave idle warming to Pi (got ${JSON.stringify(decisionPi)})`,
+			`expected Keeper with keepWarmMinutes=0 to leave idle warming to Pi timing the 1h tier (got ${JSON.stringify(decisionMatching)})`,
 		);
 	} finally {
+		if (prevRetention === undefined) delete process.env.PI_CACHE_RETENTION;
+		else process.env.PI_CACHE_RETENTION = prevRetention;
 		await sandbox.dispose();
 	}
 });
