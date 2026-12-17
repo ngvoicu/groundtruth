@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""A parity window's summary, from the rows harness/parity.py wrote (its raw.jsonl, or a published results/*.jsonl)
+and, when given, its upstream record (upstream-public.jsonl).
+
+    python3 harness/parity_summary.py <raw.jsonl> [--upstream <upstream-public.jsonl>]
+
+A finished window (it has its `end` row) is summarized whole: the start, the versions, the sizes, the controls, warm
+of counted per arm, size and age with the check's cache reads, the comparisons the end row holds
+(harness/parity_rule.py), the outcomes and why samples were not counted, the requests by arm and role, the efforts
+Pi's requests carried, the upstream statuses and the result. A window still running (no `end` row) gets its rows by
+kind, the requests that failed or carried a sign, and warm of counted so far.
+
+`summarize(rows, upstream=None)` is pure: it reads only the rows it is given. The command reads the files it names,
+writes to stdout only and sends nothing. The summary holds counts, sizes and the harness's own names and reasons. It
+never reads a header value (`limit_headers`), the meter (`meter` and `meter-reading` rows, the end row's `meter`), an
+account, a prompt or a path, and every line passes `scrub`, which masks what harness/scan_secrets.py looks for, a
+path, and a meter reading or a quota header's value inside a reason (harness/parity.py words a meter stop with it).
+"""
+import argparse
+import json
+import os
+import re
+import statistics
+import sys
+from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scan_secrets as S  # noqa: E402
+
+PATH = re.compile(r"(?<![\w.-])(?:~|/[\w.@-]+)/[^\s'\",;)\]]*")
+# an unbroken run of 32 letters and digits, a key of no known shape; model ids break theirs with - . / :
+LONG_RUN = re.compile(r"(?<![A-Za-z0-9_+=])(?=[A-Za-z0-9_+=]*\d)(?=[A-Za-z0-9_+=]*[A-Za-z])[A-Za-z0-9_+=]{32,}")
+# the meter's stops: "meter at 61.5%", "the meter reads 61.5% now", "would bring the meter to about 63.0%"
+METER_READING = re.compile(r"((?:meter at|meter reads|to about) )[0-9][0-9.]*%?")
+# a quota header or a meter field with its value, as scan_secrets' QUOTA_HEADER_VALUE finds them, quoted or not
+QUOTA_VALUE = re.compile(r"((?:x-codex-|anthropic-ratelimit-)[\w-]*|reading_\w+|projected_\w+)(\"?\s*[:=]\s*\"?)"
+                         r"[^\s\",;)}\]]+", re.I)
+MASKS = ((PATH, "<path>"), (S.EMAIL, "<e-mail>"), (S.TOKEN_SHAPES, "<token>"), (S.SESSION_ID, "<id>"),
+         (S.ACCOUNT_MARKER, "<account>"), (S.PROVIDER_ID, "<id>"), (LONG_RUN, "<token>"),
+         (METER_READING, r"\1<withheld>"), (QUOTA_VALUE, r"\1\2<withheld>"))
+
+
+def scrub(text):
+    """The text with every path, e-mail address, token-shaped string, raw identifier and meter reading masked."""
+    for pattern, mask in MASKS:
+        text = pattern.sub(mask, text)
+    return text
+
+
+def number(v):
+    return int(v) if isinstance(v, float) and v.is_integer() else v
+
+
+def listed(pairs):
+    return ", ".join(f"{k} {v}" for k, v in pairs) or "none"
+
+
+def header(start, gateway):
+    arms, ages = ", ".join(start.get("arms") or []), ", ".join(f"{a} s" for a in start.get("ages_s") or [])
+    out = [f"window {start.get('route')} {start.get('model')} start {start.get('t')}; arms {arms}; "
+           f"reference {start.get('reference')}; ages {ages}; rounds {start.get('rounds')}; "
+           f"effort {start.get('effort')}; size {start.get('size')}; real_tokens {start.get('real_tokens')}"]
+    extensions = {}
+    for driver in (start.get("drivers") or {}).values():
+        extensions.update((driver or {}).get("extensions") or {})
+    settings = (gateway or {}).get("settings")   # a window on the gateway's defaults says so in words
+    provimux = (settings.get("provimux") if isinstance(settings, dict) else None) or {}
+    parts = [listed(sorted(extensions.items()))] if extensions else []
+    if provimux.get("version"):
+        parts.append(f"provimux {provimux['version']}" + (f" ({provimux['commit']})" if provimux.get("commit") else ""))
+    if parts:
+        out.append("versions: " + "; ".join(parts))
+    return out
+
+
+def sizes_line(sizes):
+    numbers = [(k, sizes[k]) for k in ("target", "real", "vendor_floor") if isinstance(sizes.get(k), (int, float))]
+    return f"sizes: {listed(numbers)}; baselines {listed((sizes.get('baselines') or {}).items())}"
+
+
+def control_lines(rows):
+    """Each control row with the control request of its arm that came just before it (its read and input)."""
+    out, last = [], {}
+    for r in rows:
+        if r.get("kind") == "request" and r.get("role") == "control":
+            last[r.get("arm")] = r
+        elif r.get("kind") == "control":
+            req = last.pop(r.get("arm"), None) or {}
+            usage = req.get("usage") or {}
+            at = f" at {req['t'][11:19]}Z" if isinstance(req.get("t"), str) and len(req["t"]) >= 19 else ""
+            late = " (late)" if r.get("late") else ""
+            out.append(f"  {r.get('arm')} #{r.get('control')}: {'warm' if r.get('warm') else 'cold'}, read "
+                       f"{usage.get('cache_read', '?')} of {usage.get('input', '?')}{at}{late}")
+    return ["controls:"] + out if out else []
+
+
+def sample_lines(samples, arms):
+    """Warm of counted per arm, size and age, with the samples not counted, the check's cache reads (min, median,
+    max of the counted ones) and the rounds whose counted check was cold."""
+    groups = defaultdict(list)
+    for s in samples:
+        groups[(s.get("arm"), s.get("size"), s.get("age_s") or 0)].append(s)
+    rank = {a: i for i, a in enumerate(arms)}
+    out = []
+    order = sorted(groups, key=lambda k: (rank.get(k[0], len(rank)), str(k[0]), k[1] != "real", str(k[1]), k[2]))
+    for arm, size, age in order:
+        group = groups[(arm, size, age)]
+        counted = [s for s in group if s.get("outcome") == "counted"]
+        warm = sum(1 for s in counted if s.get("warm"))
+        reads = sorted(s["check_cache_read"] for s in counted if isinstance(s.get("check_cache_read"), (int, float)))
+        spread = f"{reads[0]}-{number(statistics.median(reads))}-{reads[-1]}" if reads else "none"
+        cold = sorted(s.get("round") for s in counted if not s.get("warm"))
+        out.append(f"  {arm:<8} {size:<10} {age / 60:5.1f} min: {warm}/{len(counted)}  "
+                   f"not counted {len(group) - len(counted)}  reads {spread}  cold rounds {cold}")
+    title = "per arm, size and age (warm/counted; not counted; check cache reads min-median-max; cold rounds):"
+    return [title] + out if out else []
+
+
+def finished_lines(rows, end, reference):
+    comparisons = end.get("comparisons") or {}
+    out = [f"comparisons against {reference} (harness/parity_rule.py, from the end row):" if comparisons
+           else "comparisons: none in the end row"]
+    out += [f"  {key}: {c.get('result')} (n {c.get('n')}, b {c.get('b')}, c {c.get('c')}, p {c.get('p')})"
+            for key, c in comparisons.items()]
+    broken = f"; broken {', '.join(end['broken'])}" if end.get("broken") else ""   # a list of arms, or {arm: why}
+    out.append(f"end {end.get('reason')}; stopped {end.get('stopped')}; samples {end.get('samples')}; "
+               f"outcomes {listed((end.get('outcomes') or {}).items())}; "
+               f"observable {listed((end.get('observable') or {}).items())}{broken}")
+    reasons = Counter(why for r in rows if r.get("kind") == "sample" for why in r.get("not_counted_because") or [])
+    if reasons:
+        out += ["not counted because:"] + [f"  {n} x {why}" for why, n in reasons.most_common()]
+    requests = Counter((r.get("arm"), r.get("role")) for r in rows if r.get("kind") == "request")
+    out.append(f"requests {sum(requests.values())}: " + listed((f"{a} {role}", n) for (a, role), n in requests.items()))
+    efforts = end.get("efforts_sent") or {}
+    if efforts:
+        out.append("efforts sent (Pi's requests): " + "; ".join(
+            f"{arm} " + listed(sorted(by.items())) for arm, by in efforts.items()))
+    return out
+
+
+def live_lines(rows):
+    out = ["live: no end row yet", "rows by kind: " + listed(Counter(r.get("kind") for r in rows).items())]
+    failed = []
+    for r in rows:
+        if r.get("kind") != "request":
+            continue
+        signs = [what for what, bad in (("not ok", r.get("ok") is False), ("limit sign", bool(r.get("limit_sign"))),
+                                        ("model not shown", r.get("model_ok") is False),
+                                        ("transport not shown", r.get("transport_ok") is False)) if bad]
+        if signs:
+            failed.append(f"  {r.get('arm')} {r.get('role')} {r.get('sample')}: {', '.join(signs)}; "
+                          f"error {r.get('error_kind') or '-'}")
+    title = "requests that failed or carried a sign (arm role sample: what; error kind):"
+    return out + [title] + (failed or ["  none"])
+
+
+def summarize(rows, upstream=None):
+    """The window's summary as text (see the module's docstring); `rows`: its raw.jsonl rows, `upstream`: its
+    upstream-public.jsonl rows or None."""
+    if not rows:
+        return "no rows: nothing to summarize"
+    first = {}
+    for r in rows:
+        first.setdefault(r.get("kind"), r)
+    start, end = first.get("start") or {}, first.get("end")
+    out = header(start, first.get("gateway")) if start else []
+    if first.get("sizes"):
+        out.append(sizes_line(first["sizes"]))
+    out += control_lines(rows)
+    out += finished_lines(rows, end, start.get("reference")) if end else live_lines(rows)
+    out += sample_lines([r for r in rows if r.get("kind") == "sample"], start.get("arms") or [])
+    if upstream is not None:
+        statuses = Counter((u.get("arm"), (u.get("upstream") or {}).get("status")) for u in upstream)
+        out.append(f"upstream {len(upstream)} rows; by arm and status: "
+                   + listed((f"{arm} {status}:", n) for (arm, status), n in statuses.items()))
+    if first.get("result"):
+        result = first["result"]
+        record = result.get("upstream") or {}
+        state = "" if not record else "; upstream complete" if record.get("complete") else \
+            f"; upstream incomplete ({record.get('why')})"
+        out.append(f"result {result.get('result')}{state}")
+    return scrub("\n".join(out))
+
+
+def load(path):
+    """A JSON-lines file's rows; a line that is not JSON (the last one, while the window still writes it) is skipped
+    and counted on stderr."""
+    rows, skipped = [], 0
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                skipped += 1
+    if skipped:
+        print(f"{os.path.basename(path)}: {skipped} line(s) not JSON, skipped", file=sys.stderr)
+    return rows
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("raw", help="the window's raw.jsonl (or a published results/*.jsonl)")
+    ap.add_argument("--upstream", help="the window's upstream-public.jsonl")
+    a = ap.parse_args(argv)
+    print(summarize(load(a.raw), load(a.upstream) if a.upstream else None))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
