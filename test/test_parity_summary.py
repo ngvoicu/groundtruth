@@ -5,6 +5,7 @@ module's one wording. The codex Sol window of 2026-12-02 adds samples not counte
 still running, the fields that must never be printed, harness/scan_secrets.py over the output, the edges and the
 command. No network; temporary files only."""
 import ast
+import contextlib
 import copy
 import glob
 import json
@@ -12,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import io
 import tempfile
 import unittest
 
@@ -24,6 +26,7 @@ import scan_secrets as S  # noqa: E402
 MUSE = os.path.join(ROOT, "results", "muse-2026-12-03")
 CODEX = os.path.join(ROOT, "results", "parity-2026-12-02-codex")
 CLAUDE = os.path.join(ROOT, "results", "parity-2026-12-05-claude")
+SONNET = os.path.join(ROOT, "results", "parity-2026-12-08-claude-sonnet-1h")
 
 
 def muse():
@@ -173,7 +176,13 @@ class TestCodexSol(unittest.TestCase):
         self.assertIn("  1 x priming 23105 tokens, outside 3% of 24000", self.lines)
 
 
-class TestClaudeFable(unittest.TestCase):
+class TestClaudeWindows(unittest.TestCase):
+    def test_the_versions_row(self):
+        lines = PS.summarize(PS.load(os.path.join(SONNET, "claude-sonnet-1h.jsonl"))).splitlines()
+        versions = next(line for line in lines if line.startswith("versions: "))
+        for version in ("pi 1.8.0", "claude_code 2.1.335", "pi_provimux 105.1.2", "provimux 8.1.17-pmx.1 (1e4556a63)"):
+            self.assertIn(version, versions)
+
     def test_the_efforts_pi_sent(self):
         lines = PS.summarize(PS.load(os.path.join(CLAUDE, "claude-fable-1h.jsonl"))).splitlines()
         self.assertIn("efforts sent (Pi's requests): pi none 76; gw none 75", lines)
@@ -203,6 +212,16 @@ class TestEveryPublishedWindow(unittest.TestCase):
 
 
 class TestLiveWindow(unittest.TestCase):
+    def test_a_sample_by_its_public_name_and_no_session_id_anywhere(self):
+        rows = before_end(muse()[0]) + [
+            {"kind": "request", "arm": "pi", "role": "check", "sample": "gt-1a2b3c4d-pi-real-1800s-r1", "ok": False,
+             "error_kind": "refused after gt-1a2b3c4d-gw-real-300s-r0"},
+            {"kind": "request", "arm": "gw", "role": "prime", "sample": "gt-smoke2-gw-real-300s-r0", "ok": False}]
+        out = PS.summarize(rows)
+        self.assertIn("  pi check pi-real-1800s-r1: not ok; error refused after gw-real-300s-r0", out.splitlines())
+        self.assertIn("  gw prime gw-real-300s-r0: not ok; error -", out.splitlines())
+        self.assertNotIn("gt-", out)
+
     def setUp(self):
         self.rows = before_end(muse()[0])
         self.failed = {"kind": "request", "arm": "pi", "role": "check", "sample": "pi-real-1800s-r1", "ok": False,
@@ -319,6 +338,41 @@ class TestNothingPrivateIsPrinted(unittest.TestCase):
                          '{"reading_last": <withheld>, "x-codex-primary-reset-at": "<withheld>"}')
 
 
+# Each way past `scrub` the review found, and what `scrub` makes of it. Built at run time: the commit scan reads
+# this file.
+HOME = "/" + "Users" + "/alice"
+BYPASSES = (
+    ("." + HOME + "/foo", ".<path>/foo"),
+    ("x." + HOME + "/foo", "x.<path>/foo"),
+    ("x./srv/clients/claude" + "-code/auth.json", "x.<path>/auth.json"),
+    ('{\\"x-codex-primary-used-percent\\": \\"61\\"}', '{\\"x-codex-primary-used-percent\\": \\"<withheld>\\"}'),
+    ("{'anthropic-ratelimit-unified-5h-utilization': '0.61', 'reading_last': 62.4}",
+     "{'anthropic-ratelimit-unified-5h-utilization': '<withheld>', 'reading_last': <withheld>}"),
+    ("x-ratelimit-remaining-requests: 4999", "x-ratelimit-remaining-requests: <withheld>"),
+    ("quota_remaining=12", "quota_remaining=<withheld>"),
+    ("used_percent: 61", "used_percent: <withheld>"),
+    ("utilization=0.61", "utilization=<withheld>"),
+    ('"reading_first": 61.375', '"reading_first": <withheld>'),
+    ("key=sk" + "-projA1b2C3d4E5f6G7h8", "key=<token>"),
+    ("token=eyJ" + "hbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig", "token=<token>"),
+    ("auth=Bear" + "er AbC123dEf456GhI789", "auth=<token>"),
+    ("Authorization: Bas" + "ic dXNlcjpwYXNzd29yZA==", "Authorization: <token>"),
+    ("authorization: bear" + "er abcDEF123456789xyz", "authorization: <token>"),
+    ("check of gt-1a2b3c4d-gw-real-300s-r1 refused", "check of gw-real-300s-r1 refused"),
+)
+
+
+class TestEveryBypassIsClosed(unittest.TestCase):
+    def test_each_is_masked(self):
+        for text, masked in BYPASSES:
+            with self.subTest(text=text):
+                self.assertEqual(PS.scrub(text), masked)
+
+    def test_the_harness_words_stay(self):
+        kept = "basic settings; a limit, quota or wait sign in an answer; error quota; the window's quota is 12"
+        self.assertEqual(PS.scrub(kept), kept)
+
+
 def scan(folder):
     """harness/scan_secrets.py over `folder`, its credential sources off (no file of this machine is read)."""
     env = {k: v for k, v in os.environ.items()
@@ -344,6 +398,16 @@ class TestTheScanFindsNothing(unittest.TestCase):
         self.assertIn("4 files scanned", p.stdout)
         self.assertIn("CLEAN", p.stdout)
 
+    def test_every_bypass_scans_clean_once_masked(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i, (text, _) in enumerate(BYPASSES):
+                with open(os.path.join(d, f"bypass-{i}.txt"), "w", encoding="utf-8") as f:
+                    f.write(PS.scrub(text) + "\n")
+            p = scan(d)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn(f"{len(BYPASSES)} files scanned", p.stdout)
+        self.assertIn("CLEAN", p.stdout)
+
     def test_the_scan_is_not_blind_here(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "unscrubbed.txt"), "w", encoding="utf-8") as f:
@@ -351,6 +415,11 @@ class TestTheScanFindsNothing(unittest.TestCase):
             p = scan(d)
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("a home folder path", p.stdout)
+        with tempfile.TemporaryDirectory() as d:   # the bypasses unmasked: a home path and a state folder
+            with open(os.path.join(d, "unscrubbed.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(text for text, _ in BYPASSES[:3]) + "\n")
+            p = scan(d)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
 
 
 class TestEdges(unittest.TestCase):
@@ -398,6 +467,40 @@ class TestEdges(unittest.TestCase):
                     r["broken"] = broken
             self.assertIn("observable own False, gw True, session True; broken own", PS.summarize(rows))
 
+    def test_rows_that_are_not_objects_and_fields_of_odd_shapes(self):
+        rows = [None, 123, [], "str",
+                {"kind": "start", "arms": ["gw"], "reference": "gw", "drivers": {"gw": None}},
+                {"kind": "sample", "arm": None, "size": None, "age_s": "300", "round": None, "outcome": "counted",
+                 "warm": False, "check_cache_read": 5},
+                {"kind": "sample", "arm": "gw", "size": "real", "age_s": 300, "round": "r2", "outcome": "counted"},
+                {"kind": "sample", "arm": "gw", "size": "real", "age_s": 300, "round": 1, "outcome": "counted"},
+                {"kind": "sample", "arm": "gw", "size": "real", "age_s": 300, "round": 0, "outcome": "not counted",
+                 "not_counted_because": "late"},
+                {"kind": "sample", "arm": "gw", "size": "real", "age_s": 300, "round": 3, "outcome": "not counted",
+                 "not_counted_because": {"why": "late"}},
+                {"kind": "request", "arm": ["gw"], "role": None, "usage": "n/a"},
+                {"kind": "end", "reason": "done", "comparisons": {"gw|real|300": "n/a"}, "outcomes": [], "broken": "gw",
+                 "efforts_sent": {"gw": "low"}}]
+        lines = PS.summarize(rows, [None, "x", {"arm": "gw", "upstream": "n/a"}]).splitlines()
+        for line in ("comparisons: none in the end row",
+                     "end done; stopped None; samples None; outcomes none; observable none",
+                     "not counted because:", "  1 x late", "requests 1: ['gw'] None 1",
+                     "efforts sent (Pi's requests): gw none",
+                     per_arm("gw", "real", 5.0, "0/2", 2, "none") + " [1, 'r2']",
+                     per_arm("None", "None", 0.0, "0/1", 0, "5-5-5") + " [None]",
+                     "upstream 1 rows; by arm and status: gw None: 1"):
+            self.assertIn(line, lines)
+
+    def test_lines_that_are_not_json_objects(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "raw.jsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('null\n123\n[]\n"str"\n\n{"kind": "start"}\n{"kind": "sam\n')
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                rows = PS.load(path)
+        self.assertEqual(rows, [{"kind": "start"}])
+        self.assertEqual(err.getvalue(), "raw.jsonl: 5 line(s) not a JSON object, skipped\n")
+
     def test_an_incomplete_upstream_record(self):
         rows = copy.deepcopy(muse()[0])
         for r in rows:
@@ -429,7 +532,7 @@ class TestTheCommand(unittest.TestCase):
             p = self.run_command(raw)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("live: no end row yet", p.stdout)
-        self.assertEqual(p.stderr, "raw.jsonl: 1 line(s) not JSON, skipped\n")
+        self.assertEqual(p.stderr, "raw.jsonl: 1 line(s) not a JSON object, skipped\n")
 
 
 if __name__ == "__main__":
