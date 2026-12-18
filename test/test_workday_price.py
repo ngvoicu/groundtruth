@@ -1,5 +1,5 @@
 """harness/workday_price.py held to providers.dev's API v3 readings contract:
-- every one of the 213 worked examples (543 expected fields) in test/fixtures/reading-examples.json
+- every one of the 217 worked examples (546 expected fields) in test/fixtures/reading-examples.json
   (`/api/v3/examples.json`), pinned by SHA-256 in harness/reading-examples.pin.json, with zero skips, and v3's cache
   shorthands as the fixture's readings use them (`retention.default: null`, `support: "no"`, a bare `"yes"`);
 - `price_entry` projection across conditional pricing regimes (size tiers >200K/>272K, service tiers,
@@ -150,13 +150,13 @@ class TheExamples(unittest.TestCase):
                     self.assertIsNotNone(expanded["short_profile"])
                 elif retention is not None:
                     self.assertEqual(expanded["retention_default"], expanded["short_profile"])
-        self.assertEqual((len(unstated), len(no), len(bare)), (6, 52, 440))
+        self.assertEqual((len(unstated), len(no), len(bare)), (6, 54, 450))
         self.assertEqual(sorted({ref.split("/")[0] for ref in unstated}), ["aimlapi", "alibaba", "alibaba-cn"])
         # profiles without regimes: one unconditional regime of the short profile
         self.assertEqual(WP.expand_cache({"support": "yes", "short_profile": "5m", "profiles": {"5m": {}}})["regimes"],
                          [{"when": {}, "value": "5m"}])
 
-    def test_all_213_v3_worked_examples_with_zero_skips(self):
+    def test_all_217_v3_worked_examples_with_zero_skips(self):
         evaluated = 0
         asserted_fields = 0
         for case in self.doc["cases"]:
@@ -196,8 +196,8 @@ class TheExamples(unittest.TestCase):
                         assert_matches(self, actual, want, f"{cid}.{k}")
                         asserted_fields += 1
                 evaluated += 1
-        self.assertEqual(evaluated, 213)
-        self.assertEqual(asserted_fields, 543)
+        self.assertEqual(evaluated, 217)
+        self.assertEqual(asserted_fields, 546)
 
     def test_price_entry_projects_v3_conditional_regimes(self):
         gen = self.doc["generated_at"]

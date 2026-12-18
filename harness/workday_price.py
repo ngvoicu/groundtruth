@@ -424,7 +424,10 @@ def settle_claude_write(provider, reading, facts, generated_at, answer, receipt,
 
 
 def registration_of(reading, api):
-    """Client registration facts of a reading on an optional API (src/core/v3/readings.ts: readingRegistration)."""
+    """Client registration facts of a reading on an optional API (src/core/v3/readings.ts: readingRegistration). The
+    effort facts hold only on one of the reading's own APIs; `request` (what the API accepts in a request for the model)
+    is read for any API asked, since a listing-only reading has request blocks without `apis`: None where no block is
+    published for it."""
     valid = api if api is not None and api in (reading.get("apis") or []) else None
     updates = reading.get("effort_updates")
     return {
@@ -433,6 +436,7 @@ def registration_of(reading, api):
         "effort_default": None if valid is None else reading.get("effort_default"),
         "effort_updates": None if valid is None else (updates[valid] if isinstance(updates, dict)
                                                       and valid in updates else False),
+        "request": None if api is None else (reading.get("request") or {}).get(api),
     }
 
 
@@ -445,7 +449,7 @@ def evaluate_reading(reading, facts, generated_at, client=None, unknown_rewrite=
     price = reading.get("price") or {}
     rates = price.get("text") or []
     apis = reading.get("apis") or []
-    api = facts.get("api") if isinstance(facts.get("api"), str) and facts.get("api") in apis else None
+    api = facts.get("api") if isinstance(facts.get("api"), str) else None  # registration_of checks it
     through = profile.get("through") or {}
     through_client = through[client]["rely_on_s"] if client is not None and client in through else None
     prices = [price_rule(rates, facts, generated_at,
