@@ -21,11 +21,14 @@ KINDS = {"direct": "direct", "codex-cli": "own_client", "devin-cli": "own_client
 
 def entry(provider, model, release="2026-11-10", cache_doc=None, cache_status=None, cache_pi=None, pi_standing=None,
           win_doc=None, win_status=None, price_in=1.0, price_out=4.0, canonical=None, typ="chat"):
+    """A planning entry's summary (plan.summarize_entry). `cache_pi`/`pi_standing` put Pi's catalog beside the cache
+    lifetime, as a hand-made summary could: the plan must ignore them."""
+    pi = {"pi": cache_pi, "pi_standing": pi_standing} if cache_pi is not None or pi_standing else {}
     return {"provider": provider, "model": model, "type": typ, "release_date": release, "canonical_id": canonical,
             "price_in": price_in, "price_out": price_out, "price_write": None, "context": win_doc, "input": None,
-            "cache": {"documented": cache_doc, "status": cache_status, "pi": cache_pi, "pi_standing": pi_standing},
-            "window": {"documented": win_doc, "status": win_status, "pi": None, "pi_standing": None},
-            "output": {"documented": None, "status": None, "pi": None, "pi_standing": None, "unavailable": True}}
+            "cache": {"documented": cache_doc, "status": cache_status, **pi},
+            "window": {"documented": win_doc, "status": win_status},
+            "output": {"documented": None, "status": None, "unavailable": True}}
 
 
 def site(*entries):
@@ -69,14 +72,15 @@ class States(unittest.TestCase):
             cache_row("openrouter", "a/unsteady", "direct", 600, "2026-11-03"),
         ])
         plan = build(s, o)
-        want = {"a/new": P.NEW, "a/documented": P.GIVEN, "a/doc-zero": P.GIVEN, "a/pi": P.GIVEN,
+        # Pi's catalog is not a source: a value only Pi states is new, and planned
+        want = {"a/new": P.NEW, "a/documented": P.GIVEN, "a/doc-zero": P.GIVEN, "a/pi": P.NEW,
                 "a/measured": P.MEASURED, "a/unsteady": P.UNSTEADY, "a/old": P.TOO_OLD, "a/undated": P.UNDATED}
         for model, state in want.items():
             self.assertEqual(item(plan, "openrouter", model)["state"], state, model)
         self.assertEqual(item(plan, "openrouter", "a/new", "output")["state"], P.NO_METHOD_STATE)
         self.assertEqual(item(plan, "openrouter", "a/new", "window")["state"], P.NEW)
-        self.assertEqual(item(plan, "openrouter", "a/pi")["why"], "Pi's catalog: 300")
-        self.assertEqual([i["model"] for i in plan["planned"] if i["quantity"] == "cache"], ["a/new"])
+        self.assertEqual(item(plan, "openrouter", "a/pi")["given"], [])
+        self.assertEqual([i["model"] for i in plan["planned"] if i["quantity"] == "cache"], ["a/new", "a/pi"])
 
     def test_every_value_is_in_exactly_one_state_and_only_new_ones_are_planned(self):
         s = site(entry("openrouter", "a/x"), entry("devin", "m-1"), entry("openai-codex", "gpt-x"),
@@ -149,10 +153,12 @@ class States(unittest.TestCase):
             self.assertEqual(item(plan, "devin", "m-1")["pending"], ["own-clients-2026-11-23"])
 
     def test_the_sources_read(self):
-        e = entry("openrouter", "a/x", cache_doc=0, cache_pi=300, win_doc=1000)
-        self.assertEqual(P.given_by(e, "cache"), ["documented: 0", "Pi's catalog: 300"])
+        e = entry("openrouter", "a/x", cache_doc=0, cache_pi=300, pi_standing="differs", win_doc=1000)
+        self.assertEqual(P.given_by(e, "cache"), ["documented: 0"])
         self.assertEqual(P.given_by(e, "window"), ["documented: 1000"])
+        self.assertEqual(P.given_by(entry("openrouter", "a/y", cache_pi=300, pi_standing="only"), "cache"), [])
         self.assertEqual(P.given_by(None, "cache"), [])
+        self.assertEqual(P.verdict(e, "cache"), "none")  # only models.dev's status makes a verdict
         self.assertEqual(P.verdict(e, "output"), "unavailable")
         self.assertEqual(P.state_of("output", [], [], []), P.NEW)
         self.assertEqual(P.state_of("output", [{"value": 1}], [], []), P.MEASURED)
@@ -393,13 +399,26 @@ class Values(unittest.TestCase):
         first = P.values_file(o, s1, None, today="2026-11-22")
         rec = first["values"]["openrouter|a/x|cache"]
         self.assertEqual((rec["count"], rec["stated"], rec["stated_date"]),
-                         (1, {"models_dev": 300, "pi": None}, "2026-11-22"))
+                         (1, {"models_dev": 300}, "2026-11-22"))
         s2 = site(entry("openrouter", "a/x", cache_doc=600, cache_status="not_contradicted"))
         kept = P.values_file(o, s2, first, today="2026-12-01")
-        self.assertEqual(kept["values"]["openrouter|a/x|cache"]["stated"], {"models_dev": 300, "pi": None})
+        self.assertEqual(kept["values"]["openrouter|a/x|cache"]["stated"], {"models_dev": 300})
         o2 = observed(o["cache"] + [cache_row("openrouter", "a/x", "direct", 600, "2026-11-30")])
         renewed = P.values_file(o2, s2, kept, today="2026-12-01")
-        self.assertEqual(renewed["values"]["openrouter|a/x|cache"]["stated"], {"models_dev": 600, "pi": None})
+        self.assertEqual(renewed["values"]["openrouter|a/x|cache"]["stated"], {"models_dev": 600})
+
+    def test_an_old_record_keeps_what_pi_dev_stated_until_measured_again(self):
+        # A record written before Pi's catalog stopped being read keeps its `pi` as written; a new measurement
+        # records models.dev only, whatever Pi's catalog says today.
+        old = {"count": 1, "date": "2026-11-10", "value": 300, "stated": {"models_dev": 300, "pi": 300},
+               "stated_date": "2026-11-22"}
+        previous = {"values": {"openrouter|a/x|cache": dict(old)}}
+        s = site(entry("openrouter", "a/x", cache_doc=600, cache_pi=900, pi_standing="differs"))
+        o = observed([cache_row("openrouter", "a/x", "direct", 300)])
+        self.assertEqual(P.values_file(o, s, previous, today="2026-12-21")["values"]["openrouter|a/x|cache"], old)
+        o2 = observed(o["cache"] + [cache_row("openrouter", "a/x", "direct", 600, "2026-12-14")])
+        renewed = P.values_file(o2, s, previous, today="2026-12-21")["values"]["openrouter|a/x|cache"]
+        self.assertEqual((renewed["stated"], renewed["stated_date"]), ({"models_dev": 600}, "2026-12-21"))
 
     def test_first_seen_is_kept(self):
         f = P.values_file(observed(), site(), {"first_seen": {"devin": {"a": "2026-10-01"}}},

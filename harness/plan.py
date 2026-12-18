@@ -15,10 +15,10 @@ and of those only the values **no source gives yet**. Every value offered on a r
 one state:
 
   new             planned: inside the window, a method for it, and no source gives it (providers.dev states no
-                  documented value for it, from models.dev or the provider's own documentation; Pi's catalog states
-                  none; we have not measured it)
+                  documented value for it, from models.dev or the provider's own documentation; we have not measured
+                  it). Pi's catalog is not a source: what providers.dev publishes of it never changes a plan
   -  given        a source gives it: providers.dev's documented value (models.dev, or the provider's documentation as
-                  providers.dev records it) or Pi's catalog (as providers.dev publishes it): never measured
+                  providers.dev records it): never measured
   -  measured     we measured it already (our own source): never measured again
   -  unsteady     three measurements or more, no two agree: never measured again, and an ask (a decision)
   -  waiting      a measurement of it is in a night still waiting for its audit or its publication
@@ -212,16 +212,17 @@ def fetch_json(path, fresh=False, base=SITE, urlopen=None):
 
 
 def _comparison(c):
+    """A window's or short cache lifetime's documented value and its models.dev status. The Pi fields beside them
+    (`pi`, `pi_standing`) are never read: Pi's catalog decides nothing in the plan."""
     c = c if isinstance(c, dict) else {}
-    return {"documented": _num(c.get("documented")), "status": c.get("status"), "pi": _num(c.get("pi")),
-            "pi_standing": c.get("pi_standing")}
+    return {"documented": _num(c.get("documented")), "status": c.get("status")}
 
 
 def summarize_entry(provider, row):
     """What the plan needs of one entry of `/api/v3/planning` (`data.providers[].entries[]`). providers.dev projects it
     from the entry's reading with the summary's request facts (the standard tier, no batch, no input, the dataset's own
-    time, the recommended API), so its prices, its short profile's cache-write price and the documented and Pi values
-    of its window (`window`) and short cache lifetime (`cache`) arrive computed. A field left out is unknown (None)."""
+    time, the recommended API), so its prices, its short profile's cache-write price and the documented values of its
+    window (`window`) and short cache lifetime (`cache`) arrive computed. A field left out is unknown (None)."""
     return {
         "provider": provider, "model": row["model"], "type": row.get("type"),
         "release_date": row.get("release_date"), "canonical_id": row.get("canonical_id"),
@@ -229,8 +230,7 @@ def summarize_entry(provider, row):
         "price_write": _num(row.get("price_write")),
         "context": _num(row.get("context")), "input": _num(row.get("input_cap")),
         "cache": _comparison(row.get("cache")), "window": _comparison(row.get("window")),
-        "output": {"documented": _num(row.get("max_output")), "status": None, "pi": None, "pi_standing": None,
-                   "unavailable": True},
+        "output": {"documented": _num(row.get("max_output")), "status": None, "unavailable": True},
     }
 
 
@@ -509,43 +509,36 @@ def pending_runs(root, observed):
 
 def verdict(e, quantity):
     """providers.dev's verdict on our value, worked out there and never again here: `disagree` (models.dev
-    contradicted, or pi.dev differs), `agree` (a source states it and none disagrees), `none` (no source states it),
-    or `unavailable` (no verdict published for this quantity yet). Kept in the plan for the record only: since
+    contradicted), `agree` (models.dev not contradicted), `none` (no verdict stated), or `unavailable` (no verdict
+    published for this quantity yet). Pi's catalog never makes a verdict. Kept in the plan for the record only: since
     2026-11-26 a measured value is never measured again, whatever the verdict."""
     if e is None:
         return "none"
     q = e[quantity]
     if q.get("unavailable"):
         return "unavailable"
-    if q.get("status") == "contradicted" or q.get("pi_standing") == "differs":
+    if q.get("status") == "contradicted":
         return "disagree"
-    if q.get("status") == "not_contradicted" or q.get("pi_standing") == "agrees":
+    if q.get("status") == "not_contradicted":
         return "agree"
     return "none"
 
 
 def stated(e, quantity):
-    """What models.dev and pi.dev state now for a value: {models_dev, pi}."""
-    if e is None:
-        return {"models_dev": None, "pi": None}
-    return {"models_dev": e[quantity].get("documented"), "pi": e[quantity].get("pi")}
+    """What models.dev (or the provider's documentation as providers.dev records it) states now for a value:
+    {models_dev}. Pi's catalog is not recorded."""
+    return {"models_dev": e[quantity].get("documented") if e else None}
 
 
 def given_by(e, quantity):
     """The sources that already give a value, read from providers.dev's planning entry on the route (`e`): its
     documented value (`documented`: models.dev's, or the provider's own documentation as providers.dev records it: for
-    a cache lifetime `cache.documented`, for a window `window.documented`, for an output limit `max_output`) and Pi's
-    catalog (`pi`: the value providers.dev publishes from Pi, `cache.pi` or `window.pi`). A value of 0 is a value (a
-    provider that documents no caching). [] when none gives it."""
-    if e is None:
+    a cache lifetime `cache.documented`, for a window `window.documented`, for an output limit `max_output`). Pi's
+    catalog gives no value: what providers.dev publishes of it never keeps a value from being measured. A value of 0
+    is a value (a provider that documents no caching). [] when none gives it."""
+    if e is None or e[quantity].get("documented") is None:
         return []
-    q = e[quantity]
-    out = []
-    if q.get("documented") is not None:
-        out.append(f"documented: {q['documented']}")
-    if q.get("pi") is not None:
-        out.append(f"Pi's catalog: {q['pi']}")
-    return out
+    return [f"documented: {e[quantity]['documented']}"]
 
 
 def same(quantity, a, b):
@@ -826,10 +819,11 @@ def render(plan, limit=None):
 
 def values_file(observed, site, previous=None, today=None, first_seen=None, last_night=None):
     """plan/values.json, written at each publication: per measured value how often it was measured, when, its last
-    value, and what models.dev and pi.dev stated on the day we measured it. A value whose count and date have not
-    changed keeps what was stated then; a newly measured one records what the sources state today. The first time,
-    every existing measurement records today's sources (else every old value would look moved). `first_seen` keeps,
-    per route, the day each model was first listed or discovered."""
+    value, and what models.dev stated on the day we measured it (stated). A value whose count and date have not
+    changed keeps what was stated then, as written (a record from before 2026-12-18 also keeps what pi.dev stated,
+    `pi`); a newly measured one records what models.dev states today, never Pi's catalog. The first time, every
+    existing measurement records today's source (else every old value would look moved). `first_seen` keeps, per
+    route, the day each model was first listed or discovered."""
     previous = previous or {}
     old = previous.get("values") or {}
     out = {}
@@ -848,9 +842,10 @@ def values_file(observed, site, previous=None, today=None, first_seen=None, last
         for m, d in models.items():
             seen.setdefault(r, {}).setdefault(m, d)
     return {"schema": 1, "about": "What the weekly night's plan knows of each measured value (harness/plan.py): how "
-            "often it was measured, when, our last value, and what models.dev and pi.dev stated on the day we "
-            "measured it; and the day each offered model was first seen (null: listed before discovery began, "
-            "2026-11-25, the day unknown). Written at each publication.",
+            "often it was measured, when, our last value, and what models.dev stated on the day we measured it "
+            "(a record written before 2026-12-18 also holds what pi.dev stated then, kept as written); and the day "
+            "each offered model was first seen (null: listed before discovery began, 2026-11-25, the day unknown). "
+            "Written at each publication.",
             "dataset": site.get("dataset"), "last_night": last_night or previous.get("last_night"),
             "values": out, "first_seen": {r: dict(sorted(m.items())) for r, m in sorted(seen.items())}}
 

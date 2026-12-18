@@ -51,10 +51,10 @@ method is named in the plan, never left out without a word.
   - models.dev, or the provider's own documentation as providers.dev records it: the reading's documented value
     (`cache.profiles[short_profile].documented.documented` for a cache lifetime,
     `comparison.input_window.documented` for a window, `limits.max_output` for an output limit);
-  - Pi's catalog, as providers.dev publishes it (`cache.profiles[short_profile].documented.pi`,
-    `comparison.input_window.pi`);
   - our own measurements: a published run that counts for the route (`observed.json`), or a run of a night still
     waiting for its audit or its publication ("waiting").
+  Pi's catalog is not a source (since 2026-12-18): the Pi fields providers.dev publishes beside a documented value
+  (`pi`, `pi_standing`) are never read, so they neither keep a value from being measured nor make a verdict.
   A value that no source gives is **new**, and only new values are planned. The older states (in doubt, source moved,
   the re-check of a value that disagrees) are gone: a value we measured is never measured again. Three measurements
   of which no two agree are still an ask ("unsteady"), a decision for the maintainer.
@@ -64,9 +64,10 @@ method is named in the plan, never left out without a word.
   are parity checks, never routine. A run an audit excluded does not count; a run of a night still waiting for its
   audit or its publication holds its value ("waiting"), so it is not measured twice.
 - `plan/values.json` is written at each publication (`python3 harness/plan.py --date <today> --site-data <copy>
-  --write-values`): per value its count, date, last value and what the two sources stated on the day we measured it,
+  --write-values`): per value its count, date, last value and what models.dev stated on the day we measured it,
   and per route the day each model was first seen. Its first version (2026-11-22, dataset `0b47455c15b331fa`)
-  records that day's sources for every existing value.
+  records that day's sources for every existing value. A record written before 2026-12-18 also holds what pi.dev
+  stated then (`stated.pi`); it is kept as written until that value is measured again.
 - After its lock, the night runs discovery first (step G1, `harness/discover.py`, [`discovery.md`](discovery.md); without
   `--publish`) and plans from `<client-home>/listed.json` when it exists, else the checkout's `listed.json`. Until
   discovery has written one, a login's offered models are providers.dev's entries of the login.

@@ -29,9 +29,9 @@ def bucharest(day, hh, mm=0):
 def entry(provider, model, release="2026-11-20", price_in=0.1, price_out=0.4, context=None):
     return {"provider": provider, "model": model, "type": "chat", "release_date": release, "canonical_id": None,
             "price_in": price_in, "price_out": price_out, "price_write": None, "context": context, "input": None,
-            "cache": {"documented": None, "status": None, "pi": None, "pi_standing": None},
-            "window": {"documented": context, "status": None, "pi": None, "pi_standing": None},
-            "output": {"documented": None, "status": None, "pi": None, "pi_standing": None, "unavailable": True}}
+            "cache": {"documented": None, "status": None},
+            "window": {"documented": context, "status": None},
+            "output": {"documented": None, "status": None, "unavailable": True}}
 
 
 def fixture_site(codex=8, devin=3, keys=(("openrouter", "a/cheap", 0.1), ("openrouter", "a/cheap2", 0.2))):

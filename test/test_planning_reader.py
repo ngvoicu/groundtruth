@@ -82,12 +82,13 @@ class OneDocument(unittest.TestCase):
             "provider": "openai", "model": "gpt-x", "type": "chat", "release_date": "2026-11-20",
             "canonical_id": "openai/gpt-x", "price_in": 1.25, "price_out": 10, "price_write": 0,
             "context": 400000, "input": 272000,
-            "cache": {"documented": 0, "status": "not_contradicted", "pi": None, "pi_standing": "silent"},
-            "window": {"documented": 272000, "status": None, "pi": 400000, "pi_standing": "differs"},
-            "output": {"documented": 128000, "status": None, "pi": None, "pi_standing": None, "unavailable": True}})
+            "cache": {"documented": 0, "status": "not_contradicted"},
+            "window": {"documented": 272000, "status": None},
+            "output": {"documented": 128000, "status": None, "unavailable": True}})
+        # the document's Pi fields (`window.pi`, `pi_standing`) are never read: the summary holds none of them;
         # every field left out is unknown
         bare = s["entries"]["openai/bare"]
-        unknown = {"documented": None, "status": None, "pi": None, "pi_standing": None}
+        unknown = {"documented": None, "status": None}
         self.assertEqual((bare["price_in"], bare["price_write"], bare["release_date"], bare["cache"], bare["window"]),
                          (None, None, None, unknown, unknown))
         # a documented 0 (no caching) is a value
