@@ -96,7 +96,8 @@ test("[PSE-05] 1. real siteWorker /api/v3 flagship shards align across provimux,
 		// provimux reads only the providers its own entries name: never vercel's shard
 		assert.equal(fake.getProvidersDevHits()["/api/v3/readings/vercel"], undefined);
 
-		// 1b. Unpacked pi-provimux & pi-cache-keeper ReadingsClients + real evaluateReading selectors
+		// 1b. The shared readings/ module of both unpacked packages (ReadingsClient + real evaluateReading selectors)
+		// parses the real shards. pi-provimux's extension reads them through its gateway alone (07-gateway-readings).
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
 		const [gwReadings, pkReadings] = await Promise.all([
 			loadExtensionModule<any>(path.join(ext.gateway.dir, "extensions", "readings", "index.ts")),
@@ -299,7 +300,7 @@ test("[PSE-05] 1. real siteWorker /api/v3 flagship shards align across provimux,
 		assert.equal(soloDisk.snapshot.dataset_version, servedMeta.dataset_version);
 		assert.ok(soloDisk.providers.anthropic && soloDisk.providers.openai && soloDisk.providers.vercel);
 
-		// 1d. Paired Pi 1.9.0 session (pi-provimux + pi-cache-keeper)
+		// 1d. Paired Pi 1.9.0 session (pi-provimux + pi-cache-keeper): the bridge's catalog is the gateway's readings
 		const pairedDir = sandbox.makeSubdir("agent-paired");
 		writeProvimuxConfig(pairedDir, { baseUrl: pmx.baseUrl, apiKey: clientKey });
 		writeCredentialsFile(pairedDir, {

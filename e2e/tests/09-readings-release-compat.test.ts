@@ -4,13 +4,19 @@
  * `pi-provimux` and `pi-cache-keeper` at `CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` (both `main` by default)
  * are unpacked from git with `git archive` (keeping what `npm pack` keeps; no npm, no registry) and booted in a real
  * Pi 1.9.0 session (pi-provimux, pi-cache-keeper and a bridge observer on `provimux:bridge:v4`) against in-process
- * answers: a Provimux gateway listing one Protocol 3 model per lifetime source, with its readings mirror
- * (`/v1/provimux/readings/v3`), and providers.dev itself (`/api/v3`, unreachable, then reachable). `fetch` is answered
- * in this process and the preload denies every other connect, so no request leaves it. The readings are
+ * answers: a Provimux gateway listing one Protocol 3 model per lifetime source, with its readings
+ * (`/v1/provimux/readings/v3`) serving or failing, and providers.dev itself (`/api/v3`, always answering). `fetch` is
+ * answered in this process and the preload denies every other connect, so no request leaves it. The readings are
  * `src/fixtures/readings-tiers.ts`: lifetimes resting on `models.dev`, `pi.dev` (Tier 3), `provider-docs`,
- * `providers.dev` (Tier 2), `measured` (Tier 1), one withheld, one with no cache, and a subscription that includes its
- * use on a models.dev lifetime. Both fixtures this suite family serves (the tiers and `site-proc.ts`'s minimal site)
- * are first held to the candidate's own v3 validators, so a reader that fails closed never hides a bad fixture.
+ * `providers.dev` (Tier 2), `measured` (Tier 1), one withheld, one with no cache, a subscription that includes its use
+ * on a models.dev lifetime, and a shard for a model of Pi's own. Both fixtures this suite family serves (the tiers and
+ * `site-proc.ts`'s minimal site) are first held to the candidate's own v3 validators, so a reader that fails closed
+ * never hides a bad fixture.
+ *
+ * The contract checked: pi-provimux reads every reading from the gateway alone (`provimux-readings.json`) and never
+ * asks providers.dev, whether the gateway serves its readings or fails; a paired pi-cache-keeper reads its gateway
+ * models' readings through the bridge, and asks providers.dev (`cache-keeper-readings.json`) only for a direct Pi
+ * route's.
  *
  * Released packages read `/api/v2` only and cannot run against v3, so no released pair is checked here.
  * Skipped where the sibling git repositories are not (inside the E2E container).
@@ -25,6 +31,7 @@ import { after, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import {
 	codexList,
+	DIRECT_ROUTE,
 	protocol3List,
 	TIER_CASES,
 	type TierCase,
@@ -40,6 +47,7 @@ import {
 	bootPiSession,
 	createBridgeObserver,
 	waitUntil,
+	writeCredentialsFile,
 	writePiSettings,
 	writeProvimuxConfig,
 } from "../src/harness/pi-session.ts";
@@ -60,11 +68,15 @@ await import(pathToFileURL(resolvePreloadPath()).href);
 const GATEWAY_BASE = "http://gateway.invalid:18531";
 const MIRROR_PREFIX = "/v1/provimux/readings/v3";
 const GATEWAY_KEY = ["sk", "e2e", "compat", "0".repeat(20)].join("-");
-const GATEWAY_CACHE_FILE = "providers-dev-readings.json";
+const GATEWAY_CACHE_FILE = "provimux-readings.json";
 const KEEPER_CACHE_FILE = "cache-keeper-readings.json";
-/** The copies the v2 contract was kept in: the v3 clients remove them on their first read. */
-const STALE_GATEWAY_CACHE_FILE = "providers-dev-readings-v2.json";
+/** The copies earlier pi-provimux versions read from providers.dev (v3, then v2): both left as they were. */
+const OLD_GATEWAY_CACHE_FILES = ["providers-dev-readings.json", "providers-dev-readings-v2.json"] as const;
 const READINGS_CACHE_FORMAT = 2;
+/** The shards the gateway's models name, which pi-provimux loads at start. */
+const GATEWAY_SHARDS = ["acme", "acme-plan"] as const;
+/** How long Keeper's session-start refresh is given before the readings requests are counted. */
+const KEEPER_SETTLE_MS = 300;
 
 /** The fields of a published `Reading` (a closed object on the site); the clients read past any other field. */
 const READING_FIELDS = new Set([
@@ -91,11 +103,14 @@ const PAIR = {
 	keeperRef: process.env.CANDIDATE_KEEPER_REF ?? "main",
 } as const;
 
-/** What the keeper must make of each case, by the source its lifetime rests on. */
-type Refresh = "quoted" | "imported lifetime" | "no lifetime";
+/**
+ * What the keeper must make of each case, by the source its lifetime rests on: a published lifetime is kept warm
+ * whatever its source (an imported one is shown as such, never a reason to refuse); none at all halts keep-warm.
+ */
+type Refresh = "quoted" | "no lifetime";
 const EXPECTED: Readonly<Record<string, { source: string | null; billing: string; refresh: Refresh }>> = {
-	"atlas-md": { source: "models.dev", billing: "per_use", refresh: "imported lifetime" },
-	"atlas-pi": { source: "pi.dev", billing: "per_use", refresh: "imported lifetime" },
+	"atlas-md": { source: "models.dev", billing: "per_use", refresh: "quoted" },
+	"atlas-pi": { source: "pi.dev", billing: "per_use", refresh: "quoted" },
 	"atlas-measured": { source: "measured", billing: "per_use", refresh: "quoted" },
 	"atlas-docs": { source: "provider-docs", billing: "per_use", refresh: "quoted" },
 	"atlas-pdev": { source: "providers.dev", billing: "per_use", refresh: "quoted" },
@@ -124,8 +139,17 @@ interface Seen {
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-/** Answers `fetch` in this process: the gateway, its readings mirror, and providers.dev (or its absence). */
-function answerFetch(data: TiersDataset, direct: "reachable" | "unreachable") {
+/** How the gateway answers its readings: serving them, an error status with its `error.code`, or no connection. */
+type GatewayReadings = "serving" | { readonly status: number; readonly code: string } | "refused";
+const FAILING_READINGS: ReadonlyArray<readonly [string, GatewayReadings]> = [
+	["503 readings_unavailable", { status: 503, code: "readings_unavailable" }],
+	["503 readings_disabled", { status: 503, code: "readings_disabled" }],
+	["/meta 404 (no readings mirror)", { status: 404, code: "not_found" }],
+	["connection refused", "refused"],
+];
+
+/** Answers `fetch` in this process: the gateway, its readings as `gatewayReadings` says, and providers.dev. */
+function answerFetch(data: TiersDataset, gatewayReadings: GatewayReadings) {
 	const seen: Seen[] = [];
 	const unanswered: string[] = [];
 	const previous = globalThis.fetch;
@@ -140,11 +164,12 @@ function answerFetch(data: TiersDataset, direct: "reachable" | "unreachable") {
 		const authorization = headers.get("authorization");
 		if (url.hostname === "providers.dev" && url.pathname.startsWith(`${SITE_API}/`)) {
 			seen.push({ leg: "direct", path: url.pathname, authorization });
-			if (direct === "unreachable") throw new TypeError("fetch failed");
 			return readings(url.pathname.slice(SITE_API.length));
 		}
 		if (url.origin === GATEWAY_BASE && url.pathname.startsWith(`${MIRROR_PREFIX}/`)) {
 			seen.push({ leg: "mirror", path: url.pathname, authorization });
+			if (gatewayReadings === "refused") throw new TypeError("fetch failed");
+			if (gatewayReadings !== "serving") return json({ error: { code: gatewayReadings.code } }, gatewayReadings.status);
 			if (authorization !== `Bearer ${GATEWAY_KEY}`) return json({ error: { code: "unauthorized" } }, 401);
 			return readings(url.pathname.slice(MIRROR_PREFIX.length));
 		}
@@ -157,7 +182,8 @@ function answerFetch(data: TiersDataset, direct: "reachable" | "unreachable") {
 		unanswered.push(url.href);
 		throw new TypeError(`not answered in this test: ${url.href}`);
 	}) as typeof fetch;
-	return { seen, unanswered, restore: () => (globalThis.fetch = previous) };
+	const readingsAsked = () => seen.filter((s) => s.leg !== "gateway").map((s) => `${s.leg} ${s.path}`);
+	return { seen, unanswered, readingsAsked, restore: () => (globalThis.fetch = previous) };
 }
 
 interface Trees {
@@ -185,15 +211,25 @@ interface Booted {
 }
 
 let boots = 0;
-/** A Pi session with both extensions of the pair and a bridge observer, providers.dev reachable or not. */
-async function bootPair(data: TiersDataset, direct: "reachable" | "unreachable"): Promise<Booted> {
+/**
+ * A Pi session with both extensions of the pair and a bridge observer, the gateway's readings answering as
+ * `gatewayReadings` says, and `credentials` for Pi's own providers. The copies earlier pi-provimux versions kept are
+ * there before it starts.
+ */
+async function bootPair(
+	data: TiersDataset,
+	gatewayReadings: GatewayReadings,
+	credentials: Record<string, Record<string, unknown>> = {},
+): Promise<Booted> {
 	const { gateway, keeper } = trees();
 	const root = path.join(scratch, `${PAIR.label}-boot-${++boots}`);
 	const agentDir = path.join(root, "agent");
-	// A copy left by a v2 client, which the v3 client removes on its first read.
 	fs.mkdirSync(path.join(agentDir, "tmp"), { recursive: true, mode: 0o700 });
-	fs.writeFileSync(path.join(agentDir, "tmp", STALE_GATEWAY_CACHE_FILE), "{}\n", { mode: 0o600 });
+	for (const file of OLD_GATEWAY_CACHE_FILES) {
+		fs.writeFileSync(path.join(agentDir, "tmp", file), `{"left":"${file}"}\n`, { mode: 0o600 });
+	}
 	writeProvimuxConfig(agentDir, { baseUrl: GATEWAY_BASE, apiKey: GATEWAY_KEY });
+	if (Object.keys(credentials).length > 0) writeCredentialsFile(agentDir, credentials);
 	// Keep-warm on (2 hours), so the keeper's status says what it does with each lifetime.
 	writePiSettings(agentDir, {
 		cacheWarming: "off",
@@ -203,7 +239,7 @@ async function bootPair(data: TiersDataset, direct: "reachable" | "unreachable")
 		loadExtensionFactory(gateway.dir, "createProvimuxExtension"),
 		loadExtensionFactory(keeper.dir, "createCacheKeeperExtension"),
 	]);
-	const net = answerFetch(data, direct);
+	const net = answerFetch(data, gatewayReadings);
 	try {
 		const observer = createBridgeObserver({ agentDir });
 		const booted = await bootPiSession({
@@ -215,13 +251,24 @@ async function bootPair(data: TiersDataset, direct: "reachable" | "unreachable")
 		await waitUntil(() => TIER_CASES.every((c) => booted.modelRuntime.getModel("provimux", c.slug) !== undefined), {
 			label: "every gateway model registered",
 		});
-		await waitUntil(() => observer.getBridge()?.getReadingsCatalog()?.snapshot != null, {
-			label: "the bridge holding the readings",
-		});
+		await waitUntil(() => net.seen.some((s) => s.leg === "mirror"), { label: "the gateway's readings asked" });
+		if (gatewayReadings === "serving") {
+			await waitUntil(() => observer.getBridge()?.getReadingsCatalog()?.snapshot != null, {
+				label: "the bridge holding the readings",
+			});
+		}
+		await new Promise((resolve) => setTimeout(resolve, KEEPER_SETTLE_MS));
 		return { booted, observer, agentDir, net };
 	} catch (error) {
 		net.restore();
 		throw error;
+	}
+}
+
+/** The copies earlier pi-provimux versions kept are as they were. */
+function assertOldCopiesLeft(agentDir: string): void {
+	for (const file of OLD_GATEWAY_CACHE_FILES) {
+		assert.equal(fs.readFileSync(path.join(agentDir, "tmp", file), "utf8"), `{"left":"${file}"}\n`, file);
 	}
 }
 
@@ -320,46 +367,36 @@ describe(`RRC-06 (B) ${PAIR.label}: pi-provimux ${PAIR.gatewayRef} + pi-cache-ke
 		}
 	});
 
-	test("providers.dev unreachable: registration, the gateway's readings, and the keeper's keep-warm gate", {
+	test("the gateway's readings alone: registration, the gateway's copy, providers.dev never asked, and the keeper's keep-warm gate", {
 		skip,
 	}, async () => {
 		const data = tiersDataset();
 		const sockets = netLog().length;
-		const session = await bootPair(data, "unreachable");
+		const session = await bootPair(data, "serving");
 		const { booted, observer, agentDir, net } = session;
 		try {
 			assert.deepEqual(booted.loadErrors, []);
 			assert.deepEqual(booted.extensionErrors, []);
 
-			// pi-provimux: the round moved whole to the gateway's readings, the key went only there.
+			// One round, on the gateway, the key going only there: pi-provimux's start, which the keeper shares over the
+			// bridge. providers.dev, though it answers, is never asked.
 			assert.deepEqual(
 				booted.notifications.filter((n) => n.message.includes("Provimux readings")),
-				[
-					{
-						message: `providers.dev is unreachable; using Provimux readings from ${GATEWAY_BASE}/.`,
-						type: "warning",
-					},
-				],
+				[],
 			);
-			assert.deepEqual(
-				net.seen.filter((s) => s.leg !== "gateway").map((s) => `${s.leg} ${s.path}`),
-				[
-					`direct ${SITE_API}/meta`,
-					`mirror ${MIRROR_PREFIX}/meta`,
-					`mirror ${MIRROR_PREFIX}/readings/acme`,
-					`mirror ${MIRROR_PREFIX}/readings/acme-plan`,
-				],
-			);
-			for (const s of net.seen) {
-				assert.equal(s.authorization, s.leg === "direct" ? null : `Bearer ${GATEWAY_KEY}`, `${s.leg} ${s.path}`);
-			}
+			assert.deepEqual(net.readingsAsked(), [
+				`mirror ${MIRROR_PREFIX}/meta`,
+				...GATEWAY_SHARDS.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard}`),
+			]);
+			for (const s of net.seen) assert.equal(s.authorization, `Bearer ${GATEWAY_KEY}`, `${s.leg} ${s.path}`);
 			assert.deepEqual(net.unanswered, []);
 			const tmp = path.join(agentDir, "tmp");
 			const heldCache = JSON.parse(fs.readFileSync(path.join(tmp, GATEWAY_CACHE_FILE), "utf8"));
 			assert.equal(heldCache.format, READINGS_CACHE_FORMAT);
 			assert.deepEqual(heldCache.snapshot, data.snapshot);
-			assert.equal(fs.existsSync(path.join(tmp, KEEPER_CACHE_FILE)), false, "paired: one copy");
-			assert.equal(fs.existsSync(path.join(tmp, STALE_GATEWAY_CACHE_FILE)), false, "the v2 copy is removed");
+			assert.deepEqual(Object.keys(heldCache.providers).sort(), [...GATEWAY_SHARDS]);
+			assert.equal(fs.existsSync(path.join(tmp, KEEPER_CACHE_FILE)), false, "paired, gateway models alone: one copy");
+			assertOldCopiesLeft(agentDir);
 
 			// pi-provimux: each model under its reading's name, with the readings' window, output and prices. The
 			// included plan registers its own card, as every entry does.
@@ -413,9 +450,7 @@ describe(`RRC-06 (B) ${PAIR.label}: pi-provimux ${PAIR.gatewayRef} + pi-cache-ke
 				const expected = EXPECTED[c.slug]!;
 				assert.equal(values.raw_billing, expected.billing, `${c.slug}: billing`);
 				assert.equal(values.rely_on_source, expected.source, `${c.slug}: rely_on_source`);
-				if (expected.refresh === "imported lifetime") {
-					assert.deepEqual(refresh, { ok: false, reason: dispatch.REFUSED.importedLifetime, halt: false }, c.slug);
-				} else if (expected.refresh === "no lifetime") {
+				if (expected.refresh === "no lifetime") {
 					assert.deepEqual(refresh, { ok: false, reason: dispatch.REFUSED.lifetime, halt: true }, c.slug);
 				} else {
 					assert.equal(refresh.ok, true, `${c.slug}: ${refresh.reason}`);
@@ -474,27 +509,83 @@ describe(`RRC-06 (B) ${PAIR.label}: pi-provimux ${PAIR.gatewayRef} + pi-cache-ke
 		assert.deepEqual(netLog().slice(sockets), [], "no socket opened");
 	});
 
-	test("providers.dev reachable: direct readings only, no fallback, the same names", { skip }, async () => {
+	test("the gateway's readings failing (503 unavailable, 503 disabled, /meta 404, refused): providers.dev never asked, no copy written, every model still listed", {
+		skip,
+	}, async () => {
+		for (const [label, gatewayReadings] of FAILING_READINGS) {
+			const sockets = netLog().length;
+			const session = await bootPair(tiersDataset(), gatewayReadings);
+			try {
+				const { booted, net, observer, agentDir } = session;
+				assert.deepEqual(booted.extensionErrors, [], label);
+				// The keeper's gateway models share pi-provimux's failed round, which leaves the gateway alone after it.
+				assert.deepEqual(net.readingsAsked(), [`mirror ${MIRROR_PREFIX}/meta`], label);
+				assert.deepEqual(net.unanswered, [], label);
+				assert.equal(observer.getBridge().getReadingsCatalog().snapshot, null, label);
+				for (const c of TIER_CASES) {
+					assert.ok(booted.modelRuntime.getModel("provimux", c.slug), `${label}: ${c.slug} is listed`);
+				}
+				const tmp = path.join(agentDir, "tmp");
+				for (const file of [GATEWAY_CACHE_FILE, KEEPER_CACHE_FILE]) {
+					assert.equal(fs.existsSync(path.join(tmp, file)), false, `${label}: ${file}`);
+				}
+				assertOldCopiesLeft(agentDir);
+				assert.deepEqual(
+					booted.notifications.filter((n) => n.message.includes("Provimux readings")),
+					[],
+					label,
+				);
+			} finally {
+				await shutdown(session);
+			}
+			assert.deepEqual(netLog().slice(sockets), [], `${label}: no socket opened`);
+		}
+	});
+
+	test("a direct Pi route beside the gateway's models: the keeper reads providers.dev for it alone, into cache-keeper-readings.json and models.json; the gateway's shards from the gateway", {
+		skip,
+	}, async () => {
 		const data = tiersDataset();
 		const sockets = netLog().length;
-		const session = await bootPair(data, "reachable");
+		const credentials = {
+			[DIRECT_ROUTE.piProvider]: { type: "api_key", key: ["zai", "e2e", "0".repeat(20)].join("-") },
+		};
+		const session = await bootPair(data, "serving", credentials);
 		try {
-			const { booted, net, observer } = session;
+			const { booted, net, observer, agentDir } = session;
 			assert.deepEqual(booted.extensionErrors, []);
+			const modelsPath = path.join(agentDir, "models.json");
+			await waitUntil(() => fs.existsSync(path.join(agentDir, "tmp", KEEPER_CACHE_FILE)) && fs.existsSync(modelsPath), {
+				label: "the keeper's own readings and models.json",
+			});
 			assert.deepEqual(
-				booted.notifications.filter((n) => n.message.includes("Provimux readings")),
-				[],
+				net.readingsAsked().filter((asked) => asked.startsWith("mirror ")),
+				[`mirror ${MIRROR_PREFIX}/meta`, ...GATEWAY_SHARDS.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard}`)],
 			);
 			assert.deepEqual(
-				net.seen.filter((s) => s.leg !== "gateway").map((s) => `${s.leg} ${s.path}`),
-				[`direct ${SITE_API}/meta`, `direct ${SITE_API}/readings/acme`, `direct ${SITE_API}/readings/acme-plan`],
+				net.readingsAsked().filter((asked) => asked.startsWith("direct ")),
+				[`direct ${SITE_API}/meta`, `direct ${SITE_API}/readings/${DIRECT_ROUTE.shard}`],
 			);
-			assert.ok(
-				net.seen.filter((s) => s.leg === "direct").every((s) => s.authorization === null),
-				"the gateway key never goes to providers.dev",
-			);
+			for (const s of net.seen) {
+				assert.equal(s.authorization, s.leg === "direct" ? null : `Bearer ${GATEWAY_KEY}`, `${s.leg} ${s.path}`);
+			}
 			assert.deepEqual(net.unanswered, []);
-			assert.deepEqual(observer.getBridge().getReadingsCatalog().snapshot, data.snapshot);
+
+			const tmp = path.join(agentDir, "tmp");
+			const read = (file: string) => JSON.parse(fs.readFileSync(path.join(tmp, file), "utf8"));
+			assert.deepEqual(Object.keys(read(GATEWAY_CACHE_FILE).providers).sort(), [...GATEWAY_SHARDS]);
+			const keeperCache = read(KEEPER_CACHE_FILE);
+			assert.equal(keeperCache.format, READINGS_CACHE_FORMAT);
+			assert.deepEqual(keeperCache.snapshot, data.snapshot);
+			assert.deepEqual(Object.keys(keeperCache.providers), [DIRECT_ROUTE.shard]);
+			assert.equal(fs.statSync(path.join(tmp, KEEPER_CACHE_FILE)).mode & 0o777, 0o600);
+			assertOldCopiesLeft(agentDir);
+
+			const models = JSON.parse(fs.readFileSync(modelsPath, "utf8"));
+			const override = models.providers?.[DIRECT_ROUTE.piProvider]?.modelOverrides?.[DIRECT_ROUTE.model];
+			assert.equal(override?.contextWindow, DIRECT_ROUTE.contextWindow, JSON.stringify(models));
+			assert.deepEqual(Object.keys(models.providers), [DIRECT_ROUTE.piProvider], "no override for a gateway model");
+			assert.equal(observer.getBridge().getReadingsCatalog().hasProvider(DIRECT_ROUTE.shard), false);
 			for (const c of TIER_CASES) {
 				assert.equal(booted.modelRuntime.getModel("provimux", c.slug)?.name, registeredName(c), c.slug);
 			}

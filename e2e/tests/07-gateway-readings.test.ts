@@ -1,3 +1,13 @@
+/**
+ * PRF-08: the readings come from the Provimux gateway alone.
+ *
+ * pi-provimux reads every reading from its gateway's copy of providers.dev's v3 dataset
+ * (`/v1/provimux/readings/v3/{meta,readings/:provider}`) into `<agentDir>/tmp/provimux-readings.json`, and never asks
+ * providers.dev: not when providers.dev is healthy and newer, and not when the gateway's readings are down, disabled,
+ * missing, older or refused. A paired pi-cache-keeper reads its gateway models' readings through `provimux:bridge:v4`
+ * (no cache of its own), and only a direct Pi route's through its own providers.dev client
+ * (`cache-keeper-readings.json`).
+ */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -12,6 +22,7 @@ import {
 	type BootedPiSession,
 	bootPiSession,
 	createBridgeObserver,
+	type LoadedUnpackedExtensions,
 	makeSyntheticKey,
 	resolveArtifacts,
 	unpackAndLoadExtensions,
@@ -38,7 +49,7 @@ import {
 	VENDOR_HOSTS,
 } from "../src/harness/sandbox.ts";
 
-// Pi's direct and mirror legs run in this process: record every socket it opens, as preload.mjs does for a Pi CLI.
+// Pi runs in this process: record every socket it opens, as preload.mjs does for a Pi CLI.
 await import(pathToFileURL(resolvePreloadPath()).href);
 
 const UPSTREAM_CLAUDE_MODEL = "claude-sonnet-5-5";
@@ -46,12 +57,13 @@ const SINGLE_ALIAS = "e2e-sonnet";
 /** The shards the gateway's protocol-3 accounts name, which pi-provimux loads at start. */
 const GATEWAY_SHARDS = ["anthropic", "claude-subscription"] as const;
 const MIRROR_PREFIX = "/v1/provimux/readings/v3";
-const CACHE_FILE = "providers-dev-readings.json";
+const CACHE_FILE = "provimux-readings.json";
+/** The copy earlier pi-provimux versions read from providers.dev directly: left as it was. */
+const DIRECT_CACHE_FILE = "providers-dev-readings.json";
 const KEEPER_CACHE_FILE = "cache-keeper-readings.json";
-const DIRECT_TTFB_MS = 1_500;
-const FALLBACK_BUDGET_MS = 3_000;
-const COOLDOWN_MS = 15 * 60_000;
 const HOUR_MS = 60 * 60_000;
+/** How long Keeper's session-start refresh is given before the readings requests are counted. */
+const KEEPER_SETTLE_MS = 300;
 
 type Meta = { dataset_version: string; generated_at: string; directory: { providers: string[] } };
 type DiskCache = {
@@ -63,13 +75,13 @@ type DiskCache = {
 type NetEntry = { kind: string; allowed: boolean; host: string | null; port: number | null; ip: string | null };
 type RawResponse = { status: number; headers: http.IncomingHttpHeaders; body: Buffer };
 type SeenRequest = { path: string; authorization: string | undefined; redirected: boolean };
+/** How the proxy answers the gateway's readings: an error status with its `error.code`, or a dropped connection. */
+type ReadingsFault = { status: number; code: string } | "refused";
 
 interface FetchCall {
 	readonly url: URL;
 	readonly headers: Headers;
 	readonly redirect: RequestRedirect | undefined;
-	readonly startedAt: number;
-	endedAt?: number;
 	status?: number;
 }
 
@@ -98,14 +110,11 @@ const readingsCalls = (calls: readonly FetchCall[]) =>
 const readJson = <T>(file: string): T => JSON.parse(fs.readFileSync(file, "utf8")) as T;
 const readingsNotices = (booted: BootedPiSession) =>
 	booted.notifications.filter((n) => n.message.includes("Provimux readings"));
-const usingNotice = (baseUrl: string) => ({
-	message: `providers.dev is unreachable; using Provimux readings from ${baseUrl}.`,
-	type: "warning",
-});
 const keeperSettings = {
 	cacheWarming: "off",
 	cacheKeeper: { cacheRetention: "long", modelData: true, keepWarmMinutes: 0 },
 };
+const settle = () => new Promise((resolve) => setTimeout(resolve, KEEPER_SETTLE_MS));
 
 function bumpInstant(iso: string, addSeconds: number): string {
 	return new Date(Date.parse(iso) + addSeconds * 1000).toISOString();
@@ -125,7 +134,7 @@ function getRaw(url: string, headers: http.OutgoingHttpHeaders = {}): Promise<Ra
 	});
 }
 
-/** Every fetch made in this process: Pi's readings transports resolve `globalThis.fetch` on each request. */
+/** Every fetch made in this process: both extensions' readings transports resolve `globalThis.fetch` on each request. */
 function recordFetches(sandbox: SandboxContext): FetchCall[] {
 	const realFetch = globalThis.fetch;
 	const calls: FetchCall[] = [];
@@ -134,16 +143,11 @@ function recordFetches(sandbox: SandboxContext): FetchCall[] {
 			url: new URL(input instanceof Request ? input.url : String(input)),
 			headers: new Headers(init?.headers),
 			redirect: init?.redirect,
-			startedAt: Date.now(),
 		};
 		calls.push(call);
-		try {
-			const response = await realFetch(input, init);
-			call.status = response.status;
-			return response;
-		} finally {
-			call.endedAt = Date.now();
-		}
+		const response = await realFetch(input, init);
+		call.status = response.status;
+		return response;
 	};
 	sandbox.onCleanup(() => {
 		globalThis.fetch = realFetch;
@@ -199,16 +203,32 @@ async function startStack(sandbox: SandboxContext, tag: string): Promise<Stack> 
 			.some((e) => e.allowed && e.port === pmx.port),
 		"the socket log records this process's connects",
 	);
+	fake.clearRecordings();
 	return { fake, pmx, clientKey, siteOrigin: site.origin, meta, gatewayUa, gatewayShards, netMark };
 }
 
-/** providers.dev stops answering: connections open, headers never come. */
-function leaveDirectUnanswered(fake: TlsVendorFake): void {
-	fake.clearRecordings();
-	fake.setProvidersDevDefault({ mode: "hang" });
+/**
+ * providers.dev, healthy, now serves a newer generation than the gateway holds: a client that asked it would take it.
+ * Returns that generation's dataset version.
+ */
+function offerNewerDirect(stack: Stack): string {
+	const datasetVersion = "e2e-prf-direct-newer";
+	stack.fake.setProvidersDevDefault({
+		mode: "skew",
+		datasetVersion,
+		generatedAt: bumpInstant(stack.meta.generated_at, 3600),
+	});
+	return datasetVersion;
 }
 
-/** Zero paid vendor calls, zero non-loopback sockets, no gateway egress after the block, no key on providers.dev. */
+/** What this process asked providers.dev (not the gateway's own requests). */
+const piDirectPaths = (stack: Stack) =>
+	stack.fake
+		.getRequests({ host: "providers.dev" })
+		.filter((r) => !String(r.headers["user-agent"] ?? "").startsWith("provimux/"))
+		.map((r) => r.path);
+
+/** Zero paid vendor calls, zero non-loopback sockets, no gateway egress after its start, no key on providers.dev. */
 function assertIsolated(stack: Stack): void {
 	const vendorHosts: readonly string[] = VENDOR_HOSTS;
 	const vendor = stack.fake.getRequests().filter((r) => vendorHosts.includes(r.host));
@@ -227,7 +247,7 @@ function assertIsolated(stack: Stack): void {
 	assert.deepEqual(
 		direct.filter((r) => String(r.headers["user-agent"] ?? "").startsWith("provimux/")).map((r) => r.path),
 		[],
-		`zero providers.dev requests carrying ${stack.gatewayUa} after the block`,
+		`zero providers.dev requests carrying ${stack.gatewayUa} after the gateway's start`,
 	);
 	assert.deepEqual(
 		direct.filter((r) => r.headers.authorization !== undefined).map((r) => r.path),
@@ -250,12 +270,26 @@ async function assertOneGeneration(stack: Stack, disk: DiskCache, datasetVersion
 	}
 }
 
-/** The packed client and fallback router, loaded into one module graph so they share their error classes. */
-async function loadReadings(gatewayDir: string): Promise<Record<string, any>> {
-	const dir = path.join(gatewayDir, "extensions", "readings");
-	const readings = await loadExtensionModule<any>(path.join(dir, "index.ts"), { moduleCache: true });
-	const fallback = await loadExtensionModule<any>(path.join(dir, "fallback.ts"), { moduleCache: true });
-	return { ...readings.mod, ...fallback.mod };
+/** A day-old copy of `generation` in pi-provimux's cache file, written by its packed shared client from providers.dev. */
+async function seedDayOldCache(
+	stack: Stack,
+	gatewayDir: string,
+	agentDir: string,
+	generation?: { datasetVersion: string; generatedAt: string },
+): Promise<Buffer> {
+	const index = path.join(gatewayDir, "extensions", "readings", "index.ts");
+	const readings = (await loadExtensionModule<any>(index, { moduleCache: true })).mod;
+	if (generation) stack.fake.setProvidersDevDefault({ mode: "skew", ...generation });
+	const seed = new readings.ReadingsClient({
+		agentDir,
+		now: () => Date.now() - 25 * HOUR_MS,
+		futureToleranceMs: 48 * HOUR_MS,
+	});
+	const catalog = await seed.ensureProviders(GATEWAY_SHARDS);
+	assert.equal(catalog.snapshot?.dataset_version, generation?.datasetVersion ?? stack.meta.dataset_version);
+	stack.fake.setProvidersDevDefault({ mode: "proxy" });
+	stack.fake.clearRecordings();
+	return fs.readFileSync(path.join(agentDir, "tmp", CACHE_FILE));
 }
 
 async function listenLoopback(sandbox: SandboxContext, server: http.Server): Promise<string> {
@@ -272,17 +306,32 @@ async function listenLoopback(sandbox: SandboxContext, server: http.Server): Pro
 	return `http://127.0.0.1:${port}`;
 }
 
-/** A reverse proxy serving the gateway under `/gw`; its readings GETs can be redirected to another origin. */
-async function startSubpathProxy(sandbox: SandboxContext, gatewayPort: number) {
+/**
+ * A reverse proxy serving the gateway under `basePath`. Its readings GETs can be failed (an error status, or the
+ * connection dropped) or redirected to another origin; everything else reaches the gateway as sent.
+ */
+async function startGatewayProxy(sandbox: SandboxContext, gatewayPort: number, basePath = "") {
 	const seen: SeenRequest[] = [];
 	let redirectTo: string | null = null;
+	let fault: ReadingsFault | null = null;
 	const server = http.createServer((req, res) => {
 		const reqPath = req.url ?? "/";
-		const upstreamPath = reqPath.startsWith("/gw/") ? reqPath.slice("/gw".length) : null;
-		const redirected = redirectTo !== null && upstreamPath?.startsWith(`${MIRROR_PREFIX}/`) === true;
+		const upstreamPath = reqPath.startsWith(`${basePath}/`) ? reqPath.slice(basePath.length) : null;
+		const readings = upstreamPath?.startsWith(`${MIRROR_PREFIX}/`) === true;
+		const failure = readings ? fault : null;
+		const redirected = readings && redirectTo !== null;
 		seen.push({ path: reqPath, authorization: req.headers.authorization, redirected });
 		if (upstreamPath === null) {
 			res.writeHead(404).end();
+			return;
+		}
+		if (failure === "refused") {
+			req.socket.destroy();
+			return;
+		}
+		if (failure) {
+			res.writeHead(failure.status, { "content-type": "application/json" });
+			res.end(JSON.stringify({ error: { code: failure.code } }));
 			return;
 		}
 		if (redirected) {
@@ -302,88 +351,84 @@ async function startSubpathProxy(sandbox: SandboxContext, gatewayPort: number) {
 	const origin = await listenLoopback(sandbox, server);
 	return {
 		origin,
+		baseUrl: `${origin}${basePath}`,
 		seen,
 		redirectReadingsTo(target: string) {
 			redirectTo = target;
 		},
+		failReadings(next: ReadingsFault | null) {
+			fault = next;
+		},
 	};
 }
 
-test("[PRF-08] 1. unanswered providers.dev: paired Pi replays the round on the Provimux mirror in under 3 s, one notice, 0600 atomic cache, keeper overrides over provimux:bridge:v4, 304 revalidation", async (t) => {
+/** A Pi session with both extensions of the pair, and a bridge observer, at `baseUrl`. */
+async function bootPaired(
+	sandbox: SandboxContext,
+	ext: LoadedUnpackedExtensions,
+	agentDir: string,
+	connection: { baseUrl: string; apiKey: string },
+) {
+	writeProvimuxConfig(agentDir, connection);
+	writePiSettings(agentDir, keeperSettings);
+	const observer = createBridgeObserver({ agentDir });
+	const booted = await bootPiSession({
+		cwd: sandbox.workDir,
+		agentDir,
+		hasUI: true,
+		extensionFactories: [
+			ext.createProvimuxExtension({ agentDir }),
+			ext.createCacheKeeperExtension({ agentDir }),
+			observer.factory,
+		],
+	});
+	sandbox.onCleanup(() => booted.shutdown());
+	assert.deepEqual(booted.loadErrors, []);
+	assert.deepEqual(booted.extensionErrors, []);
+	return { booted, observer };
+}
+
+/** Runs a slash command and returns what it notified. */
+async function command(booted: BootedPiSession, text: string): Promise<string[]> {
+	const before = booted.notifications.length;
+	await booted.session.prompt(text);
+	return booted.notifications.slice(before).map((n) => n.message);
+}
+
+test("[PRF-08] 1. paired Pi reads the gateway's readings alone: a healthy, newer providers.dev is never asked; 0600 atomic provimux-readings.json of the gateway's generation; the old providers-dev-readings.json left as it was; Keeper's gateway models over provimux:bridge:v4 with no cache of its own; 304 revalidation", async () => {
 	assertInsideContainer();
 	assert.equal(getPdevSource(), "local");
-	const sandbox = createSandbox("pi-e2e-prf-fallback-");
+	const sandbox = createSandbox("pi-e2e-prf-gateway-");
 	try {
-		const stack = await startStack(sandbox, "fallback");
+		const stack = await startStack(sandbox, "gateway");
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
 		const agentDir = sandbox.makeSubdir("agent-paired");
-		writeProvimuxConfig(agentDir, { baseUrl: stack.pmx.baseUrl, apiKey: stack.clientKey });
-		// A direct OpenAI key gives the keeper a shard of its own to load (openai) and model overrides to write.
-		writeCredentialsFile(agentDir, { openai: { type: "api_key", key: makeSyntheticKey("oa", "prf") } });
-		writePiSettings(agentDir, keeperSettings);
+		// The copy an earlier pi-provimux read from providers.dev: neither read, nor changed, nor removed.
+		fs.mkdirSync(path.join(agentDir, "tmp"), { recursive: true, mode: 0o700 });
+		const oldCopyPath = path.join(agentDir, "tmp", DIRECT_CACHE_FILE);
+		fs.writeFileSync(oldCopyPath, '{"format":2,"left":"as it was"}\n', { mode: 0o600 });
+		const oldCopy = fs.readFileSync(oldCopyPath);
+		const newer = offerNewerDirect(stack);
 		const fetches = recordFetches(sandbox);
-		leaveDirectUnanswered(stack.fake);
 
-		const observer = createBridgeObserver({ agentDir });
-		const booted = await bootPiSession({
-			cwd: sandbox.workDir,
-			agentDir,
-			hasUI: true,
-			extensionFactories: [
-				ext.createProvimuxExtension({ agentDir }),
-				ext.createCacheKeeperExtension({ agentDir }),
-				observer.factory,
-			],
+		const { booted, observer } = await bootPaired(sandbox, ext, agentDir, {
+			baseUrl: stack.pmx.baseUrl,
+			apiKey: stack.clientKey,
 		});
-		sandbox.onCleanup(() => booted.shutdown());
-		assert.deepEqual(booted.loadErrors, []);
-		assert.deepEqual(booted.extensionErrors, []);
+		await settle();
 
-		// Scenario 1: one quick-direct /meta left unanswered, then the same round, whole, against the mirror.
-		const mirrorBase = `${stack.pmx.baseUrl}/`;
+		// One round, on the gateway: pi-provimux's start, which Keeper's gateway models share over the bridge.
 		const startRound = [
-			"direct /api/v3/meta unanswered",
 			`mirror ${MIRROR_PREFIX}/meta 200`,
 			...GATEWAY_SHARDS.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard} 200`),
 		];
-		assert.deepEqual(readingsCalls(fetches).slice(0, startRound.length), startRound);
-		const probe = fetches.find(isDirect)!;
-		const waited = probe.endedAt! - probe.startedAt;
-		assert.ok(waited >= DIRECT_TTFB_MS - 25 && waited < FALLBACK_BUDGET_MS, `quick direct gave up after ${waited} ms`);
-		assert.equal(probe.redirect, "error");
-		const replay = fetches.filter(isMirror).slice(0, startRound.length - 1);
-		assert.ok(replay[0].startedAt >= probe.endedAt!, "the mirror round starts once the direct round has failed");
-		const fallbackMs = Math.max(...replay.map((c) => c.endedAt!)) - probe.startedAt;
-		assert.ok(fallbackMs < FALLBACK_BUDGET_MS, `fallback took ${fallbackMs} ms`);
-		t.diagnostic(`direct /meta unanswered for ${waited} ms; mirror round answered ${fallbackMs} ms after the probe`);
-		t.diagnostic(`gateway egress attributed by User-Agent: ${stack.gatewayUa}`);
+		assert.deepEqual(readingsCalls(fetches), startRound);
 		for (const call of fetches.filter(isMirror)) {
 			assert.equal(call.url.origin, stack.pmx.baseUrl);
 			assert.equal(call.headers.get("authorization"), `Bearer ${stack.clientKey}`);
 			assert.equal(call.redirect, "error");
 		}
-		assert.deepEqual(readingsNotices(booted), [usingNotice(mirrorBase)]);
-
-		// Scenario 3: the paired keeper's own shard comes over provimux:bridge:v4, from the mirror (direct is cooling).
-		const modelsPath = path.join(agentDir, "models.json");
-		await waitUntil(
-			() => {
-				if (!fs.existsSync(modelsPath)) return false;
-				const overrides = readJson<any>(modelsPath).providers?.openai?.modelOverrides;
-				return overrides !== undefined && Object.keys(overrides).length > 0;
-			},
-			{ timeoutMs: 10_000, label: "keeper openai modelOverrides from the mirror catalog" },
-		);
-		const bridgeCatalog = observer.getBridge()?.getReadingsCatalog();
-		assert.equal(bridgeCatalog?.snapshot?.dataset_version, stack.meta.dataset_version);
-		for (const shard of [...GATEWAY_SHARDS, "openai"]) assert.equal(bridgeCatalog?.hasProvider(shard), true, shard);
-		assert.ok(readingsCalls(fetches).includes(`mirror ${MIRROR_PREFIX}/readings/openai 200`));
-		assert.deepEqual(
-			fetches.filter(isDirect).map(describeCall),
-			["direct /api/v3/meta unanswered"],
-			"no second direct probe while direct cools down",
-		);
-		assert.equal(fs.existsSync(path.join(agentDir, "tmp", KEEPER_CACHE_FILE)), false, "paired keeper writes no cache");
+		assert.deepEqual(readingsNotices(booted), []);
 
 		const cachePath = path.join(agentDir, "tmp", CACHE_FILE);
 		assert.equal(fs.statSync(cachePath).mode & 0o777, 0o600);
@@ -393,41 +438,49 @@ test("[PRF-08] 1. unanswered providers.dev: paired Pi replays the round on the P
 			"atomic write leaves no temp file",
 		);
 		const disk = readJson<DiskCache>(cachePath);
-		for (const shard of Object.keys(disk.providers)) assert.ok(stack.gatewayShards.includes(shard), shard);
+		assert.deepEqual(Object.keys(disk.providers).sort(), [...GATEWAY_SHARDS]);
 		await assertOneGeneration(stack, disk, stack.meta.dataset_version);
+		assert.notEqual(disk.snapshot.dataset_version, newer);
+		assert.ok(fs.readFileSync(oldCopyPath).equals(oldCopy), `${DIRECT_CACHE_FILE} is left as it was`);
 
-		// Pi's own direct probes reached the shared fake as /api/v3/meta and were never answered.
-		const direct = stack.fake.getRequests({ host: "providers.dev" });
-		assert.deepEqual(
-			direct.map((r) => r.path),
-			["/api/v3/meta"],
-		);
-		assert.ok(
-			netLog()
-				.slice(stack.netMark)
-				.some((e) => e.allowed && e.host === "providers.dev" && e.ip === "127.0.0.1"),
-			"the socket log records Pi's direct leg on the loopback fake",
-		);
+		// Keeper: the gateway's catalog through the bridge, nothing of its own.
+		const bridgeCatalog = observer.getBridge().getReadingsCatalog();
+		assert.equal(bridgeCatalog.snapshot?.dataset_version, stack.meta.dataset_version);
+		for (const shard of GATEWAY_SHARDS) assert.equal(bridgeCatalog.hasProvider(shard), true, shard);
+		assert.equal(fs.existsSync(path.join(agentDir, "tmp", KEEPER_CACHE_FILE)), false, "paired keeper writes no cache");
 
-		// Scenario 2 (in Pi): a forced round revalidates every held validator against the mirror with 304s.
+		// A forced round through the bridge revalidates every held validator on the gateway with 304s.
 		const beforeForced = fetches.length;
-		const shards = [...GATEWAY_SHARDS, "openai"].sort();
-		const forced = await observer.getBridge().ensureReadingsProviders(shards, { force: true });
+		const forced = await observer.getBridge().ensureReadingsProviders([...GATEWAY_SHARDS], { force: true });
 		assert.equal(forced.snapshot?.dataset_version, stack.meta.dataset_version);
-		const revalidation = fetches.slice(beforeForced).filter((c) => isDirect(c) || isMirror(c));
+		const revalidation = fetches.slice(beforeForced).filter(isMirror);
 		assert.deepEqual(revalidation.map(describeCall), [
-			"direct /api/v3/meta unanswered",
 			`mirror ${MIRROR_PREFIX}/meta 304`,
-			...shards.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard} 304`),
+			...GATEWAY_SHARDS.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard} 304`),
 		]);
 		const held = readJson<DiskCache>(cachePath);
-		assert.equal(revalidation[1].headers.get("if-none-match"), held.meta.etag);
-		for (const [index, shard] of shards.entries()) {
-			assert.equal(revalidation[index + 2].headers.get("if-none-match"), held.providers[shard].etag, shard);
+		assert.equal(revalidation[0].headers.get("if-none-match"), held.meta.etag);
+		for (const [index, shard] of GATEWAY_SHARDS.entries()) {
+			assert.equal(revalidation[index + 1].headers.get("if-none-match"), held.providers[shard].etag, shard);
 		}
 		await assertOneGeneration(stack, held, stack.meta.dataset_version);
-		assert.equal(fs.statSync(cachePath).mode & 0o777, 0o600);
-		assert.deepEqual(readingsNotices(booted), [usingNotice(mirrorBase)], "exactly one notice per session");
+
+		// Keeper's own forced refresh reads its gateway models' data through the bridge, from the gateway alone.
+		const beforeRefresh = fetches.length;
+		const refreshed = await command(booted, "/cache-keeper-refresh");
+		assert.deepEqual(
+			refreshed.filter((message) => message.includes("could not fetch")),
+			[],
+		);
+		assert.deepEqual(readingsCalls(fetches.slice(beforeRefresh)), [
+			`mirror ${MIRROR_PREFIX}/meta 304`,
+			...GATEWAY_SHARDS.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard} 304`),
+		]);
+		assert.equal(fs.existsSync(path.join(agentDir, "tmp", KEEPER_CACHE_FILE)), false);
+
+		assert.deepEqual(fetches.filter(isDirect).map(describeCall), [], "this process never asks providers.dev");
+		assert.deepEqual(piDirectPaths(stack), []);
+		assert.ok(fs.readFileSync(oldCopyPath).equals(oldCopy));
 		assertIsolated(stack);
 	} finally {
 		await sandbox.dispose();
@@ -439,7 +492,6 @@ test("[PRF-08] 2. mirror /meta and every held shard are providers.dev's bytes ve
 	const sandbox = createSandbox("pi-e2e-prf-parity-");
 	try {
 		const stack = await startStack(sandbox, "parity");
-		leaveDirectUnanswered(stack.fake);
 		const auth = { Authorization: `Bearer ${stack.clientKey}` };
 		const datasetHeaders = {
 			"cache-control": "private, no-cache",
@@ -501,30 +553,22 @@ test("[PRF-08] 2. mirror /meta and every held shard are providers.dev's bytes ve
 	}
 });
 
-test("[PRF-08] 3. mirror older than the local cache: local snapshot kept, one stale warning, non-forced rounds send nothing, force cannot downgrade or warn again", async () => {
+test("[PRF-08] 3. gateway older than the local copy: local snapshot kept, one stale warning, non-forced rounds send nothing, force cannot downgrade or warn again, providers.dev never asked", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-prf-stale-");
 	try {
 		const stack = await startStack(sandbox, "stale");
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
-		const readings = await loadReadings(ext.gateway.dir);
 		const agentDir = sandbox.makeSubdir("agent-stale");
 
-		// A day-old local cache of a newer generation than the gateway holds, written by the packed client.
-		const newer = { datasetVersion: "e2e-prf-local-newer", generatedAt: bumpInstant(stack.meta.generated_at, 60) };
-		stack.fake.setProvidersDevDefault({ mode: "skew", ...newer });
-		const seed = new readings.ReadingsClient({
-			agentDir,
-			now: () => Date.now() - 25 * HOUR_MS,
-			futureToleranceMs: 48 * HOUR_MS,
-		});
-		assert.equal((await seed.ensureProviders(GATEWAY_SHARDS)).snapshot?.dataset_version, newer.datasetVersion);
+		// A day-old local copy of a newer generation than the gateway holds; providers.dev then serves a newer one still.
+		const local = { datasetVersion: "e2e-prf-local-newer", generatedAt: bumpInstant(stack.meta.generated_at, 60) };
+		const seeded = await seedDayOldCache(stack, ext.gateway.dir, agentDir, local);
 		const cachePath = path.join(agentDir, "tmp", CACHE_FILE);
-		const seeded = fs.readFileSync(cachePath);
+		offerNewerDirect(stack);
 
 		writeProvimuxConfig(agentDir, { baseUrl: stack.pmx.baseUrl, apiKey: stack.clientKey });
 		const fetches = recordFetches(sandbox);
-		leaveDirectUnanswered(stack.fake);
 		const observer = createBridgeObserver({ agentDir });
 		const booted = await bootPiSession({
 			cwd: sandbox.workDir,
@@ -539,134 +583,211 @@ test("[PRF-08] 3. mirror older than the local cache: local snapshot kept, one st
 			message: `Provimux readings at ${stack.pmx.baseUrl}/ are older than the local cache; keeping local readings for 15 min.`,
 			type: "warning",
 		};
-		assert.deepEqual(readingsCalls(fetches), ["direct /api/v3/meta unanswered", `mirror ${MIRROR_PREFIX}/meta 200`]);
+		assert.deepEqual(readingsCalls(fetches), [`mirror ${MIRROR_PREFIX}/meta 200`]);
 		assert.deepEqual(readingsNotices(booted), [staleNotice]);
 		assert.ok(fs.readFileSync(cachePath).equals(seeded), "the local snapshot stays as it was");
 		const bridge = observer.getBridge();
-		assert.equal(bridge.getReadingsCatalog().snapshot?.dataset_version, newer.datasetVersion);
+		assert.equal(bridge.getReadingsCatalog().snapshot?.dataset_version, local.datasetVersion);
 
-		// Direct cooling down and the mirror suppressed: a non-forced round, though due, sends nothing.
+		// The gateway left alone for 15 min: a non-forced round, though due, sends nothing.
 		const quiet = fetches.length;
-		const directHits = stack.fake.getRequests({ host: "providers.dev" }).length;
 		const kept = await bridge.ensureReadingsProviders([...GATEWAY_SHARDS, "openai"]);
-		assert.equal(kept.snapshot?.dataset_version, newer.datasetVersion);
+		assert.equal(kept.snapshot?.dataset_version, local.datasetVersion);
 		assert.deepEqual(readingsCalls(fetches.slice(quiet)), [], "no request inside the 15-minute suppression");
-		assert.equal(stack.fake.getRequests({ host: "providers.dev" }).length, directHits);
 
-		// force: true bypasses both, still cannot take the cache back, and does not warn a second time.
+		// force: true asks the gateway again, still cannot take the cache back, and does not warn a second time.
 		const forced = await bridge.ensureReadingsProviders(GATEWAY_SHARDS, { force: true });
-		assert.equal(forced.snapshot?.dataset_version, newer.datasetVersion);
-		assert.deepEqual(readingsCalls(fetches.slice(quiet)), [
-			"direct /api/v3/meta unanswered",
-			`mirror ${MIRROR_PREFIX}/meta 200`,
-		]);
+		assert.equal(forced.snapshot?.dataset_version, local.datasetVersion);
+		assert.deepEqual(readingsCalls(fetches.slice(quiet)), [`mirror ${MIRROR_PREFIX}/meta 200`]);
 		assert.ok(fs.readFileSync(cachePath).equals(seeded), "force cannot downgrade the local snapshot");
-		assert.deepEqual(readingsNotices(booted), [staleNotice], "one stale warning per cooldown");
+		assert.deepEqual(readingsNotices(booted), [staleNotice], "one stale warning per suppression");
+		assert.deepEqual(piDirectPaths(stack), [], "providers.dev, newer still, is never asked");
 		assertIsolated(stack);
 	} finally {
 		await sandbox.dispose();
 	}
 });
 
-test("[PRF-08] 4. after the 15-minute cooldown, quick direct returns and commits a newer direct generation with no mixed-source map (injected clock)", async () => {
+test("[PRF-08] 4. gateway readings failing (503 unavailable/disabled, /meta 404, 500, refused, a missing shard): neither extension asks providers.dev; a cold start stays without readings and Keeper names the gateway; a held copy is kept", async () => {
 	assertInsideContainer();
-	const sandbox = createSandbox("pi-e2e-prf-recover-");
+	const sandbox = createSandbox("pi-e2e-prf-failing-");
 	try {
-		const stack = await startStack(sandbox, "recover");
+		const stack = await startStack(sandbox, "failing");
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
-		const readings = await loadReadings(ext.gateway.dir);
-		const agentDir = sandbox.makeSubdir("agent-recover");
+		const proxy = await startGatewayProxy(sandbox, stack.pmx.port);
+		const agentDir = sandbox.makeSubdir("agent-failing");
+		const tmp = path.join(agentDir, "tmp");
+		const cachePath = path.join(tmp, CACHE_FILE);
+		const unheld = stack.meta.directory.providers.find((provider) => !stack.gatewayShards.includes(provider))!;
+		offerNewerDirect(stack);
 		const fetches = recordFetches(sandbox);
 
-		// Wired as start.ts wires the process client, with a clock this test can move in place of Date.now.
-		let offsetMs = 0;
-		const now = () => Date.now() + offsetMs;
-		const lateFetch: typeof fetch = (input, init) => globalThis.fetch(input, init);
-		const events: unknown[] = [];
-		const warnings: string[] = [];
-		const client = new readings.ReadingsClient({
-			agentDir,
-			fetch: lateFetch,
-			now,
-			onWarning: (message: string) => warnings.push(message),
-			route: readings.createReadingsFallback({
-				mirror: () => readings.mirrorOf(stack.pmx.baseUrl, stack.clientKey),
-				fetch: lateFetch,
-				now,
-				onEvent: (event: unknown) => events.push(event),
-			}),
+		// Cold start while the gateway's readings are unavailable: one gateway request, no copy anywhere.
+		proxy.failReadings({ status: 503, code: "readings_unavailable" });
+		const { booted, observer } = await bootPaired(sandbox, ext, agentDir, {
+			baseUrl: proxy.baseUrl,
+			apiKey: stack.clientKey,
 		});
-		const generation = async (rel: string, wanted: string) => {
-			const catalog = await client.ensureProviders(GATEWAY_SHARDS);
-			assert.equal(catalog.snapshot?.dataset_version, wanted, rel);
-		};
-
-		// Healthy direct: a newer generation than the gateway's, through quick direct alone.
-		const local = { datasetVersion: "e2e-prf-local-g1", generatedAt: bumpInstant(stack.meta.generated_at, 60) };
-		stack.fake.setProvidersDevDefault({ mode: "skew", ...local });
-		await generation("first direct round", local.datasetVersion);
-		assert.deepEqual(fetches.filter(isMirror), []);
-
-		// A day later providers.dev stops answering and the mirror is older: direct cools down, the mirror is suppressed.
-		leaveDirectUnanswered(stack.fake);
-		offsetMs = 25 * HOUR_MS;
-		const failed = fetches.length;
-		await generation("stale mirror round", local.datasetVersion);
-		assert.deepEqual(readingsCalls(fetches.slice(failed)), [
-			"direct /api/v3/meta unanswered",
-			`mirror ${MIRROR_PREFIX}/meta 200`,
-		]);
-		assert.deepEqual(events, [{ kind: "stale_suppressed", baseUrl: `${stack.pmx.baseUrl}/` }]);
-
-		// providers.dev answers again with a newer generation, but 14:59 into the cooldown nothing is asked.
-		const recovered = { datasetVersion: "e2e-prf-direct-g2", generatedAt: bumpInstant(stack.meta.generated_at, 120) };
-		stack.fake.setProvidersDevDefault({ mode: "skew", ...recovered });
-		offsetMs += COOLDOWN_MS - 1_000;
-		const quiet = fetches.length;
-		await generation("inside the cooldown", local.datasetVersion);
-		assert.deepEqual(readingsCalls(fetches.slice(quiet)), []);
-
-		// Past the cooldown: quick direct alone commits the newer direct generation.
-		offsetMs += 2_000;
-		const back = fetches.length;
-		await generation("after the cooldown", recovered.datasetVersion);
-		assert.deepEqual(readingsCalls(fetches.slice(back)), [
-			"direct /api/v3/meta 200",
-			...GATEWAY_SHARDS.map((shard) => `direct /api/v3/readings/${shard} 200`),
-		]);
-		const disk = readJson<DiskCache>(client.cachePath);
-		assert.equal(disk.snapshot.dataset_version, recovered.datasetVersion);
-		assert.deepEqual(Object.keys(disk.providers).sort(), [...GATEWAY_SHARDS]);
-		for (const [provider, shard] of Object.entries(disk.providers)) {
-			assert.equal(shard.body.meta.dataset_version, recovered.datasetVersion, `${provider} mixed into the new map`);
-			assert.ok(shard.etag?.startsWith(`"skew-${recovered.datasetVersion}-`), `${provider} not from direct`);
+		await settle();
+		assert.deepEqual(readingsCalls(fetches), [`mirror ${MIRROR_PREFIX}/meta 503`]);
+		assert.ok(booted.modelRuntime.getModel("provimux", SINGLE_ALIAS), "the gateway's models register without readings");
+		const bridge = observer.getBridge();
+		assert.equal(bridge.getReadingsCatalog().snapshot, null);
+		for (const file of [CACHE_FILE, KEEPER_CACHE_FILE, DIRECT_CACHE_FILE]) {
+			assert.equal(fs.existsSync(path.join(tmp, file)), false, file);
 		}
-		assert.equal(events.length, 1, "no notice for a direct round");
-		assert.equal(warnings.length, 1);
-		assert.match(warnings[0], /^providers\.dev refresh failed: /);
+		assert.deepEqual(readingsNotices(booted), []);
+
+		// Keeper's forced refresh asks the gateway again through the bridge, and says the gateway served nothing.
+		const beforeRefresh = fetches.length;
+		const refreshed = await command(booted, "/cache-keeper-refresh");
+		assert.deepEqual(readingsCalls(fetches.slice(beforeRefresh)), [`mirror ${MIRROR_PREFIX}/meta 503`]);
+		assert.ok(
+			refreshed.some((message) =>
+				message.startsWith("pi-cache-keeper could not fetch the model data from the Provimux gateway: "),
+			),
+			refreshed.join("\n"),
+		);
+		assert.equal(fs.existsSync(path.join(tmp, KEEPER_CACHE_FILE)), false);
+
+		// The gateway serves again: a forced round takes its generation, not providers.dev's newer one.
+		proxy.failReadings(null);
+		const recovered = fetches.length;
+		const loaded = await bridge.ensureReadingsProviders([...GATEWAY_SHARDS], { force: true });
+		assert.equal(loaded.snapshot?.dataset_version, stack.meta.dataset_version);
+		assert.deepEqual(readingsCalls(fetches.slice(recovered)), [
+			`mirror ${MIRROR_PREFIX}/meta 200`,
+			...GATEWAY_SHARDS.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard} 200`),
+		]);
+		await assertOneGeneration(stack, readJson<DiskCache>(cachePath), stack.meta.dataset_version);
+		const held = fs.readFileSync(cachePath);
+
+		// Each failure keeps the held copy; force bypasses each backoff, and only the gateway is asked.
+		const faults: ReadonlyArray<[ReadingsFault, string]> = [
+			[{ status: 503, code: "readings_disabled" }, "503"],
+			[{ status: 404, code: "not_found" }, "404"],
+			[{ status: 500, code: "internal" }, "500"],
+			["refused", "unanswered"],
+		];
+		for (const [fault, answered] of faults) {
+			proxy.failReadings(fault);
+			const before = fetches.length;
+			const kept = await bridge.ensureReadingsProviders([...GATEWAY_SHARDS], { force: true });
+			const label = JSON.stringify(fault);
+			assert.equal(kept.snapshot?.dataset_version, stack.meta.dataset_version, label);
+			assert.deepEqual(readingsCalls(fetches.slice(before)), [`mirror ${MIRROR_PREFIX}/meta ${answered}`], label);
+			assert.ok(fs.readFileSync(cachePath).equals(held), `${label}: the held copy stays`);
+			if (fault !== "refused" && fault.code === "readings_disabled") {
+				// Left alone for 15 min: a round that would load a missing shard sends nothing.
+				const quiet = fetches.length;
+				await bridge.ensureReadingsProviders([unheld]);
+				assert.deepEqual(readingsCalls(fetches.slice(quiet)), [], "suppressed after readings_disabled");
+			}
+		}
+
+		// A shard the gateway holds none of stays missing: 404 reading_not_cached, never asked of providers.dev.
+		proxy.failReadings(null);
+		const beforeMissing = fetches.length;
+		const partial = await bridge.ensureReadingsProviders([...GATEWAY_SHARDS, unheld], { force: true });
+		assert.equal(partial.hasProvider(unheld), false, unheld);
+		for (const shard of GATEWAY_SHARDS) assert.equal(partial.hasProvider(shard), true, shard);
+		assert.deepEqual(readingsCalls(fetches.slice(beforeMissing)), [
+			`mirror ${MIRROR_PREFIX}/meta 304`,
+			...[...GATEWAY_SHARDS, unheld]
+				.sort()
+				.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard} ${shard === unheld ? 404 : 304}`),
+		]);
+		const remembered = fetches.length;
+		await bridge.ensureReadingsProviders([unheld]);
+		assert.deepEqual(readingsCalls(fetches.slice(remembered)), [], "the missing shard is not asked again");
+
+		assert.deepEqual(fetches.filter(isDirect).map(describeCall), [], "this process never asks providers.dev");
+		assert.deepEqual(piDirectPaths(stack), []);
+		assert.equal(fs.existsSync(path.join(tmp, KEEPER_CACHE_FILE)), false);
+		assert.equal(fs.existsSync(path.join(tmp, DIRECT_CACHE_FILE)), false);
 		assertIsolated(stack);
 	} finally {
 		await sandbox.dispose();
 	}
 });
 
-test("[PRF-08] 5. a /gw sub-path gateway is read at /gw/v1/provimux/readings/v3/meta; an off-origin 302 is never followed and never gets the key", async () => {
+test("[PRF-08] 5. Keeper's route split: a direct Pi route (OpenAI key) reads providers.dev through Keeper's own client into cache-keeper-readings.json and models.json; the gateway's shards come from the gateway alone", async () => {
+	assertInsideContainer();
+	const sandbox = createSandbox("pi-e2e-prf-split-");
+	try {
+		const stack = await startStack(sandbox, "split");
+		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
+		const agentDir = sandbox.makeSubdir("agent-split");
+		writeCredentialsFile(agentDir, { openai: { type: "api_key", key: makeSyntheticKey("oa", "prf") } });
+		const fetches = recordFetches(sandbox);
+
+		const { observer } = await bootPaired(sandbox, ext, agentDir, {
+			baseUrl: stack.pmx.baseUrl,
+			apiKey: stack.clientKey,
+		});
+		const modelsPath = path.join(agentDir, "models.json");
+		await waitUntil(
+			() => {
+				if (!fs.existsSync(modelsPath)) return false;
+				const overrides = readJson<any>(modelsPath).providers?.openai?.modelOverrides;
+				return overrides !== undefined && Object.keys(overrides).length > 0;
+			},
+			{ timeoutMs: 10_000, label: "Keeper's openai modelOverrides from its own providers.dev readings" },
+		);
+		await settle();
+
+		// The gateway: pi-provimux's round for the gateway's models. It holds openai too, but a direct route is never
+		// read there.
+		assert.ok(stack.gatewayShards.includes("openai"), "the gateway holds openai");
+		assert.deepEqual(readingsCalls(fetches.filter(isMirror)), [
+			`mirror ${MIRROR_PREFIX}/meta 200`,
+			...GATEWAY_SHARDS.map((shard) => `mirror ${MIRROR_PREFIX}/readings/${shard} 200`),
+		]);
+		// providers.dev: Keeper's own round for the direct model, with no key, and none of the gateway's shards.
+		assert.deepEqual(readingsCalls(fetches.filter(isDirect)), [
+			"direct /api/v3/meta 200",
+			"direct /api/v3/readings/openai 200",
+		]);
+		for (const call of fetches.filter(isDirect)) assert.equal(call.headers.get("authorization"), null);
+		assert.deepEqual(piDirectPaths(stack), ["/api/v3/meta", "/api/v3/readings/openai"]);
+
+		const tmp = path.join(agentDir, "tmp");
+		const gatewayDisk = readJson<DiskCache>(path.join(tmp, CACHE_FILE));
+		assert.deepEqual(Object.keys(gatewayDisk.providers).sort(), [...GATEWAY_SHARDS]);
+		await assertOneGeneration(stack, gatewayDisk, stack.meta.dataset_version);
+		const keeperCachePath = path.join(tmp, KEEPER_CACHE_FILE);
+		assert.equal(fs.statSync(keeperCachePath).mode & 0o777, 0o600);
+		const keeperDisk = readJson<DiskCache>(keeperCachePath);
+		assert.deepEqual(Object.keys(keeperDisk.providers), ["openai"]);
+		await assertOneGeneration(stack, keeperDisk, stack.meta.dataset_version);
+		assert.equal(fs.existsSync(path.join(tmp, DIRECT_CACHE_FILE)), false);
+
+		const bridgeCatalog = observer.getBridge().getReadingsCatalog();
+		assert.equal(bridgeCatalog.hasProvider("openai"), false, "the direct route's shard is never read from the gateway");
+		for (const shard of GATEWAY_SHARDS) assert.equal(bridgeCatalog.hasProvider(shard), true, shard);
+		assertIsolated(stack);
+	} finally {
+		await sandbox.dispose();
+	}
+});
+
+test("[PRF-08] 6. a /gw sub-path gateway is read at /gw/v1/provimux/readings/v3/meta; an off-origin 302 is never followed and never gets the key", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-prf-subpath-");
 	try {
 		const stack = await startStack(sandbox, "subpath");
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
-		const proxy = await startSubpathProxy(sandbox, stack.pmx.port);
+		const proxy = await startGatewayProxy(sandbox, stack.pmx.port, "/gw");
 		const trapSeen: SeenRequest[] = [];
 		const trap = http.createServer((req, res) => {
 			trapSeen.push({ path: req.url ?? "/", authorization: req.headers.authorization, redirected: false });
 			res.writeHead(200, { "content-type": "application/json" }).end("{}");
 		});
 		const trapOrigin = await listenLoopback(sandbox, trap);
+		offerNewerDirect(stack);
 		const fetches = recordFetches(sandbox);
-		leaveDirectUnanswered(stack.fake);
 		const boot = async (dir: string) => {
-			writeProvimuxConfig(dir, { baseUrl: `${proxy.origin}/gw`, apiKey: stack.clientKey });
+			writeProvimuxConfig(dir, { baseUrl: proxy.baseUrl, apiKey: stack.clientKey });
 			const booted = await bootPiSession({
 				cwd: sandbox.workDir,
 				agentDir: dir,
@@ -679,10 +800,10 @@ test("[PRF-08] 5. a /gw sub-path gateway is read at /gw/v1/provimux/readings/v3/
 		};
 		const bearer = `Bearer ${stack.clientKey}`;
 
-		// The mirror keeps the gateway's base path.
+		// The readings keep the gateway's base path.
 		const gwDir = sandbox.makeSubdir("agent-gw");
 		const gwBoot = await boot(gwDir);
-		assert.deepEqual(readingsNotices(gwBoot), [usingNotice(`${proxy.origin}/gw/`)]);
+		assert.deepEqual(readingsNotices(gwBoot), []);
 		const gwReadings = proxy.seen.filter((r) => r.path.includes("/provimux/readings/"));
 		assert.deepEqual(
 			gwReadings.map((r) => r.path).sort(),
@@ -698,18 +819,15 @@ test("[PRF-08] 5. a /gw sub-path gateway is read at /gw/v1/provimux/readings/v3/
 		const gwDisk = readJson<DiskCache>(path.join(gwDir, "tmp", CACHE_FILE));
 		await assertOneGeneration(stack, gwDisk, stack.meta.dataset_version);
 
-		// An off-origin 302 on the mirror fails the mirror leg: never followed, so the key never leaves the gateway.
+		// An off-origin 302 on the readings fails the round: never followed, so the key never leaves the gateway.
 		proxy.redirectReadingsTo(trapOrigin);
 		const redirectDir = sandbox.makeSubdir("agent-redirect");
 		const before = fetches.length;
 		const redirectBoot = await boot(redirectDir);
 		const redirectCalls = fetches.slice(before).filter((c) => isDirect(c) || isMirror(c));
-		assert.deepEqual(redirectCalls.map(describeCall), [
-			"direct /api/v3/meta unanswered",
-			`mirror /gw${MIRROR_PREFIX}/meta unanswered`,
-		]);
-		assert.equal(redirectCalls[1].redirect, "error");
-		assert.equal(redirectCalls[1].url.origin, proxy.origin);
+		assert.deepEqual(redirectCalls.map(describeCall), [`mirror /gw${MIRROR_PREFIX}/meta unanswered`]);
+		assert.equal(redirectCalls[0].redirect, "error");
+		assert.equal(redirectCalls[0].url.origin, proxy.origin);
 		assert.deepEqual(
 			proxy.seen.filter((r) => r.redirected),
 			[{ path: `/gw${MIRROR_PREFIX}/meta`, authorization: bearer, redirected: true }],
@@ -717,55 +835,38 @@ test("[PRF-08] 5. a /gw sub-path gateway is read at /gw/v1/provimux/readings/v3/
 		assert.deepEqual(trapSeen, [], "the redirect target is never contacted");
 		assert.deepEqual(readingsNotices(redirectBoot), []);
 		assert.equal(fs.existsSync(path.join(redirectDir, "tmp", CACHE_FILE)), false);
+		assert.deepEqual(piDirectPaths(stack), [], "providers.dev is never asked");
 		assertIsolated(stack);
 	} finally {
 		await sandbox.dispose();
 	}
 });
 
-test("[PRF-08] 6. PI_OFFLINE=1 sends no request and opens no socket on either leg, with a day-old cache and a healthy gateway", async () => {
+test("[PRF-08] 7. PI_OFFLINE=1 sends no request and opens no socket, with a day-old copy and a healthy gateway", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-prf-offline-");
 	const prevOffline = process.env.PI_OFFLINE;
 	try {
 		const stack = await startStack(sandbox, "offline");
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
-		const readings = await loadReadings(ext.gateway.dir);
 		const agentDir = sandbox.makeSubdir("agent-offline");
-		const seed = new readings.ReadingsClient({
-			agentDir,
-			now: () => Date.now() - 25 * HOUR_MS,
-			futureToleranceMs: 48 * HOUR_MS,
-		});
-		await seed.ensureProviders(GATEWAY_SHARDS);
+		const seeded = await seedDayOldCache(stack, ext.gateway.dir, agentDir);
 		const cachePath = path.join(agentDir, "tmp", CACHE_FILE);
-		const seeded = fs.readFileSync(cachePath);
-		writeProvimuxConfig(agentDir, { baseUrl: stack.pmx.baseUrl, apiKey: stack.clientKey });
-		writePiSettings(agentDir, keeperSettings);
 
 		const fetches = recordFetches(sandbox);
-		leaveDirectUnanswered(stack.fake);
 		const sockets = netLog().length;
 		process.env.PI_OFFLINE = "1";
-		const observer = createBridgeObserver({ agentDir });
-		const booted = await bootPiSession({
-			cwd: sandbox.workDir,
-			agentDir,
-			hasUI: true,
-			extensionFactories: [
-				ext.createProvimuxExtension({ agentDir }),
-				ext.createCacheKeeperExtension({ agentDir }),
-				observer.factory,
-			],
+		const { booted, observer } = await bootPaired(sandbox, ext, agentDir, {
+			baseUrl: stack.pmx.baseUrl,
+			apiKey: stack.clientKey,
 		});
-		sandbox.onCleanup(() => booted.shutdown());
 		const catalog = await observer.getBridge().ensureReadingsProviders(GATEWAY_SHARDS, { force: true });
 
-		assert.equal(catalog.snapshot?.dataset_version, stack.meta.dataset_version, "the held cache serves offline");
+		assert.equal(catalog.snapshot?.dataset_version, stack.meta.dataset_version, "the held copy serves offline");
 		assert.deepEqual(
 			fetches.map((c) => c.url.href),
 			[],
-			"zero requests on the direct and mirror legs",
+			"zero requests to the gateway and to providers.dev",
 		);
 		assert.deepEqual(netLog().slice(sockets), [], "zero sockets opened");
 		assert.deepEqual(stack.fake.getRequests(), []);
@@ -780,10 +881,9 @@ test("[PRF-08] 6. PI_OFFLINE=1 sends no request and opens no socket on either le
 });
 
 // The main-branch mirror rule (RRC-04): the installed pair holds every file of the verified manifest at its sum on both
-// sides, and nothing else but each package's own (identity.ts; fallback.ts in pi-provimux only). It holds for tarballs
-// packed from main. A released pair need not hold it: pi-provimux 105.1.6 with pi-cache-keeper 0.13.5 differs in
-// evaluate.ts, index.ts, profile-evidence.ts and types.ts, and 09-readings-release-compat checks that pair by behaviour.
-test("[PRF-08] 7. installed pi-provimux and pi-cache-keeper hold the verified readings/ manifest byte for byte; identity.ts is each one's own, fallback.ts pi-provimux's alone", async () => {
+// sides, and nothing else but each package's own (identity.ts; fallback.ts, the gateway readings client, in pi-provimux
+// only). It holds for tarballs packed from main; 09-readings-release-compat checks the candidate pair by behaviour.
+test("[PRF-08] 8. installed pi-provimux and pi-cache-keeper hold the verified readings/ manifest byte for byte; identity.ts is each one's own, fallback.ts pi-provimux's alone", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-prf-shared-");
 	try {
@@ -803,6 +903,9 @@ test("[PRF-08] 7. installed pi-provimux and pi-cache-keeper hold the verified re
 		const identity = (dir: string) => fs.readFileSync(path.join(dir, "identity.ts"), "utf8");
 		assert.ok(identity(gatewayDir).includes(`"${CACHE_FILE}"`));
 		assert.ok(identity(keeperDir).includes(`"${KEEPER_CACHE_FILE}"`));
+		const gatewayClient = fs.readFileSync(path.join(gatewayDir, "fallback.ts"), "utf8");
+		assert.match(gatewayClient, /export function createGatewayReadingsClient\(/);
+		assert.doesNotMatch(gatewayClient, /createReadingsFallback|PROVIDERS_DEV_V3_API/);
 	} finally {
 		await sandbox.dispose();
 	}

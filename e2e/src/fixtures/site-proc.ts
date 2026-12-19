@@ -76,10 +76,21 @@ export function buildMinimalReading(spec: MinimalReadingSpec): Record<string, un
 	};
 }
 
-/** A complete `/api/v3/meta` for `providers` (each with its readings), every source healthy at `generated_at`. */
+/** One `directory.pi_routes` row: the shards a Pi provider reaches with an API key and with a login. */
+export interface PiRoute {
+	readonly pi_provider: string;
+	readonly api_key: readonly string[] | null;
+	readonly login: readonly string[] | null;
+}
+
+/**
+ * A complete `/api/v3/meta` for `providers` (each with its readings), every source healthy at `generated_at`, and the
+ * Pi routes `piRoutes` (none by default).
+ */
 export function buildMeta(
 	snapshot: Snapshot,
 	providers: ReadonlyMap<string, readonly Record<string, unknown>[]>,
+	piRoutes: readonly PiRoute[] = [],
 ): Record<string, unknown> {
 	const ids = [...providers.keys()].sort();
 	const entries = [...providers.values()].flat().filter((reading) => reading.listing_only !== true);
@@ -104,7 +115,7 @@ export function buildMeta(
 			workday: { ok: true },
 			provider_docs: { ok: true },
 		},
-		directory: { providers: ids, pi_routes: [] },
+		directory: { providers: ids, pi_routes: piRoutes },
 		providers: ids.map((id) => {
 			const own = (providers.get(id) ?? []).filter((reading) => reading.listing_only !== true);
 			const access = new Set(own.map((reading) => reading.access));

@@ -331,33 +331,38 @@ test("[PSE-10] 1b. dirA session.reload() during in-flight fetch preserves siblin
 		profA.warmMisses.counts.set(`provimux/${SINGLE_ALIAS}`, 2);
 		const writerB = profB.lineWriters.get(SHARED_SESSION_ID);
 
-		const cachePathB = path.join(dirB, "tmp", "providers-dev-readings.json");
+		const cachePathB = path.join(dirB, "tmp", "provimux-readings.json");
 		await waitUntil(() => fs.existsSync(cachePathB), { label: "dirB cache file" });
 		const diskBBefore = fs.readFileSync(cachePathB, "utf8");
 		const notifBBefore = bootB.notifications.length;
 
+		// dirA's forced readings round is held at the gateway's /meta (asked with keyA) until dirA has reloaded.
 		let releaseSlowMeta!: () => void;
 		const slowMetaGate = new Promise<void>((r) => {
 			releaseSlowMeta = r;
 		});
 		let inFlightHit = false;
-		fake.setCustomHandler(async (rec, res) => {
-			if (rec.host === "providers.dev" && rec.path === "/api/v3/meta") {
+		const fetchBeforeGate = globalThis.fetch;
+		globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+			const url = input instanceof Request ? input.url : String(input);
+			const authorization = new Headers(init?.headers).get("authorization");
+			if (url === `${pmx.baseUrl}/v1/provimux/readings/v3/meta` && authorization === `Bearer ${keyA}`) {
 				inFlightHit = true;
 				await slowMetaGate;
-				res.writeHead(503, { "content-type": "application/json" });
-				res.end(JSON.stringify({ error: "slow-503" }));
-				return true;
+				return new Response(JSON.stringify({ error: { code: "readings_unavailable" } }), {
+					status: 503,
+					headers: { "content-type": "application/json" },
+				});
 			}
-			return false;
-		});
+			return fetchBeforeGate(input, init);
+		}) as typeof fetch;
 
-		const inFlightA = obsA.getBridge().ensureReadingsProviders(["openai"], { force: true });
-		await waitUntil(() => inFlightHit, { label: "in-flight /meta started for dirA" });
+		const inFlightA = obsA.getBridge().ensureReadingsProviders(["anthropic"], { force: true });
+		await waitUntil(() => inFlightHit, { label: "in-flight gateway /meta started for dirA" });
 		await bootA.session.reload();
 		releaseSlowMeta();
 		await inFlightA;
-		fake.setCustomHandler(null);
+		globalThis.fetch = fetchBeforeGate;
 
 		assert.equal(fs.readFileSync(cachePathB, "utf8"), diskBBefore, "dirB cache must not be altered by dirA reload");
 		assert.equal(profB.warmMisses.counts.get(`provimux/${SINGLE_ALIAS}`), undefined);

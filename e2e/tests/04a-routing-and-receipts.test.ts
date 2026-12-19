@@ -644,7 +644,7 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 			isRebindPending: () => false,
 			getModelRoute: (id: string) => observer.getBridge().getModelRoute(id),
 			getAllModelRoutes: () => observer.getBridge().getAllModelRoutes(),
-			getReadingsCatalog: () => observer.getBridge().getReadingsCatalog(),
+			gatewayReadings: () => observer.getBridge().getReadingsCatalog(),
 		};
 		const rr = new routeReaderMod.RouteReader(rrState, rrBridge);
 		rr.answers.applyConfirmedOutcome(observer.outcomes[0]);

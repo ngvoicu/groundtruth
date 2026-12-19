@@ -2,7 +2,7 @@
  * RRC-04 / RRC-05: the `readings/` mirror between pi-provimux and pi-cache-keeper, held to a verified manifest
  * (`src/fixtures/readings-shared.sha256`) instead of a count. No container, no network: the negative cases build
  * their own `readings/` folders, and the `main` check reads the sibling git repositories (skipped where they are not,
- * as inside the E2E container, where `07-readings-fallback` #7 checks the installed tarballs against the same manifest).
+ * as inside the E2E container, where `07-gateway-readings` #8 checks the installed tarballs against the same manifest).
  *
  *     node --test tests/08-readings-manifest.test.ts
  */

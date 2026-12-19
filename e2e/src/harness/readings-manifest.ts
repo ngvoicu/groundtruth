@@ -2,7 +2,7 @@
  * The `readings/` mirror rule between pi-provimux and pi-cache-keeper, checked against a verified manifest.
  *
  * Both packages ship the same `readings/*.ts` files byte for byte, except a package's own: `identity.ts` (each names
- * its cache file) and `fallback.ts` (the Provimux readings mirror, pi-provimux's alone). The manifest lists every
+ * its cache file) and `fallback.ts` (the gateway readings client, pi-provimux's alone). The manifest lists every
  * shared file once, sorted, as `<sha256>  <file>` (the format of `shasum -a 256`), and names no package's own file.
  * Both packages keep the same list next to their tests (`pi-provimux/test/readings-shared.sha256`,
  * `pi-cache-keeper/tests/readings-shared.sha256`); `src/fixtures/readings-shared.sha256` is this suite's copy.

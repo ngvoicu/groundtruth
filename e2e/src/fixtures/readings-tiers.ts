@@ -5,7 +5,8 @@
  *
  * Tier 3, imported (nobody checked them): `models.dev`, `pi.dev`. Tier 2, verified: `provider-docs`, `providers.dev`.
  * Tier 1, empirical: `measured`. Beside them: a lifetime withheld (a retention is stated, no safe lifetime published),
- * an entry with no cache, and a subscription that includes its use, its lifetime imported from models.dev.
+ * an entry with no cache, and a subscription that includes its use, its lifetime imported from models.dev. One more
+ * shard is for a model of Pi's own, not the gateway's (`DIRECT_ROUTE`), which the directory's Pi routes lead to.
  */
 
 import { buildMeta, type Snapshot } from "./site-proc.ts";
@@ -144,6 +145,34 @@ function reading(c: TierCase): Record<string, unknown> {
 	};
 }
 
+/**
+ * A model of Pi's own beside the gateway's: Pi's `zai` provider, with an API key, reaches the `acme-direct` shard
+ * through the directory's Pi routes. Its window is the readings' own, unlike Pi's catalog.
+ */
+export const DIRECT_ROUTE = {
+	piProvider: "zai",
+	model: "glm-5-turbo",
+	shard: "acme-direct",
+	contextWindow: 300_000,
+} as const;
+
+function directReading(): Record<string, unknown> {
+	return {
+		model: DIRECT_ROUTE.model,
+		name: "GLM 5 Turbo",
+		access: "api",
+		release_date: TIERS_DAY,
+		limits: {
+			input_window: { value: DIRECT_ROUTE.contextWindow, ...LIMIT },
+			max_output: { value: 64_000, ...LIMIT },
+		},
+		modalities: { input: ["text"], output: ["text"] },
+		apis: ["chat-completions"],
+		price: { text: TEXT, source: "providers.dev", date: TIERS_DAY, billing: [{ when: {}, value: "per_use" }] },
+		cache: { support: "no" },
+	};
+}
+
 export interface TiersDataset {
 	readonly meta: Record<string, unknown>;
 	readonly snapshot: Snapshot;
@@ -155,15 +184,17 @@ export interface TiersDataset {
 export function tiersDataset(now = Date.now(), ageMs = 60 * 60_000): TiersDataset {
 	const generated_at = new Date(now - ageMs).toISOString();
 	const snapshot: Snapshot = { contract_version: 3, dataset_version: `tiers-${TIERS_DAY}`, generated_at };
-	const readings = new Map(
+	const readings = new Map<string, Record<string, unknown>[]>(
 		TIERS_PROVIDERS.map((provider) => [
 			provider,
 			TIER_CASES.filter((c) => c.entry.startsWith(`${provider}/`)).map(reading),
 		]),
 	);
+	readings.set(DIRECT_ROUTE.shard, [directReading()]);
 	const shards = new Map<string, unknown>();
 	for (const [provider, rows] of readings) shards.set(provider, { meta: snapshot, data: { provider, readings: rows } });
-	return { meta: buildMeta(snapshot, readings), snapshot, shards };
+	const piRoutes = [{ pi_provider: DIRECT_ROUTE.piProvider, api_key: [DIRECT_ROUTE.shard], login: null }];
+	return { meta: buildMeta(snapshot, readings, piRoutes), snapshot, shards };
 }
 
 /** A marker of the form Provimux emits (`a.` and 20 base-32 characters), fixed for each seed. */

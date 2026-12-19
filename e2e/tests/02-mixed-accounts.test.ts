@@ -584,8 +584,9 @@ test("[PSE-06] 4. dedicated cacheWarming='idle' test verifies cache_warming_deci
 		sandbox.onCleanup(() => bootOwned.shutdown());
 
 		const anthOwned = bootOwned.modelRuntime.getModel("anthropic", UPSTREAM_CLAUDE_MODEL)!;
-		await waitUntil(() => fs.existsSync(path.join(dirOwned, "tmp", "providers-dev-readings.json")), {
-			label: "paired readings loaded for owned idle test",
+		// Pi's own anthropic model reads providers.dev through Keeper's own client, paired or not.
+		await waitUntil(() => fs.existsSync(path.join(dirOwned, "tmp", "cache-keeper-readings.json")), {
+			label: "Keeper's own readings for the direct anthropic model",
 		});
 		await bootOwned.session.setModel(anthOwned);
 		await bootOwned.session.prompt("prime cache for keeper ownership");
@@ -765,7 +766,7 @@ test("[PSE-06] 5. real Pi cli.js subprocess smoke run loads unpacked tarball dir
 		assert.equal(
 			fs.existsSync(path.join(sandbox.agentDir, "tmp", "cache-keeper-readings.json")),
 			false,
-			"paired CLI run must not write standalone cache-keeper-readings.json",
+			"a paired CLI run of the gateway's models alone writes no cache-keeper-readings.json",
 		);
 	} finally {
 		await sandbox.dispose();
