@@ -3,9 +3,9 @@
  "file": "test/fixtures/reading-examples.json",
  "source": "https://providers.dev/api/v3/examples.json",
  "contract_version": 3,
- "dataset_version": "3fb63aaa20e1a1ff",
+ "dataset_version": "ae57dc5cfefd7fa6",
  "generated_at": "2026-12-05T00:00:00.000Z",
  "cases": 217,
- "bytes": 1920851,
- "sha256": "aa1989a86ca7386d060d45adc20e1f0d5c4f463b2a321ab5da8fa9cf7559866a"
+ "bytes": 1934503,
+ "sha256": "421077f1fc4548da8c169857d9f478fbdd79cdb429440316e15ad4b3774631c8"
 }

@@ -113,6 +113,7 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
 		const { mod: wireMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "keeper-pin-wire.ts"));
+		const { mod: eligMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "keeper-pin-eligibility.ts"));
 		const agentDir = sandbox.makeSubdir("agent");
 		writeProvimuxConfig(agentDir, { baseUrl: pmx.baseUrl, apiKey: clientKey });
 		writePiSettings(agentDir, {
@@ -144,6 +145,7 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 		const respModel = booted.modelRuntime.getModel("provimux", OPENAI_API_ALIAS)!;
 		assert.ok(singleModel && singleModel.api === "anthropic-messages");
 		assert.ok(pooledModel, "expected pooled alias registered");
+		assert.equal(pooledModel.api, "provimux-codex-responses");
 		assert.ok(respModel, "expected openai-responses alias registered");
 		assert.equal(respModel.api, "openai-responses");
 
@@ -331,7 +333,7 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 			assert.equal(classified.kind, "pin_rejected_400");
 		}
 
-		// 1f. Pooled / multi-model alias always refused (never pinned)
+		// 1f. Pooled / multi-model alias always refused (never pinned, 0 requests sent)
 		const pooledRoute = bridgeClient.getModelRoute(POOLED_ALIAS);
 		assert.ok(pooledRoute, "expected route view for pooled alias");
 		provenMap.set(`provimux/${POOLED_ALIAS}`, {
@@ -342,17 +344,66 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 			completedAt: ord.completedAt,
 		});
 		const pooledElig = kpc.eligibility(pooledModel);
-		assert.equal(pooledElig.mode, "guarded_messages");
+		assert.equal(pooledElig.mode, "guarded_responses");
 		assert.equal(
 			pooledElig.ok,
 			false,
 			`pooled alias must NEVER be eligible for keeper-pin: ${JSON.stringify(pooledElig)}`,
 		);
+		assert.match(pooledElig.reason, /multi-model alias/);
+
+		const anthBeforePooled = countAnthHits();
+		const oaiBeforePooled = fake.getRequests({ host: "api.openai.com" }).length;
+		const fetchBeforePooled = localBaseFetchCalls;
+		const pooledHandle = kpc.prepareGuarded({
+			model: pooledModel,
+			sessionId,
+			baseFetch: countingFetch,
+			beforeSend: () => ({ ok: true, quote: makeQuote(expectedTtl) }),
+		});
+		await assert.rejects(
+			() =>
+				pooledHandle.fetch(`${pmx.baseUrl}/backend-api/codex/responses`, {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ model: POOLED_ALIAS, input: "warm", stream: true }),
+				}),
+			(err: any) => err?.code === "ineligible",
+		);
+		pooledHandle.release();
+		assert.equal(pooledHandle.outcome().sent, false, "ineligible pooled alias must never mark sent=true");
+		assert.equal(pooledHandle.outcome().blockedCode, "ineligible");
+		assert.equal(localBaseFetchCalls - fetchBeforePooled, 0, "ineligible pooled alias must send 0 HTTP requests");
+		assert.equal(countAnthHits() - anthBeforePooled, 0, "ineligible pooled alias must send 0 Anthropic hits");
+		assert.equal(
+			fake.getRequests({ host: "api.openai.com" }).length - oaiBeforePooled,
+			0,
+			"ineligible pooled alias must send 0 OpenAI hits",
+		);
 
 		// 1g. Eligible HTTP Responses warming ("unpinned_responses") preserved without publishing ordinary turn outcomes
 		fake.setOpenAIDefault({ text: "resp-warm-ok", inputTokens: 20, outputTokens: 2, cachedTokens: 10 });
+		const capsNow = bridgeClient.getCapabilities();
 		const respElig = kpc.eligibility(respModel);
-		assert.deepEqual(respElig, { mode: "unpinned_responses" });
+		if (capsNow?.keeperPinFormats?.includes("responses")) {
+			assert.equal(respElig.mode, "guarded_responses");
+			assert.equal(respElig.ok, false);
+			assert.match(respElig.reason, /no confirmed ordinary Provimux answer/);
+			assert.deepEqual(
+				eligMod.checkGuardedEligibility(
+					respModel,
+					{
+						providerId: () => bridgeClient.providerId(),
+						getCapabilities: () => ({ ...capsNow, keeperPinFormats: ["messages"] }),
+						getModelRoute: (id: string) => bridgeClient.getModelRoute(id),
+					},
+					undefined,
+				),
+				{ mode: "unpinned_responses" },
+			);
+		} else {
+			assert.deepEqual(respElig, { mode: "unpinned_responses" });
+		}
 
 		const beforeRespOutcomes = observer.outcomes.length;
 		const respGuard = kpc.prepareResponses(globalThis.fetch);

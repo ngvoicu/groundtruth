@@ -150,7 +150,7 @@ class TheExamples(unittest.TestCase):
                     self.assertIsNotNone(expanded["short_profile"])
                 elif retention is not None:
                     self.assertEqual(expanded["retention_default"], expanded["short_profile"])
-        self.assertEqual((len(unstated), len(no), len(bare)), (6, 54, 450))
+        self.assertEqual((len(unstated), len(no), len(bare)), (6, 54, 452))
         self.assertEqual(sorted({ref.split("/")[0] for ref in unstated}), ["aimlapi", "alibaba", "alibaba-cn"])
         # profiles without regimes: one unconditional regime of the short profile
         self.assertEqual(WP.expand_cache({"support": "yes", "short_profile": "5m", "profiles": {"5m": {}}})["regimes"],
