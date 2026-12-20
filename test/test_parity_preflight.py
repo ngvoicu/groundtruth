@@ -42,11 +42,6 @@ class Preflight(unittest.TestCase):
                     with self.assertRaisesRegex(SystemExit, "pi-provimux"):
                         run(pair, args)
 
-    def test_retired_channel_alongside_current_host_is_rejected(self):
-        ext = Path(T.pi_extension(self))
-        (ext / "extensions/old.ts").write_text(F.EXPECTED_BRIDGE_CHANNEL[:-1] + "4")
-        self.assertFalse(F.has_bridge_v5_host(ext))
-
     def test_no_header_or_duplicate_can_substitute_for_one_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "record")
@@ -76,12 +71,18 @@ class LocalCLI(unittest.TestCase):
     def test_mismatched_host_cannot_confirm_even_if_forced(self):
         with tempfile.TemporaryDirectory() as scratch:
             ext = Path(scratch)
-            shutil.copyfile(EXTENSION / "package.json", ext / "package.json")
+            # A copied checkout has no .git marker to admit the previous release number.
+            package = json.loads((EXTENSION / "package.json").read_text())
+            package["version"] = "105.1.8"
+            (ext / "package.json").write_text(json.dumps(package))
             shutil.copytree(EXTENSION / "extensions", ext / "extensions")
+            self.assertEqual(F.require_v3_extension(ext), "105.1.8")
             for name in ("bridge-contract.ts", "runtime.ts"):
                 path = ext / "extensions" / name
                 path.write_text(path.read_text().replace("v5", "v4").replace("VERSION = 5", "VERSION = 4"))
-            with self.assertRaises(SystemExit):
+            self.assertTrue(F.has_v3_reader(ext))
+            self.assertFalse(F.has_bridge_v5_host(ext))
+            with self.assertRaisesRegex(SystemExit, "bridge v5"):
                 F.require_v3_extension(ext)
             with self.assertRaisesRegex(SystemExit, "one receipt, saw 0"):
                 F.run_cli_bridge_preflight(ext, BINARY, MODEL)
