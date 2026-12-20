@@ -181,20 +181,25 @@ describe("RRC-04 (A): the main branches mirror each other, as the manifest lists
 	const gatewayRepo = findPackageRepo("pi-provimux");
 	const keeperRepo = findPackageRepo("pi-cache-keeper");
 	const ref = process.env.READINGS_MAIN_REF ?? "main";
+	const gatewayRef = process.env.CANDIDATE_GATEWAY_REF ?? ref;
+	const keeperRef = process.env.CANDIDATE_KEEPER_REF ?? ref;
 	const skip = gatewayRepo.dir === null ? gatewayRepo.reason : keeperRepo.dir === null ? keeperRepo.reason : undefined;
 
 	test("this suite's manifest is the one both packages keep on main, byte for byte", { skip }, () => {
 		const ours = fs.readFileSync(MANIFEST_FIXTURE);
-		assert.ok(showAt(gatewayRepo.dir!, ref, "test/readings-shared.sha256").equals(ours), "pi-provimux's copy");
-		assert.ok(showAt(keeperRepo.dir!, ref, "tests/readings-shared.sha256").equals(ours), "pi-cache-keeper's copy");
+		assert.ok(showAt(gatewayRepo.dir!, gatewayRef, "test/readings-shared.sha256").equals(ours), "pi-provimux's copy");
+		assert.ok(
+			showAt(keeperRepo.dir!, keeperRef, "tests/readings-shared.sha256").equals(ours),
+			"pi-cache-keeper's copy",
+		);
 	});
 
 	test("pi-provimux main and pi-cache-keeper main hold every listed file at its sum, and nothing else", {
 		skip,
 	}, () => {
 		const root = path.join(scratch, "main");
-		extractAt(gatewayRepo.dir!, ref, path.join(root, "ext-gateway"), ["extensions/readings"]);
-		extractAt(keeperRepo.dir!, ref, path.join(root, "ext-keeper"), ["readings"]);
+		extractAt(gatewayRepo.dir!, gatewayRef, path.join(root, "ext-gateway"), ["extensions/readings"]);
+		extractAt(keeperRepo.dir!, keeperRef, path.join(root, "ext-keeper"), ["readings"]);
 		const sides = pairedSides(path.join(root, "ext-gateway"), path.join(root, "ext-keeper"));
 		const manifest = loadReadingsManifest();
 		assertReadingsMirror(manifest, sides);

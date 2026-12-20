@@ -3,7 +3,7 @@
  *
  * `pi-provimux` and `pi-cache-keeper` at `CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` (both `main` by default)
  * are unpacked from git with `git archive` (keeping what `npm pack` keeps; no npm, no registry) and booted in a real
- * Pi 1.9.0 session (pi-provimux, pi-cache-keeper and a bridge observer on `provimux:bridge:v4`) against in-process
+ * Pi 1.9.0 session (pi-provimux, pi-cache-keeper and a bridge observer on `provimux:bridge:v5`) against in-process
  * answers: a Provimux gateway listing one Protocol 3 model per lifetime source, with its readings
  * (`/v1/provimux/readings/v3`) serving or failing, and providers.dev itself (`/api/v3`, always answering). `fetch` is
  * answered in this process and the preload denies every other connect, so no request leaves it. The readings are
@@ -18,7 +18,7 @@
  * models' readings through the bridge, and asks providers.dev (`cache-keeper-readings.json`) only for a direct Pi
  * route's.
  *
- * Released packages read `/api/v2` only and cannot run against v3, so no released pair is checked here.
+ * Each previous release is paired with the other candidate to check the partial upgrade boundary.
  * Skipped where the sibling git repositories are not (inside the E2E container).
  *
  *     node --test tests/09-readings-release-compat.test.ts
@@ -220,8 +220,9 @@ async function bootPair(
 	data: TiersDataset,
 	gatewayReadings: GatewayReadings,
 	credentials: Record<string, Record<string, unknown>> = {},
+	{ gateway, keeper }: Trees = trees(),
+	keeperFirst = false,
 ): Promise<Booted> {
-	const { gateway, keeper } = trees();
 	const root = path.join(scratch, `${PAIR.label}-boot-${++boots}`);
 	const agentDir = path.join(root, "agent");
 	fs.mkdirSync(path.join(agentDir, "tmp"), { recursive: true, mode: 0o700 });
@@ -242,17 +243,20 @@ async function bootPair(
 	const net = answerFetch(data, gatewayReadings);
 	try {
 		const observer = createBridgeObserver({ agentDir });
+		const factories = [gatewayFactory.factory({ agentDir }), keeperFactory.factory({ agentDir })];
+		if (keeperFirst) factories.reverse();
 		const booted = await bootPiSession({
 			cwd: path.join(root, "work"),
 			agentDir,
 			hasUI: true,
-			extensionFactories: [gatewayFactory.factory({ agentDir }), keeperFactory.factory({ agentDir }), observer.factory],
+			extensionFactories: [...factories, observer.factory],
 		});
 		await waitUntil(() => TIER_CASES.every((c) => booted.modelRuntime.getModel("provimux", c.slug) !== undefined), {
 			label: "every gateway model registered",
 		});
-		await waitUntil(() => net.seen.some((s) => s.leg === "mirror"), { label: "the gateway's readings asked" });
-		if (gatewayReadings === "serving") {
+		if (gateway === trees().gateway)
+			await waitUntil(() => net.seen.some((s) => s.leg === "mirror"), { label: "the gateway's readings asked" });
+		if (gateway === trees().gateway && gatewayReadings === "serving") {
 			await waitUntil(() => observer.getBridge()?.getReadingsCatalog()?.snapshot != null, {
 				label: "the bridge holding the readings",
 			});
@@ -595,3 +599,31 @@ describe(`RRC-06 (B) ${PAIR.label}: pi-provimux ${PAIR.gatewayRef} + pi-cache-ke
 		assert.deepEqual(netLog().slice(sockets), [], "no socket opened");
 	});
 });
+
+for (const released of ["gateway", "keeper"] as const) {
+	for (const keeperFirst of [true, false]) {
+		test(`partial upgrade with released ${released}, keeper first ${keeperFirst}`, { skip }, async () => {
+			const pair = { ...trees() };
+			const repo = released === "gateway" ? gatewayRepo : keeperRepo;
+			const tag = released === "gateway" ? "v105.1.7" : "v0.14.0";
+			pair[released] = extractPackage(repo.dir!, tag, path.join(scratch, tag, String(keeperFirst)));
+			const session = await bootPair(tiersDataset(), "serving", {}, pair, keeperFirst);
+			try {
+				const { booted, observer, net } = session;
+				assert.deepEqual(booted.loadErrors, []);
+				assert.deepEqual(booted.extensionErrors, []);
+				const mismatch = booted.notifications.filter((n) => /bridge mismatch/i.test(n.message));
+				if (released === "gateway") {
+					assert.equal(observer.getBridge(), undefined);
+					assert.equal(mismatch.length, 1, JSON.stringify(booted.notifications));
+				} else {
+					assert.equal(observer.getBridge().version, 5);
+					assert.equal(mismatch.length, 0);
+				}
+				assert.deepEqual(net.unanswered, []);
+			} finally {
+				await shutdown(session);
+			}
+		});
+	}
+}

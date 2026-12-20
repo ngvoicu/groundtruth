@@ -153,7 +153,7 @@ for (const order of ["gateway-first", "keeper-first"] as const) {
 			assert.equal(caps.protocol.version, 3);
 			assert.ok(caps.keeperPinFormats.length > 0, "the gateway pins at least one format");
 
-			// The gateway's readings: one round shared by both extensions over provimux:bridge:v4.
+			// The gateway's readings: one round shared by both extensions over provimux:bridge:v5.
 			assert.equal(count(asked, `mirror ${MIRROR_PREFIX}/meta`), 1, `${order}: ${JSON.stringify(asked)}`);
 			for (const shard of GATEWAY_SHARDS) {
 				assert.equal(count(asked, `mirror ${MIRROR_PREFIX}/readings/${shard}`), 1, `${order}: ${shard}`);
@@ -363,7 +363,7 @@ async function assertForwardsForceAndShouldCommit(
 	assert.notEqual(fs.readFileSync(cachePath, "utf8"), before, "shouldCommit() true writes the round");
 }
 
-test("[PSE-07] 4a. host provimux:bridge:v4 forwards force and shouldCommit to the gateway's readings", async () => {
+test("[PSE-07] 4a. host provimux:bridge:v5 forwards force and shouldCommit to the gateway's readings", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-bridge-host-opts-");
 	try {
@@ -402,7 +402,7 @@ test("[PSE-07] 4a. host provimux:bridge:v4 forwards force and shouldCommit to th
 		sandbox.onCleanup(() => booted.shutdown());
 
 		const hostBridge = observer.getBridge();
-		assert.ok(hostBridge, "expected ProvimuxBridgeV4 host");
+		assert.ok(hostBridge, "expected ProvimuxBridgeV5 host");
 		const cachePath = path.join(agentDir, "tmp", GATEWAY_CACHE_FILE);
 		await waitUntil(() => fs.existsSync(cachePath), { label: "initial cache file" });
 		fake.clearRecordings();
@@ -415,7 +415,7 @@ test("[PSE-07] 4a. host provimux:bridge:v4 forwards force and shouldCommit to th
 	}
 });
 
-test("[PSE-07] 4b. pi-cache-keeper ProvimuxBridgeClient forwards force and shouldCommit across provimux:bridge:v4 to the gateway's readings", async () => {
+test("[PSE-07] 4b. pi-cache-keeper ProvimuxBridgeClient forwards force and shouldCommit across provimux:bridge:v5 to the gateway's readings", async () => {
 	assertInsideContainer();
 	const sandbox = createSandbox("pi-e2e-bridge-client-opts-");
 	try {

@@ -96,6 +96,11 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import parity_preflight as preflight  # noqa: E402
+from parity_preflight import (GATEWAY_ARMS, INSTALLED_EXTENSION, OWN_VERSION_KEY, PI_AGENT_DIR, VERSION_NUMBER,
+                              has_bridge_v5_client, has_bridge_v5_host, has_recorder_bridge_v5, has_v3_reader,
+                              package_manifest, package_version, pi_version, provimux_version, require_session_keeper,
+                              version_number)
 import ports  # noqa: E402  (8317 and 8787: sandbox rules, redirects refused)
 import counting_rules as CR  # noqa: E402
 import documented_ages as DA  # noqa: E402  (the owner's rule of 2026-11-29: each documented lifetime and the next age)
@@ -137,7 +142,6 @@ ROUND_SPREAD_S = 60                     # a round's primings, back to back
 END_SLACK_S = 30                        # the last check's answer
 CHECK = "Reply with OK only. Do not use any tools."
 ARMS = ("own", "pi", "gw", "session", "session-keepwarm")   # the last: decision 6, Claude models only
-GATEWAY_ARMS = ("gw", "session", "session-keepwarm")       # the arms through the scratch gateway
 NIGHT_START = (0, 23, 0)                # Monday 23:00 ...
 NIGHT_END = (1, 11, 30)                 # ... to Tuesday 11:30, Bucharest: the weekly night
 LOGIN_CLIENT = {"codex-subscription": "codex", "claude-subscription": "claude", "devin": "devin",
@@ -785,6 +789,9 @@ class Gateway:
     def base_url(self):
         return f"http://127.0.0.1:{self.port}"
 
+    def model_settings(self):
+        return []
+
     def config_text(self):
         parts = ["config-version: 8", "models:", "  live-lists: false", "  published-lists: false",
                  "  answered-by: true", "server:",
@@ -796,11 +803,16 @@ class Gateway:
         if self.upstream_key:
             group, base, key = self.upstream_key
             parts[-1:] = ["api-keys:", f"  {group}:", f"    - name: {json.dumps('parity-' + group)}",
-                          f"      base-url: {json.dumps(base)}", "      keys:", f"        - api-key: {json.dumps(key)}",
+                          f"      base-url: {json.dumps(base)}", *self.model_settings(), "      keys:", f"        - api-key: {json.dumps(key)}",
                           ""]
         return "\n".join(parts) + (self.settings or "")
 
     def up(self):
+        return self._start()
+
+    sandbox_rules = ""
+
+    def _start(self):
         check_port(self.port)
         ports.require_mac("parity: the scratch gateway")   # before anything is written
         if os.path.exists(os.path.join(self.dir, "pid")):
@@ -817,7 +829,7 @@ class Gateway:
         env.update(HOME=os.path.join(self.dir, "home"), TMPDIR=os.path.join(self.dir, "tmp"),
                    WRITABLE_PATH=os.path.join(self.dir, "writable"))
         argv = [self.binary, "-config", conf, "-local-model"]
-        argv = ports.sandboxed(argv, sandbox_profile(self.scratch), "parity: the scratch gateway")
+        argv = ports.sandboxed(argv, sandbox_profile(self.scratch) + self.sandbox_rules, "parity: the scratch gateway")
         log = open(os.path.join(self.dir, "console.log"), "ab")
         self.proc = self.popen(argv, cwd=self.dir, env=env, stdout=log, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL, start_new_session=True)
@@ -1688,7 +1700,7 @@ PI_BLOCKED_EXIT = 75   # harness/parity_recorder.ts BLOCKED_EXIT: Pi ended befor
 
 class PiDriver(Driver):
     """Pi, `pi -p`, warming off, SSE, its own agent folder, home and temporary folder under the scratch folder,
-    confined by sandbox-exec, the recorder extension (harness/codex_cache_ab_recorder.ts). `pi`: Pi's own provider for
+    confined by sandbox-exec, the recorder extension (harness/parity_recorder.ts). `pi`: Pi's own provider for
     the route; `gw`: pi-provimux to the scratch gateway. As harness/codex_cache_ab.py's arms b and d.
 
     `max_calls` (--max-requests: 1): the provider requests one `pi -p` may make. The recorder ends Pi before a further
@@ -1730,6 +1742,9 @@ class PiDriver(Driver):
             with open(os.path.join(self.agent, "models.json"), "w") as f:
                 json.dump({"providers": {self.PROVIDER[route]: {"apiKey": "$" + var}}}, f)
 
+    recorder = "parity_recorder.ts"
+    sandbox_rules = ""
+
     def _run(self, sid, role, text, timeout=None):
         import clients as C
         from agent_gateway import LIMIT_WORDS
@@ -1752,11 +1767,11 @@ class PiDriver(Driver):
         else:
             env.update(self.cred)
             model = f"{self.PROVIDER[self.route]}/{self.model}"
-        exts += ["-e", os.path.join(HERE, "parity_recorder.ts")]
+        exts += ["-e", os.path.join(HERE, self.recorder)]
         argv = ["pi", "-p", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates", "--no-context-files",
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sid, "--model", model,
                 *(["--thinking", self.effort] if self.effort is not None else []), text]
-        argv = ports.sandboxed(argv, sandbox_profile(self.s), f"parity arm {self.arm}: Pi")
+        argv = ports.sandboxed(argv, sandbox_profile(self.s) + self.sandbox_rules, f"parity arm {self.arm}: Pi")
         try:
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
                                timeout=self.timeout_s(time_left=timeout), stdin=subprocess.DEVNULL)
@@ -2752,6 +2767,7 @@ def client_home():
 
 def dry_run(pair, args, say=print):
     """What the window would do. Nothing is sent, started, read from a login or a configuration, or written."""
+    require_extensions(pair, args)
     est = requests_estimate(pair, args.rounds, args.small)
     say(f"parity, dry run: {pair['route']} {pair['model']} lifetime {pair['lifetime'] or 'default'} at the {pair['size']} "
         f"size; nothing is sent")
@@ -2895,82 +2911,19 @@ KEY_UPSTREAM = {
     "anthropic-api": ("claude", "https://api.anthropic.com"),
 }
 
-# The window's `versions` line (docs/cache-parity.md, "The versions of a window"): the version number of every client
-# its arms run, never empty, so that the builder can say what sent each arm's requests (scripts/build_observed.py,
-# PARITY_NEEDS). The vendor's client by the key below; Pi, pi-provimux, pi-cache-keeper and Provimux by theirs.
-OWN_VERSION_KEY = {"claude-code": "claude_code", "codex-cli": "codex_cli", "devin-cli": "devin_cli",
-                   "muse-code": "muse_code"}
-VERSION_NUMBER = re.compile(r"\d+(?:\.\d+)+(?:-[A-Za-z]+\.\d+|-R\d+(?:\.\d+)*)?")
+def require_v3_extension(folder):
+    return preflight.require_v3_extension(folder, suggested=INSTALLED_EXTENSION)
 
 
-def version_number(text):
-    """The first version number in a client's own text (`1.7.0`, `0.172.0 (Codex CLI)`, `8.1.8-pmx.4`): the number
-    alone, never the text; None when it holds none."""
-    m = VERSION_NUMBER.search(text or "")
-    return m.group(0) if m else None
-
-
-def package_version(folder):
-    """An extension's version, from its package.json; None when it has none."""
-    try:
-        with open(os.path.join(folder, "package.json")) as f:
-            return version_number(str(json.load(f).get("version") or ""))
-    except (OSError, ValueError, TypeError):
-        return None
-
-
-def pi_version(scratch, run=None):
-    """Pi's version (`pi --version`), run as the Pi arms run it: offline, its home and agent folder in the scratch
-    folder."""
-    run = run or subprocess.run
-    agent = os.path.join(scratch, "agent-version")
-    for d in (agent, os.path.join(scratch, "home"), os.path.join(scratch, "tmp")):
-        os.makedirs(d, mode=0o700, exist_ok=True)
-    env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
-    env.update(HOME=os.path.join(scratch, "home"), TMPDIR=os.path.join(scratch, "tmp"), PI_CODING_AGENT_DIR=agent,
-               PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1")
-    argv = ports.sandboxed(["pi", "--version"], sandbox_profile(scratch), "pi --version")
-    try:
-        p = run(argv, env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return version_number((p.stdout or "") + "\n" + (p.stderr or "")) if p.returncode == 0 else None
+def require_extensions(pair, args):
+    if any(arm in GATEWAY_ARMS for arm in pair["arms"]):
+        require_v3_extension(getattr(args, "extension", None))
+    if any(arm.startswith("session") for arm in pair["arms"]):
+        require_session_keeper(getattr(args, "cache_keeper", None))
 
 
 def window_versions(arms, drivers, extension, cache_keeper, provimux, scratch, pi=None):
-    """{key: version number} of every client the window's arms run: `pi` (Pi's arms and the long session), the
-    vendor's client (`own`), `pi_provimux` and `provimux` (the arms through the scratch gateway), `pi_cache_keeper`
-    (the long session). Refused (SystemExit) when any of them is empty: a window that cannot say what sent its
-    requests sends nothing. `provimux`: the scratch gateway's {"version", "commit"} (provimux_version). `pi`: a
-    stand-in for pi_version (the tests)."""
-    out = {}
-    if any(a in ("pi", "gw") or a.startswith("session") for a in arms):
-        out["pi"] = (pi or pi_version)(scratch)
-    if "own" in arms:
-        d = drivers["own"]
-        out[OWN_VERSION_KEY[d.client]] = d.version()
-    if any(a in GATEWAY_ARMS for a in arms):
-        out["pi_provimux"] = package_version(extension)
-        out["provimux"] = version_number((provimux or {}).get("version"))
-    if any(a.startswith("session") for a in arms):
-        out["pi_cache_keeper"] = package_version(cache_keeper)
-    empty = sorted(k for k, v in out.items() if not v)
-    if empty:
-        raise SystemExit(f"--go: no version of {', '.join(empty)}: a window records every client's version "
-                         "(its `versions` line) or sends nothing")
-    return out
-
-
-def provimux_version(binary):
-    """The scratch gateway's Provimux, as its binary names itself (`-version` prints the version line, then refuses
-    the flag): {"version", "commit"}, or None when it says neither."""
-    try:
-        p = subprocess.run([binary, "-version"], env=_env_without_gt_key(), capture_output=True, text=True, timeout=20,
-                           stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    m = re.search(r"Provimux Version: (\S+).*?Commit: ([0-9a-f]+)", p.stdout + p.stderr)
-    return {"version": m.group(1), "commit": m.group(2)} if m else None
+    return preflight.window_versions(arms, drivers, extension, cache_keeper, provimux, scratch, pi or pi_version)
 
 
 def keep_awake():
@@ -3098,6 +3051,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
     for the Team vs Solo lock) and `read_meter` (the fresh reading before setup: (reading, reset time)) are the
     tests' stand-ins."""
     import handoff as H
+    require_extensions(pair, args)
     ports.require_mac("parity --go")   # every arm and the scratch gateway run under sandbox-exec
     os.environ.pop("GT_KEY", None)     # never carry an ambient GT_KEY in parent state or helper children
     g = client_home()

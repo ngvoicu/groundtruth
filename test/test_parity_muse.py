@@ -17,6 +17,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 import handoff as H  # noqa: E402
 import parity as W  # noqa: E402
+from standin_tools import pi_extension  # noqa: E402
 import mac_rule  # noqa: E402
 
 # built at run time, so that no key-shaped text is written out in the repository
@@ -164,7 +165,9 @@ class MusePairs(unittest.TestCase):
                 return dt.datetime(2026, 12, 4, 13, 0, tzinfo=W.TZ).timestamp()
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}):
             with self.assertRaises(SystemExit) as e:
-                W.go(p, argparse.Namespace(tvs_lock=lock, smoke=False, rounds=W.ROUNDS, small=False), clock=At21())
+                W.go(p, argparse.Namespace(tvs_lock=lock, smoke=False, rounds=W.ROUNDS, small=False,
+                                           extension=pi_extension(self),
+                                         cache_keeper=pi_extension(self, "pi-cache-keeper")), clock=At21())
         self.assertIn("checks outside 08:00 to 20:30", str(e.exception))
         self.assertEqual(os.listdir(g), [])   # refused before anything was made
 
@@ -182,7 +185,8 @@ class MusePairs(unittest.TestCase):
             return real_open(path, *a, **k)
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
                 mock.patch("builtins.open", no_login_open), contextlib.redirect_stdout(out):
-            W.dry_run(p, argparse.Namespace(rounds=W.ROUNDS, small=False, at="08:20"))
+            W.dry_run(p, argparse.Namespace(rounds=W.ROUNDS, small=False, at="08:20", extension=pi_extension(self),
+                                         cache_keeper=pi_extension(self, "pi-cache-keeper")))
         text = out.getvalue()
         self.assertIn("present (one file", text)
         self.assertIn("Provimux's defaults", text)
@@ -253,7 +257,8 @@ class PiNoThinkingLevel(unittest.TestCase):
     def test_dry_run_says_what_each_side_asks(self):
         pair = W.apply_pi_thinking(self.pair(), "none")
         out = []
-        args = argparse.Namespace(rounds=W.ROUNDS, small=False, at="13:00", port=0)
+        args = argparse.Namespace(rounds=W.ROUNDS, small=False, at="13:00", port=0, extension=pi_extension(self),
+                                         cache_keeper=pi_extension(self, "pi-cache-keeper"))
         try:
             W.dry_run(pair, args, say=out.append)
         except Exception:  # noqa: BLE001 - only the first lines matter here

@@ -33,10 +33,33 @@ request).
 """
 import json
 import os
+from pathlib import Path
 import stat
+import tempfile
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def write_pi_extension(folder, name="pi-provimux"):
+    """A stand-in manifest, V3 reader and bridge for plans that never launch real Pi."""
+    root = Path(folder) / "extensions" if name == "pi-provimux" else Path(folder)
+    readings = root / "readings"
+    readings.mkdir(parents=True, exist_ok=True)
+    (Path(folder) / "package.json").write_text(json.dumps({"name": name, "version": STANDIN_EXTENSIONS[name]}))
+    (root / "bridge-contract.ts").write_text('export const PROVIMUX_BRIDGE_CHANNEL = "provimux:bridge:v5";\n'
+                                             'export const PROVIMUX_BRIDGE_VERSION = 5;\n')
+    if name == "pi-provimux":
+        (root / "runtime.ts").write_text('const RUNTIME_KEY = Symbol.for("pi-provimux.runtime.v5");\n')
+    (readings / "cache.ts").write_text('export const PROVIDERS_DEV_V3_API = "https://providers.dev/api/v3";\n')
+    (readings / "client.ts").write_text('baseUrl: (options.baseUrl ?? PROVIDERS_DEV_V3_API),\n')
+
+
+def pi_extension(case, name="pi-provimux"):
+    folder = tempfile.TemporaryDirectory()
+    case.addCleanup(folder.cleanup)
+    write_pi_extension(folder.name, name)
+    return folder.name
 
 
 def make_bin(folder, provider_url, **conf):
@@ -51,12 +74,11 @@ def make_bin(folder, provider_url, **conf):
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     # the extensions a window loads, beside the stand-ins, as the tests name them (<tmp>/pi-provimux,
     # <tmp>/pi-cache-keeper): a package.json with its version, which the window's `versions` line records
-    for name, version in STANDIN_EXTENSIONS.items():
+    for name in STANDIN_EXTENSIONS:
         ext = os.path.join(os.path.dirname(os.path.abspath(folder)), name)
         os.makedirs(ext, exist_ok=True)
         if not os.path.exists(os.path.join(ext, "package.json")):
-            with open(os.path.join(ext, "package.json"), "w") as f:
-                json.dump({"name": name, "version": version}, f)
+            write_pi_extension(ext, name)
     return folder
 
 
@@ -64,7 +86,7 @@ def make_bin(folder, provider_url, **conf):
 STANDIN_PI = "1.7.0"
 STANDIN_PROVIMUX = ("Provimux Version: 8.1.8-pmx.4 (based on CLIProxyAPI 8.1.8) by providers.dev, Commit: 0bff7cce1, "
                     "BuiltAt: 2026-12-02T10:00:00Z")
-STANDIN_EXTENSIONS = {"pi-provimux": "105.0.13", "pi-cache-keeper": "0.12.1"}
+STANDIN_EXTENSIONS = {"pi-provimux": "105.1.8", "pi-cache-keeper": "0.15.0"}
 
 
 # --- shared ---------------------------------------------------------------------------------------------------------

@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, "harness"), HERE]
 import parity as W  # noqa: E402
+from standin_tools import write_pi_extension  # noqa: E402
 import mac_rule  # noqa: E402
 from test_parity import VirtualClock  # noqa: E402
 
@@ -389,6 +390,8 @@ class GoAndDryRun(unittest.TestCase):
         with open(keys, "w") as f:
             f.write("OPENAI_API_KEY=" + "planted-" + "openai-key-0123456789\n")
         os.chmod(keys, 0o600)
+        for name in ("pi-provimux", "pi-cache-keeper"):
+            write_pi_extension(os.path.join(self.tmp, name), name)
 
     def args(self, **over):
         a = dict(tvs_lock=os.path.join(self.tmp, "no-round.lock"), rounds=3, small=False, smoke=False, port=18555,
@@ -488,7 +491,8 @@ class GoAndDryRun(unittest.TestCase):
     def test_the_dry_run_names_the_go_refusal(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            W.main(["--route", "openai-api", "--model", "gpt-6.2-sol", "--dry-run", "--max-requests", "40"])
+            W.main(["--route", "openai-api", "--model", "gpt-6.2-sol", "--dry-run", "--max-requests", "40",
+                    "--extension", self.args().extension, "--cache-keeper", self.args().cache_keeper])
         self.assertIn("--go refused: --max-requests: arm gw cannot be held to one provider request a turn",
                       out.getvalue())
 

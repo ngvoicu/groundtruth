@@ -21,8 +21,8 @@ import { loadExtensionFactory, loadExtensionModule, type UnpackedExtension, unpa
 import { assertNoForbiddenStateOverlap } from "./sandbox.ts";
 
 export const DEFAULT_SYSTEM_PROMPT = "You are a deterministic E2E test assistant. Reply briefly.";
-export const BRIDGE_CHANNEL = "provimux:bridge:v4";
-export const BRIDGE_VERSION = 4;
+export const BRIDGE_CHANNEL = "provimux:bridge:v5";
+export const BRIDGE_VERSION = 5;
 
 export interface ArtifactPaths {
 	readonly provimuxBin: string;
@@ -244,7 +244,7 @@ export interface BridgeObserver {
 	resetCounts(): void;
 }
 
-/** Tiny test observer extension subscribing on `provimux:bridge:v4` and Pi stream events. */
+/** Tiny test observer extension subscribing on `provimux:bridge:v5` and Pi stream events. */
 export function createBridgeObserver(opts: { agentDir: string; instanceScope?: string }): BridgeObserver {
 	const canonDir = fs.existsSync(opts.agentDir) ? fs.realpathSync.native(opts.agentDir) : path.resolve(opts.agentDir);
 	let bridge: any | undefined;
@@ -265,7 +265,7 @@ export function createBridgeObserver(opts: { agentDir: string; instanceScope?: s
 	};
 
 	const attach = (incoming: any, stage: string) => {
-		if (!incoming || incoming === bridge) return;
+		if (incoming?.version !== BRIDGE_VERSION || incoming === bridge) return;
 		unsubStartup?.();
 		unsubOutcome?.();
 		bridge = incoming;

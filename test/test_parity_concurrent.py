@@ -12,6 +12,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 import parity as W  # noqa: E402
+from standin_tools import pi_extension  # noqa: E402
 
 
 class StepClock(W.Clock):
@@ -713,7 +714,7 @@ class TestParityConcurrent(unittest.TestCase):
     def test_dry_run_at_wording_describes_concurrent_checks(self):
         import types
         pair = W.pair_plan(W.load_plan(), "anthropic-api", "claude-opus-5-5", "1h")
-        args = types.SimpleNamespace(rounds=12, small=False, at="08:30")
+        args = types.SimpleNamespace(rounds=12, small=False, at="08:30", extension=pi_extension(self))
         lines = []
         W.dry_run(pair, args, say=lines.append)
         text = "\n".join(lines)

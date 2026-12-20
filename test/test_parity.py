@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 import parity as W  # noqa: E402
+from standin_tools import pi_extension  # noqa: E402
 import mac_rule  # noqa: E402
 import probe as P  # noqa: E402
 
@@ -410,7 +411,8 @@ class TestChiefDecisions(Base):
                             ("gpt-6.1-terra", "small rows: refused: no small rows for gpt-6.1-terra")):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                W.main(["--route", "codex-subscription", "--model", model, "--dry-run", "--small"])
+                W.main(["--route", "codex-subscription", "--model", model, "--dry-run", "--small",
+                        "--extension", pi_extension(self), "--cache-keeper", pi_extension(self, "pi-cache-keeper")])
             self.assertIn(want, out.getvalue())
 
 
@@ -648,12 +650,15 @@ api-keys:
             for k in saved:
                 setattr(W, k, refuse)
             W.subprocess.Popen = W.subprocess.run = refuse
+            ext = pi_extension(self)
+            keeper = pi_extension(self, "pi-cache-keeper")
             for route, r in PLAN["routes"].items():
                 for model in r["models"]:
                     for lt in r["lifetimes"]:
                         out = io.StringIO()
                         with contextlib.redirect_stdout(out):
-                            code = W.main(["--route", route, "--model", model, "--lifetime", lt, "--dry-run", "--small"])
+                            code = W.main(["--route", route, "--model", model, "--lifetime", lt, "--dry-run",
+                                           "--small", "--extension", ext, "--cache-keeper", keeper])
                         self.assertEqual(code, 0)
                         self.assertIn("nothing is sent", out.getvalue())
             self.assertEqual(provider.requests, [])

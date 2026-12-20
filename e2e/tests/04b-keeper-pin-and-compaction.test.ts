@@ -173,7 +173,7 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 		assert.equal(uniqueTtls.length, 1, `expected uniform block_ttls, got ${JSON.stringify(blockTtls)}`);
 		const expectedTtl = uniqueTtls[0]!;
 
-		// Hook KeeperPinController against the real provimux:bridge:v4 host
+		// Hook KeeperPinController against the real provimux:bridge:v5 host
 		const bridgeClient = makeFakeKeeperBridgeClient(ext.keeperMod, bus, agentDir);
 		sandbox.onCleanup(() => bridgeClient.dispose());
 		const provenMap = new Map<string, any>();

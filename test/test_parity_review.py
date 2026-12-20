@@ -258,6 +258,7 @@ class TestSessionCap(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h", "--dry-run",
+                    "--extension", T.pi_extension(self), "--cache-keeper", T.pi_extension(self, "pi-cache-keeper"),
                     "--arms", "own,pi,gw,session,session-keepwarm"])   # B5: the session arms named (2026-12-01)
         self.assertIn("session, session-keepwarm in 4 of 12 rounds", out.getvalue())
         self.assertIn("their 12 rounds take 3 windows", out.getvalue())
@@ -402,7 +403,8 @@ class TestMeter(Tmp):
         with self.assertRaisesRegex(SystemExit, "smoke run"), \
                 mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": self.tmp}):
             W.go(pair, argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False,
-                                          smoke=False), say=lambda *a: None, clock=VirtualClock())
+                                          smoke=False, extension=T.pi_extension(self)),
+                 say=lambda *a: None, clock=VirtualClock())
         clock = VirtualClock(t0)
         provider = StandInProvider(clock)
         self.addCleanup(provider.close)

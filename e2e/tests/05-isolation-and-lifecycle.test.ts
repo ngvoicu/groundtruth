@@ -157,8 +157,8 @@ test("[PSE-10] 1a. same-process concurrent isolated folders (distinct keys & dis
 		const pmxSyms = globalSyms.filter((s) => /provimux|cliproxy/i.test(String(s.description ?? "")));
 		assert.deepEqual(
 			pmxSyms,
-			[Symbol.for("pi-provimux.runtime.v4")],
-			`expected ONLY Symbol.for("pi-provimux.runtime.v4"), found: ${pmxSyms.map((s) => String(s)).join(", ")}`,
+			[Symbol.for("pi-provimux.runtime.v5")],
+			`expected ONLY Symbol.for("pi-provimux.runtime.v5"), found: ${pmxSyms.map((s) => String(s)).join(", ")}`,
 		);
 
 		// Warm-miss and lineWriter isolation despite identical copied sessionId

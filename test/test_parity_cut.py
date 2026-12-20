@@ -33,6 +33,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 sys.path.insert(0, HERE)
 import parity as W  # noqa: E402
+from standin_tools import pi_extension  # noqa: E402
 import mac_rule  # noqa: E402
 from test_parity import PLAN, Base, LosingClient, StandInClient, StandInProvider, VirtualClock  # noqa: E402
 from test_parity_review import http_log  # noqa: E402
@@ -99,7 +100,9 @@ class TestTheDay(Tmp):
         os.makedirs(g, exist_ok=True)
         pair = W.pair_plan(PLAN, "codex-subscription", "gpt-6.2-sol")
         args = argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False, smoke=False,
-                                  port=0, live_config=None, extension=None, cache_keeper=None, owner_settings=None)
+                                  port=0, live_config=None, extension=pi_extension(self),
+                                  cache_keeper=pi_extension(self, "pi-cache-keeper"),
+                                  owner_settings=None)
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), self.assertRaises(SystemExit) as e:
             W.go(pair, args, say=lambda *a: None, clock=VirtualClock(t0),
                  status_run=lambda *a, **k: self.fail("the window went on past the day's refusal"))
@@ -116,14 +119,16 @@ class TestTheDay(Tmp):
     def test_the_dry_run_says_so(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            W.main(["--route", "codex-subscription", "--model", "gpt-6.2-sol", "--dry-run"])
+            W.main(["--route", "codex-subscription", "--model", "gpt-6.2-sol", "--dry-run",
+                    "--extension", pi_extension(self), "--cache-keeper", pi_extension(self, "pi-cache-keeper")])
         self.assertIn("starts from 08:00 to 20:00 local and is planned to end by 20:30", out.getvalue())
         self.assertNotIn(" gate ", out.getvalue())
         self.assertNotIn("owner's hours", out.getvalue())
         # the Claude plan has no night hours since the owner's word of 2026-11-29: the day's rule, said as for Codex
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h", "--dry-run"])
+            W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h",
+                    "--dry-run", "--extension", pi_extension(self), "--cache-keeper", pi_extension(self, "pi-cache-keeper")])
         self.assertIn("starts from 08:00 to 20:00 local and is planned to end by 20:30", out.getvalue())
         self.assertNotIn("owner's hours", out.getvalue())
         self.assertNotIn("do not meet", out.getvalue())
@@ -163,7 +168,9 @@ class TestTheOwnersHours(Tmp):
         g = os.path.join(self.tmp, "g")
         os.makedirs(g)
         args = argparse.Namespace(tvs_lock=os.path.join(self.tmp, "no.lock"), rounds=12, small=False, smoke=False,
-                                  port=0, live_config=None, extension=None, cache_keeper=None, owner_settings=None)
+                                  port=0, live_config=None, extension=pi_extension(self),
+                                  cache_keeper=pi_extension(self, "pi-cache-keeper"),
+                                  owner_settings=None)
         with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
                 self.assertRaisesRegex(SystemExit, "smoke run") as e:
             unknown = self.claude()          # before the smoke run named the header (2026-11-29)
@@ -184,7 +191,7 @@ class TestTheOwnersHours(Tmp):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 W.main(["--route", "claude-subscription", "--model", "claude-opus-5-5", "--lifetime", "1h",
-                        "--dry-run"])
+                        "--dry-run", "--extension", pi_extension(self), "--cache-keeper", pi_extension(self, "pi-cache-keeper")])
             self.assertIn("starts from 09:00 to 18:00 local and is planned to end by 18:00", out.getvalue())
         # hours wider than the day: the day decides
         with mock.patch.dict(W.OWNER_LIMITS, {"claude-subscription": dict(hours, night_hours=[6, 23])}):
@@ -460,6 +467,7 @@ class TestRealSizePerRoute(unittest.TestCase):
         plan = W.load_plan()
         claude = W.pair_plan(plan, "claude-subscription", "claude-opus-5-5", "1h")
         lines = []
-        W.dry_run(claude, argparse.Namespace(rounds=12, small=False, tvs_lock="/nonexistent/real-run.lock"),
+        W.dry_run(claude, argparse.Namespace(rounds=12, small=False, extension=pi_extension(self),
+                                             tvs_lock="/nonexistent/real-run.lock"),
                   say=lines.append)
         self.assertTrue(any("real 32000 tokens" in l for l in lines), lines)

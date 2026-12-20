@@ -4,7 +4,7 @@
  * pi-provimux reads every reading from its gateway's copy of providers.dev's v3 dataset
  * (`/v1/provimux/readings/v3/{meta,readings/:provider}`) into `<agentDir>/tmp/provimux-readings.json`, and never asks
  * providers.dev: not when providers.dev is healthy and newer, and not when the gateway's readings are down, disabled,
- * missing, older or refused. A paired pi-cache-keeper reads its gateway models' readings through `provimux:bridge:v4`
+ * missing, older or refused. A paired pi-cache-keeper reads its gateway models' readings through `provimux:bridge:v5`
  * (no cache of its own), and only a direct Pi route's through its own providers.dev client
  * (`cache-keeper-readings.json`).
  */
@@ -395,7 +395,7 @@ async function command(booted: BootedPiSession, text: string): Promise<string[]>
 	return booted.notifications.slice(before).map((n) => n.message);
 }
 
-test("[PRF-08] 1. paired Pi reads the gateway's readings alone: a healthy, newer providers.dev is never asked; 0600 atomic provimux-readings.json of the gateway's generation; the old providers-dev-readings.json left as it was; Keeper's gateway models over provimux:bridge:v4 with no cache of its own; 304 revalidation", async () => {
+test("[PRF-08] 1. paired Pi reads the gateway's readings alone: a healthy, newer providers.dev is never asked; 0600 atomic provimux-readings.json of the gateway's generation; the old providers-dev-readings.json left as it was; Keeper's gateway models over provimux:bridge:v5 with no cache of its own; 304 revalidation", async () => {
 	assertInsideContainer();
 	assert.equal(getPdevSource(), "local");
 	const sandbox = createSandbox("pi-e2e-prf-gateway-");
