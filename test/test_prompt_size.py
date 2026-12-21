@@ -360,12 +360,16 @@ class Published(unittest.TestCase):
         self.assertTrue(parity and all(e["prompt_tokens"] == sizes.get(e["route"], 24000) for e in parity))
         # A run of harness/probe.py: the median of its primings as the provider counted them (from 2026-12-01, where
         # the client reported a count of 1,000 tokens or more); pre-0.3.7 TypeScript probe runs none (the 0.3.7 Google
-        # C2 ladder records its priming median).
+        # C2 ladders record their priming medians).
         others = [e for e in self.cache if e not in runs and e not in parity]
-        helium = [e for e in others if e["id"] == "google-api-2026-12-21/gemini-helium"]
-        self.assertEqual([e["prompt_tokens"] for e in helium], [22699])
+        c2 = {e["id"]: e["prompt_tokens"] for e in others
+              if e["id"] in ("google-api-2026-12-20/gemini-4-hydrogen", "google-api-2026-12-21/gemini-helium")}
+        self.assertEqual(c2, {
+            "google-api-2026-12-20/gemini-4-hydrogen": 22680,
+            "google-api-2026-12-21/gemini-helium": 22699,
+        })
         self.assertTrue(all(e["prompt_tokens"] is None for e in others
-                            if e["source"].endswith(".json") and e not in helium))
+                            if e["source"].endswith(".json") and e["id"] not in c2))
         cx1 = next(e for e in self.cache if e["id"] == "own-clients-2026-11-24/CX1")
         self.assertEqual(cx1["prompt_tokens"], 24314)
         self.assertIsNone(next(e for e in self.cache if e["id"] == "harness-2026-11-07/H10")["prompt_tokens"])

@@ -1,0 +1,826 @@
+{
+  "probeVersion": "0.3.7",
+  "label": "gemini-4-hydrogen-generate-content-low",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+  "format": "generate-content",
+  "model": "gemini-4-hydrogen",
+  "reasoning": "low",
+  "request": {
+    "method": "POST",
+    "path": "/models/gemini-4-hydrogen:generateContent",
+    "bodyExtra": null,
+    "prefixTokens": 24000,
+    "maxOutput": 16,
+    "stream": false,
+    "cacheKey": "none",
+    "sessionId": "none",
+    "warmFraction": 0.5,
+    "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "(not recorded)"
+    },
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Reply with the single word OK."
+            }
+          ]
+        }
+      ],
+      "systemInstruction": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "<prefix: about 24000 tokens of words filler, one per sample>"
+          }
+        ]
+      },
+      "generationConfig": {
+        "maxOutputTokens": 16,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      }
+    }
+  },
+  "runSalt": "byy0yhca",
+  "replicas": 3,
+  "cacheKey": false,
+  "plannedAges": [
+    150000,
+    300000,
+    450000,
+    600000,
+    900000,
+    1200000,
+    1500000,
+    1800000,
+    2400000,
+    3000000,
+    3600000,
+    4500000,
+    5400000,
+    7200000
+  ],
+  "startedAt": "2026-12-20T10:39:17.589Z",
+  "status": "completed",
+  "spent": {
+    "requests": 86,
+    "promptTokens": 1951090,
+    "cachedTokens": 803939,
+    "outputTokens": 439,
+    "requestsWithoutOutput": 0,
+    "replyHeaders": {
+      "x-cpa-auth-kind": {
+        "(absent)": 86
+      }
+    },
+    "thoughtTokens": 277
+  },
+  "checks": [
+    {
+      "sampleId": "2.5m-r1",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 150001,
+      "promptTokens": 22633,
+      "cachedTokens": 20564,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22633,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r2",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 152485,
+      "promptTokens": 22670,
+      "cachedTokens": 20601,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22670,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r3",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 154156,
+      "promptTokens": 22679,
+      "cachedTokens": 20610,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22679,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r1",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 300002,
+      "promptTokens": 22729,
+      "cachedTokens": 20660,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22729,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r2",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 302111,
+      "promptTokens": 22656,
+      "cachedTokens": 20587,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22656,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r3",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 304834,
+      "promptTokens": 22703,
+      "cachedTokens": 20634,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22703,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r1",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 450002,
+      "promptTokens": 22610,
+      "cachedTokens": 20541,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22610,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r2",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 451584,
+      "promptTokens": 22674,
+      "cachedTokens": 20605,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22674,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r3",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 452594,
+      "promptTokens": 22636,
+      "cachedTokens": 20567,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22636,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r1",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 600002,
+      "promptTokens": 22767,
+      "cachedTokens": 20698,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22767,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r2",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 601863,
+      "promptTokens": 22677,
+      "cachedTokens": 20608,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22677,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r3",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 603186,
+      "promptTokens": 22728,
+      "cachedTokens": 20659,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22728,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r1",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 900005,
+      "promptTokens": 22600,
+      "cachedTokens": 20531,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22600,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r2",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 902874,
+      "promptTokens": 22821,
+      "cachedTokens": 20752,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22821,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r3",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 914699,
+      "promptTokens": 22634,
+      "cachedTokens": 20565,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22634,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r1",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1200002,
+      "promptTokens": 22680,
+      "cachedTokens": 20611,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22680,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r2",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1201080,
+      "promptTokens": 22801,
+      "cachedTokens": 20732,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22801,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r3",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1203084,
+      "promptTokens": 22690,
+      "cachedTokens": 20621,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22690,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r1",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1500003,
+      "promptTokens": 22650,
+      "cachedTokens": 20581,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22650,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r2",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1501320,
+      "promptTokens": 22748,
+      "cachedTokens": 20679,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22748,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r3",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1507194,
+      "promptTokens": 22558,
+      "cachedTokens": 20489,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22558,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r1",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1800003,
+      "promptTokens": 22651,
+      "cachedTokens": 20582,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22651,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r2",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1801370,
+      "promptTokens": 22620,
+      "cachedTokens": 20551,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22620,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r3",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1802474,
+      "promptTokens": 22710,
+      "cachedTokens": 20641,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22710,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "40m-r1",
+      "targetAgeMs": 2400000,
+      "actualAgeMs": 2400006,
+      "promptTokens": 22558,
+      "cachedTokens": 20489,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22558,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "40m-r2",
+      "targetAgeMs": 2400000,
+      "actualAgeMs": 2401708,
+      "promptTokens": 22721,
+      "cachedTokens": 20652,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22721,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "40m-r3",
+      "targetAgeMs": 2400000,
+      "actualAgeMs": 2404726,
+      "promptTokens": 22678,
+      "cachedTokens": 20609,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22678,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "50m-r1",
+      "targetAgeMs": 3000000,
+      "actualAgeMs": 3000005,
+      "promptTokens": 22680,
+      "cachedTokens": 20611,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22680,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "50m-r2",
+      "targetAgeMs": 3000000,
+      "actualAgeMs": 3001547,
+      "promptTokens": 22711,
+      "cachedTokens": 20642,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22711,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "50m-r3",
+      "targetAgeMs": 3000000,
+      "actualAgeMs": 3003353,
+      "promptTokens": 22668,
+      "cachedTokens": 20599,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22668,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "1h-r1",
+      "targetAgeMs": 3600000,
+      "actualAgeMs": 3600007,
+      "promptTokens": 22735,
+      "cachedTokens": 20666,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22735,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "1h-r2",
+      "targetAgeMs": 3600000,
+      "actualAgeMs": 3601752,
+      "promptTokens": 22761,
+      "cachedTokens": 20692,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22761,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "1h-r3",
+      "targetAgeMs": 3600000,
+      "actualAgeMs": 3603181,
+      "promptTokens": 22624,
+      "cachedTokens": 20555,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22624,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "75m-r1",
+      "targetAgeMs": 4500000,
+      "actualAgeMs": 4500003,
+      "promptTokens": 22737,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22737,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "75m-r2",
+      "targetAgeMs": 4500000,
+      "actualAgeMs": 4502359,
+      "promptTokens": 22777,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22777,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "75m-r3",
+      "targetAgeMs": 4500000,
+      "actualAgeMs": 4504146,
+      "promptTokens": 22737,
+      "cachedTokens": 20668,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22737,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "90m-r1",
+      "targetAgeMs": 5400000,
+      "actualAgeMs": 5400004,
+      "promptTokens": 22762,
+      "cachedTokens": 20693,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22762,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "90m-r2",
+      "targetAgeMs": 5400000,
+      "actualAgeMs": 5401340,
+      "promptTokens": 22800,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22800,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "90m-r3",
+      "targetAgeMs": 5400000,
+      "actualAgeMs": 5403093,
+      "promptTokens": 22601,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22601,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2h-r1",
+      "targetAgeMs": 7200000,
+      "actualAgeMs": 7200004,
+      "promptTokens": 22608,
+      "cachedTokens": 20539,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22608,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2h-r2",
+      "targetAgeMs": 7200000,
+      "actualAgeMs": 7202050,
+      "promptTokens": 22755,
+      "cachedTokens": 20686,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22755,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2h-r3",
+      "targetAgeMs": 7200000,
+      "actualAgeMs": 7203015,
+      "promptTokens": 22599,
+      "cachedTokens": 20530,
+      "modelVersion": "gemini-4-hydrogen",
+      "prime": {
+        "modelVersion": "gemini-4-hydrogen",
+        "promptTokens": 22599,
+        "cachedTokens": 0
+      },
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  ],
+  "control": {
+    "prime": {
+      "promptTokens": 22708,
+      "cachedTokens": 0,
+      "outputTokens": 16,
+      "thoughtTokens": 16,
+      "modelVersion": "gemini-4-hydrogen"
+    },
+    "check": {
+      "promptTokens": 22708,
+      "cachedTokens": 20639,
+      "outputTokens": 14,
+      "thoughtTokens": 12,
+      "modelVersion": "gemini-4-hydrogen"
+    },
+    "warm": true,
+    "cachedShare": 0.9089,
+    "replyHeaders": {
+      "prime": {
+        "x-cpa-auth-kind": "(absent)"
+      },
+      "check": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  },
+  "finishedAt": "2026-12-20T12:39:49.801Z"
+}

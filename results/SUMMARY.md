@@ -292,6 +292,13 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   check reported zero cached tokens and `417` unexplained extra input tokens despite the usual client payload growth
   (cause unknown; all `12` checks count). Replacing an oversized initial control prime (`25,484` tokens) brought the
   window to `28` requests against `27` approved; the earlier smoke was separate. One run in `observed.json`.
+- `google-api-2026-12-20/`: Gemini 4 Hydrogen (`gemini-4-hydrogen`) straight to the Gemini API (`generateContent`,
+  `thinkingLevel: "LOW"`, probe `0.3.7`, ~24,000-token target / median `22,680` measured tokens, standard ladder
+  `2.5m`–`2h`, 3 replicas, 86 answered requests, 0 errors, 0 late). Immediate control warm (`90.89%`). Direct
+  generateContent API ladder warm through 1h (`3600 s`, `33/33` warm from `2.5m` to `1h`, first miss at `75m` with
+  `1/3` warm; `90m` `1/3` warm; `2h` `3/3` warm); C3 parity skipped by owner decision. Measured under the
+  pre-2027-01-12 free-write tariff (until `2027-01-11`); re-evaluate when Google's `1.25x` cache-write pricing starts on
+  `2027-01-12`. One run in `observed.json`.
 
 ## The limits rows of observed.json (2026-11-17)
 
