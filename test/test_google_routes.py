@@ -93,8 +93,8 @@ class ObservedUnchanged(unittest.TestCase):
         self.assertEqual(list(out["route_kinds"].items()), list(committed["route_kinds"].items()))
         self.assertIn("google-api", out["routes"])
         self.assertEqual(out["route_kinds"]["google-api"], "api_key")
-        self.assertNotIn("google-ai-ultra", out["routes"])
-        self.assertNotIn("google-ai-ultra", out["route_kinds"])
+        self.assertIn("google-ai-ultra", out["routes"])
+        self.assertEqual(out["route_kinds"]["google-ai-ultra"], "login")
 
     def test_check_passes(self):
         done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build_observed.py"), "--check"],

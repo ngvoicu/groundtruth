@@ -11,7 +11,8 @@
   "openai-api": "OpenAI API key",
   "openrouter": "OpenRouter API key",
   "antigravity": "Google Antigravity login",
-  "google-api": "Gemini API key (providers.dev's provider google)"
+  "google-api": "Gemini API key (providers.dev's provider google)",
+  "google-ai-ultra": "Google AI Ultra plan login on the Gemini API's per-user quota (Interactions); no vendor client"
  },
  "clients": {
   "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November 2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session per sample; the versions in tools, from the window's versions line from 3 December 2026, from its run logs before, docs/proof.md)",
@@ -44,7 +45,8 @@
   "devin": "login",
   "meta-subscription": "login",
   "antigravity": "login",
-  "google-api": "api_key"
+  "google-api": "api_key",
+  "google-ai-ultra": "login"
  },
  "counting_rules": {
   "version": 1,
@@ -15105,6 +15107,90 @@
      "old_gateway: through Provimux 8.1.7-pmx.4, older than 8.1.8",
      "size_below_realistic: 3,425 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "google-ai-ultra-2026-12-16/gemini-4-carbon-pi",
+   "route": "google-ai-ultra",
+   "client": "pi",
+   "model": "gemini-4-carbon",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-16",
+   "source": "results/google-ai-ultra-2026-12-16/gemini-4-carbon-pi.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 1,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 150,
+   "first_miss_s": 300,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 600,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": null,
+    "client": null,
+    "pi": "1.10.0",
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": "sse",
+    "cache_warming": "off"
+   },
+   "prompt_tokens": 24000,
+   "not_counted": 0,
+   "parity_arm": "pi",
+   "note": "On 16 Dec 2026 Pi direct on Google AI Ultra recorded 3/3 warm at 150s, 2/3 at 300s and 450s, and 1/3 at 600s. Measured through 150s, without gateway proof. The first 300s check reported zero cached tokens and 417 unexplained extra input tokens despite the usual client payload growth. The cause is unknown. All 12 checks count. Replacing an oversized control prime brought the run to 28 requests against 27 approved. The earlier smoke was separate.",
+   "stands": true,
+   "latest": true,
+   "proof": {
+    "met": false,
+    "clients_present": [
+     "pi"
+    ],
+    "clients_missing": [
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }

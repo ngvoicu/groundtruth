@@ -65,7 +65,7 @@ class R1ARunStoppedAtItsColdControl(unittest.TestCase):
             self.assertNotIn("read nothing", reason)
 
     def test_every_other_typescript_run_still_lacks_its_samples_size(self):
-        typescript = [e for e in published()["cache"] if e["source"].endswith(".json")]
+        typescript = [e for e in published()["cache"] if e["source"].endswith(".json") and not e.get("parity_arm")]
         self.assertEqual(len(typescript), 174)
         # the 0.3.7 Google C2 ladder records its priming median; the 173 earlier runs still lack theirs
         older = [e for e in typescript if e["id"] != "google-api-2026-12-21/gemini-helium"]

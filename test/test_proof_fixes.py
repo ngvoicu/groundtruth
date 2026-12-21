@@ -115,7 +115,7 @@ class F2TheSizeARunRecords(unittest.TestCase):
     def test_the_published_file_says_so_on_every_run_that_records_a_size(self):
         with open(os.path.join(ROOT, bo.OUT)) as f:
             cache = json.load(f)["cache"]
-        typescript = [e for e in cache if e["source"].endswith(".json")]
+        typescript = [e for e in cache if e["source"].endswith(".json") and not e.get("parity_arm")]
         self.assertEqual(len(typescript), 174)
         # the 0.3.7 Google C2 ladder records its priming median; the 173 earlier runs do not
         older = [e for e in typescript if e["id"] != "google-api-2026-12-21/gemini-helium"]

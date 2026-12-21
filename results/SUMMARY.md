@@ -285,6 +285,13 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   `continues` to Dec 6 `B7`) because of the v1 → v2 stack upgrade. Warm 12/12 at 55 minutes (`3300s`) and 12/12 at
   60 minutes (`3600.0–3600.2s`), cold 0/12 at 65 minutes (`3900s`) across all three arms (`same`, `b=0, c=0, p=1.0`),
   superseding Dec 6 `B7`. Included plan usage throughout (usage credits disabled). Three runs in `observed.json`.
+- `google-ai-ultra-2026-12-16/`: Gemini 4 Carbon (`gemini-4-carbon`) on Google AI Ultra via Pi `1.10.0` direct
+  (`arm: "pi"`, `reasoning: "low"`, target `24,000` tokens, `3` rounds at `150 s`, `300 s`, `450 s`, `600 s`, no
+  gateway arm). Control at `30.0 s` warm (`21,619 / 23,702`); `3/3` warm at `150 s`, `2/3` at `300 s` and `450 s`,
+  and `1/3` at `600 s` (`all_warm_through_s = 150`, `first_miss_s = 300`, `proof.met = false`). The first `300 s`
+  check reported zero cached tokens and `417` unexplained extra input tokens despite the usual client payload growth
+  (cause unknown; all `12` checks count). Replacing an oversized initial control prime (`25,484` tokens) brought the
+  window to `28` requests against `27` approved; the earlier smoke was separate. One run in `observed.json`.
 
 ## The limits rows of observed.json (2026-11-17)
 
