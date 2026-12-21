@@ -82,7 +82,6 @@ function resolveSiblingDir(name) {
 }
 
 const sha256Hex = (buf) => createHash("sha256").update(buf).digest("hex");
-const posixPath = (p) => p.split(path.sep).join("/");
 
 const repos = {
 	groundtruth: inspectRepo("groundtruth", GROUNDTRUTH_ROOT),
@@ -211,8 +210,11 @@ if (ppmx.dir && pck.dir) {
 	} else {
 		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "gt-bridge-probe-"));
 		try {
-			const probeSource = `import type * as Host from ${JSON.stringify(posixPath(hostContract))};
-import type * as Keeper from ${JSON.stringify(posixPath(keeperContract))};
+			fs.symlinkSync(path.join(E2E_ROOT, "node_modules"), path.join(tmpDir, "node_modules"), "dir");
+			fs.symlinkSync(ppmx.dir, path.join(tmpDir, "ppmx"), "dir");
+			fs.symlinkSync(pck.dir, path.join(tmpDir, "pck"), "dir");
+			const probeSource = `import type * as Host from "./ppmx/extensions/bridge-contract.ts";
+import type * as Keeper from "./pck/bridge-contract.ts";
 
 type Assert<T extends true> = T;
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -255,6 +257,7 @@ export type { _Channel, _Version };
 					strict: true,
 					skipLibCheck: true,
 					noEmit: true,
+					preserveSymlinks: true,
 					types: ["node"],
 					typeRoots: [NODE_TYPES_ROOT],
 				},

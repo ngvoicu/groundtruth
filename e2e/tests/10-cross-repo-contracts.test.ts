@@ -44,7 +44,9 @@ function writeFile(file: string, content: string | Buffer): void {
 	fs.writeFileSync(file, content);
 }
 
-const HOST_CONTRACT = `export const PROVIMUX_BRIDGE_CHANNEL = "provimux:bridge:v5" as const;
+const HOST_CONTRACT = `import type { Api } from "@earendil-works/pi-ai";
+export type { Api };
+export const PROVIMUX_BRIDGE_CHANNEL = "provimux:bridge:v5" as const;
 export const PROVIMUX_BRIDGE_VERSION = 5 as const;
 export interface ConfirmedTurnOutcomeEvent { readonly providerId: "provimux"; readonly kind: "attributed"; }
 export interface KeeperTurnOutcome { readonly providerId: "provimux"; readonly kind: "unattributed"; }
