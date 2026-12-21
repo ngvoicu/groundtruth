@@ -558,7 +558,7 @@ def parity_tools(path, start, rows, arm, client):
     return tools, missing
 
 
-def c3_turns(start, rows):
+def google_turns(start, rows, clients):
     """One public upstream-public.jsonl row per gateway request, including every setup turn.
     Public rows carry the runner's verdict about the private log and account, never the account itself."""
     model = start["model"]
@@ -579,11 +579,15 @@ def c3_turns(start, rows):
         arm, sample, role = q["arm"], q["sample"], q["role"]
         u = q["usage"]
         key = sample, role
-        if (key in requests or q["client"] != C3.CLIENTS[arm] or q["account_named"] is not True
+        # Early Ultra logs recorded model_ok alone. C3 must name both models on every turn.
+        if "gw" in clients or "requested_model" in q or "answer_model" in q:
+            if q["requested_model"] != model or not C2.confirms(q["answer_model"], model):
+                raise ValueError("unverified Google model")
+        if (key in requests or q["client"] != clients[arm] or q["account_named"] is not True
                 or "account" in q or q["ok"] is not True or type(q["calls"]) is not int or q["calls"] != 1
                 or q["response_statuses"] != [200] or q.get("stop") or q["limit_sign"] is not False
                 or q.get("blocked_calls") or q.get("calls_unconfirmed") or q["transport_ok"] is not True
-                or q["model_ok"] is not True or q["requested_model"] != model or not C2.confirms(q["answer_model"], model)
+                or q["model_ok"] is not True or not start["t"] <= q["t"] <= rows["end"][0]["t"]
                 or q["efforts"] != ["low"] or not C3.counts(u["input"], u["cache_read"]) or u["cache_write"] != 0):
             raise ValueError(f"unverified {arm} {role} request")
         if arm == "gw" and (any(k != "apikey" for k in q.get("auth_kinds") or [])
@@ -591,6 +595,8 @@ def c3_turns(start, rows):
             raise ValueError(f"missing or contradictory gateway evidence for {sample} {role}")
         made[arm] += 1
         requests[key] = q
+    if "gw" not in clients:
+        return requests, made
     upstream, = rows["upstream"]
     if (gateway or upstream["every_prime_and_check_has_its_row"] is not True or upstream["missing"]
             or upstream["logs_without_a_sample"] or upstream["rows"] != made["gw"]
@@ -599,31 +605,47 @@ def c3_turns(start, rows):
     return requests, made
 
 
-def check_c3_window(start, rows):
-    """Check attribution before either arm can contribute a lifetime. Never compute or require a comparison."""
-    import parity  # the approved pair and design constants, no private replay or account lookup
+def check_google_window(start, rows):
+    """Check both campaign designs against the recorded turns, including setup and stopped samples."""
+    import parity  # design constants only
+    versions, = rows["versions"]
+    if not all(is_version(versions["versions"].get(k)) for k in window_needs(start)):
+        raise ValueError("missing Google campaign tool version")
     sizes, = rows["sizes"]
     end, = rows["end"]
     result, = rows["result"]
     target, ages = SC.CAMPAIGN_PROMPT_TOKENS, start["ages_s"]
-    if (len(rows["start"]) != 1 or rows["extend"] or start["cost_mode"] != C3.MODE
-            or not parity.c3_pair(dict(start, no_extend=start["extend"] is False)) or start.get("thinking")
-            or start["small"] is not False or start["rounds"] != parity.ROUNDS or start["round_gap_s"] != parity.ROUND_GAP_S
-            or start["drivers"] != {a: {"arm": a, "client": c} for a, c in C3.CLIENTS.items()}
-            or sizes["real"] != target or sizes["target"] != target
-            or not C3.valid_window_id(start["c3_window"]) or not re.fullmatch("[a-f0-9]{64}", start["c2_sha256"])
-            or len(ages) != 2 or ages[0] >= ages[1]
-            or any(type(a) is not int or a * 1000 not in C2.STANDARD_MS for a in ages)):
-        raise ValueError("invalid C3 start, sizes, window ID, C2 digest or ages")
-    # A stop can leave good samples. Failure to establish the source of the gateway turns cannot.
-    status = result["upstream"]
+    c3 = start["route"] == "google-api"
+    clients = C3.CLIENTS if c3 else {"pi": "pi"}
+    rounds = parity.ROUNDS if c3 else 3
+    if (len(rows["start"]) != 1 or rows["extend"] or start["model"] not in SC.CAMPAIGN_MODELS
+            or start["arms"] != list(clients) or start["reference"] != "pi" or start["effort"] != "low"
+            or parity.pi_effort(start) != "low" or start["real_tokens"] != target or start["size"] != "real"
+            or start["extend"] is not False or any(start.get(k) for k in (
+                "ask", "gateway_add", "lifetime", "overnight", "rate", "reference_why", "documented_s", "thinking"))
+            or start["small"] is not False or start["rounds"] != rounds or start["round_gap_s"] != parity.ROUND_GAP_S
+            or start["drivers"] != {a: {"arm": a, "client": c} for a, c in clients.items()}
+            or sizes["real"] != target or sizes["target"] != target or set(sizes["baselines"]) != set(clients)
+            or any(type(a) is not int for a in ages)):
+        raise ValueError("invalid Google campaign design")
+    if c3:
+        if (start["cost_mode"] != C3.MODE or not C3.valid_window_id(start["c3_window"])
+                or not re.fullmatch("[a-f0-9]{64}", start["c2_sha256"]) or len(ages) != 2 or ages[0] >= ages[1]
+                or any(a * 1000 not in C2.STANDARD_MS for a in ages)):
+            raise ValueError("invalid C3 window ID, C2 digest or ages")
+        status = result["upstream"]
+        if status["complete"] is not True or status.get("why") or status.get("not_split"):
+            raise ValueError("incomplete gateway evidence")
+    elif (start["route"] != "google-ai-ultra" or ages != [150, 300, 450, 600] or rows[None] or rows["upstream"]
+          or result["upstream"] is not None or any(k in start for k in ("cost_mode", "c3_window", "c2_sha256"))):
+        raise ValueError("invalid C4 direct window")
     if (type(end["stopped"]) is not bool or result["result"] != ("stopped" if end["stopped"] else "done")
-            or status["complete"] is not True or status.get("why") or status.get("not_split")
-            or end["samples"] != len(rows["sample"]) or end["outcomes"] != Counter(s["outcome"] for s in rows["sample"])):
-        raise ValueError("inconsistent end or disqualified result")
-    requests, made = c3_turns(start, rows)
+            or end["samples"] != len(rows["sample"]) or end["outcomes"] != Counter(s["outcome"] for s in rows["sample"])
+            or end["samples"] != len(clients) * len(ages) * rounds or end["rounds_planned"] != rounds):
+        raise ValueError("inconsistent end or incomplete sample grid")
+    requests, made = google_turns(start, rows, clients)
     if (end["efforts_sent"] != {a: {"low": n} for a, n in made.items()}
-            or any(r["arm"] not in C3.CLIENTS for r in rows["sizing"] + rows["control"])):
+            or any(r["arm"] not in clients for r in rows["sizing"] + rows["control"])):
         raise ValueError("inconsistent arms or efforts sent")
 
     def turn(arm, sample, role):
@@ -639,7 +661,7 @@ def check_c3_window(start, rows):
         age = parity._epoch(cr["t"]) - parity._epoch(pr["t"])
         return age, cr["usage"]["cache_read"] >= threshold
 
-    for arm in C3.CLIENTS:
+    for arm in clients:
         baseline = turn(arm, arm + "-base", "baseline")
         sizing = [r for r in rows["sizing"] if r["arm"] == arm]
         controls = [r for r in rows["control"] if r["arm"] == arm]
@@ -671,15 +693,23 @@ def check_c3_window(start, rows):
     seen = set()
     for s in rows["sample"]:
         arm, sid, age, rnd = s["arm"], s["sample"], s["age_s"], s["round"]
-        if (arm not in C3.CLIENTS or age not in ages or type(rnd) is not int or not 0 <= rnd < parity.ROUNDS
+        if (arm not in clients or age not in ages or type(rnd) is not int or not 0 <= rnd < rounds
                 or sid != f"{arm}-real-{age}s-r{rnd}" or sid in seen or s["size"] != "real"
                 or s["target_tokens"] != target):
-            raise ValueError("duplicate or unplanned C3 sample")
+            raise ValueError("duplicate or unplanned Google sample")
         seen.add(sid)
+        if s["outcome"] in ("not primed", "not checked"):
+            if (not end["stopped"] or not s.get("not_counted_because")
+                    or any(s.get(k) is not None for k in ("warm", "real_age_s", "check_cache_read"))):
+                raise ValueError("unverified stop")
         if s["outcome"] == "not primed":
+            if s.get("priming_tokens") is not None:
+                raise ValueError("tokens on unsent prime")
             continue
         pr = turn(arm, sid, "prime")
         if s["outcome"] == "not checked":
+            if s.get("priming_tokens", pr["usage"]["input"]) != pr["usage"]["input"]:
+                raise ValueError("inconsistent stopped prime")
             continue
         cr = turn(arm, sid, "check")
         elapsed, warm = reading(arm, pr, cr)
@@ -692,18 +722,21 @@ def check_c3_window(start, rows):
                 or bool(s.get("not_counted_because")) != excluded or s["warm"] is not (None if excluded else warm)
                 or elapsed < age or s["real_age_s"] != round(elapsed, 1) or s["priming_tokens"] != pr["usage"]["input"]
                 or s["check_cache_read"] != (None if excluded else cr["usage"]["cache_read"])):
-            raise ValueError(f"inconsistent C3 sample {sid}")
+            raise ValueError(f"inconsistent Google sample {sid}")
     if requests:
-        raise ValueError("unmatched C3 requests")
+        raise ValueError("unmatched Google requests")
 
 
-def read_parity(path, arm):
+def read_parity(path, arm, rows=None):
     """One arm of a harness/parity.py window. A sample is a check only when the run counted it (`outcome` counted)
     and its priming and its check were each one model request, answered, by the requested model, with an account
     named, over the intended transport; a sample the run did not count is in not_counted. On time by the gateway's
     rule (counting_rules.late), as its controls."""
-    with open(os.path.join(ROOT, path)) as f:
-        rows = [json.loads(line) for line in f if line.strip()]
+    if rows is None:
+        with open(os.path.join(ROOT, path)) as f:
+            rows = json.load(f) if path.endswith(".json") else [json.loads(line) for line in f if line.strip()]
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
     starts = [r for r in rows if r.get("kind") == "start" and r.get("tool") == "parity"]
     if len(starts) != 1:
         raise SystemExit(f"{path}: not one window of harness/parity.py")
@@ -716,15 +749,18 @@ def read_parity(path, arm):
     c3 = ("c2_sha256" in start or "c3_window" in start or start.get("cost_mode") == C3.MODE
           or any("c3_cost" in r or "c3_confirmed" in r for r in rows)
           or (start.get("route") == "google-api" and start.get("model") in SC.CAMPAIGN_MODELS and "gw" in start["arms"]))
-    if c3:
+    c4 = start.get("route") == "google-ai-ultra" and start.get("model") in SC.CAMPAIGN_MODELS
+    if c3 and c4:
+        raise SystemExit(f"{path}: gateway evidence on a direct window")
+    if c3 or c4:
         grouped = defaultdict(list)
         try:
             for r in rows:
                 # The public turn rows have no kind. A conflicting kind must not hide a second verdict.
                 grouped[None if "c3_confirmed" in r else r.get("kind")].append(r)
-            check_c3_window(start, grouped)
+            check_google_window(start, grouped)
         except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError) as exc:
-            raise SystemExit(f"{path}: invalid C3 evidence: {exc}") from exc
+            raise SystemExit(f"{path}: invalid {'C3' if c3 else 'C4'} evidence: {exc}") from exc
     client = (start.get("drivers") or {}).get(arm, {}).get("client")
     requests = [r for r in rows if r.get("kind") == "request" and r.get("arm") == arm]
     if any(r.get("client") != client for r in requests):
@@ -840,6 +876,8 @@ def tools_of(run, client, data):
 def read_run(path, arm=None, campaign_model=None):
     """The raw file of a run, by its kind: the TypeScript probe (.json), harness/probe.py, harness/agent_gateway.py or
     one arm of a harness/parity.py window (.jsonl; the manifest names the arm, and only there)."""
+    if path.endswith(".json") and arm is not None:
+        return read_parity(path, arm)
     if not path.endswith(".jsonl"):
         if arm is not None:
             raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
@@ -851,7 +889,7 @@ def read_run(path, arm=None, campaign_model=None):
     if any(r.get("kind") == "start" and r.get("tool") == "parity" for r in rows):
         if arm is None:
             raise SystemExit(f"{path}: a window of harness/parity.py is published one arm at a time (arm)")
-        return read_parity(path, arm)
+        return read_parity(path, arm, rows)
     if arm is not None:
         raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
     first = rows[0]
@@ -1322,15 +1360,18 @@ def known_proof(item):
 
 def check_c2_links(ladders, windows):
     """Resolve only manifest runs, after their normal file and provenance checks. Never infer a parent by date,
-    file name or ordering. If the ladder is supplied, even a whitespace edit invalidates its digest."""
+    file name or ordering. Both arms name the same ladder. Even a whitespace edit invalidates its digest."""
+    paired = defaultdict(list)
+    for run, start in windows:
+        paired[start["c3_window"]].append(run)
+    for runs in paired.values():
+        if (sorted(r["arm"] for r in runs) != ["gw", "pi"] or runs[0]["id"] == runs[1]["id"]
+                or runs[0]["file"] != runs[1]["file"] or not runs[0].get("c2_run")
+                or runs[0]["c2_run"] != runs[1].get("c2_run")):
+            raise SystemExit("C3 requires both arms of one file and one explicit C2 run")
     for run, start in windows:
         digest, model = start["c2_sha256"], start["model"]
-        if "c2_run" in run:
-            matches = [data for name, data in ladders if name == run["c2_run"]]
-        else:
-            matches = [data for _, data in ladders if data["sha256"] == digest]
-            if not matches and not any(data["requested_model"] == model for _, data in ladders):
-                continue  # no source for this model supplied, only the window's own evidence is available
+        matches = [data for name, data in ladders if name == run["c2_run"]]
         if len(matches) != 1 or matches[0]["sha256"] != digest or matches[0]["requested_model"] != model:
             raise SystemExit(f"{run['id']}: no unique matching C2 source for the C3 model and digest")
         try:
@@ -1355,14 +1396,14 @@ def build_cache(manifest):
                              f"{C2.canonical(run['model'])}, not {run['model']}")
         campaign_model = run["model"] if run["route"] == "google-api" and run["model"] in SC.CAMPAIGN_MODELS else None
         data = read_run(path, run.get("arm"), campaign_model)
-        if "c2" in data or "c3" in data:
+        if "c2" in data or "c3" in data or (data.get("parity") and data["route"] == "google-ai-ultra"):
             if (run["route"] != data["route"] or run["model"] != data["requested_model"]
                     or run.get("options") not in (None, {}, {"reasoning": data["effort"]})
                     or run.get("added_by_proxy") or run.get("removed_by_proxy") or run.get("continues")):
                 raise SystemExit(f"{run['id']}: manifest conflicts with the measured Gemini route, model or settings")
             if "c2" in data:
                 ladders.append((run["id"], data))
-            else:
+            elif "c3" in data:
                 windows.append((run, data["c3"]))
         if "c2_run" in run and "c3" not in data:
             raise SystemExit(f"{run['id']}: c2_run needs a verified C3 window")
@@ -1844,7 +1885,8 @@ def named_routes(rows):
 
 def build():
     check_kinds()
-    manifest = json.load(open(os.path.join(ROOT, MANIFEST)))
+    with open(os.path.join(ROOT, MANIFEST)) as source:
+        manifest = json.load(source)
     measured = {
         **cache_and_served(manifest),
         "limits": build_limits(manifest),
