@@ -116,13 +116,19 @@ class F2TheSizeARunRecords(unittest.TestCase):
         with open(os.path.join(ROOT, bo.OUT)) as f:
             cache = json.load(f)["cache"]
         typescript = [e for e in cache if e["source"].endswith(".json")]
-        self.assertEqual(len(typescript), 173)
-        for e in typescript:
+        self.assertEqual(len(typescript), 174)
+        # the 0.3.7 Google C2 ladder records its priming median; the 173 earlier runs do not
+        older = [e for e in typescript if e["id"] != "google-api-2026-12-21/gemini-helium"]
+        self.assertEqual(len(older), 173)
+        for e in older:
             # nine ended at their cold control and primed no sample: they say so instead (test_proof_round3.py)
             if "stopped_at_cold_control" not in codes(e["proof"]):
                 self.assertIn("size_not_established", codes(e["proof"]), e["id"])
             self.assertNotIn("size_not_recorded", codes(e["proof"]), e["id"])
-        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in typescript), 9)
+        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in older), 9)
+        helium = next(e for e in typescript if e["id"] == "google-api-2026-12-21/gemini-helium")
+        self.assertEqual(helium["prompt_tokens"], 22699)
+        self.assertIn("size_below_realistic", codes(helium["proof"]))
 
 
 class F3NewWindowsArePublished(unittest.TestCase):

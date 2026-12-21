@@ -3191,6 +3191,17 @@
    "base_model": "anthropic/claude-sonnet-5-5",
    "options": {"ttl": "1h"},
    "note": "Standalone cache-parity window on the Claude subscription (B7b, 2026-12-08; results/parity-2026-12-08-claude-sonnet-1h): Claude Code 2.1.335, Pi 1.8.0 direct and Pi through a scratch Provimux 8.1.17-pmx.1 (pi-provimux 105.1.2, gateway protocol 3, routing.session-affinity copied) side by side in 12 rounds with concurrent check dispatch (MAX_CHECK_WORKERS=12), each sample primed at about 32,000 tokens (31,766–32,360) and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Published standalone (not pooled with Dec 6 B7) because Pi, pi-provimux and Provimux upgraded from the v1 stack to the released v2 stack. Account attribution for all 36 gw samples was recovered offline via parity.replay / Window.name_accounts from 75 of 75 verbatim event: provimux.answered_attempt SSE wire receipts in the gateway logs (exact X-Provimux-Request-Id match, 0 nulls, 0 mismatches, 1 distinct hashed marker sha12:f0c616f4f30a, single auth claude-parity.json, 1 distinct upstream org and workspace ID; see AUDIT.md). Every cache write was 1 hour (0 tokens 5m); 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 minutes (3300.0–3300.2 s) and 12 of 12 at 60 minutes (3600.1–3600.2 s), cold 0 of 12 at 65 minutes (reading only the shared 1,481-token prefix). By the parity rule Pi through Provimux is the same as Claude Code at every age (n 12, b 0, c 0, p 1.0)."
+  },
+  {
+   "id": "google-api-2026-12-21/gemini-helium",
+   "file": "results/google-api-2026-12-21/gemini-helium-generate-content-low-2026-12-21T12-06-44.json",
+   "route": "google-api",
+   "client": "direct",
+   "model": "gemini-helium",
+   "options": {
+    "reasoning": "low"
+   },
+   "note": "Direct generateContent control warmed immediately (90.89%), then missed all 3 checks at 2.5m and 5m — measured lifetime is under 2.5 minutes (0 s safe floor). Measured under the pre-2027-01-12 free-write tariff (until 2027-01-11); re-evaluate when Google's 1.25x cache-write pricing starts on 2027-01-12."
   }
  ],
  "excluded": [

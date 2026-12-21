@@ -8,6 +8,8 @@ observed/manifest.json says which raw files count and what each one measured (ro
 options). Everything else in observed.json (dates, counts per age, the summary numbers) is computed here
 from the raw files under results/, so the file can't drift from the data.
 """
+from collections import Counter, defaultdict
+import hashlib
 import json
 import os
 import re
@@ -19,6 +21,9 @@ sys.path.insert(0, os.path.join(ROOT, "harness"))
 from clients import same_model  # noqa: E402  (one rule for the probe's model_matches and for the manifest's model)
 import documented_ages  # noqa: E402  (the ages every run checks around a documented lifetime)
 import counting_rules  # noqa: E402  (when a run counts and what it gives: docs/counting-rules.md)
+import google_c2 as C2  # noqa: E402
+import parity_c3 as C3  # noqa: E402
+import spend_cap as SC  # noqa: E402  (only the campaign models and size)
 MANIFEST = "observed/manifest.json"
 OUT = "observed.json"
 
@@ -31,6 +36,8 @@ ROUTES = {
     "openai-api": "OpenAI API key",
     "openrouter": "OpenRouter API key",
     "antigravity": "Google Antigravity login",
+    "google-api": "Gemini API key (providers.dev's provider google)",
+    "google-ai-ultra": "Google AI Ultra plan login on the Gemini API's per-user quota (Interactions); no vendor client",
 }
 CLIENTS = {
     "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November 2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session per sample; the versions in tools, from the window's versions line from 3 December 2026, from its run logs before, docs/proof.md)",
@@ -57,7 +64,12 @@ ROUTE_KINDS = {
     "anthropic-api": "api_key", "openai-api": "api_key", "openrouter": "api_key",
     "claude-subscription": "login", "codex-subscription": "login", "devin": "login", "meta-subscription": "login",
     "antigravity": "login",
+    "google-api": "api_key", "google-ai-ultra": "login",
 }
+# Routes the harness can measure before anything is published on them: observed.json names such a route (in `routes`
+# and `route_kinds`) from its first row on, so the file does not change before its first measurement is published.
+# google-api and google-ai-ultra: the runs of the google-gemini4-ultra spec, whose publication waits.
+NAMED_FROM_FIRST_ROW = ("google-api", "google-ai-ultra")
 # The one route an own client may measure: its vendor's login.
 OWN_CLIENT_ROUTE = {"claude-code": "claude-subscription", "codex-cli": "codex-subscription", "devin-cli": "devin",
                     "muse-code": "meta-subscription", "antigravity-cli": "antigravity"}
@@ -546,6 +558,145 @@ def parity_tools(path, start, rows, arm, client):
     return tools, missing
 
 
+def c3_turns(start, rows):
+    """One public upstream-public.jsonl row per gateway request, including every setup turn.
+    Public rows carry the runner's verdict about the private log and account, never the account itself."""
+    model = start["model"]
+    gateway = {}
+    for r in rows[None]:
+        sample = r["sample"]
+        role = C3.request_role(sample, r["role"])
+        key = sample, role
+        # A duplicate or an unconfirmed turn is never filtered out to make a one-to-one match.
+        if (not role or key in gateway or r["c3_window"] != start["c3_window"] or r["c3_confirmed"] is not True
+                or not C2.confirms(r["answer_model"], model) or r != C3.public_turn(r, sample)
+                or type(r["upstream"]["attempts"]) is not int):
+            raise ValueError("unconfirmed, duplicate or inconsistent public gateway turn")
+        gateway[key] = r["usage"]
+
+    requests, made = {}, Counter()
+    for q in rows["request"]:
+        arm, sample, role = q["arm"], q["sample"], q["role"]
+        u = q["usage"]
+        key = sample, role
+        if (key in requests or q["client"] != C3.CLIENTS[arm] or q["account_named"] is not True
+                or "account" in q or q["ok"] is not True or type(q["calls"]) is not int or q["calls"] != 1
+                or q["response_statuses"] != [200] or q.get("stop") or q["limit_sign"] is not False
+                or q.get("blocked_calls") or q.get("calls_unconfirmed") or q["transport_ok"] is not True
+                or q["model_ok"] is not True or q["requested_model"] != model or not C2.confirms(q["answer_model"], model)
+                or q["efforts"] != ["low"] or not C3.counts(u["input"], u["cache_read"]) or u["cache_write"] != 0):
+            raise ValueError(f"unverified {arm} {role} request")
+        if arm == "gw" and (any(k != "apikey" for k in q.get("auth_kinds") or [])
+                            or gateway.pop(key, None) != {"input": u["input"], "cache_read": u["cache_read"]}):
+            raise ValueError(f"missing or contradictory gateway evidence for {sample} {role}")
+        made[arm] += 1
+        requests[key] = q
+    upstream, = rows["upstream"]
+    if (gateway or upstream["every_prime_and_check_has_its_row"] is not True or upstream["missing"]
+            or upstream["logs_without_a_sample"] or upstream["rows"] != made["gw"]
+            or upstream["requests_made"] != {"gw": made["gw"]}):
+        raise ValueError("incomplete or unmatched gateway record")
+    return requests, made
+
+
+def check_c3_window(start, rows):
+    """Check attribution before either arm can contribute a lifetime. Never compute or require a comparison."""
+    import parity  # the approved pair and design constants, no private replay or account lookup
+    sizes, = rows["sizes"]
+    end, = rows["end"]
+    result, = rows["result"]
+    target, ages = SC.CAMPAIGN_PROMPT_TOKENS, start["ages_s"]
+    if (len(rows["start"]) != 1 or rows["extend"] or start["cost_mode"] != C3.MODE
+            or not parity.c3_pair(dict(start, no_extend=start["extend"] is False)) or start.get("thinking")
+            or start["small"] is not False or start["rounds"] != parity.ROUNDS or start["round_gap_s"] != parity.ROUND_GAP_S
+            or start["drivers"] != {a: {"arm": a, "client": c} for a, c in C3.CLIENTS.items()}
+            or sizes["real"] != target or sizes["target"] != target
+            or not C3.valid_window_id(start["c3_window"]) or not re.fullmatch("[a-f0-9]{64}", start["c2_sha256"])
+            or len(ages) != 2 or ages[0] >= ages[1]
+            or any(type(a) is not int or a * 1000 not in C2.STANDARD_MS for a in ages)):
+        raise ValueError("invalid C3 start, sizes, window ID, C2 digest or ages")
+    # A stop can leave good samples. Failure to establish the source of the gateway turns cannot.
+    status = result["upstream"]
+    if (type(end["stopped"]) is not bool or result["result"] != ("stopped" if end["stopped"] else "done")
+            or status["complete"] is not True or status.get("why") or status.get("not_split")
+            or end["samples"] != len(rows["sample"]) or end["outcomes"] != Counter(s["outcome"] for s in rows["sample"])):
+        raise ValueError("inconsistent end or disqualified result")
+    requests, made = c3_turns(start, rows)
+    if (end["efforts_sent"] != {a: {"low": n} for a, n in made.items()}
+            or any(r["arm"] not in C3.CLIENTS for r in rows["sizing"] + rows["control"])):
+        raise ValueError("inconsistent arms or efforts sent")
+
+    def turn(arm, sample, role):
+        q = requests.pop((sample, role), None)
+        if not q or q["arm"] != arm:
+            raise ValueError(f"missing {arm} {role} request for {sample}")
+        return q
+
+    def reading(arm, pr, cr):
+        # Window.warm uses the arm's own baseline and half of the added block.
+        base = sizes["baselines"][arm]
+        threshold = base + max(1, pr["usage"]["input"] - base) / 2
+        age = parity._epoch(cr["t"]) - parity._epoch(pr["t"])
+        return age, cr["usage"]["cache_read"] >= threshold
+
+    for arm in C3.CLIENTS:
+        baseline = turn(arm, arm + "-base", "baseline")
+        sizing = [r for r in rows["sizing"] if r["arm"] == arm]
+        controls = [r for r in rows["control"] if r["arm"] == arm]
+        if (sizes["baselines"][arm] != baseline["usage"]["input"] or not 1 <= len(sizing) <= 3
+                or not 1 <= len(controls) <= 2 or end["observable"][arm] is not True):
+            raise ValueError(f"unverified {arm} setup")
+        checked, observed = 0, False
+        for i, size in enumerate(sizing, 1):
+            sid = f"{arm}-c-{i}"
+            pr = turn(arm, sid, "prime")
+            tokens = pr["usage"]["input"]
+            if observed or size["control"] != i or size["target"] != target or size["priming_tokens"] != tokens:
+                raise ValueError(f"invalid {arm} sizing")
+            if abs(tokens - target) > target * PROMPT_TOLERANCE:
+                if i != 1:
+                    raise ValueError(f"unverified {arm} control size")
+                continue  # the runner corrects the first off-size priming before checking
+            age, warm = reading(arm, pr, turn(arm, sid, "control"))
+            control = controls[checked]
+            checked += 1
+            late = counting_rules.late(age, parity.CONTROL_AGE_S)
+            if (age < parity.CONTROL_AGE_S or control["age_s"] != round(age, 1) or control["control"] != checked
+                    or control["warm"] is not warm or control.get("late", False) is not late):
+                raise ValueError(f"inconsistent {arm} control")
+            observed = warm and not late
+        if not observed or checked != len(controls):
+            raise ValueError(f"no verified warm {arm} control")
+
+    seen = set()
+    for s in rows["sample"]:
+        arm, sid, age, rnd = s["arm"], s["sample"], s["age_s"], s["round"]
+        if (arm not in C3.CLIENTS or age not in ages or type(rnd) is not int or not 0 <= rnd < parity.ROUNDS
+                or sid != f"{arm}-real-{age}s-r{rnd}" or sid in seen or s["size"] != "real"
+                or s["target_tokens"] != target):
+            raise ValueError("duplicate or unplanned C3 sample")
+        seen.add(sid)
+        if s["outcome"] == "not primed":
+            continue
+        pr = turn(arm, sid, "prime")
+        if s["outcome"] == "not checked":
+            continue
+        cr = turn(arm, sid, "check")
+        elapsed, warm = reading(arm, pr, cr)
+        # With both turns verified, Window.judge can exclude only a late or off-size sample.
+        # read_parity still applies the tighter publication lateness rule below.
+        excluded = (round(elapsed, 1) > age * 1.1 + 90
+                    or abs(pr["usage"]["input"] - target) > target * PROMPT_TOLERANCE)
+        # validate_c3 clears warm and check_cache_read on exclusions.
+        if (s["outcome"] != ("not counted" if excluded else "counted")
+                or bool(s.get("not_counted_because")) != excluded or s["warm"] is not (None if excluded else warm)
+                or elapsed < age or s["real_age_s"] != round(elapsed, 1) or s["priming_tokens"] != pr["usage"]["input"]
+                or s["check_cache_read"] != (None if excluded else cr["usage"]["cache_read"])):
+            raise ValueError(f"inconsistent C3 sample {sid}")
+    if requests:
+        raise ValueError("unmatched C3 requests")
+
+
 def read_parity(path, arm):
     """One arm of a harness/parity.py window. A sample is a check only when the run counted it (`outcome` counted)
     and its priming and its check were each one model request, answered, by the requested model, with an account
@@ -562,6 +713,18 @@ def read_parity(path, arm):
                          "that the window ran)")
     if not any(r.get("kind") == "end" for r in rows):
         raise SystemExit(f"{path}: the window has no end line: not published")
+    c3 = ("c2_sha256" in start or "c3_window" in start or start.get("cost_mode") == C3.MODE
+          or any("c3_cost" in r or "c3_confirmed" in r for r in rows)
+          or (start.get("route") == "google-api" and start.get("model") in SC.CAMPAIGN_MODELS and "gw" in start["arms"]))
+    if c3:
+        grouped = defaultdict(list)
+        try:
+            for r in rows:
+                # The public turn rows have no kind. A conflicting kind must not hide a second verdict.
+                grouped[None if "c3_confirmed" in r else r.get("kind")].append(r)
+            check_c3_window(start, grouped)
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError) as exc:
+            raise SystemExit(f"{path}: invalid C3 evidence: {exc}") from exc
     client = (start.get("drivers") or {}).get(arm, {}).get("client")
     requests = [r for r in rows if r.get("kind") == "request" and r.get("arm") == arm]
     if any(r.get("client") != client for r in requests):
@@ -651,6 +814,7 @@ def read_parity(path, arm):
         "route": start.get("route"),
         "not_counted": not_counted,
         "parity": True,
+        **({"c3": start} if c3 else {}),
         "prompt_tokens": target,
         **dict(zip(("tools", "tools_missing"), parity_tools(path, start, rows, arm, client))),
     }
@@ -673,13 +837,13 @@ def tools_of(run, client, data):
     return {**tools, "client": version}
 
 
-def read_run(path, arm=None):
+def read_run(path, arm=None, campaign_model=None):
     """The raw file of a run, by its kind: the TypeScript probe (.json), harness/probe.py, harness/agent_gateway.py or
     one arm of a harness/parity.py window (.jsonl; the manifest names the arm, and only there)."""
     if not path.endswith(".jsonl"):
         if arm is not None:
             raise SystemExit(f"{path}: arm is only for a window of harness/parity.py")
-        return read_plain(path)
+        return read_plain(path, campaign_model)
     with open(os.path.join(ROOT, path)) as f:
         rows = [json.loads(line) for line in f if line.strip()]
     # A window of harness/parity.py is known by its start line, wherever the runner put it (from 2026-12-03 it writes
@@ -694,9 +858,37 @@ def read_run(path, arm=None):
     return read_gateway(path) if first.get("tool") == "agent_gateway" else read_harness(path)
 
 
-def read_plain(path):
+def read_plain(path, campaign_model=None):
     """Result file of the TypeScript probe."""
-    j = json.load(open(os.path.join(ROOT, path)))
+    with open(os.path.join(ROOT, path), "rb") as f:
+        raw = f.read()
+    j = json.loads(raw)
+    request = j.get("request") or {}
+    # Check both directions: the manifest cannot relabel a campaign file, and a missing or
+    # incorrect recorded model cannot opt a campaign ladder out of verification. The file names its model by itself
+    # (either stock spelling of its recorded model, or its recorded path), whatever its manifest entry says.
+    try:
+        named = C2.claims(j, SC.CAMPAIGN_MODELS)
+    except C2.Invalid as exc:
+        raise SystemExit(f"{path}: invalid C2 evidence: {exc}") from exc
+    model = campaign_model or named
+    if model in SC.CAMPAIGN_MODELS and (
+            not isinstance(request, dict) or str(request.get("path")).startswith("/models/")
+            or (isinstance(request.get("body"), dict) and "generationConfig" in request["body"])
+            or (j.get("format") == "generate-content" and any(k in j for k in ("plannedAges", "baseUrl", "reasoning")))):
+        try:
+            reading = C2.campaign_reading(j, model, prefix_tokens=SC.CAMPAIGN_PROMPT_TOKENS)
+        except C2.Invalid as exc:
+            raise SystemExit(f"{path}: invalid C2 evidence: {exc}") from exc
+        # As for harness_prompt_tokens, use the measured median sample priming, excluding the control.
+        primes = sorted(reading.prompt_tokens[1:])
+        return {
+            "date": j["startedAt"][:10], "started": j["startedAt"], "control": [True],
+            "checks": reading.checks, "late": reading.late, "prompt_tokens": primes[len(primes) // 2],
+            "probe_version": j.get("probeVersion"), "tools": {**NO_TOOLS, "probe": j.get("probeVersion")},
+            "effort": j["reasoning"], "client": "direct", "route": "google-api",
+            "requested_model": model, "exact_model": True, "c2": j, "sha256": hashlib.sha256(raw).hexdigest(),
+        }
     checks, late = {}, 0
     for c in j.get("checks", []):
         if c.get("error"):
@@ -708,7 +900,6 @@ def read_plain(path):
             continue
         checks.setdefault(round(target / 1000), []).append(bool(c["warm"]))
     control = [bool(j["control"]["warm"])] if j.get("control") else []
-    request = j.get("request") or {}
     # What the file records of its prompt's size: the control's priming and every check's prompt, as the provider
     # counted them. A sample's priming is not recorded (src/run.ts writes no usage for it): the size each sample was
     # primed at is not, so the run's prompt_tokens stays null and the proof says which evidence is missing.
@@ -729,6 +920,8 @@ def read_plain(path):
         "late": late,
         "probe_version": j.get("probeVersion"),
         "tools": {**NO_TOOLS, "probe": j.get("probeVersion")},
+        # From probe 0.3.6 the thinking level a Google format asked (--reasoning): the run's options.reasoning.
+        "effort": j.get("reasoning"),
         # From probe 0.3.0 the run file records what was sent; --body-extra as given, or None.
         "body_extra": request.get("bodyExtra"),
         # From probe 0.3.0 the run file records the request body: the ttls of its cache markers. None before.
@@ -802,6 +995,9 @@ def check_kinds():
     missing = [c for c, k in CLIENT_KINDS.items() if k == "own_client" and c not in OWN_CLIENT_ROUTE]
     if missing:
         raise SystemExit(f"own clients with no vendor's route: {missing}")
+    if set(NAMED_FROM_FIRST_ROW) - set(ROUTES):
+        raise SystemExit(f"NAMED_FROM_FIRST_ROW names routes that are not routes: "
+                         f"{sorted(set(NAMED_FROM_FIRST_ROW) - set(ROUTES))}")
 
 
 def check_own_route(name, client, route):
@@ -986,7 +1182,9 @@ def request_setting(e):
 # The proof (docs/proof.md; the owner's bar, P1 to P5): which clients people use on each route, each by itself. On a
 # login the vendor's client, Pi direct where Pi has a provider for the login, and Pi through Provimux; on a key Pi
 # direct and Pi through Provimux.
-PI_DIRECT_LOGINS = ("claude-subscription", "codex-subscription")   # Pi's anthropic and openai-codex providers
+# Pi's anthropic, openai-codex and google-ai-ultra providers; Google AI Ultra has no vendor client, so Pi direct and Pi
+# through Provimux are its clients.
+PI_DIRECT_LOGINS = ("claude-subscription", "codex-subscription", "google-ai-ultra")
 
 
 def proof_clients(route):
@@ -1122,15 +1320,52 @@ def known_proof(item):
     return proof(["not_measured: follows from how requests are built, not from a measurement"], [], set(), {})
 
 
+def check_c2_links(ladders, windows):
+    """Resolve only manifest runs, after their normal file and provenance checks. Never infer a parent by date,
+    file name or ordering. If the ladder is supplied, even a whitespace edit invalidates its digest."""
+    for run, start in windows:
+        digest, model = start["c2_sha256"], start["model"]
+        if "c2_run" in run:
+            matches = [data for name, data in ladders if name == run["c2_run"]]
+        else:
+            matches = [data for _, data in ladders if data["sha256"] == digest]
+            if not matches and not any(data["requested_model"] == model for _, data in ladders):
+                continue  # no source for this model supplied, only the window's own evidence is available
+        if len(matches) != 1 or matches[0]["sha256"] != digest or matches[0]["requested_model"] != model:
+            raise SystemExit(f"{run['id']}: no unique matching C2 source for the C3 model and digest")
+        try:
+            ages = C2.campaign_ages(matches[0]["c2"], model, prefix_tokens=SC.CAMPAIGN_PROMPT_TOKENS)
+        except C2.Invalid as exc:
+            raise SystemExit(f"{run['id']}: C2 source does not qualify for C3: {exc}") from exc
+        if list(ages) != start["ages_s"]:
+            raise SystemExit(f"{run['id']}: C3 ages differ from the C2 source's {ages}")
+
+
 def build_cache(manifest):
     links = night_links(ROOT)
     if links:
         raise SystemExit(f"{links[0]}: a symbolic link under a night's folder: nothing is built while one is there")
     entries = []
+    ladders, windows = [], []
     for run in manifest["runs"]:
         path = run["file"]
         night_of(run["id"], path)  # before the file is read: a link out of a night or into one is refused
-        data = read_run(path, run.get("arm"))
+        if C2.canonical(run["model"]) in SC.CAMPAIGN_MODELS and run["model"] not in SC.CAMPAIGN_MODELS:
+            raise SystemExit(f"{run['id']}: a campaign model is published under its ID alone, "
+                             f"{C2.canonical(run['model'])}, not {run['model']}")
+        campaign_model = run["model"] if run["route"] == "google-api" and run["model"] in SC.CAMPAIGN_MODELS else None
+        data = read_run(path, run.get("arm"), campaign_model)
+        if "c2" in data or "c3" in data:
+            if (run["route"] != data["route"] or run["model"] != data["requested_model"]
+                    or run.get("options") not in (None, {}, {"reasoning": data["effort"]})
+                    or run.get("added_by_proxy") or run.get("removed_by_proxy") or run.get("continues")):
+                raise SystemExit(f"{run['id']}: manifest conflicts with the measured Gemini route, model or settings")
+            if "c2" in data:
+                ladders.append((run["id"], data))
+            else:
+                windows.append((run, data["c3"]))
+        if "c2_run" in run and "c3" not in data:
+            raise SystemExit(f"{run['id']}: c2_run needs a verified C3 window")
         if data.get("parity") and (data["route"] != run["route"] or data["requested_model"] != run["model"]):
             raise SystemExit(f"{run['id']}: the window measured {data['route']} {data['requested_model']}, not the "
                              f"manifest's {run['route']} {run['model']}")
@@ -1253,6 +1488,8 @@ def build_cache(manifest):
         entry["_control"] = list(data["control"])
         entry["_planned"] = bool(planned)
         entries.append(entry)
+
+    check_c2_links(ladders, windows)
 
     def _tool_major(v):
         if not v:
@@ -1598,23 +1835,34 @@ def build_known(manifest):
     return out
 
 
+def named_routes(rows):
+    """The routes observed.json names: every route of ROUTES, but one of NAMED_FROM_FIRST_ROW only once a row of the
+    file (`rows`: its cache, limits, known and excluded items) is on it."""
+    used = {row.get("route") for row in rows}
+    return [r for r in ROUTES if r not in NAMED_FROM_FIRST_ROW or r in used]
+
+
 def build():
     check_kinds()
     manifest = json.load(open(os.path.join(ROOT, MANIFEST)))
+    measured = {
+        **cache_and_served(manifest),
+        "limits": build_limits(manifest),
+        "known": build_known(manifest),
+        "excluded": build_excluded(manifest),
+    }
+    routes = named_routes(row for part in ("cache", "limits", "known", "excluded") for row in measured[part])
     return {
         "schema": 1,
         "repository": "https://github.com/ngvoicu/groundtruth",
         "about": "Prompt-cache lifetimes and limits as measured, not as documented. Built from results/ by "
                  "scripts/build_observed.py; see README.md, section 'observed.json'.",
-        "routes": ROUTES,
+        "routes": {r: ROUTES[r] for r in routes},
         "clients": CLIENTS,
         "client_kinds": CLIENT_KINDS,
-        "route_kinds": ROUTE_KINDS,
+        "route_kinds": {r: k for r, k in ROUTE_KINDS.items() if r in routes},
         "counting_rules": COUNTING_RULES,
-        **cache_and_served(manifest),
-        "limits": build_limits(manifest),
-        "known": build_known(manifest),
-        "excluded": build_excluded(manifest),
+        **measured,
     }
 
 

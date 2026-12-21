@@ -10,7 +10,8 @@
   "meta-subscription": "Muse Code subscription key on Meta's Model API",
   "openai-api": "OpenAI API key",
   "openrouter": "OpenRouter API key",
-  "antigravity": "Google Antigravity login"
+  "antigravity": "Google Antigravity login",
+  "google-api": "Gemini API key (providers.dev's provider google)"
  },
  "clients": {
   "pi+cliproxyapi": "Pi with pi-provimux, through Provimux: real sessions, resumed once. From 27 November 2026 harness/agent_gateway.py, which records the account that answered and the versions of Pi, pi-provimux and Provimux (tools); from 7 to 11 November 2026 harness/probe.py: Pi with pi-cliproxyapi-provider (the extension pi-provimux was forked from) through CLIProxyAPI 8.0.53, the versions of Pi and the extension not recorded; from 30 November 2026 also the gw arm of harness/parity.py (Pi through a scratch Provimux, a new session per sample; the versions in tools, from the window's versions line from 3 December 2026, from its run logs before, docs/proof.md)",
@@ -42,7 +43,8 @@
   "codex-subscription": "login",
   "devin": "login",
   "meta-subscription": "login",
-  "antigravity": "login"
+  "antigravity": "login",
+  "google-api": "api_key"
  },
  "counting_rules": {
   "version": 1,
@@ -15103,6 +15105,78 @@
      "old_gateway: through Provimux 8.1.7-pmx.4, older than 8.1.8",
      "size_below_realistic: 3,425 tokens, the bar is 24,000 within 3%",
      "client_missing: no run through devin-cli meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "google-api-2026-12-21/gemini-helium",
+   "route": "google-api",
+   "client": "direct",
+   "model": "gemini-helium",
+   "models_dev": null,
+   "base_model": null,
+   "options": {
+    "reasoning": "low"
+   },
+   "setting_id": "7eead084a0a2",
+   "date": "2026-12-21",
+   "source": "results/google-api-2026-12-21/gemini-helium-generate-content-low-2026-12-21T12-06-44.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": null,
+   "first_all_cold_s": 150,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": 22699,
+   "note": "Direct generateContent control warmed immediately (90.89%), then missed all 3 checks at 2.5m and 5m — measured lifetime is under 2.5 minutes (0 s safe floor). Measured under the pre-2027-01-12 free-write tariff (until 2027-01-11); re-evaluate when Google's 1.25x cache-write pricing starts on 2027-01-12.",
+   "stands": true,
+   "latest": true,
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on google-api (only pi, pi+cliproxyapi)",
+     "size_below_realistic: 22,699 tokens, the bar is 24,000 within 3%",
+     "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
    }

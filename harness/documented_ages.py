@@ -69,6 +69,8 @@ DOCUMENTED = (
      "basis": "OpenAI's documented 30 minutes of the model, through OpenRouter.",
      "source": (OPENROUTER_DOC, OPENAI_DOC)},
 )
+# No row for google-api or google-ai-ultra: Gemini 4 caches implicitly only (no explicit cache, no cache.retention in
+# the published data), so neither route documents a lifetime, and no request of theirs asks for one.
 
 # The request settings that ask for a lifetime (as observed.json's options, and providers.dev's lifetimeAsked).
 LIFETIME_SETTINGS = (("ttl",), ("prompt_cache_retention",), ("prompt_cache_options", "ttl"))
@@ -76,8 +78,10 @@ UNIT_S = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 # The route each own client of harness/probe.py measures, and each login of harness/agent_gateway.py.
 HARNESS_ROUTE = {"claude": "claude-subscription", "codex": "codex-subscription", "devin": "devin",
                  "muse": "meta-subscription", "antigravity": "antigravity"}
+# google-ultra: Provimux's provider id of the Google AI Ultra login (internal/constant/constant.go), whose route is
+# Pi's provider id, google-ai-ultra.
 LOGIN_ROUTE = {"claude": "claude-subscription", "codex": "codex-subscription", "devin": "devin",
-               "antigravity": "antigravity", "meta": "meta-subscription"}
+               "antigravity": "antigravity", "meta": "meta-subscription", "google-ultra": "google-ai-ultra"}
 
 
 def seconds(text):

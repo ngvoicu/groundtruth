@@ -1,0 +1,213 @@
+{
+  "probeVersion": "0.3.7",
+  "label": "gemini-helium-generate-content-low",
+  "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+  "format": "generate-content",
+  "model": "gemini-helium",
+  "reasoning": "low",
+  "request": {
+    "method": "POST",
+    "path": "/models/gemini-helium:generateContent",
+    "bodyExtra": null,
+    "prefixTokens": 24000,
+    "maxOutput": 16,
+    "stream": false,
+    "cacheKey": "none",
+    "sessionId": "none",
+    "warmFraction": 0.5,
+    "headers": {
+      "content-type": "application/json",
+      "x-goog-api-key": "(not recorded)"
+    },
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Reply with the single word OK."
+            }
+          ]
+        }
+      ],
+      "systemInstruction": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "<prefix: about 24000 tokens of words filler, one per sample>"
+          }
+        ]
+      },
+      "generationConfig": {
+        "maxOutputTokens": 16,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      }
+    }
+  },
+  "runSalt": "5tuywf0n",
+  "replicas": 3,
+  "cacheKey": false,
+  "plannedAges": [
+    150000,
+    300000,
+    450000,
+    600000,
+    900000,
+    1200000,
+    1500000,
+    1800000,
+    2400000,
+    3000000,
+    3600000,
+    4500000,
+    5400000,
+    7200000
+  ],
+  "startedAt": "2026-12-21T12:06:44.938Z",
+  "status": "stopped-early",
+  "spent": {
+    "requests": 50,
+    "promptTokens": 1134889,
+    "cachedTokens": 20642,
+    "outputTokens": 404,
+    "requestsWithoutOutput": 0,
+    "replyHeaders": {
+      "x-cpa-auth-kind": {
+        "(absent)": 50
+      }
+    },
+    "thoughtTokens": 306
+  },
+  "checks": [
+    {
+      "sampleId": "2.5m-r1",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 150008,
+      "promptTokens": 22684,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-helium",
+      "prime": {
+        "modelVersion": "gemini-helium",
+        "promptTokens": 22684,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r2",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 153596,
+      "promptTokens": 22804,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-helium",
+      "prime": {
+        "modelVersion": "gemini-helium",
+        "promptTokens": 22804,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r3",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 155314,
+      "promptTokens": 22642,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-helium",
+      "prime": {
+        "modelVersion": "gemini-helium",
+        "promptTokens": 22642,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r1",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 300004,
+      "promptTokens": 22661,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-helium",
+      "prime": {
+        "modelVersion": "gemini-helium",
+        "promptTokens": 22661,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r2",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 301187,
+      "promptTokens": 22699,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-helium",
+      "prime": {
+        "modelVersion": "gemini-helium",
+        "promptTokens": 22699,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r3",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 302808,
+      "promptTokens": 22724,
+      "cachedTokens": 0,
+      "modelVersion": "gemini-helium",
+      "prime": {
+        "modelVersion": "gemini-helium",
+        "promptTokens": 22724,
+        "cachedTokens": 0
+      },
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  ],
+  "control": {
+    "prime": {
+      "promptTokens": 22711,
+      "cachedTokens": 0,
+      "outputTokens": 15,
+      "thoughtTokens": 13,
+      "modelVersion": "gemini-helium"
+    },
+    "check": {
+      "promptTokens": 22711,
+      "cachedTokens": 20642,
+      "outputTokens": 2,
+      "modelVersion": "gemini-helium"
+    },
+    "warm": true,
+    "cachedShare": 0.9089,
+    "replyHeaders": {
+      "prime": {
+        "x-cpa-auth-kind": "(absent)"
+      },
+      "check": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  },
+  "finishedAt": "2026-12-21T12:12:10.846Z"
+}

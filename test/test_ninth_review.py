@@ -57,7 +57,8 @@ class Point1HookGitRuns(unittest.TestCase):
         cls.main, cls.wt = os.path.join(cls.tmp, "main"), os.path.join(cls.tmp, "wt")
         subprocess.run(["git", "clone", "-q", ROOT, cls.main], check=True, env=GIT_ENV)
         for rel in ("scripts/pre-commit", "scripts/build_observed.py", "harness/scan_secrets.py", "harness/night.py",
-                    "harness/probe.py", "harness/clients.py", "harness/documented_ages.py"):
+                    "harness/probe.py", "harness/clients.py", "harness/documented_ages.py",
+                    "harness/google_c2.py", "harness/parity_c3.py", "harness/spend_cap.py"):
             shutil.copy2(os.path.join(ROOT, rel), os.path.join(cls.main, rel))
         git(cls.main, "add", "-A")
         git(cls.main, "commit", "-q", "--no-verify", "--allow-empty", "-m", "candidate")

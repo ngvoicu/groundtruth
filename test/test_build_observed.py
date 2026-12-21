@@ -332,7 +332,8 @@ class OwnClients(unittest.TestCase):
         bo.ROOT = os.path.join(HERE, "..")
         out = bo.build()
         self.assertEqual(out["client_kinds"], bo.CLIENT_KINDS)
-        self.assertEqual(out["route_kinds"], bo.ROUTE_KINDS)
+        # google-api is published; google-ai-ultra stays omitted until its first row exists
+        self.assertEqual(out["route_kinds"], {r: k for r, k in bo.ROUTE_KINDS.items() if r != "google-ai-ultra"})
         self.assertEqual(out["schema"], 1)
         known = [k for k in out["known"] if k["client"] == "claude-code"]
         self.assertEqual(sorted(k["ttl_s"] for k in known), [300, 3600])

@@ -66,12 +66,17 @@ class R1ARunStoppedAtItsColdControl(unittest.TestCase):
 
     def test_every_other_typescript_run_still_lacks_its_samples_size(self):
         typescript = [e for e in published()["cache"] if e["source"].endswith(".json")]
-        self.assertEqual(len(typescript), 173)
-        stopped = sorted(e["id"] for e in typescript if "stopped_at_cold_control" in codes(e["proof"]))
+        self.assertEqual(len(typescript), 174)
+        # the 0.3.7 Google C2 ladder records its priming median; the 173 earlier runs still lack theirs
+        older = [e for e in typescript if e["id"] != "google-api-2026-12-21/gemini-helium"]
+        self.assertEqual(len(older), 173)
+        stopped = sorted(e["id"] for e in older if "stopped_at_cold_control" in codes(e["proof"]))
         self.assertEqual(stopped, sorted(STOPPED))
-        for e in typescript:
+        for e in older:
             if e["id"] not in STOPPED:
                 self.assertIn("size_not_established", codes(e["proof"]), e["id"])
+        helium = next(e for e in typescript if e["id"] == "google-api-2026-12-21/gemini-helium")
+        self.assertEqual(helium["prompt_tokens"], 22699)
 
     def test_a_run_that_stopped_keeps_a_size_it_did_record(self):
         # agent-gateway-2026-11-27/A1: a harness run whose control missed, primed at 2,880 tokens: the stop is said,

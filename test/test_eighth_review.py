@@ -295,7 +295,8 @@ class Point2Hook(unittest.TestCase):
             main, wt = os.path.join(t, "main"), os.path.join(t, "wt")
             subprocess.run(["git", "clone", "-q", ROOT, main], check=True, env=env)
             for rel in ("scripts/pre-commit", "scripts/build_observed.py", "harness/scan_secrets.py",
-                        "harness/night.py", "harness/probe.py", "harness/clients.py", "harness/documented_ages.py"):
+                        "harness/night.py", "harness/probe.py", "harness/clients.py", "harness/documented_ages.py",
+                        "harness/google_c2.py", "harness/parity_c3.py", "harness/spend_cap.py"):
                 shutil.copyfile(os.path.join(ROOT, rel), os.path.join(main, rel))
             git(main, "add", "-A", env=env)
             git(main, "commit", "-q", "--no-verify", "--allow-empty", "-m", "candidate", env=env)
