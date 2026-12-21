@@ -1,0 +1,499 @@
+{
+  "date": "2026-12-21",
+  "dataset_version": "7bba8912c2877121",
+  "groundtruth_head": "c369441c3",
+  "probe_version": "0.3.5",
+  "hard_cap_usd": 3.42,
+  "emergency_stop_usd": 3.25,
+  "not_offered": [
+    {
+      "model": "thinkingmachines/inkling-2-mini:free",
+      "reason": "Not listed in live GET https://openrouter.ai/api/v1/models (487 models) and absent from plan.py and V3 7bba8912c2877121."
+    }
+  ],
+  "requests_worst_case": 87,
+  "prompt_tokens_estimate": 3000,
+  "output_tokens_estimate": 32,
+  "total_worst_case_87_usd": 3.429722,
+  "runs": [
+    {
+      "order": 1,
+      "label": "thinkingmachines--inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "group": "paid",
+      "release": "2026-11-20",
+      "age_days": 31,
+      "prices_per_m": {
+        "in": 0.02475,
+        "out": 0.099,
+        "write": null,
+        "read": 0.011760000000000001
+      },
+      "plan_estimate_usd": 0.0067,
+      "worst_case_87_usd": 0.006735,
+      "args": []
+    },
+    {
+      "order": 2,
+      "label": "thinkingmachines--inkling-2-mini-tee",
+      "model": "thinkingmachines/inkling-2-mini:tee",
+      "group": "paid",
+      "release": "2026-11-20",
+      "age_days": 31,
+      "prices_per_m": {
+        "in": 0.06,
+        "out": 0.24,
+        "write": null,
+        "read": 0.02838
+      },
+      "plan_estimate_usd": 0.0163,
+      "worst_case_87_usd": 0.016328,
+      "args": []
+    },
+    {
+      "order": 3,
+      "label": "alias-google--gemini-helium-latest",
+      "model": "~google/gemini-helium-latest",
+      "group": "paid",
+      "release": "2026-12-18",
+      "age_days": 3,
+      "prices_per_m": {
+        "in": 1.5,
+        "out": 7.5,
+        "write": null,
+        "read": 0.075
+      },
+      "plan_estimate_usd": 0.4124,
+      "worst_case_87_usd": 0.41238,
+      "args": []
+    },
+    {
+      "order": 4,
+      "label": "meta--muse-glimmer-1.5",
+      "model": "meta/muse-glimmer-1.5",
+      "group": "paid",
+      "release": "2026-12-18",
+      "age_days": 3,
+      "prices_per_m": {
+        "in": 0.3,
+        "out": 1.2,
+        "write": null,
+        "read": 0.04
+      },
+      "plan_estimate_usd": 0.0816,
+      "worst_case_87_usd": 0.081641,
+      "args": []
+    },
+    {
+      "order": 5,
+      "label": "mistralai--mistral-5-flash",
+      "model": "mistralai/mistral-5-flash",
+      "group": "paid",
+      "release": "2026-12-17",
+      "age_days": 4,
+      "prices_per_m": {
+        "in": 0.08399999999999999,
+        "out": 0.24,
+        "write": null,
+        "read": 0.01
+      },
+      "plan_estimate_usd": 0.0226,
+      "worst_case_87_usd": 0.022592,
+      "args": []
+    },
+    {
+      "order": 6,
+      "label": "mistralai--mistral-5-nano",
+      "model": "mistralai/mistral-5-nano",
+      "group": "paid",
+      "release": "2026-12-17",
+      "age_days": 4,
+      "prices_per_m": {
+        "in": 0.041999999999999996,
+        "out": 0.12,
+        "write": null,
+        "read": 0.005
+      },
+      "plan_estimate_usd": 0.0113,
+      "worst_case_87_usd": 0.011296,
+      "args": []
+    },
+    {
+      "order": 7,
+      "label": "deepseek--deepseek-v4.1-flash-1214",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "group": "paid",
+      "release": "2026-12-14",
+      "age_days": 7,
+      "prices_per_m": {
+        "in": 0.034,
+        "out": 0.6,
+        "write": null,
+        "read": 0.016499999999999997
+      },
+      "plan_estimate_usd": 0.0105,
+      "worst_case_87_usd": 0.010544,
+      "args": []
+    },
+    {
+      "order": 8,
+      "label": "deepseek--deepseek-v4.1-flash-1214-tee",
+      "model": "deepseek/deepseek-v4.1-flash-1214:tee",
+      "group": "paid",
+      "release": "2026-12-14",
+      "age_days": 7,
+      "prices_per_m": {
+        "in": 0.55,
+        "out": 1.4,
+        "write": null,
+        "read": 0.077
+      },
+      "plan_estimate_usd": 0.1474,
+      "worst_case_87_usd": 0.147448,
+      "args": []
+    },
+    {
+      "order": 9,
+      "label": "meta--muse-ember-1.1",
+      "model": "meta/muse-ember-1.1",
+      "group": "paid",
+      "release": "2026-12-08",
+      "age_days": 13,
+      "prices_per_m": {
+        "in": 0.07,
+        "out": 0.35,
+        "write": null,
+        "read": 0.002
+      },
+      "plan_estimate_usd": 0.0192,
+      "worst_case_87_usd": 0.019244,
+      "args": []
+    },
+    {
+      "order": 10,
+      "label": "qwen--qwen4-35b-a3b",
+      "model": "qwen/qwen4-35b-a3b",
+      "group": "paid",
+      "release": "2026-12-04",
+      "age_days": 17,
+      "prices_per_m": {
+        "in": 0.02,
+        "out": 0.15,
+        "write": null,
+        "read": null
+      },
+      "plan_estimate_usd": 0.0056,
+      "worst_case_87_usd": 0.005638,
+      "args": []
+    },
+    {
+      "order": 11,
+      "label": "qwen--qwen4-35b-a3b-tee",
+      "model": "qwen/qwen4-35b-a3b:tee",
+      "group": "paid",
+      "release": "2026-12-04",
+      "age_days": 17,
+      "prices_per_m": {
+        "in": 0.029,
+        "out": 0.175,
+        "write": null,
+        "read": 0.00145
+      },
+      "plan_estimate_usd": 0.0081,
+      "worst_case_87_usd": 0.008056,
+      "args": []
+    },
+    {
+      "order": 12,
+      "label": "minimax--minimax-m4",
+      "model": "minimax/minimax-m4",
+      "group": "paid",
+      "release": "2026-12-03",
+      "age_days": 18,
+      "prices_per_m": {
+        "in": 0.7999999999999999,
+        "out": 3.1,
+        "write": null,
+        "read": 0.049999999999999996
+      },
+      "plan_estimate_usd": 0.2174,
+      "worst_case_87_usd": 0.21743,
+      "args": []
+    },
+    {
+      "order": 13,
+      "label": "amazon--ergo-1.0",
+      "model": "amazon/ergo-1.0",
+      "group": "paid",
+      "release": "2026-12-01",
+      "age_days": 20,
+      "prices_per_m": {
+        "in": 1.0,
+        "out": 3.0,
+        "write": null,
+        "read": 0.03
+      },
+      "plan_estimate_usd": 0.2694,
+      "worst_case_87_usd": 0.269352,
+      "args": []
+    },
+    {
+      "order": 14,
+      "label": "amazon--ergo-1.0-tee",
+      "model": "amazon/ergo-1.0:tee",
+      "group": "paid",
+      "release": "2026-12-01",
+      "age_days": 20,
+      "prices_per_m": {
+        "in": 0.85,
+        "out": 2.65,
+        "write": null,
+        "read": 0.028474999999999997
+      },
+      "plan_estimate_usd": 0.2292,
+      "worst_case_87_usd": 0.229228,
+      "args": []
+    },
+    {
+      "order": 15,
+      "label": "stepfun--step-5",
+      "model": "stepfun/step-5",
+      "group": "paid",
+      "release": "2026-12-01",
+      "age_days": 20,
+      "prices_per_m": {
+        "in": 1.0,
+        "out": 2.7,
+        "write": null,
+        "read": 0.09999999999999999
+      },
+      "plan_estimate_usd": 0.2685,
+      "worst_case_87_usd": 0.268517,
+      "args": []
+    },
+    {
+      "order": 16,
+      "label": "alias-moonshotai--kimi-pro-latest",
+      "model": "~moonshotai/kimi-pro-latest",
+      "group": "paid",
+      "release": "2026-11-30",
+      "age_days": 21,
+      "prices_per_m": {
+        "in": 0.2298,
+        "out": 8.991000000000001,
+        "write": null,
+        "read": 0.17205
+      },
+      "plan_estimate_usd": 0.0766,
+      "worst_case_87_usd": 0.085009,
+      "args": []
+    },
+    {
+      "order": 17,
+      "label": "z-ai--glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "group": "paid",
+      "release": "2026-11-23",
+      "age_days": 28,
+      "prices_per_m": {
+        "in": 1.4,
+        "out": 4.4,
+        "write": null,
+        "read": 0.26
+      },
+      "plan_estimate_usd": 0.3776,
+      "worst_case_87_usd": 0.37765,
+      "args": []
+    },
+    {
+      "order": 18,
+      "label": "prime-intellect--intellect-4-free",
+      "model": "prime-intellect/intellect-4:free",
+      "group": "free",
+      "release": "2026-12-19",
+      "age_days": 2,
+      "prices_per_m": {
+        "in": 0.0,
+        "out": 0.0,
+        "write": null,
+        "read": null
+      },
+      "plan_estimate_usd": 0.0,
+      "worst_case_87_usd": 0.0,
+      "args": [
+        "--concurrency",
+        "1",
+        "--prime-pause",
+        "3500"
+      ]
+    },
+    {
+      "order": 19,
+      "label": "scaledown--toolcall-fast-free",
+      "model": "scaledown/toolcall-fast:free",
+      "group": "free",
+      "release": "2026-12-15",
+      "age_days": 6,
+      "prices_per_m": {
+        "in": 0.0,
+        "out": 0.0,
+        "write": null,
+        "read": null
+      },
+      "plan_estimate_usd": 0.0,
+      "worst_case_87_usd": 0.0,
+      "args": [
+        "--concurrency",
+        "1",
+        "--prime-pause",
+        "3500"
+      ]
+    },
+    {
+      "order": 20,
+      "label": "recursive--flint-v1.1-free",
+      "model": "recursive/flint-v1.1:free",
+      "group": "free",
+      "release": "2026-12-02",
+      "age_days": 19,
+      "prices_per_m": {
+        "in": 0.0,
+        "out": 0.0,
+        "write": null,
+        "read": null
+      },
+      "plan_estimate_usd": 0.0,
+      "worst_case_87_usd": 0.0,
+      "args": [
+        "--concurrency",
+        "1",
+        "--prime-pause",
+        "3500"
+      ]
+    },
+    {
+      "order": 21,
+      "label": "scaledown--toolcall-free",
+      "model": "scaledown/toolcall:free",
+      "group": "free",
+      "release": "2026-12-01",
+      "age_days": 20,
+      "prices_per_m": {
+        "in": 0.0,
+        "out": 0.0,
+        "write": null,
+        "read": null
+      },
+      "plan_estimate_usd": 0.0,
+      "worst_case_87_usd": 0.0,
+      "args": [
+        "--concurrency",
+        "1",
+        "--prime-pause",
+        "3500"
+      ]
+    },
+    {
+      "order": 22,
+      "label": "upstage--solar-mini-4-5",
+      "model": "upstage/solar-mini-4-5",
+      "group": "paid",
+      "release": "2026-12-03",
+      "age_days": 18,
+      "prices_per_m": {
+        "in": 0.03,
+        "out": 0.12,
+        "write": null,
+        "read": 0.003
+      },
+      "plan_estimate_usd": 0.0082,
+      "worst_case_87_usd": 0.008164,
+      "args": []
+    },
+    {
+      "order": 23,
+      "label": "upstage--solar-pro-4-contributor",
+      "model": "upstage/solar-pro-4-contributor",
+      "group": "paid",
+      "release": "2026-11-24",
+      "age_days": 27,
+      "prices_per_m": {
+        "in": 0.09,
+        "out": 0.36,
+        "write": null,
+        "read": 0.018
+      },
+      "plan_estimate_usd": 0.0245,
+      "worst_case_87_usd": 0.024492,
+      "args": []
+    },
+    {
+      "order": 24,
+      "label": "prime-intellect--intellect-4",
+      "model": "prime-intellect/intellect-4",
+      "group": "paid",
+      "release": "2026-12-19",
+      "age_days": 2,
+      "prices_per_m": {
+        "in": 0.09999999999999999,
+        "out": 0.39999999999999997,
+        "write": null,
+        "read": 0.01
+      },
+      "plan_estimate_usd": 0.0272,
+      "worst_case_87_usd": 0.027214,
+      "args": []
+    },
+    {
+      "order": 25,
+      "label": "inclusionai--ling-3.2-air",
+      "model": "inclusionai/ling-3.2-air",
+      "group": "paid",
+      "release": "2026-11-24",
+      "age_days": 27,
+      "prices_per_m": {
+        "in": 0.5,
+        "out": 1.0,
+        "write": null,
+        "read": 0.049999999999999996
+      },
+      "plan_estimate_usd": 0.1333,
+      "worst_case_87_usd": 0.133284,
+      "args": []
+    },
+    {
+      "order": 26,
+      "label": "nex-agi--nex-ic",
+      "model": "nex-agi/nex-ic",
+      "group": "paid",
+      "release": "2026-12-17",
+      "age_days": 4,
+      "prices_per_m": {
+        "in": 0.6,
+        "out": 2.4,
+        "write": null,
+        "read": 0.012
+      },
+      "plan_estimate_usd": 0.1633,
+      "worst_case_87_usd": 0.163282,
+      "args": []
+    },
+    {
+      "order": 27,
+      "label": "juice--juice-1",
+      "model": "juice/juice-1",
+      "group": "paid",
+      "release": "2026-12-04",
+      "age_days": 17,
+      "prices_per_m": {
+        "in": 3.1999999999999997,
+        "out": 17.6,
+        "write": null,
+        "read": null
+      },
+      "plan_estimate_usd": 0.8842,
+      "worst_case_87_usd": 0.884198,
+      "args": []
+    }
+  ]
+}

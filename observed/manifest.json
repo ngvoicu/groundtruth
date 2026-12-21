@@ -1714,7 +1714,7 @@
    "options": {
     "prefix_tokens": 8000
    },
-   "note": "the run ended after its 5m checks, at the next check, on an upstream's answer (HTTP 504 \"The operation was aborted\", after a 429 of Google AI Studio (\"google/gemini-4-carbon is temporarily rate-limited upstream. Please retry shortly, or add \u2026\")), which the probe's --stop-on-refusal read as a rate refusal and did not retry; the checks answered before it stand, later ages untested; OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (5m-r1: primed on Google, answered by Google AI Studio: cold (0/7501 cached); 5m-r3: primed on Google, answered by Google AI Studio: cold (0/7548 cached); 2.5m-r2: primed on Google, answered by Google AI Studio: cold (0/7539 cached); 2.5m-r3~2: primed on Google, answered by Google AI Studio: cold (0/7534 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the same request with a ~2,500-token prompt (openrouter-2026-11-18/google--gemini-4-carbon) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement"
+   "note": "the run ended after its 5m checks, at the next check, on an upstream's answer (HTTP 504 \"The operation was aborted\", after a 429 of Google AI Studio (\"google/gemini-4-carbon is temporarily rate-limited upstream. Please retry shortly, or add …\")), which the probe's --stop-on-refusal read as a rate refusal and did not retry; the checks answered before it stand, later ages untested; OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (5m-r1: primed on Google, answered by Google AI Studio: cold (0/7501 cached); 5m-r3: primed on Google, answered by Google AI Studio: cold (0/7548 cached); 2.5m-r2: primed on Google, answered by Google AI Studio: cold (0/7539 cached); 2.5m-r3~2: primed on Google, answered by Google AI Studio: cold (0/7534 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; the same request with a ~2,500-token prompt (openrouter-2026-11-18/google--gemini-4-carbon) read no cached token at its control; this run with ~8,000 tokens read from cache at its control and is the measurement"
   },
   {
    "id": "openrouter-2026-11-18/google--gemini-4-hydrogen-8k",
@@ -2980,7 +2980,9 @@
    "client": "claude-code",
    "model": "claude-opus-5-5",
    "base_model": "anthropic/claude-opus-5-5",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B1, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 19,758-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
   },
   {
@@ -2991,7 +2993,9 @@
    "client": "pi",
    "model": "claude-opus-5-5",
    "base_model": "anthropic/claude-opus-5-5",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B1, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,373-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3002,7 +3006,9 @@
    "client": "claude-code",
    "model": "claude-fable-5-2",
    "base_model": "anthropic/claude-fable-5-2",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B2, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Complete (108 of 108 samples counted), superseding parity-2026-11-29/fable-own which stopped on HTTP 429 in round 7. Every cache write was 1 hour (0 tokens 5m); warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Claude Code's shared 20,991-token prefix). By the parity rule Pi and Pi through Provimux are the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3013,7 +3019,9 @@
    "client": "pi",
    "model": "claude-fable-5-2",
    "base_model": "anthropic/claude-fable-5-2",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B2, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Complete (108 of 108 samples counted), superseding parity-2026-11-29/fable-pi. Every cache write was 1 hour (0 tokens 5m); warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Pi's shared 2,373-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3024,7 +3032,9 @@
    "client": "pi+cliproxyapi",
    "model": "claude-fable-5-2",
    "base_model": "anthropic/claude-fable-5-2",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B2, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13, routing.session-affinity copied) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Complete (108 of 108 samples counted; 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request), superseding parity-2026-11-29/fable-gw. Every cache write was 1 hour (0 tokens 5m); warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only the shared 1,475-token prefix). By the parity rule Pi through Provimux is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3035,7 +3045,9 @@
    "client": "claude-code",
    "model": "claude-haiku-5-5",
    "base_model": "anthropic/claude-haiku-5-5",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B6, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 20,488-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
   },
   {
@@ -3046,7 +3058,9 @@
    "client": "pi",
    "model": "claude-haiku-5-5",
    "base_model": "anthropic/claude-haiku-5-5",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B6, 2026-12-05; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,374-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3057,7 +3071,9 @@
    "client": "claude-code",
    "model": "claude-fable-5-2",
    "base_model": "anthropic/claude-fable-5-2",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B4, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 21,118-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
   },
   {
@@ -3068,7 +3084,9 @@
    "client": "pi",
    "model": "claude-fable-5-2",
    "base_model": "anthropic/claude-fable-5-2",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B4, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,373-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3079,7 +3097,9 @@
    "client": "claude-code",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted. Warm 12 of 12 at 55 minutes, 9 of 12 at 60 minutes (misses in rounds 4, 7 and 8 at 3606.9, 3608.4 and 3615.9 s reading only Claude Code's shared 19,559-token prefix; the 9 checks at 3600.0–3601.1 s all hit), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule both Pi direct and Pi through Provimux are same at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24)."
   },
   {
@@ -3090,7 +3110,9 @@
    "client": "pi",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted. Warm 12 of 12 at 55 minutes, 11 of 12 at 60 minutes (one miss in round 8 at 3618.5 s reading only Pi's shared 2,375-token prefix; all 3 arms missed round 8), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule same as Claude Code at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24)."
   },
   {
@@ -3101,7 +3123,9 @@
    "client": "pi+cliproxyapi",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B7, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13, routing.session-affinity copied) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 minutes, 11 of 12 at 60 minutes (one miss in round 8 at 3605.1 s reading only the shared 1,483-token prefix; all 3 arms missed round 8), cold 0 of 12 at 65 minutes. Safe value 55 minutes (first miss at 60). By the parity rule same as Claude Code at 55 and 65 minutes and undecided at 60 minutes (n 12, b 0, c 2, p 0.5, next_stage 24)."
   },
   {
@@ -3112,7 +3136,9 @@
    "client": "claude-code",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B8, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=5m) and Pi 1.7.0 direct side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Claude Code's shared 19,684-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0). Provimux is not applicable at 5 minutes on included usage."
   },
   {
@@ -3123,7 +3149,9 @@
    "client": "pi",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "5m"},
+   "options": {
+    "ttl": "5m"
+   },
    "note": "A cache-parity window on the Claude subscription (B8, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 and Pi 1.7.0 direct (default 5-minute retention) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 4, 5 or 6.5 minutes (240, 300, 390 s). Every cache write was 5 minutes (0 tokens 1h); all 72 samples counted; warm 12 of 12 at 4 and 5 minutes, cold 0 of 12 at 6.5 (reading only Pi's shared 2,375-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3134,7 +3162,9 @@
    "client": "claude-code",
    "model": "claude-haiku-5-5",
    "base_model": "anthropic/claude-haiku-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B9, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Claude Code's shared 20,362-token prefix). By the parity rule Pi and Pi through Provimux are the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3145,7 +3175,9 @@
    "client": "pi",
    "model": "claude-haiku-5-5",
    "base_model": "anthropic/claude-haiku-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B9, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only Pi's shared 2,374-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3156,7 +3188,9 @@
    "client": "pi+cliproxyapi",
    "model": "claude-haiku-5-5",
    "base_model": "anthropic/claude-haiku-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "A cache-parity window on the Claude subscription (B9, 2026-12-06; results/parity-2026-12-05-claude): Claude Code 2.1.335, Pi 1.7.0 direct and Pi through a scratch Provimux 8.1.8-pmx.4 (pi-provimux 105.0.13, routing.session-affinity copied) side by side in the same 12 rounds, each sample its own new session primed at about 32,000 tokens and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Every cache write was 1 hour (0 tokens 5m); all 108 samples counted; 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 and 60 minutes, cold 0 of 12 at 65 (reading only the shared 1,484-token prefix). By the parity rule Pi through Provimux is the same as Claude Code at every age (n 12, b 0, c 0)."
   },
   {
@@ -3167,7 +3201,9 @@
    "client": "claude-code",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "Standalone cache-parity window on the Claude subscription (B7b, 2026-12-08; results/parity-2026-12-08-claude-sonnet-1h): Claude Code 2.1.335 (CLAUDE_CODE_PROMPT_CACHE_TTL=1h), Pi 1.8.0 direct and Pi through a scratch Provimux 8.1.17-pmx.1 (pi-provimux 105.1.2, gateway protocol 3) side by side in 12 rounds with concurrent check dispatch (MAX_CHECK_WORKERS=12), each sample primed at about 32,000 tokens (31,766–32,360) and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Published standalone (not pooled with Dec 6 B7) because Pi, pi-provimux and Provimux upgraded from the v1 stack to the released v2 stack. Every cache write was 1 hour (0 tokens 5m); all 108 samples counted (gw's 36 samples recovered offline via parity.replay / Window.name_accounts from 75 of 75 verified provimux.answered_attempt SSE wire receipts; see AUDIT.md). Warm 12 of 12 at 55 minutes (3300.0–3300.2 s) and 12 of 12 at 60 minutes (3600.0–3600.1 s), cold 0 of 12 at 65 minutes (reading only Claude Code's shared 19,590-token prefix). By the parity rule both Pi direct and Pi through Provimux are the same as Claude Code at every age (n 12, b 0, c 0, p 1.0)."
   },
   {
@@ -3178,7 +3214,9 @@
    "client": "pi",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "Standalone cache-parity window on the Claude subscription (B7b, 2026-12-08; results/parity-2026-12-08-claude-sonnet-1h): Claude Code 2.1.335, Pi 1.8.0 direct (PI_CACHE_RETENTION=long) and Pi through a scratch Provimux 8.1.17-pmx.1 (pi-provimux 105.1.2, gateway protocol 3) side by side in 12 rounds with concurrent check dispatch (MAX_CHECK_WORKERS=12), each sample primed at about 32,000 tokens (31,766–32,360) and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Published standalone (not pooled with Dec 6 B7) because Pi, pi-provimux and Provimux upgraded from the v1 stack to the released v2 stack. Every cache write was 1 hour (0 tokens 5m); all 108 samples counted (gw's 36 samples recovered offline via parity.replay / Window.name_accounts from 75 of 75 verified provimux.answered_attempt SSE wire receipts; see AUDIT.md). Warm 12 of 12 at 55 minutes (3300.0–3300.1 s) and 12 of 12 at 60 minutes (3600.1–3600.2 s), cold 0 of 12 at 65 minutes (reading only Pi's shared 2,375-token prefix). By the parity rule Pi direct is the same as Claude Code at every age (n 12, b 0, c 0, p 1.0)."
   },
   {
@@ -3189,7 +3227,9 @@
    "client": "pi+cliproxyapi",
    "model": "claude-sonnet-5-5",
    "base_model": "anthropic/claude-sonnet-5-5",
-   "options": {"ttl": "1h"},
+   "options": {
+    "ttl": "1h"
+   },
    "note": "Standalone cache-parity window on the Claude subscription (B7b, 2026-12-08; results/parity-2026-12-08-claude-sonnet-1h): Claude Code 2.1.335, Pi 1.8.0 direct and Pi through a scratch Provimux 8.1.17-pmx.1 (pi-provimux 105.1.2, gateway protocol 3, routing.session-affinity copied) side by side in 12 rounds with concurrent check dispatch (MAX_CHECK_WORKERS=12), each sample primed at about 32,000 tokens (31,766–32,360) and checked once at 55, 60 or 65 minutes (3300, 3600, 3900 s). Published standalone (not pooled with Dec 6 B7) because Pi, pi-provimux and Provimux upgraded from the v1 stack to the released v2 stack. Account attribution for all 36 gw samples was recovered offline via parity.replay / Window.name_accounts from 75 of 75 verbatim event: provimux.answered_attempt SSE wire receipts in the gateway logs (exact X-Provimux-Request-Id match, 0 nulls, 0 mismatches, 1 distinct hashed marker sha12:f0c616f4f30a, single auth claude-parity.json, 1 distinct upstream org and workspace ID; see AUDIT.md). Every cache write was 1 hour (0 tokens 5m); 75 of 75 HTTP 200 upstream rows, cache_control.ttl 1h on every request. Warm 12 of 12 at 55 minutes (3300.0–3300.2 s) and 12 of 12 at 60 minutes (3600.1–3600.2 s), cold 0 of 12 at 65 minutes (reading only the shared 1,481-token prefix). By the parity rule Pi through Provimux is the same as Claude Code at every age (n 12, b 0, c 0, p 1.0)."
   },
   {
@@ -3225,6 +3265,242 @@
     "reasoning": "low"
    },
    "note": "On 16 Dec 2026 Pi direct on Google AI Ultra recorded 3/3 warm at 150s, 2/3 at 300s and 450s, and 1/3 at 600s. Measured through 150s, without gateway proof. The first 300s check reported zero cached tokens and 417 unexplained extra input tokens despite the usual client payload growth. The cause is unknown. All 12 checks count. Replacing an oversized control prime brought the run to 28 requests against 27 approved. The earlier smoke was separate."
+  },
+  {
+   "id": "openrouter-2026-12-21/thinkingmachines--inkling-2-mini",
+   "file": "results/openrouter-2026-12-21/thinkingmachines--inkling-2-mini-2026-12-21T19-51-59.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "thinkingmachines/inkling-2-mini",
+   "models_dev": "openrouter/thinkingmachines/inkling-2-mini",
+   "base_model": "thinkingmachines/inkling-2-mini",
+   "options": {}
+  },
+  {
+   "id": "openrouter-2026-12-21/thinkingmachines--inkling-2-mini-tee",
+   "file": "results/openrouter-2026-12-21/thinkingmachines--inkling-2-mini-tee-2026-12-21T19-52-16.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "thinkingmachines/inkling-2-mini:tee",
+   "models_dev": "openrouter/thinkingmachines/inkling-2-mini:tee",
+   "base_model": "thinkingmachines/inkling-2-mini",
+   "options": {},
+   "note": "served by Chutes (:tee variant); no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/alias-google--gemini-helium-latest",
+   "file": "results/openrouter-2026-12-21/alias-google--gemini-helium-latest-2026-12-21T19-52-33.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "~google/gemini-helium-latest",
+   "models_dev": "openrouter/~google/gemini-helium-latest",
+   "base_model": null,
+   "options": {},
+   "note": "alias resolved to google/gemini-helium-20261218 on 2026-12-21; probed with a 2,369-token prefix below Google's 4,096-token implicit cache minimum (0/2369 cached at control); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/meta--muse-glimmer-1.5",
+   "file": "results/openrouter-2026-12-21/meta--muse-glimmer-1.5-2026-12-21T19-52-50.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-glimmer-1.5",
+   "models_dev": "openrouter/meta/muse-glimmer-1.5",
+   "base_model": "meta/muse-glimmer-1.5",
+   "options": {}
+  },
+  {
+   "id": "openrouter-2026-12-21/mistralai--mistral-5-flash",
+   "file": "results/openrouter-2026-12-21/mistralai--mistral-5-flash-2026-12-21T19-53-07.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "mistralai/mistral-5-flash",
+   "models_dev": "openrouter/mistralai/mistral-5-flash",
+   "base_model": "mistral/mistral-5-flash",
+   "options": {}
+  },
+  {
+   "id": "openrouter-2026-12-21/mistralai--mistral-5-nano",
+   "file": "results/openrouter-2026-12-21/mistralai--mistral-5-nano-2026-12-21T19-53-25.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "mistralai/mistral-5-nano",
+   "models_dev": "openrouter/mistralai/mistral-5-nano",
+   "base_model": "mistral/mistral-5-nano",
+   "options": {},
+   "note": "no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/deepseek--deepseek-v4.1-flash-1214",
+   "file": "results/openrouter-2026-12-21/deepseek--deepseek-v4.1-flash-1214-2026-12-21T19-53-42.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4.1-flash-1214",
+   "models_dev": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+   "base_model": "deepseek/deepseek-v4.1-flash-1214",
+   "options": {},
+   "note": "OpenRouter's default route: 3 check(s) were answered by another upstream than the one their sample was primed on (1h-r3: primed on Together, answered by Modal: cold (0/2563 cached); 75m-r2: primed on Morph, answered by DeepInfra: cold (0/2524 cached); 75m-r3: primed on ModelRun, answered by Perplexity: cold (0/2549 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-21/deepseek--deepseek-v4.1-flash-1214-tee",
+   "file": "results/openrouter-2026-12-21/deepseek--deepseek-v4.1-flash-1214-tee-2026-12-21T19-53-59.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4.1-flash-1214:tee",
+   "models_dev": "openrouter/deepseek/deepseek-v4.1-flash-1214:tee",
+   "base_model": "deepseek/deepseek-v4.1-flash-1214",
+   "options": {},
+   "note": "served by Chutes (:tee variant); no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/meta--muse-ember-1.1",
+   "file": "results/openrouter-2026-12-21/meta--muse-ember-1.1-2026-12-21T19-54-16.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-ember-1.1",
+   "models_dev": "openrouter/meta/muse-ember-1.1",
+   "base_model": "meta/muse-ember-1.1",
+   "options": {},
+   "note": "warm 3/3 at all 14 tested ages through 7200s (2h)"
+  },
+  {
+   "id": "openrouter-2026-12-21/qwen--qwen4-35b-a3b",
+   "file": "results/openrouter-2026-12-21/qwen--qwen4-35b-a3b-2026-12-21T19-54-33.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen4-35b-a3b",
+   "models_dev": "openrouter/qwen/qwen4-35b-a3b",
+   "base_model": "alibaba/qwen4-35b-a3b",
+   "options": {},
+   "note": "OpenRouter's default route: 2 check(s) were answered by another upstream than the one their sample was primed on (2h-r2: primed on NextBit, answered by Io Net: cold (0/2900 cached); 75m-r2: primed on Pearl Research, answered by Inworld: cold (0/2907 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-21/qwen--qwen4-35b-a3b-tee",
+   "file": "results/openrouter-2026-12-21/qwen--qwen4-35b-a3b-tee-2026-12-21T19-54-50.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen4-35b-a3b:tee",
+   "models_dev": "openrouter/qwen/qwen4-35b-a3b:tee",
+   "base_model": "alibaba/qwen4-35b-a3b",
+   "options": {},
+   "note": "served by Chutes (:tee variant); no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/minimax--minimax-m4",
+   "file": "results/openrouter-2026-12-21/minimax--minimax-m4-2026-12-21T19-55-07.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "minimax/minimax-m4",
+   "models_dev": "openrouter/minimax/minimax-m4",
+   "base_model": "minimax/MiniMax-M4",
+   "options": {},
+   "note": "OpenRouter's default route: 1 check(s) were answered by another upstream than the one their sample was primed on (7.5m-r2: primed on Fireworks, answered by Minimax: cold (180/2506 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-21/amazon--ergo-1.0",
+   "file": "results/openrouter-2026-12-21/amazon--ergo-1.0-2026-12-21T19-55-25.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "amazon/ergo-1.0",
+   "models_dev": "openrouter/amazon/ergo-1.0",
+   "base_model": "amazon/ergo-1.0",
+   "options": {},
+   "note": "OpenRouter's default route: 5 check(s) were answered by another upstream than the one their sample was primed on (1h-r2: primed on InferenceNet, answered by Morph: cold (0/2386 cached); 1h-r3: primed on Doubleword, answered by Reka: cold (8/2392 cached); 2h-r2: primed on PrimaLabs, answered by InferenceNet: cold (0/2377 cached); 90m-r1: primed on Wafer, answered by InferenceNet: cold (0/2402 cached); 90m-r3: primed on PrimaLabs, answered by InferenceNet: cold (0/2418 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired; all 5 crossings occurred at >=1h; none affected checks <=1500s"
+  },
+  {
+   "id": "openrouter-2026-12-21/amazon--ergo-1.0-tee",
+   "file": "results/openrouter-2026-12-21/amazon--ergo-1.0-tee-2026-12-21T19-55-42.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "amazon/ergo-1.0:tee",
+   "models_dev": "openrouter/amazon/ergo-1.0:tee",
+   "base_model": "amazon/ergo-1.0",
+   "options": {},
+   "note": "served by Chutes (:tee variant); no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/stepfun--step-5",
+   "file": "results/openrouter-2026-12-21/stepfun--step-5-2026-12-21T19-55-59.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "stepfun/step-5",
+   "models_dev": "openrouter/stepfun/step-5",
+   "base_model": "stepfun/step-5",
+   "options": {},
+   "note": "partial cache read at the immediate control: 1024/2473 (41.4%), below the 50% warm threshold (no-observable-cache); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/alias-moonshotai--kimi-pro-latest",
+   "file": "results/openrouter-2026-12-21/alias-moonshotai--kimi-pro-latest-2026-12-21T19-56-16.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "~moonshotai/kimi-pro-latest",
+   "models_dev": "openrouter/~moonshotai/kimi-pro-latest",
+   "base_model": null,
+   "options": {},
+   "note": "alias resolved to moonshotai/kimi-k3.1-pro-20261023 on 86/86 requests on 2026-12-21; OpenRouter's default route: 7 check(s) were answered by another upstream than the one their sample was primed on (1h-r3: primed on Makora, answered by Wafer: cold (64/2693 cached); 2h-r2: primed on Particle AI, answered by Wafer: cold (64/2689 cached); 2h-r3: primed on DigitalOcean, answered by InferenceNet: cold (0/2677 cached); 75m-r1: primed on Particle AI, answered by Wafer: cold (64/2706 cached); 75m-r2: primed on InferenceNet, answered by Wafer: cold (64/2690 cached); 90m-r1: primed on KT, answered by Wafer: cold (64/2715 cached); 90m-r3: primed on Inferact vLLM, answered by Wafer: cold (64/2591 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-21/z-ai--glm-5.4",
+   "file": "results/openrouter-2026-12-21/z-ai--glm-5.4-2026-12-21T19-56-33.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "z-ai/glm-5.4",
+   "models_dev": "openrouter/z-ai/glm-5.4",
+   "base_model": "zhipuai/glm-5.4",
+   "options": {}
+  },
+  {
+   "id": "openrouter-2026-12-21/recursive--flint-v1.1-free",
+   "file": "results/openrouter-2026-12-21/recursive--flint-v1.1-free-2026-12-21T19-57-25.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "recursive/flint-v1.1:free",
+   "models_dev": "openrouter/recursive/flint-v1.1:free",
+   "base_model": null,
+   "options": {},
+   "note": "paced: --concurrency 1 --prime-pause 3500 (OpenRouter's limit on free requests per minute)"
+  },
+  {
+   "id": "openrouter-2026-12-21/upstage--solar-mini-4-5",
+   "file": "results/openrouter-2026-12-21/upstage--solar-mini-4-5-2026-12-21T19-57-42.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "upstage/solar-mini-4-5",
+   "models_dev": "openrouter/upstage/solar-mini-4-5",
+   "base_model": "upstage/solar-mini-4-5",
+   "options": {}
+  },
+  {
+   "id": "openrouter-2026-12-21/prime-intellect--intellect-4",
+   "file": "results/openrouter-2026-12-21/prime-intellect--intellect-4-2026-12-21T19-58-17.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "prime-intellect/intellect-4",
+   "models_dev": "openrouter/prime-intellect/intellect-4",
+   "base_model": null,
+   "options": {}
+  },
+  {
+   "id": "openrouter-2026-12-21/nex-agi--nex-ic",
+   "file": "results/openrouter-2026-12-21/nex-agi--nex-ic-2026-12-21T20-02-39.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "nex-agi/nex-ic",
+   "models_dev": "openrouter/nex-agi/nex-ic",
+   "base_model": null,
+   "options": {},
+   "note": "no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run"
+  },
+  {
+   "id": "openrouter-2026-12-21/juice--juice-1",
+   "file": "results/openrouter-2026-12-21/juice--juice-1-2026-12-21T20-02-57.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "juice/juice-1",
+   "models_dev": "openrouter/juice/juice-1",
+   "base_model": "magicpath/juice-1",
+   "options": {},
+   "note": "no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run; upstream ignored max_output_tokens=16 (generated 9,260 and 5,115 output tokens across 2 control requests)"
   }
  ],
  "excluded": [
@@ -3358,7 +3634,7 @@
   },
   {
    "id": "openrouter-2026-11-18/google--gemini-4-carbon",
-   "reason": "OpenRouter batch 2 (campaign-or-2, from campaign/openrouter at d78171e). the control's re-send was answered by another upstream than the one primed, the control missed and there is no timed check: no lifetime measured (control: primed on Google, answered by Google AI Studio (replies Google \u2192 Google \u2192 Google AI Studio): cold (0/2384 cached)) (raw file: results/openrouter-2026-11-18/google--gemini-4-carbon-2026-11-18T08-42-45.json)"
+   "reason": "OpenRouter batch 2 (campaign-or-2, from campaign/openrouter at d78171e). the control's re-send was answered by another upstream than the one primed, the control missed and there is no timed check: no lifetime measured (control: primed on Google, answered by Google AI Studio (replies Google → Google → Google AI Studio): cold (0/2384 cached)) (raw file: results/openrouter-2026-11-18/google--gemini-4-carbon-2026-11-18T08-42-45.json)"
   },
   {
    "id": "openrouter-2026-11-18/openai--gpt-6.2-sol-pinned-openai",
@@ -3555,6 +3831,26 @@
   {
    "id": "agent-gateway-2026-11-27/H1",
    "reason": "gemini-4-hydrogen-low on the Antigravity login through Provimux: the first request (Pi's baseline) was refused with HTTP 429 RESOURCE_EXHAUSTED (a quota), and the run stopped at once, by its rule; nothing was measured (raw file: results/agent-gateway-2026-11-27/H1.jsonl)"
+  },
+  {
+   "id": "openrouter-2026-12-21/prime-intellect--intellect-4-free",
+   "reason": "OpenRouter 2026-12-21 batch: failed on request 1 with HTTP 429 rate-limited upstream (PrimeIntellect); no control or timed checks (raw file: results/openrouter-2026-12-21/prime-intellect--intellect-4-free-2026-12-21T19-56-50.json)"
+  },
+  {
+   "id": "openrouter-2026-12-21/scaledown--toolcall-fast-free",
+   "reason": "OpenRouter 2026-12-21 batch: failed on request 1 with HTTP 400 (ScaleDown requires a non-empty tools array); no control or timed checks (raw file: results/openrouter-2026-12-21/scaledown--toolcall-fast-free-2026-12-21T19-57-08.json)"
+  },
+  {
+   "id": "openrouter-2026-12-21/scaledown--toolcall-free",
+   "reason": "OpenRouter 2026-12-21 batch: failed on request 1 with HTTP 400 (ScaleDown requires a non-empty tools array); no control or timed checks (raw file: results/openrouter-2026-12-21/scaledown--toolcall-free-2026-12-21T20-04-00.json)"
+  },
+  {
+   "id": "openrouter-2026-12-21/upstage--solar-pro-4-contributor",
+   "reason": "OpenRouter 2026-12-21 batch: failed on request 1 with HTTP 404 (paid model training data-policy exclusion); no control or timed checks (raw file: results/openrouter-2026-12-21/upstage--solar-pro-4-contributor-2026-12-21T19-57-59.json)"
+  },
+  {
+   "id": "openrouter-2026-12-21/inclusionai--ling-3.2-air",
+   "reason": "OpenRouter 2026-12-21 batch: failed on request 1 with HTTP 429 rate-limited upstream (Featherless); no control or timed checks (raw file: results/openrouter-2026-12-21/inclusionai--ling-3.2-air-2026-12-21T20-02-22.json)"
   }
  ],
  "served": [

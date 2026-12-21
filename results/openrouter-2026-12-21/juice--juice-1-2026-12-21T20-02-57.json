@@ -1,0 +1,107 @@
+{
+  "probeVersion": "0.3.5",
+  "label": "juice--juice-1",
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "format": "responses",
+  "model": "juice/juice-1",
+  "request": {
+    "method": "POST",
+    "path": "/responses",
+    "bodyExtra": null,
+    "prefixTokens": 2500,
+    "maxOutput": 16,
+    "stream": false,
+    "cacheKey": "per-sample",
+    "sessionId": "none",
+    "warmFraction": 0.5,
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "(not recorded)",
+      "x-api-key": "(not recorded)"
+    },
+    "body": {
+      "model": "juice/juice-1",
+      "input": [
+        {
+          "role": "developer",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<prefix: about 2500 tokens of words filler, one per sample>"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "Reply with the single word OK."
+            }
+          ]
+        }
+      ],
+      "max_output_tokens": 16,
+      "store": false,
+      "stream": false,
+      "prompt_cache_key": "groundtruth-k3nunbrt-<sample>"
+    }
+  },
+  "runSalt": "k3nunbrt",
+  "replicas": 3,
+  "cacheKey": true,
+  "plannedAges": [
+    150000,
+    300000,
+    450000,
+    600000,
+    900000,
+    1200000,
+    1500000,
+    1800000,
+    2400000,
+    3000000,
+    3600000,
+    4500000,
+    5400000,
+    7200000
+  ],
+  "startedAt": "2026-12-21T20:02:57.127Z",
+  "status": "no-observable-cache",
+  "spent": {
+    "requests": 2,
+    "promptTokens": 5092,
+    "cachedTokens": 0,
+    "outputTokens": 14375,
+    "requestsWithoutOutput": 0,
+    "replyHeaders": {
+      "x-cpa-auth-kind": {
+        "(absent)": 2
+      }
+    }
+  },
+  "checks": [],
+  "control": {
+    "prime": {
+      "promptTokens": 2546,
+      "cachedTokens": 0,
+      "outputTokens": 9260
+    },
+    "check": {
+      "promptTokens": 2546,
+      "cachedTokens": 0,
+      "outputTokens": 5115
+    },
+    "warm": false,
+    "replyHeaders": {
+      "prime": {
+        "x-cpa-auth-kind": "(absent)"
+      },
+      "check": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  },
+  "error": "an immediate re-send was not served from cache",
+  "finishedAt": "2026-12-21T20:04:17.528Z"
+}

@@ -1,0 +1,82 @@
+{
+  "probeVersion": "0.3.5",
+  "label": "scaledown--toolcall-fast-free",
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "format": "responses",
+  "model": "scaledown/toolcall-fast:free",
+  "request": {
+    "method": "POST",
+    "path": "/responses",
+    "bodyExtra": null,
+    "prefixTokens": 2500,
+    "maxOutput": 16,
+    "stream": false,
+    "cacheKey": "per-sample",
+    "sessionId": "none",
+    "warmFraction": 0.5,
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "(not recorded)",
+      "x-api-key": "(not recorded)"
+    },
+    "body": {
+      "model": "scaledown/toolcall-fast:free",
+      "input": [
+        {
+          "role": "developer",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<prefix: about 2500 tokens of words filler, one per sample>"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "Reply with the single word OK."
+            }
+          ]
+        }
+      ],
+      "max_output_tokens": 16,
+      "store": false,
+      "stream": false,
+      "prompt_cache_key": "groundtruth-pek0ufww-<sample>"
+    }
+  },
+  "runSalt": "pek0ufww",
+  "replicas": 3,
+  "cacheKey": true,
+  "plannedAges": [
+    150000,
+    300000,
+    450000,
+    600000,
+    900000,
+    1200000,
+    1500000,
+    1800000,
+    2400000,
+    3000000,
+    3600000,
+    4500000,
+    5400000,
+    7200000
+  ],
+  "startedAt": "2026-12-21T19:57:08.152Z",
+  "status": "failed",
+  "spent": {
+    "requests": 0,
+    "promptTokens": 0,
+    "cachedTokens": 0,
+    "outputTokens": 0,
+    "requestsWithoutOutput": 0,
+    "replyHeaders": {}
+  },
+  "checks": [],
+  "error": "HTTP 400: {\"error\":{\"message\":\"The toolcall model requires a non-empty 'tools' array; it can only respond with a tool choice\",\"code\":400,\"metadata\":{\"provider_name\":\"ScaleDown\"}},\"user_id\":\"(redacted)\"}",
+  "finishedAt": "2026-12-21T19:57:08.281Z"
+}
