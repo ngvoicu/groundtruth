@@ -9,6 +9,9 @@ large system prompt between sessions, so a check is warm only when the cache cov
 of the sample's unique block: cached >= baseline + unique / 2, where baseline is the prompt size of a session without
 the block (measured once at start). One check per sample, like the TypeScript probe in src/.
 
+With --stop-on-first-refusal the first failed request ends the run, including an unrecognized client error.
+The probe never retries in this mode. The rules below describe the default.
+
 Six rules for every client (docs/own-clients.md, section 1):
 1. One model request per check. A check whose turn was not one model request (a tool call, then the answer) is
    logged as `check-invalid` and left out: the second request would read what the first one wrote.
@@ -43,7 +46,7 @@ Samples (the chief's decision of 2026-12-01, the plan's G1): 4 checks per age (-
 
 Usage:
   harness/probe.py --harness claude|codex|devin|muse --model ID [--schedule std|long | --ages 30m,1h] [--replicas 4] \
-      [--edge 2.5m,5m,7.5m --edge-replicas 6] --label H1 --out DIR [--filler random|list] [--dry-run [--at HH:MM]]
+      [--edge 2.5m,5m,7.5m --edge-replicas 6] --label H1 --out DIR [--filler random|list] [--stop-on-first-refusal] [--dry-run [--at HH:MM]]
 """
 import argparse, heapq, json, os, random, re, shutil, sys, tempfile, time
 sys.dont_write_bytecode = True  # a dry run writes nothing, not even the interpreter's cache
@@ -208,7 +211,7 @@ WAVES, WAVE_GAP = 3, 300.0
 NUMBER, BOOL, AGE = "number", "bool", "age"
 EVENTS = ("start", "baseline", "prime", "check", "check-invalid", "check-failed", "retry", "prime-refused",
           "prime-failed", "model-scan", "stop", "done")
-STOP_REASONS = ("baseline-failed", "control-failed", "control-late", "no-observable-cache", "quota", "tier-changed",
+STOP_REASONS = ("baseline-failed", "control-failed", "control-late", "no-observable-cache", "quota", "login", "tier-changed",
                 "other-model", "unreadable-session", "failing")
 REASONS = tuple(dict.fromkeys(STOP_REASONS + C.MODEL_ISSUES + ("not-one-call",)))
 # A reply's usage. The model a client or vendor reported is never kept as text: Public.line turns it into
@@ -283,7 +286,7 @@ def late_after(age):
 
 
 def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler="random", cumulative=None,
-              waves=WAVES, wave_gap=WAVE_GAP, detail=None, rng=None, may_send=None):
+              waves=WAVES, wave_gap=WAVE_GAP, detail=None, rng=None, may_send=None, stop_on_first_refusal=False):
     """The loop. `h` has start(prompt) -> (handle, usage dict) and resume(handle, prompt) -> usage dict and raises
     clients.Refused / another exception; `log` takes one event (public); `detail` takes a failure's text (the console
     log only: a public event carries only its kind, one of clients.ERROR_KINDS); `clock` has now() and sleep(), and
@@ -318,6 +321,12 @@ def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler
         other outcome ends that row) and failed requests in a row (an answered one ends it); a quota refusal, or the
         RATE_LIMITED_STOP-th rate-limited refusal in a row, ends the run (`stop`, `quota`), the FAILING_STOP-th failed
         request in a row (`stop`, `failing`)."""
+        if e is not None and stop_on_first_refusal:
+            # Unknown failures may also be refusals. Stop before any backoff or queued request.
+            kind = C.error_kind(e)
+            if kind in ("quota", "rate-limited"):
+                raise Stop("quota")
+            raise Stop("login" if kind == "login" else "failing")
         if isinstance(e, C.Refused) and e.kind == "quota":
             raise Stop("quota")
         in_a_row[0] = in_a_row[0] + 1 if isinstance(e, C.Refused) and e.kind == "rate-limited" else 0
@@ -352,18 +361,20 @@ def run_probe(h, *, ages, labels, replicas, words, salt, log, clock=None, filler
                                     kind="not-one-call")
         except C.Refused as e:
             kind = failed(f"priming {name}", e)
-            ends = e.kind == "quota" or (e.kind == "rate-limited" and in_a_row[0] + 1 >= RATE_LIMITED_STOP)
-            if e.kind == "rate-limited" and not last and not ends:
+            if (e.kind == "rate-limited" and not stop_on_first_refusal and not last
+                    and in_a_row[0] + 1 < RATE_LIMITED_STOP):
                 outcome(e)
                 wait = min(C.reset_wait(e.reset, clock.now()), RATE_WAIT_CAP) + rng.uniform(*RATE_JITTER)
                 log({"event": "retry", "age": name, "error_kind": kind, "try": i + 1, "waitSec": round(wait, 1)})
                 return ("again", wait)
-            if e.kind != "quota":
+            if stop_on_first_refusal or e.kind != "quota":
                 log({"event": "prime-refused", "age": name, "kind": kind})
             outcome(e)
             return ("lost",)
         except Exception as e:  # noqa: BLE001 - any client failure: the priming again, in a new session
             kind = failed(f"priming {name}", e)
+            if stop_on_first_refusal:
+                log({"event": "prime-failed", "age": name, "error_kind": kind})
             outcome(e)
             log({"event": "retry", "age": name, "error_kind": kind, "try": i + 1})
             if last:
@@ -602,6 +613,8 @@ def parser():
     ap.add_argument("--words", type=int, default=3000, help="unique block size in words (~2 tokens each)")
     ap.add_argument("--filler", choices=sorted(FILLERS), default="random", help="random syllables, or plain numbered lines")
     ap.add_argument("--effort", default="low")
+    ap.add_argument("--stop-on-first-refusal", action="store_true",
+                    help="stop with a nonzero exit on the first refusal or client error, without a probe retry")
     ap.add_argument("--client-home", default=os.environ.get("GROUNDTRUTH_CLIENT_HOME"),
                     help="the folder of the clients' state folders (<client-home>/<client id>, logged in once by the owner); "
                          "default: GROUNDTRUTH_CLIENT_HOME. Required for an own client")
@@ -784,6 +797,8 @@ def _main(argv=None):
     start = {"event": "start", "harness": a.harness, "client": client.client_id, "model": a.model,
              "ages": ",".join(labels), "documented": ",".join(DA.label(x) for x in lifetimes), "replicas": a.replicas, "words": a.words, "filler": a.filler, "effort": client.effective_effort(),
              "salt": salt}
+    if a.stop_on_first_refusal:
+        start["stop_on_first_refusal"] = True
     if settings:
         start["client_env"] = settings
     fixed = client.run_vars()
@@ -813,8 +828,9 @@ def _main(argv=None):
               f"if it is cold), then {n} samples, {a.replicas} per age"
               + (f" and {a.edge_replicas} at {', '.join(edge)}" if edge else "")
               + f" ({', '.join(labels)}): at most {requests} "
-              f"requests ({requests - 2} with a warm first control), and up to {PRIME_TRIES - 1} more tries of a "
-              "priming, each in a new session.")
+              f"requests ({requests - 2} with a warm first control)"
+              + (". Stop on the first refusal or error, no probe retries." if a.stop_on_first_refusal else
+                 f", and up to {PRIME_TRIES - 1} more tries of a priming, each in a new session."))
         t0 = time.time()
         if a.at:
             hh, mm = (int(x) for x in a.at.split(":"))
@@ -894,8 +910,11 @@ def _main(argv=None):
                 print(line, flush=True)
 
         log({"event": "start"})
-        run_probe(Harness(session, day), ages=ages, labels=labels, replicas=reps, words=a.words, salt=salt, log=log,
-                  filler=a.filler, waves=a.waves, wave_gap=a.wave_gap, detail=note, may_send=day.may_send)
+        reason = run_probe(Harness(session, day), ages=ages, labels=labels, replicas=reps, words=a.words, salt=salt,
+                           log=log, filler=a.filler, waves=a.waves, wave_gap=a.wave_gap, detail=note,
+                           may_send=day.may_send, stop_on_first_refusal=a.stop_on_first_refusal)
+        if a.stop_on_first_refusal and reason and reason != "no-observable-cache":
+            raise SystemExit(f"{a.label}: probe stopped ({reason})")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

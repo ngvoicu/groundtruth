@@ -95,7 +95,7 @@ OPENROUTER_ANTHROPIC = ["--body-extra", '{"cache_control":{"type":"ephemeral"}}'
 KEY_CHECK = {"openrouter": "https://openrouter.ai/api/v1/key", "openai-api": "https://api.openai.com/v1/models",
              "anthropic-api": "https://api.anthropic.com/v1/models"}
 # The first night's effort suffixes of the Devin ids (harness/night.py's DEVIN), where listed.json gives none.
-DEVIN_EFFORT = {P.base_id(m): m[len(P.base_id(m)) + 1:] for _, m, _ in N.DEVIN}
+FIRST_DEVIN_EFFORT = {P.base_id(m): C.Devin(m).effective_effort() for _, m, _ in N.DEVIN}
 EFFORT_PREFERENCE = ("low", "none", "minimal", "medium", "high")
 GITHUB_URL = A.GITHUB_URL
 GITHUB_REF = "refs/night/github-main"   # GitHub's `main` as the night last fetched it
@@ -148,18 +148,19 @@ def slug(s):
 
 
 def devin_model(model, efforts=None):
-    """The Devin id a run asks for: listed.json's base id with an effort suffix. `efforts` is the list's
+    """The Devin id a run asks for: listed.json's base id with the effort before any Lightning suffix. `efforts` is the list's
     `reasoning.levels` (plan.offered): the lowest it offers (`low`, else `none`, `minimal`, `medium`, `high`, else its
     first: DeepSeek V4 Pro has only `high` and `max`); [] (the list states no reasoning for it): the base id as it is;
     None (no listed.json: providers.dev's entries): the first night's suffix, else `low`."""
     if efforts == []:
         return model
     if efforts:
-        for e in EFFORT_PREFERENCE:
-            if e in efforts:
-                return f"{model}-{e}"
-        return f"{model}-{efforts[0]}"
-    return f"{model}-{DEVIN_EFFORT.get(model, 'low')}"
+        level = next((e for e in EFFORT_PREFERENCE if e in efforts), efforts[0])
+    else:
+        level = FIRST_DEVIN_EFFORT.get(model, "low")
+    if model.endswith("-lightning"):
+        return f"{model.removesuffix('-lightning')}-{level}-lightning"
+    return f"{model}-{level}"
 
 
 # --- the selection: the plan, cut by the login cap --------------------------------------------------------------------

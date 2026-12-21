@@ -142,13 +142,14 @@ def error_kind(e):
 
 
 # A reported model that is the requested one with the client's own additions: Devin's effort suffix, a dated snapshot.
-EFFORT_SUFFIX = re.compile(r"-(?:none|minimal|low|medium|high|xhigh|max)$")
+# Lightning variants put the effort before the final suffix, e.g. swe-2-1-low-lightning.
+DEVIN_EFFORT = re.compile(r"-(none|minimal|low|medium|high|xhigh|max)(?=-lightning$|$)")
 DATE_SUFFIX = re.compile(r"-\d{8}$")
 
 
 def same_model(reported, requested, exact=False):
     """Whether a reported model is `requested`: the same id (`exact`: Codex), or else, case aside, that id with the
-    client's own additions on the reported side (EFFORT_SUFFIX, DATE_SUFFIX). The one rule of harness/probe.py's public
+    client's own additions on the reported side (DEVIN_EFFORT, DATE_SUFFIX). The one rule of harness/probe.py's public
     `model_matches` (reported: the client's, requested: the run's) and of scripts/build_observed.py (the run's against
     the manifest's)."""
     if exact:
@@ -157,11 +158,13 @@ def same_model(reported, requested, exact=False):
     for _ in range(2):
         if a == m:
             return True
-        a = DATE_SUFFIX.sub("", EFFORT_SUFFIX.sub("", a))
+        a = DATE_SUFFIX.sub("", DEVIN_EFFORT.sub("", a))
     return a == m
 
 
 # The wording of a refusal, as far as the documentation and the source show it; the smoke runs correct this.
+LOGIN_FAILURE = re.compile(r"\b40[13]\b|unauthori[sz]ed|forbidden|unauthenticated|authentication|not logged in"
+                           r"|\blog ?in\b|\bsign in\b|(?:invalid|expired) (?:access |refresh )?token|token (?:has )?expired", re.I)
 INPUT_TOO_LONG = re.compile(r"prompt is too long|input is too long|too many (?:input )?tokens|context[ _]?(?:length|window)"
                             r"(?:[ _]exceeded| is exceeded)?|maximum context|contextoverflow|context overflow"
                             r"|exceeds? (?:the )?(?:model'?s? )?(?:maximum|context|limit)", re.I)
@@ -201,7 +204,7 @@ def reset_wait(reset, now):
 
 
 def classify(text):
-    """The exception for a client's failure text: an input refusal; Devin's rate limit (`rate-limited`, with its
+    """The exception for a client's failure text: a login error, an input refusal, Devin's rate limit (`rate-limited`, with its
     reset: rate_reset); any other quota or rate text (`quota`, it ends the run); or another error."""
     text = (text or "").strip()  # never clipped here: redaction comes first, then any clipping (Session)
     if INPUT_TOO_LONG.search(text):
@@ -211,6 +214,8 @@ def classify(text):
         return Refused("rate-limited", text, reset=reset)
     if QUOTA.search(text) or PLAN_LIMIT.search(text):
         return Refused("quota", text)
+    if LOGIN_FAILURE.search(text):
+        return ClientError(text, kind="login")
     return ClientError(text or "no output")
 
 
@@ -691,12 +696,12 @@ class Codex(Client):
 class Devin(Client):
     """The Devin CLI, on a Devin subscription (devin). The export (ATIF) is the record: -p has no JSON output."""
     harness, client_id, binary = "devin", "devin-cli", "devin"
-    LEVELS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
     def effective_effort(self):
         # The model id carries the level (nemotron-3-5-super-none, swe-2-medium); --effort is not passed to Devin.
-        tail = self.model.rsplit("-", 1)[-1]
-        return tail if tail in self.LEVELS else None
+        level = DEVIN_EFFORT.search(self.model)
+        return level.group(1) if level else None
+
     defaults = ("~/.devin", "~/.config", "~/.local/share", "~/.local/state", "~/.cache")
 
     # M-2 of the parity design: in-process (no shared daemon) and the client's cache keepalive off; the run records

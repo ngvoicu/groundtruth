@@ -159,9 +159,14 @@ short message, and the cached-token count the client reports for that request is
 cache covers the part every session shares (the client's own system prompt and tools) and at least half of the
 sample's block: `cached >= baseline + unique / 2`.
 
-Four rules are new, for every client, and four more came from the first own-client night (2026-11-23, where 17 of
-25 runs stopped early: a rate limit taken for quota, one cold control, an unknown model id), as simplified after the
-first review:
+Use `harness/probe.py --stop-on-first-refusal` for a batch that must stop on the first refusal. The probe
+exits nonzero on the first failed baseline, priming or check, including an unrecognized client error. It records
+`quota` for rate or plan limits, `login` for authentication failures and `failing` for other errors. Run probes
+in sequence and stop the batch on a nonzero exit. The flag controls retries by the probe. A client may retry
+internally before reporting a failure.
+
+The following rules apply by default. Four came from the first own-client night on 2026-11-23, when 17 of 25 runs
+stopped early because of a rate limit taken for quota, one cold control or an unknown model id.
 
 1. **One model request per check.** A client that makes two requests in one turn (a tool call, then the answer)
    reports their sum, and the second request reads what the first one wrote: a cold check would count as warm. A

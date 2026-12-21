@@ -26,26 +26,6 @@ function assertOutsideNodeModules(targetDir: string): void {
 	}
 }
 
-export async function packRepo(repoDir: string, outDir: string): Promise<string> {
-	fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
-	const { stdout } = await execFileAsync("npm", ["pack", "--pack-destination", outDir, "--silent"], {
-		cwd: repoDir,
-	});
-	const lines = stdout
-		.split(/\r?\n/)
-		.map((l) => l.trim())
-		.filter(Boolean);
-	const filename = lines[lines.length - 1];
-	if (!filename?.endsWith(".tgz")) {
-		throw new Error(`Unexpected npm pack output from ${repoDir}: ${stdout}`);
-	}
-	const full = path.join(outDir, filename);
-	if (!fs.existsSync(full)) {
-		throw new Error(`Packed tarball missing at ${full}`);
-	}
-	return full;
-}
-
 function readAndVerifyExtensionManifest(destDir: string): UnpackedExtension {
 	const pkgPath = path.join(destDir, "package.json");
 	if (!fs.existsSync(pkgPath)) {

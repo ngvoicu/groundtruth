@@ -49,6 +49,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+from clients import DEVIN_EFFORT  # noqa: E402
 import ports  # noqa: E402,F401  (urllib follows no redirect to 8317 or 8787: ports.guard_urllib)
 
 # The routes a weekly night drives: two logins through their vendors' own clients, three API keys straight.
@@ -79,7 +80,6 @@ NO_METHOD = {("window", "login"): "no method yet: no window through the own clie
 # they do not make a value measured.
 COUNTING = {"api_key": ("direct",), "login": ("direct", "own_client")}
 HARNESS_ROUTE = {"codex": "codex-subscription", "devin": "devin"}
-EFFORT_SUFFIX = re.compile(r"-(?:none|minimal|low|medium|high|xhigh|max)$")
 
 NEW, GIVEN, MEASURED, UNSTEADY = "new", "given by a source", "measured already", "unsteady"
 WAITING, NO_METHOD_STATE, TOO_OLD, UNDATED = "waiting for its audit", "no method yet", "too old", "no release date"
@@ -104,8 +104,8 @@ def parse_day(s):
 
 
 def base_id(model):
-    """A login's model id without the client's effort suffix (Devin's `-low`, `-none`)."""
-    return EFFORT_SUFFIX.sub("", model)
+    """A login's model id without the client's effort (including before Devin's `-lightning`)."""
+    return DEVIN_EFFORT.sub("", model)
 
 
 def norm(model):
@@ -633,15 +633,6 @@ def window_usd(e, words):
     if not e or e.get("price_in") is None:
         return None
     return round(words * e["price_in"] / 1e6, 4)
-
-
-def value_key(text):
-    """`<route>:<model>:<quantity>` (as --value takes it) -> `route|model|quantity`; None when it is not one."""
-    route, _, rest = text.partition(":")
-    model, _, q = rest.rpartition(":")
-    if route not in ROUTES or not model or q not in QUANTITIES:
-        return None
-    return f"{route}|{model}|{q}"
 
 
 def build(date, observed, site, values=None, listed=None, root=ROOT, last_night=None):

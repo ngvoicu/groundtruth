@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 import listed_schema as S  # noqa: E402
+import clients as C  # noqa: E402
 import plan as P  # noqa: E402
 import weekly as W  # noqa: E402
 import asks as A  # noqa: E402
@@ -91,6 +92,23 @@ class TheRealFile(unittest.TestCase):
             if base in levels:
                 self.assertEqual(W.devin_model(base, levels[base]), first, first)
         self.assertEqual(W.devin_model("glm-5-3", None), "glm-5-3-low")  # no listed.json: the first night's
+
+    def test_lightning_effort_precedes_the_suffix_in_the_devin_command(self):
+        model = "swe-2-1-lightning"
+        plan = build(s=site(entry("devin", model, release="2026-11-24")))
+        runs, _ = W.login_runs(plan, "devin", values={f"devin|{model}|cache"})
+        run, = runs
+        self.assertEqual(run["model"], model)
+        self.assertEqual(run["ask_model"], "swe-2-1-low-lightning")
+        for effort in item(plan, "devin", model)["efforts"]:
+            asked = W.devin_model(model, [effort])
+            client = C.Devin(asked)
+            command = client.command("prompt", files=client.files("io", "tag", None))
+            self.assertEqual(command[command.index("--model") + 1], f"swe-2-1-{effort}-lightning")
+            self.assertEqual(client.effective_effort(), effort)
+            self.assertEqual(P.base_id(asked), model)
+            self.assertTrue(C.same_model(asked, model))
+            self.assertFalse(C.same_model(asked, "swe-2-1"))
 
     def test_a_login_run_asks_for_the_listed_level(self):
         plan = build({"first_seen": {}})

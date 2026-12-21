@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from types import SimpleNamespace
 from unittest import mock
@@ -82,6 +82,53 @@ class FailingCheckClient(FakeClient):
 def devin_rate(n=2):
     return C.Refused("rate-limited", f"Reached request rate limit. Your limit will reset in {n} seconds (at 11:15 UTC)",
                      reset={"in": float(n), "at": None})
+
+
+class StopOnFirstRefusal(R2.Owner):
+    def test_strict_cli_stops_on_the_first_failed_baseline_for_each_login(self):
+        base = self.client_home()
+        for client in ("devin", "codex", "claude"):
+            quota = fx(client, "quota")
+            rate = DEVIN_RATE if client == "devin" else "HTTP 429 Too Many Requests"
+            for case, out, err, reason in (
+                    ("quota", quota["stdout"], quota["stderr"], "quota"),
+                    ("rate", "", rate, "quota"),
+                    ("auth", "", "HTTP 401 Unauthorized", "login"),
+                    ("expired", "", "Please log in again", "login"),
+                    ("unknown", "", "unrecognized failure", "failing")):
+                label = f"{client}-{case}"
+                with self.subTest(label=label), \
+                        mock.patch.object(C, "state_folder", return_value=os.path.join(base, C.CLIENTS[client].client_id)), \
+                        mock.patch.object(C.Client, "version", return_value="fixture"), \
+                        mock.patch.object(C, "confine", side_effect=lambda argv, *a, **kw: argv), \
+                        mock.patch.object(C, "_run", return_value=(1, out, err)) as run, \
+                        mock.patch.object(probe, "Clock", return_value=FakeClock()), \
+                        redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                    with self.assertRaisesRegex(SystemExit, f"probe stopped .*{reason}"):
+                        probe.main(["--harness", client, "--model", "m", "--label", label, "--out", self.repo,
+                                    "--stop-on-first-refusal"])
+                    run.assert_called_once()
+                    with open(os.path.join(self.repo, label + ".jsonl")) as f:
+                        events = [json.loads(line) for line in f]
+                    self.assertTrue(events[0]["stop_on_first_refusal"])
+                    self.assertEqual((events[-1]["event"], events[-1]["reason"]), ("stop", reason))
+                    self.assertNotIn("retry", [e["event"] for e in events])
+
+    def test_strict_stop_discards_queued_primings_and_checks(self):
+        for exc, reason in ((devin_rate(), "quota"), (C.classify("quota exceeded"), "quota"),
+                            (C.classify("403 Forbidden"), "login"), (C.ClientError("unknown"), "failing")):
+            for stage, expected in (("prime", 5), ("check", 7)):
+                with self.subTest(reason=reason, stage=stage):
+                    clock, events = FakeClock(), []
+                    c = FailingCheckClient(clock, ttl=3600, refuse={"t-2,": (exc, 1)} if stage == "prime" else {},
+                                           fail={"s5": exc} if stage == "check" else {})
+                    stopped = probe.run_probe(c, ages=[150, 300, 450], labels=["2.5m", "5m", "7.5m"], replicas=1,
+                                              words=10, salt="t", log=events.append, clock=clock,
+                                              stop_on_first_refusal=True)
+                    self.assertEqual(stopped, reason)
+                    self.assertEqual(c.requests, expected)
+                    self.assertEqual(events[-1], {"event": "stop", "reason": reason})
+                    self.assertNotIn("retry", [e["event"] for e in events])
 
 
 class NoCheckRetry(unittest.TestCase):
