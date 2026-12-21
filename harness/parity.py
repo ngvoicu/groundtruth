@@ -104,13 +104,12 @@ from parity_preflight import (GATEWAY_ARMS, INSTALLED_EXTENSION, OWN_VERSION_KEY
 import ports  # noqa: E402  (8317 and 8787: sandbox rules, redirects refused)
 import counting_rules as CR  # noqa: E402
 import documented_ages as DA  # noqa: E402  (the owner's rule of 2026-11-29: each documented lifetime and the next age)
+import parity_replay as _replay  # noqa: E402
+from parity_hours import (DAY_END, DAY_FIRST_START, DAY_LAST_START, NIGHT_END, NIGHT_START, TZ,  # noqa: E402
+                          _hm, allowed_hours, crosses_weekly_night, day_end, daytime_refusal, in_weekly_night,
+                          local, night_key)
+from parity_replay import _At, _epoch  # noqa: E402
 import parity_rule as R  # noqa: E402
-
-try:
-    from zoneinfo import ZoneInfo
-    TZ = ZoneInfo("Europe/Bucharest")
-except Exception:  # noqa: BLE001 - no tz database: the Mac's local time (the owner's Mac is in Bucharest)
-    TZ = None
 
 PLAN = os.path.join(ROOT, "plan", "parity.json")
 FORBIDDEN_PORTS = (8317, 8787)          # the owner's live gateway, and a reserved one: never
@@ -124,9 +123,6 @@ SIZE_TOLERANCE = 0.03                   # every arm's priming within 3% of its s
 TOKENS_PER_WORD = 2.3                   # the first guess for the random block (AB2: 2.2 to 2.3); the control corrects it
 ROUND_GAP_S = 120                       # rounds start at least this far apart
 WATCH_S = 5.0                           # the watcher looks for the Team vs Solo lock this often
-DAY_FIRST_START = (8, 0)                # a window starts from 08:00 ...
-DAY_LAST_START = (20, 0)                # ... to 20:00 local ...
-DAY_END = (20, 30)                      # ... and is planned to end by 20:30 (Team vs Solo's rounds start at 22:00)
 MAX_OPEN_SESSIONS = 24                  # long-session processes open at once in a window (the chief, 2026-11-29)
 MAX_CHECK_WORKERS = 12                  # bounded concurrency for due checks (prevents serial head-of-line blocking)
 CONTROL_AGE_S = 30
@@ -142,8 +138,6 @@ ROUND_SPREAD_S = 60                     # a round's primings, back to back
 END_SLACK_S = 30                        # the last check's answer
 CHECK = "Reply with OK only. Do not use any tools."
 ARMS = ("own", "pi", "gw", "session", "session-keepwarm")   # the last: decision 6, Claude models only
-NIGHT_START = (0, 23, 0)                # Monday 23:00 ...
-NIGHT_END = (1, 11, 30)                 # ... to Tuesday 11:30, Bucharest: the weekly night
 LOGIN_CLIENT = {"codex-subscription": "codex", "claude-subscription": "claude", "devin": "devin",
                 "meta-subscription": "muse"}
 NIGHT_ROUTES = ("codex-subscription", "devin")   # the weekly night's logins
@@ -173,11 +167,6 @@ def now_iso(t=None):
 
 def h12(s):
     return hashlib.sha256(s.encode()).hexdigest()[:12]
-
-
-def local(t):
-    d = dt.datetime.fromtimestamp(t, dt.timezone.utc)
-    return d.astimezone(TZ) if TZ else d.astimezone()
 
 
 class Stop(Exception):
@@ -958,81 +947,6 @@ def workspace():
 def tvs_lock_path():
     w = workspace()
     return os.path.join(w, "team-vs-solo", "runs", "real-run.lock") if w else None
-
-
-def in_weekly_night(t):
-    """Whether moment t (epoch seconds) is inside the weekly night: Monday 23:00 to Tuesday 11:30, Bucharest."""
-    d = local(t)
-    minutes = d.weekday() * 1440 + d.hour * 60 + d.minute
-    lo = NIGHT_START[0] * 1440 + NIGHT_START[1] * 60 + NIGHT_START[2]
-    hi = NIGHT_END[0] * 1440 + NIGHT_END[1] * 60 + NIGHT_END[2]
-    return lo <= minutes < hi
-
-
-def _hm(minutes):
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
-
-
-def allowed_hours(limits=None):
-    """The local times a window may use, as minutes of the day (earliest start, latest start, latest end): the day's
-    rule (08:00 to 20:00 to start, 20:30 to end), narrowed by the owner's hours for the route where he gives them
-    (`night_hours` [from, to) in the route's limits: a window starts from `from` and ends by `to`). None when the two
-    do not meet: then no window of the route can start."""
-    first = DAY_FIRST_START[0] * 60 + DAY_FIRST_START[1]
-    last = DAY_LAST_START[0] * 60 + DAY_LAST_START[1]
-    end = DAY_END[0] * 60 + DAY_END[1]
-    hours = (limits or {}).get("night_hours")
-    if hours:
-        lo, hi = hours
-        first, last, end = max(first, lo * 60), min(last, hi * 60), min(end, hi * 60)
-    return None if first >= last or first >= end else (first, last, end)
-
-
-def day_end(t0, limits=None):
-    """The latest moment a window started at t0 may send: 20:30 local that day, or the owner's earlier end for the
-    route (allowed_hours)."""
-    end = (allowed_hours(limits) or (0, 0, DAY_END[0] * 60 + DAY_END[1]))[2]
-    return local(t0).replace(hour=end // 60, minute=end % 60, second=0, microsecond=0).timestamp()
-
-
-def daytime_refusal(t0, t1, limits=None):
-    """Parity and Team vs Solo apart in time, and the owner's hours for the route, checked together (allowed_hours):
-    a window starts from 08:00 to 20:00 local and is planned (t1) to end by 20:30 the same day, inside the owner's
-    hours where the route has them; Team vs Solo's rounds start at 22:00. Returns the reason to refuse, or None."""
-    win = allowed_hours(limits)
-    if win is None:
-        lo, hi = limits["night_hours"]
-        return (f"the owner's hours for this route ({lo:02d}:00 to {hi:02d}:00) and the day "
-                f"({_hm(DAY_FIRST_START[0] * 60 + DAY_FIRST_START[1])} to {_hm(DAY_END[0] * 60 + DAY_END[1])}) "
-                "do not meet: no window until the owner's hours move")
-    first, last, end = win
-    a = local(t0)
-    if not first <= a.hour * 60 + a.minute < last:
-        return f"a window starts only from {_hm(first)} to {_hm(last)} local (it is {a:%H:%M})"
-    if t1 > day_end(t0, limits):
-        return (f"the window is planned to end at {local(t1):%H:%M}, after {_hm(end)} local "
-                "(fewer rounds, or start earlier)")
-    return None
-
-
-def crosses_weekly_night(t0, t1, step=300):
-    t = t0
-    while t <= t1:
-        if in_weekly_night(t):
-            return True
-        t += step
-    return in_weekly_night(t1)
-
-
-def night_key(t):
-    """The night a moment belongs to, as weekly.py names it (a Monday from noon, the Tuesday before noon), else the
-    local date: where the window's login lock goes."""
-    d = local(t)
-    if d.weekday() == 0 and d.hour >= 12:
-        return d.date().isoformat()
-    if d.weekday() == 1 and d.hour < 12:
-        return (d.date() - dt.timedelta(days=1)).isoformat()
-    return d.date().isoformat()
 
 
 class NightLock:
@@ -3319,73 +3233,11 @@ def write_upstream(scratch, gateway, w, say=print):
     return {"complete": complete, "why": why, "not_split": not_split or None}
 
 
-class _At:
-    """A clock that stands at one time (a replay sends nothing and waits for nothing)."""
-
-    def __init__(self, t):
-        self.t = t
-
-    def time(self):
-        return self.t
-
-    def sleep(self, s):
-        pass
-
-
-def _epoch(iso):
-    import datetime as dt
-    return dt.datetime.fromisoformat(iso).timestamp()
-
-
 def replay_window(raw_path, rounds=None):
     """A window rebuilt from its `raw.jsonl`, its samples judged again by Window.judge from the answers each driver
     reported (the request rows), as the window wrote them: (the window, the outcomes as the window wrote them, by
     arm). Only the rounds below `rounds` (default: the window's planned rounds). Sends nothing."""
-    rows = [json.loads(x) for x in open(raw_path) if x.strip()]
-    start = next(r for r in rows if r.get("kind") == "start")
-    sizes = next(r for r in rows if r.get("kind") == "sizes")
-    pair = {k: start.get(k) for k in ("route", "model", "lifetime", "effort", "arms", "reference", "ages_s",
-                                      "documented_s", "expected", "size")}
-    rounds = rounds or start.get("rounds") or ROUNDS
-    w = Window(pair, {a: None for a in pair["arms"]}, lambda rec: None, clock=_At(_epoch(start["t"])), rounds=rounds,
-               tag=start.get("tag"), say=lambda *a: None, extend=False)
-    w.planned = rounds
-    w.baseline = dict(sizes["baselines"])
-    w.sizes = {k: v for k, v in sizes.items() if k != "kind"}
-    reqs = {}
-    for r in rows:
-        if r.get("kind") != "request":
-            continue
-        sid = r["sample"]
-        reqs.setdefault(sid, []).append(r)
-        s = w.sent.setdefault(sid, {"arm": r["arm"], "role_hint": "baseline" if r["role"] == "baseline" else
-                                    "control" if re.search(r"-c-\d+$", sid) else None, "requests": 0,
-                                    "expected": {"prime": 0, "check": 0}})
-        if r["role"] != "keep-warm" and r.get("calls"):
-            s["requests"] += r["calls"]
-            s["expected"]["check" if r["role"] in ("check", "control") else "prime"] += 1
-        w.requests_by_arm[r["arm"]] = w.requests_by_arm.get(r["arm"], 0) + (r.get("calls") or 0)
-    before = {}
-    for r in rows:
-        if r.get("kind") != "sample" or r["round"] >= rounds:
-            continue
-        rec = dict(r)
-        w.samples[rec["sample"]] = rec
-        o = before.setdefault(rec["arm"], {})
-        o[rec["outcome"]] = o.get(rec["outcome"], 0) + 1
-        if rec["outcome"] not in ("counted", "not counted"):
-            continue
-        mine = reqs.get(rec["sample"], [])
-        pr = next((x for x in mine if x["role"] == "prime"), None)
-        cr = next((x for x in mine if x["role"] == "check"), None)
-        if not pr or not cr:
-            continue
-        pr = dict(pr, t0=_epoch(pr["t"]))
-        cr = dict(cr, t0=_epoch(cr["t"]))
-        if rec["arm"].startswith("session"):
-            cr["keep_warm"] = [x for x in mine if x["role"] == "keep-warm"]
-        w.judge(rec, pr, cr, cr["t0"])
-    return w, before
+    return _replay.replay_window(raw_path, Window, rounds=rounds, default_rounds=ROUNDS)
 
 
 def replay(raw_path, logs, rounds=None, pairs=(("session", "gw"),)):
@@ -3395,18 +3247,7 @@ def replay(raw_path, logs, rounds=None, pairs=(("session", "gw"),)):
     arm against the reference, and `pairs` ([(arm, reference)], keyed `arm~reference|size|age`). Sends nothing.
     Returns {"rounds", "named", "before": the outcomes by arm as the window wrote them, "outcomes": as judged again,
     "comparisons", "broken", "upstream": the rows' summary}: counts only, no id."""
-    import parity_upstream as U
-    w, before = replay_window(raw_path, rounds)
-    up = U.window_rows(logs, w.sent)[0]
-    named = w.name_accounts(up)
-    outcomes = {}
-    for rec in w.samples.values():
-        o = outcomes.setdefault(rec["arm"], {})
-        o[rec["outcome"]] = o.get(rec["outcome"], 0) + 1
-    comparisons = dict(w.comparisons())
-    comparisons.update(w.comparisons(pairs=list(pairs), rounds=w.planned))
-    return {"rounds": w.planned, "named": named, "before": before, "outcomes": outcomes, "comparisons": comparisons,
-            "broken": w.broken_arms() or None, "upstream": U.summary(up)}
+    return _replay.replay(raw_path, logs, Window, rounds=rounds, pairs=pairs, default_rounds=ROUNDS)
 
 
 # --- limits through a scratch gateway (`parity.py limits`) -----------------------------------------------------------

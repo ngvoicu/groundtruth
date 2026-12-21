@@ -1,185 +1,33 @@
 // The measurement loop: control round, prime every sample, check each exactly once at its age.
 
-import { buildRequest, type Format, isWarm, readStreamUsage, readUsage, type Usage } from "./formats.ts";
-import { type Filler, makePrefix } from "./prefix.ts";
+import { isWarm, readStreamUsage, readUsage, type Usage } from "./formats.ts";
+import { makePrefix } from "./prefix.ts";
+import {
+  buildProbeRequest,
+  DEFAULT_REPLY_HEADERS,
+  describeRequest,
+  type Check,
+  type Deps,
+  type RunOptions,
+  type RunResult,
+  type Spent,
+} from "./request.ts";
 import { formatDuration, planSamples, type Sample, shouldStop } from "./schedule.ts";
 
-export interface RunOptions {
-  baseUrl: string;
-  format: Format;
-  model: string;
-  ttl?: string;
-  headers: Record<string, string>;
-  bodyExtra?: Record<string, unknown>;
-  ages: number[];
-  replicas: number;
-  maxOutput: number;
-  stream: boolean;
-  prefixTokens: number;
-  /** Filler text of the prefixes (default `words`, the filler of every earlier run). */
-  filler?: Filler;
-  runSalt: string;
-  concurrency: number;
-  label: string;
-  /** Fraction of the prompt that must come from cache for a warm check (default 0.5). */
-  warmFraction?: number;
-  /** Send a per-sample `prompt_cache_key` (chat/responses). Default true. */
-  cacheKey?: boolean;
-  /** Send a per-sample `session_id` (OpenRouter sticky routing). Default false. */
-  sessionId?: boolean;
-  /**
-   * End the run at the first quota or rate refusal (HTTP 429, or an answer that names a quota or usage limit) instead
-   * of retrying it. For a subscription whose quota must not be pressed again (from 0.3.1). Default false.
-   */
-  stopOnRefusal?: boolean;
-  /** Wait this long after each priming request (ms), to stay under a request-rate limit (from 0.3.2). Default 0. */
-  primePauseMs?: number;
-  /**
-   * Response headers whose value is recorded for every reply (from 0.3.3), lower case. Default
-   * DEFAULT_REPLY_HEADERS: CLIProxyAPI's `x-cpa-auth-kind` (`oauth` or `apikey`, the kind of credential that
-   * answered). A reply without the header is counted as `(absent)`.
-   */
-  replyHeaders?: string[];
-}
+export {
+  DEFAULT_REPLY_HEADERS,
+  describeRequest,
+  RECORDED_HEADERS,
+  type Check,
+  type Deps,
+  type RequestRecord,
+  type RunOptions,
+  type RunResult,
+  type SendResult,
+  type Spent,
+} from "./request.ts";
 
-export interface SendResult {
-  status: number;
-  text: string;
-  /** The response headers, names in lower case (from 0.3.3; a sender may leave them out). */
-  headers?: Record<string, string>;
-}
-
-/** Reply headers recorded by default: the kind of credential CLIProxyAPI answered with (`oauth` or `apikey`). */
-export const DEFAULT_REPLY_HEADERS: readonly string[] = ["x-cpa-auth-kind"];
 const ABSENT = "(absent)";
-
-export interface Deps {
-  now: () => number;
-  sleep: (ms: number) => Promise<void>;
-  /** Performs one HTTP POST. Must never log the request headers (they carry the API key). */
-  send: (url: string, headers: Record<string, string>, body: string) => Promise<SendResult>;
-  log: (line: string) => void;
-  /** Called after every check with the partial result, so long runs can be inspected. */
-  onProgress?: (result: RunResult) => void;
-}
-
-export interface Check {
-  sampleId: string;
-  /** Set when the check request failed after all retries; such checks count neither warm nor cold. */
-  error?: string;
-  targetAgeMs: number;
-  actualAgeMs: number;
-  /** Set when the check ran too long after its planned age; such checks count neither warm nor cold. */
-  late?: boolean;
-  promptTokens: number;
-  cachedTokens: number;
-  warm: boolean;
-  /** The recorded reply headers of this check's answer (from 0.3.3; `replyHeaders`). */
-  replyHeaders?: Record<string, string>;
-}
-
-/**
- * What was sent, as far as it can change caching: written into every run file (from 0.3.0), so two runs that differ
- * only in a setting differ in the file, not only in their label. Never a key: a header's value is recorded only for
- * the headers in RECORDED_HEADERS; every other header is named, its value not recorded.
- */
-export interface RequestRecord {
-  method: "POST";
-  /** Path after the base URL, e.g. /responses. */
-  path: string;
-  /** `--body-extra` as given, merged last into every request body. Null = none. */
-  bodyExtra: Record<string, unknown> | null;
-  /** Approximate size of each prefix, in tokens (`--prefix-tokens`). */
-  prefixTokens: number;
-  /** `--max-output`, as asked (the Responses format sends at least 16). */
-  maxOutput: number;
-  stream: boolean;
-  /** `prompt_cache_key`: one per sample, or none. */
-  cacheKey: "per-sample" | "none";
-  /** `session_id`: one per sample, or none. */
-  sessionId: "per-sample" | "none";
-  /** Share of the prompt that must be cached for a warm check. */
-  warmFraction: number;
-  /** Every header sent, by name: its value where it can't carry a credential, otherwise "(not recorded)". */
-  headers: Record<string, string>;
-  /** The body of one request, the prefix and the per-sample ids written as placeholders. */
-  body: Record<string, unknown>;
-}
-
-/** Headers whose value goes into a run file. Any other header may carry a key and is named only. */
-export const RECORDED_HEADERS: readonly string[] = ["content-type", "anthropic-version", "anthropic-beta"];
-const NOT_RECORDED = "(not recorded)";
-
-/** The record of what every request of a run sends (see RequestRecord). */
-export function describeRequest(o: RunOptions): RequestRecord {
-  const sample = `groundtruth-${o.runSalt}-<sample>`;
-  const req = buildRequest(o.format, {
-    model: o.model,
-    prefix: `<prefix: about ${o.prefixTokens} tokens of ${o.filler ?? "words"} filler, one per sample>`,
-    ttl: o.ttl,
-    maxOutput: o.maxOutput,
-    stream: o.stream,
-    bodyExtra: o.bodyExtra,
-    cacheKey: o.cacheKey === false ? undefined : sample,
-    sessionId: o.sessionId ? sample : undefined,
-  });
-  const headers: Record<string, string> = {};
-  for (const [name, value] of Object.entries({ "content-type": "application/json", ...req.headers, ...o.headers })) {
-    headers[name] = RECORDED_HEADERS.includes(name.toLowerCase()) ? value : NOT_RECORDED;
-  }
-  return {
-    method: "POST",
-    path: req.path,
-    bodyExtra: o.bodyExtra ?? null,
-    prefixTokens: o.prefixTokens,
-    maxOutput: o.maxOutput,
-    stream: o.stream,
-    cacheKey: o.cacheKey === false ? "none" : "per-sample",
-    sessionId: o.sessionId ? "per-sample" : "none",
-    warmFraction: o.warmFraction ?? 0.5,
-    headers,
-    body: req.body,
-  };
-}
-
-export interface RunResult {
-  probeVersion: string;
-  label: string;
-  baseUrl: string;
-  format: Format;
-  model: string;
-  ttl?: string;
-  /** Set only when a filler other than the default was used. */
-  filler?: Filler;
-  /** What every request sent (from 0.3.0; absent in older files). */
-  request?: RequestRecord;
-  runSalt: string;
-  replicas: number;
-  cacheKey: boolean;
-  plannedAges: number[];
-  startedAt: string;
-  finishedAt?: string;
-  control?: { prime: Usage; check: Usage; warm: boolean; replyHeaders?: { prime: Record<string, string>; check: Record<string, string> } };
-  status: "running" | "completed" | "stopped-early" | "no-observable-cache" | "failed";
-  error?: string;
-  /** Every answered request of the run, its token counts as the replies report them (from 0.3.1). */
-  spent?: Spent;
-  checks: Check[];
-}
-
-export interface Spent {
-  requests: number;
-  promptTokens: number;
-  cachedTokens: number;
-  /** Summed over the replies that report an output count; `requestsWithoutOutput` counts the others. */
-  outputTokens: number;
-  requestsWithoutOutput: number;
-  /**
-   * Every answered request, counted by the value of each recorded reply header (from 0.3.3), e.g.
-   * `{ "x-cpa-auth-kind": { "oauth": 45 } }`. A reply without the header counts as `(absent)`.
-   */
-  replyHeaders?: Record<string, Record<string, number>>;
-}
 
 export const PROBE_VERSION = "0.3.5";
 
@@ -218,24 +66,13 @@ export function isRefusal(err: unknown): boolean {
  * (`once`) never is: if the first try reached the model, a second one measures a re-send, not the age (0.3.5).
  */
 async function call(o: RunOptions, deps: Deps, prefix: string, sampleId: string, spent?: Spent, once = false): Promise<{ usage: Usage; startedAt: number; replyHeaders: Record<string, string> }> {
-  // sampleId also keys the prompt cache and the session, so a re-primed sample (id~2) starts on fresh keys.
-  const req = buildRequest(o.format, {
-    cacheKey: o.cacheKey === false ? undefined : `groundtruth-${o.runSalt}-${sampleId}`,
-    sessionId: o.sessionId ? `groundtruth-${o.runSalt}-${sampleId}` : undefined,
-    model: o.model,
-    prefix,
-    ttl: o.ttl,
-    maxOutput: o.maxOutput,
-    stream: o.stream,
-    bodyExtra: o.bodyExtra,
-  });
+  const req = buildProbeRequest(o, prefix, sampleId);
   const url = o.baseUrl.replace(/\/+$/, "") + req.path;
-  const headers = { "content-type": "application/json", ...req.headers, ...o.headers };
   const body = JSON.stringify(req.body);
   for (let attempt = 0; ; attempt++) {
     const startedAt = deps.now();
     try {
-      const res = await deps.send(url, headers, body);
+      const res = await deps.send(url, req.headers, body);
       if (res.status < 200 || res.status >= 300) throw new HttpError(res.status, `HTTP ${res.status}: ${res.text.slice(0, 300)}`);
       let usage: Usage | undefined;
       if (o.stream) usage = readStreamUsage(o.format, res.text);
