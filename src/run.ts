@@ -89,12 +89,26 @@ function retryable(err: unknown): boolean {
 }
 
 function isTerminalStop(err: unknown): boolean {
-  return err instanceof RefusalStop || err instanceof BudgetCapError || err instanceof UnpricedModelError;
+  return err instanceof RequestLimit || err instanceof RefusalStop || err instanceof BudgetCapError || err instanceof UnpricedModelError;
 }
 
-/** One run's stop, shared by its priming workers: the first terminal failure (isTerminalStop) any of them met. */
-interface RunStop {
+class RequestLimit extends Error {}
+
+interface RunState {
   cause?: Error;
+  requests: NonNullable<RunResult["requests"]>;
+  spent: Spent;
+}
+
+// Check before waiting as well as at dispatch, so an exhausted run never sleeps until a later age.
+function requirePermit(state: RunState): void {
+  if (state.cause) throw state.cause;
+  const { cap, sent } = state.requests;
+  if (cap !== null && sent >= cap) {
+    state.requests.refused++;
+    state.cause = new RequestLimit(`--max-requests ${cap} reached`);
+    throw state.cause;
+  }
 }
 
 /** What the run's requests must not carry, read on the final request (googleRequestProblems); none when clean. */
@@ -146,10 +160,11 @@ export function isRefusal(err: unknown): boolean {
 /**
  * Sends one request for a prefix and returns its usage. A priming is retried on a transient failure; a check
  * (`once`) never is: if the first try reached the model, a second one measures a re-send, not the age (0.3.5).
- * With `stop`, a terminal failure is written there as soon as it is found, before its reservation is settled, and no
+ * A terminal failure is shared as soon as it is found, before its reservation is settled, and no
  * attempt starts once one is there: a worker that waited to retry ends with the same failure, nothing reserved or sent.
  */
-async function call(o: RunOptions, deps: Deps, prefix: string, sampleId: string, spent?: Spent, once = false, stop?: RunStop): Promise<{ usage: Measurement; startedAt: number; replyHeaders: Record<string, string> }> {
+async function call(o: RunOptions, deps: Deps, prefix: string, sampleId: string, state: RunState, once = false): Promise<{ usage: Measurement; startedAt: number; replyHeaders: Record<string, string> }> {
+  const { spent, requests } = state;
   const req = buildProbeRequest(o, prefix, sampleId);
   // A request a Google format must not send is never sent (0.3.7): the final headers and body, whatever the flags.
   const { headers } = req;
@@ -160,22 +175,26 @@ async function call(o: RunOptions, deps: Deps, prefix: string, sampleId: string,
   const secrets = secretsOf(headers);
   const clean = (text: string) => redactSecrets(text, secrets);
   const failed = (err: unknown) => {
-    if (stop && isTerminalStop(err)) stop.cause ??= err as Error;
+    if (isTerminalStop(err)) state.cause ??= err as Error;
     return err;
   };
   for (let attempt = 0; ; attempt++) {
-    if (stop?.cause) throw stop.cause;
+    // No await from the permit check through synchronous USD reservation and dispatch.
+    // A refused reservation leaves the permit unused. A lost reply still costs one POST.
+    requirePermit(state);
     const startedAt = deps.now();
     let reservationId: string | undefined;
     try {
       reservationId = o.budget?.reserve({ model: o.model, ...GOOGLE_LIMITS, sampleId });
     } catch (err) {
+      requests.refused++;
       throw failed(err);
     }
     let settleUsage: Record<string, unknown> | undefined;
     let settleComplete = false;
     let settleStatus: number | undefined;
     try {
+      requests.sent++;
       const res = await deps.send(url, headers, body);
       settleStatus = res.status;
       if (res.status < 200 || res.status >= 300) throw new HttpError(res.status, `HTTP ${res.status}: ${clean(res.text).slice(0, 300)}`);
@@ -192,7 +211,7 @@ async function call(o: RunOptions, deps: Deps, prefix: string, sampleId: string,
         replyHeaders[n] = res.headers?.[n] ?? ABSENT;
       }
       // what the answer used is spent, a failed one's too (its usage was billed)
-      if (spent && usage) {
+      if (usage) {
         spent.replyHeaders ??= {};
         for (const [n, v] of Object.entries(replyHeaders)) {
           const tally = (spent.replyHeaders[n] ??= {});
@@ -236,7 +255,8 @@ async function call(o: RunOptions, deps: Deps, prefix: string, sampleId: string,
         const e = err as HttpError;
         throw failed(new RefusalStop(e.status, `quota or rate refusal, not retried: ${e.message}`));
       }
-      if (once || attempt >= RETRY_DELAYS_MS.length || !retryable(err)) throw failed(err);
+      if (once || o.noRetry || attempt >= RETRY_DELAYS_MS.length || !retryable(err)) throw failed(err);
+      if (requests.cap !== null) requirePermit(state);
       deps.log(`  retry in ${RETRY_DELAYS_MS[attempt] / 1000}s: ${(err as Error).message}`);
       await deps.sleep(RETRY_DELAYS_MS[attempt]);
     } finally {
@@ -286,17 +306,27 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
     spent: { requests: 0, promptTokens: 0, cachedTokens: 0, outputTokens: 0, requestsWithoutOutput: 0, replyHeaders: {} },
     checks: [],
   };
-  const spent = result.spent as Spent;
+  const state: RunState = {
+    requests: { cap: o.maxRequests ?? null, sent: 0, refused: 0 },
+    spent: result.spent!,
+  };
+  const progress = () => {
+    result.requests = { ...state.requests };
+    deps.onProgress?.(result);
+  };
   if (o.controlOnly) result.controlOnly = true;
   const finish = (status: RunResult["status"], error?: string) => {
     result.status = status;
     if (error) result.error = clean(error);
     for (const c of result.checks) if (c.error) c.error = clean(c.error);
     result.finishedAt = new Date(deps.now()).toISOString();
-    deps.onProgress?.(result);
+    progress();
     return result;
   };
 
+  if (o.maxRequests !== undefined && (!Number.isSafeInteger(o.maxRequests) || o.maxRequests < 1)) {
+    return finish("failed", "--max-requests must be a positive integer");
+  }
   // A request that must not be sent fails the run before anything is sent (0.3.7).
   const problems = requestProblems(o);
   if (problems.length) return finish("failed", `refused before sending: ${problems.join("; ")}`);
@@ -312,13 +342,14 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
     deps.log(`control: ${o.label}${o.controlOnly ? " (the control alone: one priming and one re-send)" : ""}`);
     const controlPrefix = makePrefix(o.runSalt, "control", o.prefixTokens, o.filler);
     // The control alone sends exactly two requests: its priming is not retried either.
-    const prime = await call(o, deps, controlPrefix, "control", spent, Boolean(o.controlOnly));
+    const prime = await call(o, deps, controlPrefix, "control", state, Boolean(o.controlOnly));
     // One re-send, sent once (0.3.5): a second one after a cold or lost answer would read what the first wrote.
+    requirePermit(state);
     await deps.sleep(3_000);
     let check: Measurement | undefined;
     let checkHeaders: Record<string, string> = {};
     try {
-      const got = await call(o, deps, controlPrefix, "control", spent, true);
+      const got = await call(o, deps, controlPrefix, "control", state, true);
       check = got.usage;
       checkHeaders = got.replyHeaders;
     } catch (err) {
@@ -339,9 +370,8 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
     const primed = new Map<string, { id: string; startedAt: number; prime?: Check["prime"] }>();
     // A terminal failure (a refusal under stopOnRefusal, the spend guard's) ends the priming of every worker: no
     // further request is sent, a retry already waiting included.
-    const stop: RunStop = {};
     const primeSample = async (s: Sample, id = s.id) => {
-      const { usage, startedAt } = await call(o, deps, makePrefix(o.runSalt, id, o.prefixTokens, o.filler), id, spent, false, stop);
+      const { usage, startedAt } = await call(o, deps, makePrefix(o.runSalt, id, o.prefixTokens, o.filler), id, state);
       const { modelVersion, promptTokens, cachedTokens } = usage;
       const prime = modelVersion ? { modelVersion, promptTokens, cachedTokens } : undefined;
       primed.set(s.id, { id, startedAt, prime });
@@ -349,22 +379,22 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
     };
     deps.log(`priming ${samples.length} samples`);
     await pool(samples, o.concurrency, async (s) => {
-      if (stop.cause) return;
+      if (state.cause) return;
       try {
         await primeSample(s);
         if (o.primePauseMs) await deps.sleep(o.primePauseMs);
       } catch (err) {
         if (isTerminalStop(err)) {
-          stop.cause ??= err as Error;
+          state.cause ??= err as Error;
           return;
         }
         deps.log(`  priming ${s.id} failed, sample dropped: ${(err as Error).message.slice(0, 160)}`);
       }
     });
-    if (stop.cause) throw stop.cause;
+    if (state.cause) throw state.cause;
     if (!primed.size) throw new Error("every priming request failed");
     deps.log(`priming done: ${primed.size} of ${samples.length} samples primed`);
-    deps.onProgress?.(result);
+    progress();
 
     // Check each sample exactly once, when it reaches its age. Priming every sample first can take long (slow or
     // retried requests): a sample whose check is already overdue is primed again with a fresh prompt and checked
@@ -381,6 +411,7 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
         deps.log("two consecutive ages fully cold: stopping");
         return finish("stopped-early");
       }
+      requirePermit(state);
       const wait = at - deps.now();
       if (wait > 0) await deps.sleep(wait);
       const overdue = deps.now() - at;
@@ -399,7 +430,7 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
       const { id: pid, startedAt: primedAt, prime } = primed.get(s.id)!;
       let got: Awaited<ReturnType<typeof call>>;
       try {
-        got = await call(o, deps, makePrefix(o.runSalt, pid, o.prefixTokens, o.filler), pid, spent, true);
+        got = await call(o, deps, makePrefix(o.runSalt, pid, o.prefixTokens, o.filler), pid, state, true);
       } catch (err) {
         if (isTerminalStop(err)) throw err;
         const message = (err as Error).message.slice(0, 300);
@@ -407,7 +438,7 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
         deps.log(`  ${formatDuration(s.ageMs)} r${s.replica}: ERROR ${message.slice(0, 120)}`);
         // An errored check completes its age for the stop rule but never counts as cold.
         byAge.set(s.ageMs, [...(byAge.get(s.ageMs) ?? []), true]);
-        deps.onProgress?.(result);
+        progress();
         continue;
       }
       const { usage, startedAt } = got;
@@ -431,7 +462,7 @@ export async function runProbe(o: RunOptions, given: Deps): Promise<RunResult> {
       byAge.set(s.ageMs, list);
       deps.log(`  ${formatDuration(s.ageMs)} r${s.replica}: ${c.warm ? "warm" : "cold"} (${c.cachedTokens}/${c.promptTokens})` +
         (late ? `, LATE at ${formatDuration(actualAgeMs)}: left out` : ""));
-      deps.onProgress?.(result);
+      progress();
     }
     return finish("completed");
   } catch (err) {

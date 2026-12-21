@@ -440,3 +440,27 @@ test("Interactions uses the same full hold and releases a verified cached discou
   assert.equal(r.status, "completed");
   assert.equal(budget.status().committed_usd, 0.0200517);
 });
+
+test("a failed spend reservation releases the unused POST permit", async (t) => {
+  const budget = fixtureBudget();
+  t.mock.method(FileBudgetGuard.prototype, "reserve", () => { throw new Error("reservation failed"); });
+  let calls = 0;
+  const r = await runProbe(googleOpts({ budget, maxRequests: 1 }), fake(async () => {
+    calls++;
+    throw new Error("unexpected send");
+  }));
+  assert.equal(calls, 0);
+  assert.match(r.error!, /reservation failed/);
+  assert.deepEqual(r.requests, { cap: 1, sent: 0, refused: 1 });
+  assert.equal(budget.status().open_reservations, 0);
+});
+
+test("CLI accepts only positive safe integer POST caps", () => {
+  for (const cap of ["0", "-1", "2.5", "1e2", "9007199254740993", "7"]) {
+    const r = spawnSync(process.execPath, [CLI, "--base-url", "https://example.invalid", "--model", "m",
+      "--dry-run", "--no-retry", `--max-requests=${cap}`], { encoding: "utf8" });
+    assert.equal(r.status, cap === "7" ? 0 : 2);
+    if (cap === "7") assert.match(r.stdout, /POST cap: 7/);
+    else assert.match(r.stderr, /max-requests must be a positive integer/);
+  }
+});

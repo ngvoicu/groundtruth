@@ -153,3 +153,14 @@ test("a stream cannot borrow earlier usage or hide a different answering model",
   assert.ok(result.checks.every(c => c.error));
   assert.deepEqual(summarize(result).rows, []);
 });
+
+test("every paid POST gets a reservation, the denied retry gets none", async () => {
+  const { result, calls } = await probe(n => {
+    if (n === 3) throw new Error("timeout");
+    return reply(n === 2 ? warm : cold);
+  }, { maxRequests: 3 });
+  assert.equal(calls, 3);
+  assert.deepEqual(result.requests, { cap: 3, sent: 3, refused: 1 });
+  assert.equal(result.spent?.requests, 2);
+  assert.equal(result.status, "failed");
+});

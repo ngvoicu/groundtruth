@@ -111,6 +111,13 @@ for a cost ledger; from 0.3.4 also the upstream an aggregator such as OpenRouter
 the reply's id and the sample's cache key or session id (`sample`), so that a check can be paired with its priming),
 `--record-header <name>`. See `--help`.
 
+`--max-requests N` sets a positive per-run POST limit. Both control calls, every retry, a lost reply and each
+replacement prime use one permit each. A capped run refuses redirects and fails when another POST would exceed
+the limit. Use `--no-retry` to disable transient priming retries. Timed checks and both calls in
+`--schedule control` always get one attempt each. The run file's `requests` records the cap (null when omitted),
+POSTs sent and attempts refused before dispatch. A failed spend reservation consumes no permit. The paid Google
+probe also requires its separate cumulative USD guard and `GROUNDTRUTH_CLIENT_HOME`.
+
 `--stop-on-refusal` (from 0.3.1) ends a run at the first quota or rate refusal (HTTP 429, from 0.3.4 also HTTP 402,
 OpenRouter's answer when the credit or a key's limit is used up, or an answer that names a quota, usage, credit or key
 limit) instead of retrying it: for a subscription whose quota must not be pressed again. From 0.3.1

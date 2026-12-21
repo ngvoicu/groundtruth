@@ -52,6 +52,9 @@ export interface RunOptions {
   replyHeaders?: string[];
   /** A shared file guard is mandatory for Google API calls. */
   budget?: FileBudgetGuard;
+  /** Hard limit on dispatched POSTs, including retries, control and replacement primes. */
+  maxRequests?: number;
+  noRetry?: boolean;
 }
 
 export interface SendResult {
@@ -218,6 +221,8 @@ export interface RunResult {
   error?: string;
   /** Every answered request of the run, its token counts as the replies report them (from 0.3.1). */
   spent?: Spent;
+  /** Attempts, independent of answered usage and the shared spend ledger. */
+  requests?: { cap: number | null; sent: number; refused: number };
   checks: Check[];
 }
 

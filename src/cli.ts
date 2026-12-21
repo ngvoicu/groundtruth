@@ -60,6 +60,8 @@ Options:
   --session-id            send a per-sample session_id (OpenRouter sticky routing; not on the Google formats)
   --concurrency <n>       parallel priming requests (default: 4)
   --prime-pause <ms>      wait this long after each priming request (default 0), for a request-rate limit
+  --max-requests <N>      hard per-run POST cap including controls, retries and replacement priming
+  --no-retry              send each priming once even on transient failures
   --stop-on-refusal       end the run at the first quota or rate refusal (HTTP 429, HTTP 402, or an answer naming a
                           quota, usage, credit or key limit) instead of retrying it: for a subscription's quota. A
                           Google answer that ends before its completion (a stream cut off) ends it too
@@ -115,6 +117,8 @@ const { values } = parseArgs({
     "cache-key": { type: "boolean", default: true },
     "session-id": { type: "boolean", default: false },
     concurrency: { type: "string" },
+    "max-requests": { type: "string" },
+    retry: { type: "boolean", default: true },
     "stop-on-refusal": { type: "boolean", default: false },
     "prime-pause": { type: "string" },
     "record-header": { type: "string", multiple: true },
@@ -189,6 +193,10 @@ try {
 }
 
 const label = (values.label ?? `${model}-${format}${values.ttl ? `-ttl${values.ttl}` : ""}${values.reasoning ? `-${values.reasoning}` : ""}`).replace(/[^\w.-]+/g, "_");
+const maxRequests = values["max-requests"];
+if (maxRequests !== undefined && (!/^[0-9]+$/.test(maxRequests) || !Number.isSafeInteger(Number(maxRequests)) || Number(maxRequests) < 1)) {
+  fail("--max-requests must be a positive integer");
+}
 const opts: RunOptions = {
   baseUrl,
   format,
@@ -209,6 +217,8 @@ const opts: RunOptions = {
   cacheKey: values["cache-key"] && !google,
   sessionId: values["session-id"],
   reasoning: values.reasoning,
+  maxRequests: maxRequests === undefined ? undefined : Number(maxRequests),
+  noRetry: !values.retry,
   stopOnRefusal: values["stop-on-refusal"],
   primePauseMs: values["prime-pause"] === undefined ? 0 : int(values["prime-pause"], "prime-pause", 0),
   controlOnly,
@@ -261,6 +271,7 @@ if (values["dry-run"]) {
     (controlOnly
       ? `${label}: the control alone, 2 requests (one priming and one immediate re-send, each sent once), no sample\n`
       : `${label}: ${samples.length} samples + control, ages ${opts.ages.map(formatDuration).join(", ")}\n`) +
+      (opts.maxRequests ? `POST cap: ${opts.maxRequests} including controls, retries and replacement primes\n` : "") +
       budgetDryLine +
       `POST ${baseUrl.replace(/\/+$/, "")}${req.path}\nkey header: ${Object.keys(keyNamed).join(", ")} (from $${values["key-env"]}, never printed)\n` +
       `headers: ${Object.keys({ ...req.headers, ...extraHeaders }).join(", ") || "(none extra)"}\n` +
@@ -285,7 +296,7 @@ const deps: Deps = {
   now: () => Date.now(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   send: async (url, headers, body) => {
-    const res = await fetchGuarded(url, { method: "POST", headers, body, signal: AbortSignal.timeout(300_000) });
+    const res = await fetchGuarded(url, { method: "POST", headers, body, signal: AbortSignal.timeout(300_000) }, fetch, opts.maxRequests ? 0 : undefined);
     const text = await res.text();
     const contentType = res.headers.get("content-type") ?? undefined;
     if (values["usage-log"]) appendFileSync(values["usage-log"], `${JSON.stringify(usageLogLine(label, body, res.status, text, new Date(), url, { format, secrets, contentType }))}\n`);

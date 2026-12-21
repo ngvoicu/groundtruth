@@ -326,3 +326,45 @@ test("the control's re-send is sent once: a failure ends the run (0.3.5)", async
   assert.equal(n, 2);
   void calls;
 });
+
+test("the last permit is shared by concurrent primes, with no later checks", async () => {
+  const { deps, calls } = fakeUpstream(60 * MIN);
+  const r = await runProbe({ ...opts([MIN], 12), concurrency: 8, maxRequests: 3 }, deps);
+  assert.equal(calls(), 3);
+  assert.equal(r.status, "failed");
+  assert.deepEqual(r.requests, { cap: 3, sent: 3, refused: 1 });
+  assert.match(r.error!, /max-requests/);
+  assert.match(renderMarkdown(r), /POSTs sent 3 .* cap 3 .* refused before dispatch 1/);
+});
+
+test("a timeout consumes a permit and a retry needs another, unless retries are off", async () => {
+  for (const [cap, noRetry, sent, refused] of [[1, false, 1, 1], [2, false, 2, 1], [2, true, 1, 0]] as const) {
+    const { deps } = fakeUpstream(MIN);
+    let posts = 0;
+    deps.send = async () => { posts++; throw new Error("timeout"); };
+    const r = await runProbe({ ...opts([MIN]), maxRequests: cap, noRetry }, deps);
+    assert.equal(posts, sent);
+    assert.equal(r.spent?.requests, 0);
+    assert.deepEqual(r.requests, { cap, sent, refused });
+    assert.equal(r.status, "failed");
+  }
+});
+
+test("an overdue replacement prime uses the final permit", async () => {
+  const { deps, calls } = fakeUpstream(60 * MIN);
+  const r = await runProbe({ ...opts([MIN], 1), primePauseMs: 2 * MIN, maxRequests: 4 }, deps);
+  assert.equal(calls(), 4);
+  assert.deepEqual(r.requests, { cap: 4, sent: 4, refused: 1 });
+  assert.equal(r.checks.length, 0);
+  assert.equal(r.status, "failed");
+});
+
+test("control-only calibration respects a one-POST cap and can finish at exactly two", async () => {
+  for (const cap of [1, 2]) {
+    const { deps, calls } = fakeUpstream(MIN);
+    const r = await runProbe({ ...opts([]), maxRequests: cap, controlOnly: true }, deps);
+    assert.equal(calls(), cap);
+    assert.equal(r.status, cap === 2 ? "completed" : "failed");
+    assert.deepEqual(r.requests, { cap, sent: cap, refused: 2 - cap });
+  }
+});

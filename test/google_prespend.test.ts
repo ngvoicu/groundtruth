@@ -756,3 +756,13 @@ test("--schedule control under --stop-on-refusal: each request is still sent, re
     });
   }
 });
+
+test("the last paid POST and a waiting retry share the cap across workers", async (t) => {
+  const v = virtual(t);
+  const [{ r }] = await v.finish(v.start(ladder("generate-content", { maxRequests: 7 }), overlapping({})));
+  assert.equal(v.attempts.length, 7);
+  assert.ok(v.attempts.every(a => a.sentAt !== undefined && a.settledAt.length === 1));
+  assert.deepEqual(r.requests, { cap: 7, sent: 7, refused: 1 });
+  assert.equal(r.status, "failed");
+  assert.match(r.error!, /max-requests/);
+});
