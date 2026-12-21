@@ -18,10 +18,19 @@ import test_proof_fixes as F  # noqa: E402  (its helpers and the build_observed 
 bo, ROOT, RUNS, MANIFEST = F.bo, F.ROOT, F.RUNS, F.MANIFEST
 codes, read_rows, write_rows, at_root = F.codes, F.read_rows, F.write_rows, F.at_root
 
-# the nine runs of the TypeScript probe that ended at a cold control (status no-observable-cache, no check)
+# the 18 runs of the TypeScript probe that ended at a cold control (status no-observable-cache, no check)
 STOPPED = ["cpa-8.0.53/D3", "cpa-8.0.53/D6", "cpa-8.0.53/O1", "cpa-8.0.53/O5", "logins-long-2026-11-17/CL4",
            "openrouter-2026-11-18/perceptron--perceptron-mk1.5", "openrouter-2026-11-18/perceptron--perceptron-mk1.5-8k",
-           "openrouter-2026-11-18/scaledown--summarize", "openrouter-2026-11-18/scaledown--summarize-8k"]
+           "openrouter-2026-11-18/scaledown--summarize", "openrouter-2026-11-18/scaledown--summarize-8k",
+           "openrouter-2026-12-21/alias-google--gemini-helium-latest",
+           "openrouter-2026-12-21/amazon--ergo-1.0-tee",
+           "openrouter-2026-12-21/deepseek--deepseek-v4.1-flash-1214-tee",
+           "openrouter-2026-12-21/juice--juice-1",
+           "openrouter-2026-12-21/mistralai--mistral-5-nano",
+           "openrouter-2026-12-21/nex-agi--nex-ic",
+           "openrouter-2026-12-21/qwen--qwen4-35b-a3b-tee",
+           "openrouter-2026-12-21/stepfun--step-5",
+           "openrouter-2026-12-21/thinkingmachines--inkling-2-mini-tee"]
 
 
 def published():
@@ -49,7 +58,7 @@ class R1ARunStoppedAtItsColdControl(unittest.TestCase):
 
     def test_the_words_say_the_control_missed_the_threshold_not_that_it_read_nothing(self):
         """D3's control read 448 of its 3,032 tokens from the cache, below the warm threshold: "read nothing" was
-        wrong. Every run that stopped at its cold control (the nine and A1) says its control did not meet the warm
+        wrong. Every run that stopped at its cold control (the 18 and A1) says its control did not meet the warm
         threshold."""
         cache = {e["id"]: e for e in published()["cache"]}
         with open(os.path.join(ROOT, cache["cpa-8.0.53/D3"]["source"])) as f:
@@ -70,10 +79,10 @@ class R1ARunStoppedAtItsColdControl(unittest.TestCase):
             "google-api-2026-12-20/gemini-4-hydrogen": 22680,
             "google-api-2026-12-21/gemini-helium": 22699,
         }
-        self.assertEqual(len(typescript), 175)
-        # the 0.3.7 Google C2 ladders record their priming medians; the 173 earlier runs still lack theirs
+        self.assertEqual(len(typescript), 197)
+        # the 0.3.7 Google C2 ladders record their priming medians; the 195 other runs still lack theirs
         older = [e for e in typescript if e["id"] not in c2_expected]
-        self.assertEqual(len(older), 173)
+        self.assertEqual(len(older), 195)
         stopped = sorted(e["id"] for e in older if "stopped_at_cold_control" in codes(e["proof"]))
         self.assertEqual(stopped, sorted(STOPPED))
         for e in older:

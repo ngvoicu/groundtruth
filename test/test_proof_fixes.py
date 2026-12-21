@@ -120,16 +120,16 @@ class F2TheSizeARunRecords(unittest.TestCase):
             "google-api-2026-12-20/gemini-4-hydrogen": 22680,
             "google-api-2026-12-21/gemini-helium": 22699,
         }
-        self.assertEqual(len(typescript), 175)
-        # the 0.3.7 Google C2 ladders record their priming medians; the 173 earlier runs do not
+        self.assertEqual(len(typescript), 197)
+        # the 0.3.7 Google C2 ladders record their priming medians; the 195 other runs do not
         older = [e for e in typescript if e["id"] not in c2_expected]
-        self.assertEqual(len(older), 173)
+        self.assertEqual(len(older), 195)
         for e in older:
-            # nine ended at their cold control and primed no sample: they say so instead (test_proof_round3.py)
+            # 18 ended at their cold control and primed no sample: they say so instead (test_proof_round3.py)
             if "stopped_at_cold_control" not in codes(e["proof"]):
                 self.assertIn("size_not_established", codes(e["proof"]), e["id"])
             self.assertNotIn("size_not_recorded", codes(e["proof"]), e["id"])
-        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in older), 9)
+        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in older), 18)
         c2 = {e["id"]: e for e in typescript if e["id"] in c2_expected}
         self.assertEqual({k: v["prompt_tokens"] for k, v in c2.items()}, c2_expected)
         for rid, e in c2.items():
