@@ -7,10 +7,12 @@
  *     node --test tests/08-readings-manifest.test.ts
  */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { extractAt, findPackageRepo, showAt } from "../src/harness/git-trees.ts";
 import {
 	assertReadingsMirror,
@@ -174,6 +176,57 @@ describe("RRC-05: the manifest check passes the mirror and refuses every break",
 				JSON.stringify(text),
 			);
 		}
+	});
+});
+
+describe("sync-readings-shared.mjs --check", () => {
+	const syncScript = fileURLToPath(new URL("../scripts/sync-readings-shared.mjs", import.meta.url));
+	const skip = fs.existsSync(syncScript) ? undefined : "scripts/sync-readings-shared.mjs is absent";
+
+	function syncedPair() {
+		const p = pair();
+		const text = fs.readFileSync(p.manifest, "utf8");
+		fs.mkdirSync(path.join(p.gatewayRoot, "test"), { recursive: true });
+		fs.mkdirSync(path.join(p.keeperRoot, "tests"), { recursive: true });
+		fs.writeFileSync(path.join(p.gatewayRoot, "test", "readings-shared.sha256"), text);
+		fs.writeFileSync(path.join(p.keeperRoot, "tests", "readings-shared.sha256"), text);
+		return p;
+	}
+
+	function runCheck(p: ReturnType<typeof pair>) {
+		return spawnSync(
+			process.execPath,
+			[syncScript, "--check", "--ppmx", p.gatewayRoot, "--pck", p.keeperRoot, "--manifest", p.manifest],
+			{ encoding: "utf8" },
+		);
+	}
+
+	test("passes when both temp readings/ directories and all three manifests match", { skip }, () => {
+		const p = syncedPair();
+		const res = runCheck(p);
+		assert.equal(res.status, 0, res.stderr || res.stdout);
+		assert.match(res.stdout, /^5 shared readings files and 3 manifests agree$/m);
+	});
+
+	test("fails nonzero naming a stray .ts file injected into the gateway readings/ directory", { skip }, () => {
+		const p = syncedPair();
+		const stray = path.join(p.gateway, "stray.ts");
+		fs.writeFileSync(stray, "export const stray = true;\n");
+		const res = runCheck(p);
+		assert.notEqual(res.status, 0);
+		assert.ok(res.stderr.includes(stray), `expected ${stray} in:\n${res.stderr}`);
+	});
+
+	test("fails nonzero naming stray .ts files injected into both readings/ directories", { skip }, () => {
+		const p = syncedPair();
+		const gatewayStray = path.join(p.gateway, "extra.ts");
+		const keeperStray = path.join(p.keeper, "fallback.ts");
+		fs.writeFileSync(gatewayStray, "export const extra = 1;\n");
+		fs.writeFileSync(keeperStray, "export const mirror = true;\n");
+		const res = runCheck(p);
+		assert.notEqual(res.status, 0);
+		assert.ok(res.stderr.includes(gatewayStray), `expected ${gatewayStray} in:\n${res.stderr}`);
+		assert.ok(res.stderr.includes(keeperStray), `expected ${keeperStray} in:\n${res.stderr}`);
 	});
 });
 
