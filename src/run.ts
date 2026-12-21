@@ -18,6 +18,7 @@ import { formatDuration, planSamples, type Sample, shouldStop } from "./schedule
 
 import { googleDestination } from "./ports.ts";
 import { BudgetCapError, campaignBudget, FileBudgetGuard, GOOGLE_LIMITS, UnpricedModelError } from "./spendcap.ts";
+import { scrubUserIds } from "./usagelog.ts";
 
 export {
   DEFAULT_REPLY_HEADERS,
@@ -59,11 +60,11 @@ export function secretsOf(headers: Record<string, string>): string[] {
   return [...out].sort((a, b) => b.length - a.length);
 }
 
-/** `text` with every credential of `secrets` replaced by [REDACTED]. */
+/** `text` with every credential of `secrets` replaced by [REDACTED] and OpenRouter user IDs scrubbed. */
 export function redactSecrets(text: string, secrets: readonly string[]): string {
   let out = text;
   for (const s of secrets) if (s) out = out.split(s).join(REDACTED);
-  return out;
+  return scrubUserIds(out);
 }
 
 /** How long after its planned age a check may still run: 30 s, or 10 % of the age when longer. */

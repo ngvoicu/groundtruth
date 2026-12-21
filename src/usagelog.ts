@@ -28,10 +28,17 @@ export function isEventStream(text: string, contentType?: string): boolean {
   return /text\/event-stream/i.test(contentType ?? "") || /^(?:(?:data|event|id|retry):|:)/.test(text.trimStart());
 }
 
+/** Scrubs OpenRouter user_id fields and raw user_* identifiers from response or error text. */
+export function scrubUserIds(text: string): string {
+  return text
+    .replace(/"user_id"\s*:\s*"[^"]+"/g, '"user_id":"(redacted)"')
+    .replace(/\buser_[A-Za-z0-9]{16,}\b/g, "user_(redacted)");
+}
+
 function redact(text: string, secrets: readonly string[] = []): string {
   let out = text;
   for (const s of secrets) if (s) out = out.split(s).join("[REDACTED]");
-  return maskKeys(out);
+  return maskKeys(scrubUserIds(out));
 }
 
 function tokensOf(u: Usage | undefined): Record<string, number> | undefined {
@@ -93,12 +100,12 @@ export function usageLogLine(label: string, body: string, status: number, text: 
       if (read.model) line.reply_model = read.model;
       if (read.id) line.reply_id = read.id;
       if (read.error) {
-        line.error = { status: read.error.status, ...(read.error.kind ? { kind: read.error.kind } : {}), message: redact(read.error.message.slice(0, 300), opts.secrets) };
+        line.error = { status: read.error.status, ...(read.error.kind ? { kind: read.error.kind } : {}), message: redact(read.error.message, opts.secrets).slice(0, 300) };
       }
       if (!read.completed) line.incomplete = true;
       return line;
     }
-    if (status < 200 || status >= 300) line.error = { message: redact(text.slice(0, 300), opts.secrets) };
+    if (status < 200 || status >= 300) line.error = { message: redact(text, opts.secrets).slice(0, 300) };
     else line.note = "reply is not JSON";
     return line;
   }
@@ -126,11 +133,11 @@ export function usageLogLine(label: string, body: string, status: number, text: 
       code: error.code,
       // Google's errors name their kind in `status` (RESOURCE_EXHAUSTED, PERMISSION_DENIED).
       ...(typeof error.status === "string" ? { status: error.status } : {}),
-      message: typeof error.message === "string" ? redact(error.message.slice(0, 300), opts.secrets) : undefined,
+      message: typeof error.message === "string" ? redact(error.message, opts.secrets).slice(0, 300) : undefined,
     };
   } else if (read?.error && status >= 200 && status < 300) {
     // a failed answer without an error object: a generateContent finish reason such as SAFETY, a failed interaction
-    line.error = { status: read.error.status, ...(read.error.kind ? { kind: read.error.kind } : {}), message: redact(read.error.message.slice(0, 300), opts.secrets) };
+    line.error = { status: read.error.status, ...(read.error.kind ? { kind: read.error.kind } : {}), message: redact(read.error.message, opts.secrets).slice(0, 300) };
   }
   return line;
 }

@@ -238,6 +238,9 @@ class HardenedPatterns(unittest.TestCase):
             "wrksp.jsonl": ('{"w": "' + "wrksp_" + "0123456789ab" + '"}', "a raw provider identifier"),
             "acct_id.jsonl": ('{"a": "' + "acct_" + "0123456789ab" + '"}', "a raw provider identifier"),
             "org_id.jsonl": ('{"o": "' + "org-" + "0123456789ab" + '"}', "a raw provider identifier"),
+            "or_user_id_raw.jsonl": ('{"err": "' + "user_" + "2xK9mN4pQ7rS0tU3" + '"}', "a raw provider identifier"),
+            "or_user_id_field.json": ('{"' + 'user_id": "short123"}', "a raw provider identifier"),
+            "or_user_id_escaped.json": ('{"error": "{\\"' + 'user_id\\":\\"short123\\"}"}', "a raw provider identifier"),
             **{f"{kind}_id.jsonl": ('{"items": {"' + kind + "_" + "0123456789abcdef" * 3 + 'ab": {"input_tokens": 43}}}',
                                     "a raw provider identifier") for kind in ("at", "call", "ctc", "fc", "rs")},
             "codex_quota.jsonl": ('{"x-codex-primary-' + 'used-percent": "12"}', "a quota or rate-limit header value"),
@@ -290,7 +293,10 @@ class HardenedPatterns(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tree = os.path.join(tmp, "tree")
             write(os.path.join(tree, "results", "run", "clean.jsonl"),
-                  '{"limit_header_names": ["x-codex-primary-used-percent"], "reading_first": null}\n')
+                  '{"limit_header_names": ["x-codex-primary-used-percent"], "reading_first": null, '
+                  '"user_id": "(redacted)", "alt": "user_(redacted)", "msg": "{\\"user_id\\":\\"(redacted)\\"}"}\n')
+            write(os.path.join(tree, "results", "run", "clean_user.json"),
+                  '{"user_id": "user_(redacted)"}\n')
             write(os.path.join(tree, "docs", "note.md"),
                   "uses $G/home/sample-dir and {arm_dir}/home/.npm and header anthropic-ratelimit-unified-7d-utilization\n"
                   "at_least_one_request_before_the_break, rs_256, call_the_tool_again, fc_0123456789ab, format_" +

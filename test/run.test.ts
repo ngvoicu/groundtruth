@@ -79,6 +79,27 @@ test("hard errors fail the run with a message", async () => {
   assert.match(r.error ?? "", /HTTP 401/);
 });
 
+test("non-2xx errors scrub OpenRouter user_id fields and raw user_ identifiers before truncation", async () => {
+  const rawId = "user_" + "2xK9mN4pQ7rS0tU3vW6yZ";
+  const { deps } = fakeUpstream(60 * MIN);
+  deps.send = async () => ({
+    status: 400,
+    text: `{"error":{"message":"${"x".repeat(258)} for ${rawId}","code":400},"user_id":"${rawId}"}`,
+  });
+  const r = await runProbe(opts([5 * MIN], 1), deps);
+  assert.equal(r.status, "failed");
+  assert.ok(!r.error?.includes(rawId), `leaked raw user_id in ${r.error}`);
+  assert.ok(r.error?.includes("user_(redacted)"), r.error);
+
+  deps.send = async () => ({
+    status: 400,
+    text: `{"error":{"message":"bad tools","code":400},"user_id":"${rawId}"}`,
+  });
+  const r2 = await runProbe(opts([5 * MIN], 1), deps);
+  assert.equal(r2.status, "failed");
+  assert.equal(r2.error, 'HTTP 400: {"error":{"message":"bad tools","code":400},"user_id":"(redacted)"}');
+});
+
 test("with stopOnRefusal a 429 is not retried and ends the run, during priming and at a check", async () => {
   for (const failAt of [4, 8]) {
     const { deps } = fakeUpstream(60 * MIN);

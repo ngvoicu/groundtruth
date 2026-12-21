@@ -106,7 +106,9 @@ PROVIDER_ID = re.compile(
     r"(?:resp|msg|req|wrksp|acct)_[A-Za-z0-9_-]{8,}"
     r"|(?:at|call|ctc|fc|rs)_[0-9a-f]{20,}"  # a Responses item's: hex only, words start the same way (at_least_...)
     r"|(?:chatcmpl|org)-[A-Za-z0-9_-]{8,}"
+    r"|user_[A-Za-z0-9]{16,}"
     r")"
+    r'|\\?"user_id\\?"\s*:\s*\\?"(?!\(redacted\)\\?"|user_\(redacted\)\\?")[^"\\]+\\?"'
 )
 SESSION_ID = re.compile(r"(?<![0-9a-f])[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![0-9a-f])", re.I)  # a UUID
 # Published with their session IDs before the scan knew them: these files only, at these places only.

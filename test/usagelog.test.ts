@@ -19,6 +19,23 @@ test("usage log: an error keeps its type and code, a key in its message is maske
   assert.equal(maskKeys("x sk-ant-a1_b2-c3 y"), "x sk-(masked) y");
 });
 
+test("usage log: OpenRouter user_id fields and raw user_ identifiers are scrubbed before masking", () => {
+  const longId = "user_" + "AbCdEfGhIjKlMnOpQrStUvWxYz123456";
+  const shortId = "user_" + "1234567890abcdef";
+  const rawErr = `{"error":{"message":"denied for ${longId}"},"user_id":"${shortId}"}`;
+  const line = usageLogLine("L", body, 400, rawErr, at);
+  assert.deepEqual(line.error, {
+    type: undefined,
+    code: undefined,
+    message: "denied for user_(redacted)",
+  });
+  const nonJson = usageLogLine("L", body, 400, `plain ${"a".repeat(280)} "user_id": "${shortId}"`, at);
+  assert.ok(!(nonJson.error as { message: string }).message.includes(shortId));
+  assert.ok((nonJson.error as { message: string }).message.includes('"user_id":"(redacted)"'));
+  const nonJson2 = usageLogLine("L", body, 400, `plain ${longId} and "user_id":"(redacted)"`, at);
+  assert.equal((nonJson2.error as { message: string }).message, 'plain user_(redacted) and "user_id":"(redacted)"');
+});
+
 test("usage log: the upstream an aggregator names, the reply id and the sample's cache key", () => {
   const sent = JSON.stringify({ model: "m", input: "the prefix", prompt_cache_key: "groundtruth-abc-2.5m-r1" });
   const usage = { input_tokens: 2500, input_tokens_details: { cached_tokens: 2400 }, output_tokens: 2, cost: 0.0001 };
