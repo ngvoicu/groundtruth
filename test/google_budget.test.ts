@@ -364,7 +364,7 @@ test("raw final usage only, no stale stream counters, defaults, inconsistent or 
 });
 
 test("an answer cut at its own output cap settles to its metered cost, thinking-only included", async () => {
-  // GGU-06's first Neon priming: 16 thinking tokens filled maxOutputTokens 16 and no answer text came back.
+  // The first Neon prime used all 16 output tokens for thinking and returned no answer text.
   const thinking = { promptTokenCount: 22700, thoughtsTokenCount: 16, totalTokenCount: 22716 };
   const capped = (usageMetadata: object) => ({ candidates: [{ finishReason: "MAX_TOKENS" }], usageMetadata, modelVersion: model });
   const sse = (...events: object[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");

@@ -4,7 +4,6 @@ Write a new file only after validating the whole window. No credentials or live 
 """
 import argparse
 from collections import Counter, defaultdict
-from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -61,12 +60,19 @@ def label(row, tag):
     return sample
 
 
-def request(row, accounts):
-    account, arm = row["account"], row["arm"]
-    require(isinstance(account, str) and account.strip() and accounts.setdefault(arm, account) == account)
-    require(not any(row.get(k) for k in ("stop", "blocked_calls", "calls_unconfirmed")))
-    require(row["response_statuses"] == [200] and row["efforts"] == ["low"])
-    require(row.get("auth_kinds") in (None, [], ["apikey"]))
+def request(row, start, forecast):
+    arm, kinds = row["arm"], row.get("auth_kinds", [])
+    if arm == "pi":
+        # The recorder uses "login" for direct Pi even on the key route. Only a
+        # gateway can report x-cpa-auth-kind for the credential that answered.
+        require(row["account"] == "login" and kinds == [])
+    else:
+        require(arm == "gw" and forecast and kinds in ([], ["apikey"]))
+    if forecast is not None:
+        require(builder.C3.turn_error(arm, row, start["model"], forecast) is None)
+    else:
+        require(not any(row.get(k) for k in ("stop", "blocked_calls", "calls_unconfirmed")))
+        require(row["response_statuses"] == [200] and row["efforts"] == ["low"])
     usage = select(row["usage"], "input cache_read cache_write")
     require(type(usage["cache_write"]) is int and row.get("first_input", usage["input"]) == usage["input"])
     headers = row.get("limit_headers") or {}
@@ -75,9 +81,17 @@ def request(row, accounts):
                 limit_headers=sorted(HEADERS.intersection(headers)))
 
 
-def project(raw, start, c3):
+def check_request_cap(cap, sent, stopped):
+    require(isinstance(cap, dict))
+    limit, recorded, refused = (cap.get(k) for k in ("max_requests", "requests_sent", "requests_refused_by_cap"))
+    require(all(type(n) is int for n in (limit, recorded, refused)))
+    require(recorded == sent and 0 < sent <= limit and refused >= 0 and (stopped or not refused))
+
+
+def project(raw, start, forecast):
     arms = start["arms"]
-    accounts, primes = {}, {}
+    c3 = forecast is not None
+    primes = {}
     samples, calls = Counter(), Counter()
     for row in raw:
         kind = row["kind"]
@@ -85,9 +99,6 @@ def project(raw, start, c3):
         if kind in ("gateway", "meter", "meter-reading"):
             continue  # private settings and quota state
         out = dict(kind=kind, **select(row, FIELDS[kind]))
-        if "t" in out:
-            require(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}\+00:00", out["t"]))
-            datetime.fromisoformat(out["t"])
         if kind == "start":
             require(row["tool"] == "parity" and not any(row.get(k) for k in (
                 "ask", "gateway_add", "lifetime", "overnight", "rate", "reference_why", "documented_s", "thinking")))
@@ -111,18 +122,24 @@ def project(raw, start, c3):
                 out["late"] = row["late"]
         elif kind == "request":
             out["sample"] = label(row, start["tag"])
-            out.update(request(row, accounts))
+            out.update(request(row, start, forecast))
             calls[row["arm"]] += 1
             if row["role"] == "prime":
-                primes[row["sample"]] = row["t"]
+                primes[row["sample"]] = builder.google_time(row["t"])
             if c3 or "requested_model" in row or "answer_model" in row:
                 out.update(select(row, "requested_model answer_model"))
         elif kind == "sample":
             out["sample"] = label(row, start["tag"])
             require(row["outcome"] in ("counted", "not counted", "not checked", "not primed"))
             samples[row["outcome"]] += 1
-            primed = row["sample"] in primes
-            require(row.get("prime_sent", False) is primed and row.get("primed") == primes.get(row["sample"]))
+            prime = primes.get(row["sample"])
+            require(row.get("prime_sent", False) is (prime is not None))
+            if prime is None:
+                require(row.get("primed") is None)
+            else:
+                # The sample records now_iso(seconds), even for a fractional C3 request.
+                recorded = builder.google_time(row["primed"])
+                require(recorded == (prime if "." in row["primed"] else prime.replace(microsecond=0)))
             for k in ("real_age_s", "priming_tokens", "warm", "check_cache_read"):
                 if k in row:
                     out[k] = row[k]
@@ -133,6 +150,8 @@ def project(raw, start, c3):
             out.update(missing=[], requests_made={"gw": calls["gw"]})
         elif kind == "end":
             require(not row.get("broken") and not row.get("session_rounds"))
+            if "request_cap" in row:
+                check_request_cap(row["request_cap"], sum(calls.values()), row["stopped"])
             efforts = {a: {"low": calls[a]} for a in arms}
             require(row["outcomes"] == dict(samples) and row["efforts_sent"] == efforts)
             out.update(outcomes=dict(samples), efforts_sent=efforts)
@@ -155,7 +174,12 @@ def public_window(source):
     require([r["kind"] for r in raw[-2:]] == ["end", "result"] and re.fullmatch("[A-Za-z0-9]+", start["tag"]))
     require(raw[-2]["reason"] == raw[-1]["reason"] and (raw[-1]["reason"] == "done") is (not raw[-2]["stopped"]))
     c3 = start["route"] == "google-api"
-    rows = list(project(raw, start, c3))
+    forecast = None
+    if c3:
+        record = json.loads(raw_path.with_name(builder.C3.FORECAST).read_bytes(), object_pairs_hook=unique)
+        require(record["c3_window"] == start["c3_window"] and record["account"])
+        forecast = record["account"]
+    rows = list(project(raw, start, forecast))
     turns = raw_path.with_name("upstream-public.jsonl")
     if c3:
         ladder = raw_path.with_name(builder.C3.LADDER).read_bytes()

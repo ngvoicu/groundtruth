@@ -18,6 +18,7 @@ from test_google_c2 import MODEL, stock
 
 PRIVATE = "NeverPublishThis"
 WINDOW = "1" * 32
+GATEWAY = "gw:" + "a" * 12
 
 
 def stamp(seconds):
@@ -50,7 +51,7 @@ def fixture(c3, stopped=False):
         label = f"{arm}-{suffix}"
         usage = dict(input=tokens, cache_read=cached)
         r = dict(kind="request", arm=arm, role=role, t=stamp(t), sample=f"gt-{PRIVATE}-{label}", client=clients[arm],
-                 account=PRIVATE + arm, calls=1, ok=True, model_ok=True, transport_ok=True, efforts=["low"],
+                 account=GATEWAY if arm == "gw" else "login", auth_kinds=[], calls=1, ok=True, model_ok=True, transport_ok=True, efforts=["low"],
                  limit_sign=False, limit_headers={"retry-after": PRIVATE, PRIVATE: PRIVATE},
                  usage=dict(usage, cache_write=0, extra=PRIVATE), response_statuses=[200], spend_usd=PRIVATE)
         if c3:
@@ -116,6 +117,7 @@ class PublicWindow(unittest.TestCase):
             if rows:
                 (self.private / name).write_text("".join(json.dumps(r) + "\n" for r in rows))
         if turns:
+            (self.private / "c3-forecast.json").write_text(json.dumps(dict(account=GATEWAY, c3_window=WINDOW)))
             (self.private / "c3-ladder.json").write_bytes(ladder)
             (self.root / "probe.json").write_bytes(ladder)
 
@@ -191,6 +193,119 @@ class PublicWindow(unittest.TestCase):
         self.write(raw, turns, ladder)
         with self.assertRaises(ValueError):
             E.export(self.private, self.output)
+
+    def test_fractional_c3_requests_and_whole_second_sample_and_end(self):
+        raw, turns, ladder = fixture(True)
+        for q in raw:
+            if q["kind"] == "request":
+                q["t"] = q["t"].replace("+00:00", ".123456+00:00")
+        end = first(raw, kind="end")
+        end["t"] = stamp(60 + 11 * 120 + 900)
+        self.write(raw, turns, ladder)
+        E.export(self.private, self.output)
+        self.assertIn(".123456+00:00", self.output.read_text())
+        self.assertEqual(self.build(self.arms())["gw"]["not_counted"], 0)
+        sample = first(raw, kind="sample")
+        for recorded in (stamp(59), stamp(60.123457)):
+            sample["primed"] = recorded
+            self.write(raw, turns, ladder)
+            with self.assertRaises(ValueError):
+                E.public_window(self.private)
+        sample["primed"] = stamp(60.123456)
+        end["t"] = stamp(60 + 11 * 120 + 900.1)
+        self.write(raw, turns, ladder)
+        with self.assertRaises(ValueError):
+            E.public_window(self.private)
+
+    def test_c4_tenths_must_fit_the_truncated_timestamps(self):
+        raw, turns, ladder = fixture(False)
+        s = first(raw, kind="sample", age_s=150)
+        first(raw, kind="control")["age_s"] = 30.1
+        s["real_age_s"] = 150.1
+        self.write(raw, turns, ladder)
+        self.assertEqual(first(E.public_window(self.private), kind="sample")["real_age_s"], 150.1)
+        for age in (149.9, 150.11, 151.1):
+            s["real_age_s"] = age
+            self.write(raw, turns, ladder)
+            with self.subTest(age=age), self.assertRaises(ValueError):
+                E.public_window(self.private)
+
+    def test_private_attribution_is_checked_before_redaction(self):
+        for c3, arm, patch in (
+                (False, "pi", dict(account=GATEWAY)), (False, "pi", dict(auth_kinds=["apikey"])),
+                (True, "pi", dict(account=GATEWAY)), (True, "pi", dict(auth_kinds=["apikey"])),
+                (True, "gw", dict(account="login")), (True, "gw", dict(account="gw:" + "b" * 12)),
+                (True, "gw", dict(auth_kinds=["oauth"]))):
+            raw, turns, ladder = fixture(c3)
+            for q in raw:
+                if q["kind"] == "request" and q["arm"] == arm:
+                    q.update(patch)
+            self.write(raw, turns, ladder)
+            with self.subTest(c3=c3, arm=arm, patch=patch), self.assertRaises(ValueError):
+                E.public_window(self.private)
+        raw, turns, ladder = fixture(True)
+        first(raw, arm="gw", kind="request")["auth_kinds"] = ["apikey"]
+        self.write(raw, turns, ladder)
+        self.assertNotIn(GATEWAY, json.dumps(E.public_window(self.private)))
+        (self.private / "c3-forecast.json").write_text(json.dumps(dict(account=GATEWAY, c3_window="2" * 32)))
+        with self.assertRaises(ValueError):
+            E.public_window(self.private)
+
+    def test_request_cap_matches_dispatches_including_calibration(self):
+        raw, turns, ladder = fixture(False)
+        end = first(raw, kind="end")
+        cap = dict(max_requests=28, requests_sent=28, requests_refused_by_cap=0)
+        end["request_cap"] = cap
+        self.write(raw, turns, ladder)
+        self.assertNotIn("request_cap", first(E.public_window(self.private), kind="end"))
+        for changes in (dict(requests_sent=27), dict(max_requests=27), dict(requests_refused_by_cap=-1),
+                        dict(requests_refused_by_cap=1), dict(requests_sent=28.0)):
+            end["request_cap"] = dict(cap, **changes)
+            self.write(raw, turns, ladder)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                E.public_window(self.private)
+
+    def test_collapsed_rounds_and_late_setup(self):
+        for c3 in (False, True):
+            raw, turns, ladder = fixture(c3)
+            for s in raw:
+                if s["kind"] == "sample":
+                    s["primed"] = stamp(60)
+                    first(raw, sample=s["sample"], role="prime")["t"] = stamp(60)
+                    first(raw, sample=s["sample"], role="check")["t"] = stamp(60 + s["age_s"])
+            self.write(raw, turns, ladder)
+            with self.assertRaisesRegex(ValueError, "rounds"):
+                E.public_window(self.private)
+            raw, turns, ladder = fixture(c3)
+            control = first(raw, kind="request", role="control")
+            first(raw, sample=control["sample"], role="prime")["t"] = stamp(2300)
+            control["t"] = stamp(2330)
+            self.write(raw, turns, ladder)
+            with self.assertRaisesRegex(ValueError, "setup"):
+                E.public_window(self.private)
+
+    def test_c4_judge_retains_and_validates_excluded_counters(self):
+        import parity
+        raw, turns, ladder = fixture(False)
+        s = first(raw, kind="sample")
+        pr = first(raw, sample=s["sample"], role="prime")
+        cr = first(raw, sample=s["sample"], role="check")
+        pr["usage"]["input"] = 25000
+        window = parity.Window(first(raw, kind="start"), {"pi": None}, lambda r: None)
+        window.baseline = first(raw, kind="sizes")["baselines"]
+        window.judge(s, dict(pr, t0=60), cr, 210)
+        self.assertEqual((s["outcome"], s["warm"], s["check_cache_read"]), ("not counted", True, 22000))
+        first(raw, kind="end")["outcomes"] = {"counted": 11, "not counted": 1}
+        self.write(raw, turns, ladder)
+        E.export(self.private, self.output)
+        entry = self.build([dict(id="direct", route="google-ai-ultra", model="gemini-4-carbon",
+                                 file=self.output.name, arm="pi")])["direct"]
+        self.assertEqual((entry["not_counted"], entry["checks"][0]["total"]), (1, 2))
+        for warm, read in ((None, None), (False, 22000), (True, 21000)):
+            s.update(warm=warm, check_cache_read=read)
+            self.write(raw, turns, ladder)
+            with self.assertRaises(ValueError):
+                E.public_window(self.private)
 
     def test_missing_duplicate_or_mismatched_gateway_turns(self):
         raw, turns, ladder = fixture(True)

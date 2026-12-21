@@ -9,6 +9,7 @@ options). Everything else in observed.json (dates, counts per age, the summary n
 from the raw files under results/, so the file can't drift from the data.
 """
 from collections import Counter, defaultdict
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -558,6 +559,13 @@ def parity_tools(path, start, rows, arm, client):
     return tools, missing
 
 
+def google_time(value):
+    """UTC timestamps as written by the parity runner, including C3 request microseconds."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?\+00:00", value, re.ASCII):
+        raise ValueError("invalid UTC timestamp")
+    return datetime.fromisoformat(value)
+
+
 def google_turns(start, rows, clients):
     """One public upstream-public.jsonl row per gateway request, including every setup turn.
     Public rows carry the runner's verdict about the private log and account, never the account itself."""
@@ -574,8 +582,14 @@ def google_turns(start, rows, clients):
             raise ValueError("unconfirmed, duplicate or inconsistent public gateway turn")
         gateway[key] = r["usage"]
 
+    start_at = google_time(start["t"])
+    end = rows["end"][0]["t"]
+    end_at = google_time(end)
+    if "." not in end:  # Window.end records the second containing the final request.
+        end_at = end_at.replace(microsecond=999999)
     requests, made = {}, Counter()
     for q in rows["request"]:
+        at = google_time(q["t"])
         arm, sample, role = q["arm"], q["sample"], q["role"]
         u = q["usage"]
         key = sample, role
@@ -587,14 +601,14 @@ def google_turns(start, rows, clients):
                 or "account" in q or q["ok"] is not True or type(q["calls"]) is not int or q["calls"] != 1
                 or q["response_statuses"] != [200] or q.get("stop") or q["limit_sign"] is not False
                 or q.get("blocked_calls") or q.get("calls_unconfirmed") or q["transport_ok"] is not True
-                or q["model_ok"] is not True or not start["t"] <= q["t"] <= rows["end"][0]["t"]
+                or q["model_ok"] is not True or not start_at <= at <= end_at
                 or q["efforts"] != ["low"] or not C3.counts(u["input"], u["cache_read"]) or u["cache_write"] != 0):
             raise ValueError(f"unverified {arm} {role} request")
         if arm == "gw" and (any(k != "apikey" for k in q.get("auth_kinds") or [])
                             or gateway.pop(key, None) != {"input": u["input"], "cache_read": u["cache_read"]}):
             raise ValueError(f"missing or contradictory gateway evidence for {sample} {role}")
         made[arm] += 1
-        requests[key] = q
+        requests[key] = dict(q, at=at)
     if "gw" not in clients:
         return requests, made
     upstream, = rows["upstream"]
@@ -654,15 +668,27 @@ def check_google_window(start, rows):
             raise ValueError(f"missing {arm} {role} request for {sample}")
         return q
 
-    def reading(arm, pr, cr):
+    def reading(arm, pr, cr, reported, target_age):
         # Window.warm uses the arm's own baseline and half of the added block.
         base = sizes["baselines"][arm]
         threshold = base + max(1, pr["usage"]["input"] - base) / 2
-        age = parity._epoch(cr["t"]) - parity._epoch(pr["t"])
+        elapsed = (cr["at"] - pr["at"]).total_seconds()
+        # C4 records both endpoints truncated to seconds, but judges the actual interval to tenths.
+        # Either endpoint can lose nearly a second. Rounding the interval can make the difference 1.0.
+        coarse = not c3 and "." not in pr["t"] and "." not in cr["t"]
+        if type(reported) not in (int, float) or reported != round(reported, 1):
+            raise ValueError("invalid Google turn age")
+        matches = abs(elapsed - reported) <= 1 if coarse else reported == round(elapsed, 1)
+        if not matches or min(elapsed, reported) < target_age:
+            raise ValueError("inconsistent Google turn timing")
+        age = reported if coarse else elapsed
         return age, cr["usage"]["cache_read"] >= threshold
 
-    for arm in clients:
-        baseline = turn(arm, arm + "-base", "baseline")
+    baselines = {a: turn(a, a + "-base", "baseline") for a in clients}
+    baseline_end = max(q["at"] for q in baselines.values())
+    setup_end = baseline_end
+    for arm, baseline in baselines.items():
+        previous = baseline_end
         sizing = [r for r in rows["sizing"] if r["arm"] == arm]
         controls = [r for r in rows["control"] if r["arm"] == arm]
         if (sizes["baselines"][arm] != baseline["usage"]["input"] or not 1 <= len(sizing) <= 3
@@ -672,6 +698,9 @@ def check_google_window(start, rows):
         for i, size in enumerate(sizing, 1):
             sid = f"{arm}-c-{i}"
             pr = turn(arm, sid, "prime")
+            if pr["at"] < previous:
+                raise ValueError("out-of-order Google calibration")
+            previous = pr["at"]
             tokens = pr["usage"]["input"]
             if observed or size["control"] != i or size["target"] != target or size["priming_tokens"] != tokens:
                 raise ValueError(f"invalid {arm} sizing")
@@ -679,18 +708,21 @@ def check_google_window(start, rows):
                 if i != 1:
                     raise ValueError(f"unverified {arm} control size")
                 continue  # the runner corrects the first off-size priming before checking
-            age, warm = reading(arm, pr, turn(arm, sid, "control"))
+            cr = turn(arm, sid, "control")
+            previous = cr["at"]
+            setup_end = max(setup_end, previous)
             control = controls[checked]
+            age, warm = reading(arm, pr, cr, control["age_s"], parity.CONTROL_AGE_S)
             checked += 1
             late = counting_rules.late(age, parity.CONTROL_AGE_S)
-            if (age < parity.CONTROL_AGE_S or control["age_s"] != round(age, 1) or control["control"] != checked
+            if (control["control"] != checked
                     or control["warm"] is not warm or control.get("late", False) is not late):
                 raise ValueError(f"inconsistent {arm} control")
             observed = warm and not late
         if not observed or checked != len(controls):
             raise ValueError(f"no verified warm {arm} control")
 
-    seen = set()
+    seen, round_starts = set(), {}
     for s in rows["sample"]:
         arm, sid, age, rnd = s["arm"], s["sample"], s["age_s"], s["round"]
         if (arm not in clients or age not in ages or type(rnd) is not int or not 0 <= rnd < rounds
@@ -707,22 +739,29 @@ def check_google_window(start, rows):
                 raise ValueError("tokens on unsent prime")
             continue
         pr = turn(arm, sid, "prime")
+        if pr["at"] < setup_end:
+            raise ValueError("timed prime before Google setup completed")
+        round_starts[rnd] = min(round_starts.get(rnd, pr["at"]), pr["at"])
         if s["outcome"] == "not checked":
             if s.get("priming_tokens", pr["usage"]["input"]) != pr["usage"]["input"]:
                 raise ValueError("inconsistent stopped prime")
             continue
         cr = turn(arm, sid, "check")
-        elapsed, warm = reading(arm, pr, cr)
+        elapsed, warm = reading(arm, pr, cr, s["real_age_s"], age)
         # With both turns verified, Window.judge can exclude only a late or off-size sample.
         # read_parity still applies the tighter publication lateness rule below.
         excluded = (round(elapsed, 1) > age * 1.1 + 90
                     or abs(pr["usage"]["input"] - target) > target * PROMPT_TOLERANCE)
-        # validate_c3 clears warm and check_cache_read on exclusions.
+        # Only validate_c3 clears excluded counters. C4 retains Window.judge's measured values.
+        cleared = c3 and excluded
         if (s["outcome"] != ("not counted" if excluded else "counted")
-                or bool(s.get("not_counted_because")) != excluded or s["warm"] is not (None if excluded else warm)
-                or elapsed < age or s["real_age_s"] != round(elapsed, 1) or s["priming_tokens"] != pr["usage"]["input"]
-                or s["check_cache_read"] != (None if excluded else cr["usage"]["cache_read"])):
+                or bool(s.get("not_counted_because")) != excluded or s["warm"] is not (None if cleared else warm)
+                or s["priming_tokens"] != pr["usage"]["input"]
+                or s["check_cache_read"] != (None if cleared else cr["usage"]["cache_read"])):
             raise ValueError(f"inconsistent Google sample {sid}")
+    for rnd, at in round_starts.items():
+        if rnd and (rnd - 1 not in round_starts or (at - round_starts[rnd - 1]).total_seconds() < parity.ROUND_GAP_S):
+            raise ValueError("missing or overlapping Google rounds")
     if requests:
         raise ValueError("unmatched Google requests")
 

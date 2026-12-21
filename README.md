@@ -225,9 +225,9 @@ Run `python3 scripts/export_public_window.py PRIVATE_DIRECTORY --output PUBLIC.j
 path outside the private directory. The input may also be the window's `raw.jsonl`. A `.json` output holds
 the same rows as a JSON array. Only the new file is a candidate for review. Keep the original directory private.
 
-For C3, keep `upstream-public.jsonl` and the exact `c3-ladder.json` beside the input. The manifest needs
-two entries, arms `pi` and `gw`, with the same window file and explicit `c2_run` ID. For C4, use just
-the `pi` arm. The exporter checks every planned sample, including explicit stopped outcomes, before writing.
+For C3, keep the private `c3-forecast.json`, `upstream-public.jsonl` and the exact `c3-ladder.json` beside the input.
+The manifest needs two entries, arms `pi` and `gw`, with the same window file and explicit `c2_run` ID.
+For C4, use just the `pi` arm. The exporter checks every planned sample, including explicit stopped outcomes, before writing.
 Scan the candidate with `python3 harness/scan_secrets.py PUBLIC.jsonl` and review the builder's per-arm
 results before publishing.
 
