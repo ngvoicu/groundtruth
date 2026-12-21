@@ -1,0 +1,16 @@
+// Isolate every synthetic run from the real campaign and from the next fixture.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after } from "node:test";
+import { campaignBudget } from "../src/spendcap.ts";
+
+const root = mkdtempSync(join(tmpdir(), "gt-google-fixtures-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+export function fixtureBudget(cap = 50) {
+  process.env.GROUNDTRUTH_CLIENT_HOME = mkdtempSync(join(root, "client-"));
+  delete process.env.GT_BUDGET_FILE;
+  delete process.env.GT_MAX_SPEND_USD;
+  return campaignBudget(undefined, cap);
+}

@@ -1,0 +1,33 @@
+{
+ "id": "fx-int-warm-2",
+ "object": "interaction",
+ "model": "gemini-4-neon",
+ "status": "completed",
+ "steps": [
+  {
+   "type": "thought",
+   "summary": [
+    {
+     "type": "text",
+     "text": "Checking the request."
+    }
+   ]
+  },
+  {
+   "type": "model_output",
+   "content": [
+    {
+     "type": "text",
+     "text": "OK"
+    }
+   ]
+  }
+ ],
+ "usage": {
+  "total_input_tokens": 24013,
+  "total_cached_tokens": 21959,
+  "total_output_tokens": 1,
+  "total_thought_tokens": 41,
+  "total_tokens": 24055
+ }
+}

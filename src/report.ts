@@ -51,7 +51,7 @@ export function renderMarkdown(result: RunResult): string {
   const lines = [
     `# ${result.label}`,
     "",
-    `- Endpoint: \`${result.baseUrl}\` · format \`${result.format}\` · model \`${result.model}\`${result.ttl ? ` · ttl \`${result.ttl}\`` : ""}${result.filler ? ` · filler \`${result.filler}\`` : ""}`,
+    `- Endpoint: \`${result.baseUrl}\` · format \`${result.format}\` · model \`${result.model}\`${result.ttl ? ` · ttl \`${result.ttl}\`` : ""}${result.reasoning ? ` · reasoning \`${result.reasoning}\`` : ""}${result.filler ? ` · filler \`${result.filler}\`` : ""}`,
     `- Started ${result.startedAt}${result.finishedAt ? `, finished ${result.finishedAt}` : ""} · status **${result.status}**${result.error ? ` (${result.error})` : ""}`,
     `- Probe ${result.probeVersion} · run salt \`${result.runSalt}\` · ${result.replicas} replicas per age · prompt_cache_key ${result.cacheKey === false ? "off" : "per sample"}`,
   ];
@@ -69,13 +69,25 @@ export function renderMarkdown(result: RunResult): string {
     );
   }
   if (result.control) {
+    const c = result.control;
+    const out = (u: { outputTokens?: number; thoughtTokens?: number }) =>
+      u.outputTokens === undefined ? "not reported" : `${u.outputTokens}${u.thoughtTokens !== undefined ? ` (thoughts ${u.thoughtTokens})` : ""}`;
     lines.push(
-      `- Control: prime ${result.control.prime.cachedTokens}/${result.control.prime.promptTokens} cached, ` +
-        `re-send ${result.control.check.cachedTokens}/${result.control.check.promptTokens} → ${result.control.warm ? "warm" : "cold"}`,
+      `- Control: prime ${c.prime.cachedTokens}/${c.prime.promptTokens} cached, ` +
+        `re-send ${c.check.cachedTokens}/${c.check.promptTokens} → ${c.warm ? "warm" : "cold"}` +
+        (c.cachedShare !== undefined ? ` · cached share ${(c.cachedShare * 100).toFixed(1)}% · output tokens: priming ${out(c.prime)}, re-send ${out(c.check)}` : ""),
     );
   }
-  lines.push("", `**Lifetime: ${bracket(s)}**`, "", "| Age | Warm | Checks |", "|---|---|---|");
-  for (const r of s.rows) lines.push(`| ${formatDuration(r.ageMs)} | ${r.warm} | ${r.total} |`);
+  if (result.controlOnly) lines.push("- The control alone (`--schedule control`): one priming and one re-send, no sample primed");
+  const spent = result.spent;
+  if (spent?.thoughtTokens !== undefined) {
+    lines.push(`- Spent: ${spent.requests} answered requests, ${spent.promptTokens} prompt tokens (${spent.cachedTokens} cached), ${spent.outputTokens} output tokens (${spent.thoughtTokens} of them thoughts)`);
+  }
+  // the control alone measures no lifetime: no table
+  if (!result.controlOnly) {
+    lines.push("", `**Lifetime: ${bracket(s)}**`, "", "| Age | Warm | Checks |", "|---|---|---|");
+    for (const r of s.rows) lines.push(`| ${formatDuration(r.ageMs)} | ${r.warm} | ${r.total} |`);
+  }
   const late = result.checks.filter((c) => c.late && !c.error);
   if (late.length) {
     lines.push("", `Left out, ran late: ${late.map((c) => `${formatDuration(c.targetAgeMs)} at ${formatDuration(c.actualAgeMs)} ${c.warm ? "warm" : "cold"}`).join(", ")}.`);

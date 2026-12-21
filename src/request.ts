@@ -1,7 +1,9 @@
 // Request contracts, request building and run-file request descriptions (no HTTP execution).
 
-import { buildRequest, type Format, type ProbeRequest, type Usage } from "./formats.ts";
+import { buildRequest, type Format, isGoogleFormat, type ProbeRequest, type Usage } from "./formats.ts";
 import { type Filler } from "./prefix.ts";
+
+import type { FileBudgetGuard } from "./spendcap.ts";
 
 export interface RunOptions {
   baseUrl: string;
@@ -26,19 +28,30 @@ export interface RunOptions {
   cacheKey?: boolean;
   /** Send a per-sample `session_id` (OpenRouter sticky routing). Default false. */
   sessionId?: boolean;
+  /** Thinking level on the Google formats (from 0.3.6; formats.ts BuildOptions.reasoning). Unset: none sent. */
+  reasoning?: string;
   /**
    * End the run at the first quota or rate refusal (HTTP 429, or an answer that names a quota or usage limit) instead
-   * of retrying it. For a subscription whose quota must not be pressed again (from 0.3.1). Default false.
+   * of retrying it. For a subscription whose quota must not be pressed again (from 0.3.1). From 0.3.7 a Google answer
+   * that ends before its completion (a stream cut off) ends the run too, never sent again. Default false.
    */
   stopOnRefusal?: boolean;
   /** Wait this long after each priming request (ms), to stay under a request-rate limit (from 0.3.2). Default 0. */
   primePauseMs?: number;
+  /**
+   * The control alone (from 0.3.7, `--schedule control`): one priming and one immediate re-send, each sent once, then
+   * the run ends; no sample is primed. Its result is the control's warm or cold, the cached share and the output
+   * tokens of both answers (a smoke that re-prices a ladder from real output). Default false.
+   */
+  controlOnly?: boolean;
   /**
    * Response headers whose value is recorded for every reply (from 0.3.3), lower case. Default
    * DEFAULT_REPLY_HEADERS: CLIProxyAPI's `x-cpa-auth-kind` (`oauth` or `apikey`, the kind of credential that
    * answered). A reply without the header is counted as `(absent)`.
    */
   replyHeaders?: string[];
+  /** A shared file guard is mandatory for Google API calls. */
+  budget?: FileBudgetGuard;
 }
 
 export interface SendResult {
@@ -61,6 +74,9 @@ export interface Deps {
   onProgress?: (result: RunResult) => void;
 }
 
+/** Only generateContent carries an observed model version in the run file. */
+export type Measurement = Usage & { modelVersion?: string };
+
 export interface Check {
   sampleId: string;
   /** Set when the check request failed after all retries; such checks count neither warm nor cold. */
@@ -71,6 +87,9 @@ export interface Check {
   late?: boolean;
   promptTokens: number;
   cachedTokens: number;
+  /** Answering model and the corresponding priming evidence for a measured generateContent check. */
+  modelVersion?: string;
+  prime?: { modelVersion: string; promptTokens: number; cachedTokens: number };
   warm: boolean;
   /** The recorded reply headers of this check's answer (from 0.3.3; `replyHeaders`). */
   replyHeaders?: Record<string, string>;
@@ -108,19 +127,30 @@ export interface RequestRecord {
 export const RECORDED_HEADERS: readonly string[] = ["content-type", "anthropic-version", "anthropic-beta"];
 const NOT_RECORDED = "(not recorded)";
 
+/** Whether a run sends a per-sample `prompt_cache_key`: by default, never on the Google formats (0.3.6). */
+export function sendsCacheKey(o: RunOptions): boolean {
+  return o.cacheKey !== false && !isGoogleFormat(o.format);
+}
+
+/** Whether a run sends a per-sample `session_id`: when asked, never on the Google formats (0.3.6). */
+function sendsSessionId(o: RunOptions): boolean {
+  return Boolean(o.sessionId) && !isGoogleFormat(o.format);
+}
+
 /** Builds the path, headers and body of one probe request for a given prefix and sample id. */
 export function buildProbeRequest(o: RunOptions, prefix: string, sampleId: string): ProbeRequest {
   // sampleId also keys the prompt cache and the session, so a re-primed sample (id~2) starts on fresh keys.
   const sample = `groundtruth-${o.runSalt}-${sampleId}`;
   const req = buildRequest(o.format, {
-    cacheKey: o.cacheKey === false ? undefined : sample,
-    sessionId: o.sessionId ? sample : undefined,
+    cacheKey: sendsCacheKey(o) ? sample : undefined,
+    sessionId: sendsSessionId(o) ? sample : undefined,
     model: o.model,
     prefix,
     ttl: o.ttl,
     maxOutput: o.maxOutput,
     stream: o.stream,
     bodyExtra: o.bodyExtra,
+    reasoning: o.reasoning,
   });
   return {
     path: req.path,
@@ -147,8 +177,8 @@ export function describeRequest(o: RunOptions): RequestRecord {
     prefixTokens: o.prefixTokens,
     maxOutput: o.maxOutput,
     stream: o.stream,
-    cacheKey: o.cacheKey === false ? "none" : "per-sample",
-    sessionId: o.sessionId ? "per-sample" : "none",
+    cacheKey: sendsCacheKey(o) ? "per-sample" : "none",
+    sessionId: sendsSessionId(o) ? "per-sample" : "none",
     warmFraction: o.warmFraction ?? 0.5,
     headers,
     body: req.body,
@@ -162,6 +192,8 @@ export interface RunResult {
   format: Format;
   model: string;
   ttl?: string;
+  /** The thinking level asked on a Google format (from 0.3.6), set only when one was. */
+  reasoning?: string;
   /** Set only when a filler other than the default was used. */
   filler?: Filler;
   /** What every request sent (from 0.3.0; absent in older files). */
@@ -172,7 +204,16 @@ export interface RunResult {
   plannedAges: number[];
   startedAt: string;
   finishedAt?: string;
-  control?: { prime: Usage; check: Usage; warm: boolean; replyHeaders?: { prime: Record<string, string>; check: Record<string, string> } };
+  control?: {
+    prime: Measurement;
+    check: Measurement;
+    warm: boolean;
+    /** The re-send's cached tokens over its prompt tokens (from 0.3.7), 4 decimals. */
+    cachedShare?: number;
+    replyHeaders?: { prime: Record<string, string>; check: Record<string, string> };
+  };
+  /** The control alone was asked (from 0.3.7, `--schedule control`): no sample was primed. */
+  controlOnly?: boolean;
   status: "running" | "completed" | "stopped-early" | "no-observable-cache" | "failed";
   error?: string;
   /** Every answered request of the run, its token counts as the replies report them (from 0.3.1). */
@@ -187,6 +228,8 @@ export interface Spent {
   /** Summed over the replies that report an output count; `requestsWithoutOutput` counts the others. */
   outputTokens: number;
   requestsWithoutOutput: number;
+  /** The Google formats' thought tokens, part of `outputTokens` (from 0.3.7), where the replies report them. */
+  thoughtTokens?: number;
   /**
    * Every answered request, counted by the value of each recorded reply header (from 0.3.3), e.g.
    * `{ "x-cpa-auth-kind": { "oauth": 45 } }`. A reply without the header counts as `(absent)`.

@@ -1,0 +1,17 @@
+data: {"event_type":"interaction.start","interaction":{"id":"fx-int-cold-1","model":"gemini-4-neon","status":"in_progress"}}
+
+data: {"event_type":"step.start","index":0,"step":{"type":"thought"}}
+
+data: {"event_type":"step.delta","index":0,"delta":{"type":"thought_summary","content":{"type":"text","text":"Checking the request."}}}
+
+data: {"event_type":"step.stop","index":0}
+
+data: {"event_type":"step.start","index":1,"step":{"type":"model_output"}}
+
+data: {"event_type":"step.delta","index":1,"delta":{"type":"text","text":"OK"}}
+
+data: {"event_type":"step.stop","index":1}
+
+data: {"event_type":"interaction.completed","interaction":{"id":"fx-int-cold-1","status":"completed","usage":{"total_input_tokens":24013,"total_output_tokens":1,"total_thought_tokens":33,"total_tokens":24047},"model":"gemini-4-neon"}}
+
+data: [DONE]

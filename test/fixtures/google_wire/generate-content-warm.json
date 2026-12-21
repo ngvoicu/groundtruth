@@ -1,0 +1,41 @@
+{
+ "candidates": [
+  {
+   "content": {
+    "parts": [
+     {
+      "text": "Checking the request.",
+      "thought": true
+     },
+     {
+      "text": "OK"
+     }
+    ],
+    "role": "model"
+   },
+   "finishReason": "STOP",
+   "index": 0
+  }
+ ],
+ "usageMetadata": {
+  "promptTokenCount": 24013,
+  "cachedContentTokenCount": 21959,
+  "candidatesTokenCount": 1,
+  "thoughtsTokenCount": 37,
+  "totalTokenCount": 24051,
+  "promptTokensDetails": [
+   {
+    "modality": "TEXT",
+    "tokenCount": 24013
+   }
+  ],
+  "cacheTokensDetails": [
+   {
+    "modality": "TEXT",
+    "tokenCount": 21959
+   }
+  ]
+ },
+ "modelVersion": "gemini-4-neon",
+ "responseId": "fx-gc-warm-2"
+}

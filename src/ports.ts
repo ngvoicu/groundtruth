@@ -15,6 +15,12 @@ export function refusedPort(url: string): string | null {
   return FORBIDDEN_PORTS.includes(port) ? `--base-url: port ${port} is refused (the owner's live gateway, or reserved)` : null;
 }
 
+/** Covers the Gemini API, regional endpoints and its OpenAI-compatible paths. */
+export function googleDestination(url: string): boolean {
+  const host = new URL(url).hostname.toLowerCase().replace(/\.+$/, "");
+  return host === "googleapis.com" || host.endsWith(".googleapis.com");
+}
+
 const LOOPBACK = /^(localhost|.+\.localhost|127(\.\d{1,3}){3}|::1|0\.0\.0\.0|::|::ffff:127(\.\d{1,3}){3}|::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4})$/i;
 
 /** Whether a host is this machine (localhost, 127.0.0.0/8, ::1, 0.0.0.0, ::). */
@@ -43,7 +49,7 @@ export function refusedRedirect(from: string, to: string): string | null {
 
 /** fetch, but a redirect is never followed blindly: one to 8317 or 8787, or from a remote host to this machine, is
  * refused (refusedRedirect); one to another origin is refused too (the key would go with it); a same-origin 307 or 308
- * is followed (the body is sent again, as asked), at most `hops` times; any other redirect is refused. */
+ * is refused on Google (one POST per reservation) and followed elsewhere at most `hops` times; any other redirect is refused. */
 export async function fetchGuarded(
   url: string,
   init: RequestInit,
@@ -65,6 +71,7 @@ export async function fetchGuarded(
     if (res.status !== 307 && res.status !== 308) {
       throw new Error(`a redirect (${res.status}) from ${current} is refused: it would not send the request as asked`);
     }
+    if (googleDestination(current)) throw new Error("Google redirect refused: one POST per reservation");
     if (hop >= hops) throw new Error(`more than ${hops} redirects from ${url}: refused`);
     current = next.href;
   }
