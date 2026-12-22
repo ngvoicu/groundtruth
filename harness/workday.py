@@ -804,7 +804,7 @@ def _positive_s(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value > 0
 
 
-def guard_lifetimes(plan):
+def guard_lifetimes(plan, scenario=None, route=None):
     """Fail closed when any active arm lacks a positive safe cache lifetime (`rely_on_s`), preventing a day where
     keep-warm and pre-expiry compaction silently never fire."""
     prices = plan.get("prices")
@@ -829,26 +829,36 @@ def guard_lifetimes(plan):
                     return ("lifetimes", False,
                             f"arm {arm} ({role}) has non-positive safe lifetime {val!r} in dataset {dataset}")
         return ("lifetimes", True, f"all active arms have positive safe cache lifetimes in dataset {dataset}")
+    if not arms:
+        return ("lifetimes", True, f"no active arms to check in dataset {dataset}")
     entries = prices.get("entries") or []
     by_model = {e["ref"].split("/", 1)[1]: e for e in entries if isinstance(e, dict) and "/" in str(e.get("ref"))}
     if not by_model:
-        return ("lifetimes", True, f"no estimate or snapshot entries to check in dataset {dataset}")
+        return ("lifetimes", False, f"no snapshot entries to check safe cache lifetimes in dataset {dataset}")
     models = plan.get("models") or {}
-    long_providers = {WP.ROUTE_PROVIDER[r] for r, lvl in CLIENT_LEVEL.items() if lvl == "long"}
-    for role in roles:
-        model = models.get(role)
-        e = by_model.get(model)
-        if e is None:
-            return ("lifetimes", False,
-                    f"model {model!r} ({role}) is missing from price snapshot dataset {dataset}")
-        provider = e["ref"].split("/", 1)[0]
-        need_long = any(a.split(".")[0] in ("K", "KP") or (a.split(".")[0] == "C" and provider in long_providers)
-                        for a in arms)
-        for key in (("cache_short_s", "cache_long_s") if need_long else ("cache_short_s",)):
-            val = e.get(key)
+    for arm in arms:
+        base = arm.split(".")[0]
+        for role in roles:
+            model = models.get(role)
+            e = by_model.get(model)
+            if e is None:
+                return ("lifetimes", False,
+                        f"model {model!r} ({role}) is missing from price snapshot dataset {dataset}")
+            if scenario is not None:
+                level = arm_level(profile_of(scenario, arm), route or "")
+            elif base in ("K", "KP"):
+                level = "long"
+            elif base == "C":
+                provider = e["ref"].split("/", 1)[0]
+                inferred_route = route or next((r for r, p in WP.ROUTE_PROVIDER.items() if p == provider), "")
+                level = CLIENT_LEVEL.get(inferred_route, "short")
+            else:
+                level = "short"
+            val = WP.safe_lifetime(e, write_lifetime(e, level))
             if not _positive_s(val):
                 return ("lifetimes", False,
-                        f"{e['ref']} ({role}) has non-positive {key} {val!r} in dataset {dataset}")
+                        f"arm {arm} ({role}, {e['ref']}, level {level}) has non-positive safe lifetime "
+                        f"{val!r} in dataset {dataset}")
     return ("lifetimes", True, f"snapshot entries have positive safe cache lifetimes in dataset {dataset}")
 
 
@@ -876,7 +886,7 @@ def guards(args, scenario, plan):
         guard_credential(args.route, g),
         guard_ceiling(args.route, getattr(args, "ceiling_usd", None), plan["estimate"], go,
                       prices=plan.get("prices"), prices_error=plan.get("prices_error")),
-        guard_lifetimes(plan),
+        guard_lifetimes(plan, scenario, args.route),
     ]
 
 
@@ -1255,6 +1265,7 @@ class Day:
     meter_arms = ()
     ceiling_usd = None
     swept = False
+    done = False
 
     def __init__(self, scenario, sched, workdir, models, route, tools, credential, gateway, records, day=None,
                  session_class=None, clock=time.time, sleep=None, meter=None, own_session_class=None,
@@ -1277,6 +1288,7 @@ class Day:
         self.meter_done = set()
         self.live = []
         self.swept = False
+        self.done = False
         self.lock = threading.Lock()
         why = ceiling_problem(ceiling_usd)
         if why:
@@ -1308,7 +1320,7 @@ class Day:
                 f.write(json.dumps(obj) + "\n")
 
     def ended(self):
-        return self.stop_reason is not None or self.clock() >= self.sched["end"] or not self.day.may_send()
+        return self.done or self.stop_reason is not None or self.clock() >= self.sched["end"] or not self.day.may_send()
 
     STOPS = {"ceiling": "the day stopped at its dollar ceiling", "unpriced": "the day stopped: its spend could not "
              "be priced", "meter": "the day stopped at the plan's meter"}
@@ -1364,7 +1376,10 @@ class Day:
         if not header:
             return self.meter.stopped
         arms = tuple(arms) if arms else (self.meter_arms or tuple(self.records))
+        stop_why = None
         with self.meter_scan_lock:
+            if self.meter.stopped:
+                return self.meter.stopped
             for a in arms:
                 if a.split(".")[0] == "C":
                     continue
@@ -1380,7 +1395,6 @@ class Day:
                     sig = (st.st_size, st.st_mtime_ns)
                     if self.meter_file_stat.get(path) == sig:
                         continue
-                    self.meter_file_stat[path] = sig
                     last_t, seen_keys = self.meter_seen_at.get(path, (None, set()))
                     for t, v, reset in WA.meter_readings(path, header):
                         key = (v, reset)
@@ -1393,11 +1407,19 @@ class Day:
                         why = self.meter.see(v, reset, f"{a}'s answers", "an answer", t)
                         if why:
                             self.meter_seen_at[path] = (last_t, seen_keys)
-                            self.stop(why)
-                            return why
+                            stop_why = why
+                            break
+                    if stop_why:
+                        break
                     if last_t is not None:
                         self.meter_seen_at[path] = (last_t, seen_keys)
-            return self.meter.stopped
+                    self.meter_file_stat[path] = sig
+                if stop_why:
+                    break
+            if stop_why is None:
+                return self.meter.stopped
+        self.stop(stop_why)
+        return stop_why
 
     def watch_spend(self):
         """The monitor: scans recorder plan-meter headers on a subscription, and when a dollar ceiling is set, prices
@@ -1603,10 +1625,10 @@ class Day:
     def stop_at_end(self):
         """The day-end watchdog: at the end, every turn still running is aborted, and so is any session that opens
         after this sweep (enlist)."""
-        while self.stop_reason is None and self.clock() < self.sched["end"]:
+        while not self.done and self.stop_reason is None and self.clock() < self.sched["end"]:
             self.sleep(max(0.0, self.sched["end"] - self.clock()))
         with self.lock:
-            if self.stop_reason is not None:
+            if self.done or self.stop_reason is not None:
                 return
             self.swept = True
             live = list(self.live)
@@ -1615,18 +1637,28 @@ class Day:
             getattr(sess, "abort", lambda: None)()
 
     def run(self, arms, meter_header=None):
-        self.meter_header = meter_header
+        if meter_header is not None:
+            self.meter_header = meter_header
         self.meter_arms = tuple(arms)
-        threading.Thread(target=self.stop_at_end, daemon=True).start()
+        bg = [threading.Thread(target=self.stop_at_end, daemon=True)]
         if self.ceiling_usd is not None or (self.meter is not None and self.meter_header):
-            threading.Thread(target=self.spend_poll, daemon=True).start()
+            bg.append(threading.Thread(target=self.spend_poll, daemon=True))
         if self.meter is not None:
-            threading.Thread(target=self.meter_poll, args=(meter_header, arms), daemon=True).start()
-        threads = [threading.Thread(target=self.run_arm, args=(a,), daemon=True) for a in arms]
-        for t in threads:
+            bg.append(threading.Thread(target=self.meter_poll, args=(self.meter_header, arms), daemon=True))
+        for t in bg:
             t.start()
-        for t in threads:
-            t.join()
+        threads = [threading.Thread(target=self.run_arm, args=(a,), daemon=True) for a in arms]
+        try:
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        finally:
+            with self.lock:
+                self.done = True
+            self.wake.set()
+            for t in bg:
+                t.join()
 
 
 def make_meter(route, reserve, private, g, clock=time.time, say=print, login=None, projected=None, fresh=None):

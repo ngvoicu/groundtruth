@@ -521,7 +521,9 @@ class GuardLifetimes(unittest.TestCase):
         _, ok_short, words_short = W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models,
                                                       "prices": prices_short, "estimate": None})
         self.assertFalse(ok_short)
-        self.assertIn("cache_long_s", words_short)
+        self.assertIn("K", words_short)
+        self.assertIn("claude-opus-5-6", words_short)
+        self.assertIn("level long", words_short)
         self.assertIn("ds-56-short", words_short)
         # Both positive passes
         opus_ok = claude_reading("claude-opus-5-6", short_rely=300, long_rely=3600)
@@ -531,6 +533,30 @@ class GuardLifetimes(unittest.TestCase):
                                            "estimate": est_ok})[1])
         self.assertTrue(W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models, "prices": prices_ok,
                                            "estimate": None})[1])
+
+    def test_no_estimate_fallback_handles_single_profile_and_empty_entries(self):
+        codex_entry = {
+            "ref": "openai-codex/gpt-6.2-sol", "billing": "reference", "price_from": "openai/gpt-6.2-sol",
+            "rates": [
+                {"meter": "input", "lifetime_s": None, "usd_per_million": 2.0},
+                {"meter": "cache_read", "lifetime_s": None, "usd_per_million": 0.1},
+                {"meter": "cache_write", "lifetime_s": 1800, "usd_per_million": 2.5},
+                {"meter": "output", "lifetime_s": None, "usd_per_million": 10.0},
+            ],
+            "tiers": [], "next_change": None, "introductory": None, "service_tiers": [],
+            "retention": {"default": "30m", "options": [{"value": "30m", "retention_s": 1800, "profile": "short"}]},
+            "cache_short_s": 1800, "cache_long_s": None,
+        }
+        codex_plan = {"arms": ["C", "K", "KP"], "models": {"main": "gpt-6.2-sol", "side": "gpt-6.2-sol"},
+                      "prices": {"dataset_version": "ds-codex", "entries": [codex_entry]}, "estimate": None}
+        self.assertTrue(W.guard_lifetimes(codex_plan, DAY1, "codex-subscription")[1])
+        self.assertTrue(W.guard_lifetimes(codex_plan)[1])
+
+        empty_plan = {"arms": ["K"], "models": {"main": "claude-opus-5-6", "side": "claude-sonnet-5-6"},
+                      "prices": {"dataset_version": "ds-empty", "entries": []}, "estimate": None}
+        _, ok_empty, words_empty = W.guard_lifetimes(empty_plan)
+        self.assertFalse(ok_empty)
+        self.assertIn("ds-empty", words_empty)
 
     def test_delegates_when_prices_missing_or_estimate_refused(self):
         self.assertTrue(W.guard_lifetimes({"arms": ["K"], "prices": None, "estimate": None})[1])
@@ -821,10 +847,34 @@ class MeterRecorderScan(unittest.TestCase):
             d.spend_poll = spend_started.set
             d.meter_poll = lambda h, arms: (seen_meter.append((h, tuple(arms))), meter_started.set())
             d.stop_at_end = lambda: None
-            d.run(["A", "K", "KP"], meter_header=self.HEADER)
+            # Omitting meter_header in run() must preserve the header configured on Day.__init__.
+            d.run(["A", "K", "KP"])
             self.assertTrue(spend_started.wait(2.0))
             self.assertTrue(meter_started.wait(2.0))
             self.assertEqual(seen_meter, [(self.HEADER, ("A", "K", "KP"))])
+
+    def test_day_run_joins_all_background_threads_cleanly_on_normal_exit(self):
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as private:
+            d, _ = self._day(wd, private, arms=("A", "K", "KP"), reserve=75.0)
+            import threading
+            from unittest import mock
+            d.sched = dict(d.sched, end=at(11, 0))
+            d.run_arm = lambda a: None
+            created = []
+            real_thread = threading.Thread
+
+            def track_thread(*a, **k):
+                t = real_thread(*a, **k)
+                created.append(t)
+                return t
+
+            with mock.patch.object(W.threading, "Thread", side_effect=track_thread):
+                d.run(["A", "K", "KP"])
+            self.assertTrue(d.done)
+            self.assertIsNone(d.stop_reason)
+            self.assertFalse(d.swept)
+            self.assertEqual(len(created), 6)  # stop_at_end, spend_poll, meter_poll + 3 arms
+            self.assertTrue(all(not t.is_alive() for t in created))
 
 
 class DryRun(unittest.TestCase):
