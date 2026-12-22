@@ -514,17 +514,19 @@ class GuardLifetimes(unittest.TestCase):
         self.assertFalse(ok_no_est)
         self.assertIn("claude-opus-5-6", words_no_est)
         self.assertIn("ds-56-norely", words_no_est)
-        # Missing only long rely_on_s still refuses K/KP without an estimate
+        # Missing only long rely_on_s refuses KP (long on claude-subscription) while K (short default) stays short
         opus_short_only = claude_reading("claude-opus-5-6", short_rely=300, long_rely=None)
         prices_short = dict(snap([opus_short_only, sonnet_ok], provider="claude-subscription"),
                             dataset_version="ds-56-short")
         _, ok_short, words_short = W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models,
                                                       "prices": prices_short, "estimate": None})
         self.assertFalse(ok_short)
-        self.assertIn("K", words_short)
+        self.assertIn("KP", words_short)
         self.assertIn("claude-opus-5-6", words_short)
         self.assertIn("level long", words_short)
         self.assertIn("ds-56-short", words_short)
+        self.assertTrue(W.guard_lifetimes({"arms": ["A", "K"], "models": models,
+                                           "prices": prices_short, "estimate": None})[1])
         # Both positive passes
         opus_ok = claude_reading("claude-opus-5-6", short_rely=300, long_rely=3600)
         prices_ok = dict(snap([opus_ok, sonnet_ok], provider="claude-subscription"), dataset_version="ds-56-ok")
@@ -640,10 +642,36 @@ class Estimate(unittest.TestCase):
             x["tiers"], x["cache_short_s"], x["cache_long_s"] = [], 300, 3600
         m = {"main": "claude-opus-5-5", "side": "claude-sonnet-5-5"}
         e = W.estimate(DAY1, p, m, ["C", "K", "KP"], "claude-subscription", RUN1_START)
-        c, k = e["per_arm"]["C"], e["per_arm"]["K"]
+        c, k, kp = e["per_arm"]["C"], e["per_arm"]["K"], e["per_arm"]["KP"]
         self.assertEqual((c["as"], c["level"], c["lifetime_s"]["main"]), ("A", "long", 3600))
         self.assertIn("priced as arm A", c["marked"])
-        self.assertEqual((k["level"], k["write_lifetime_s"]["main"], k["marked"]), ("long", 3600, None))
+        self.assertEqual((k["level"], k["write_lifetime_s"]["main"], k["marked"]), ("short", 300, None))
+        self.assertEqual((kp["level"], kp["write_lifetime_s"]["main"], kp["marked"]), ("long", 3600, None))
+
+    def test_arm_level_keeper_defaults_short_and_promotes_kp_on_claude_subscription(self):
+        k_prof = W.profile_of(DAY1, "K")
+        kp_prof = W.profile_of(DAY1, "KP")
+        k_long = dict(k_prof, settings={"cacheKeeper": {"cacheRetention": "long"}})
+        self.assertEqual(W.arm_level(k_prof, "claude-subscription"), "short")
+        self.assertEqual(W.arm_level(k_prof, "openai-api"), "short")
+        self.assertEqual(W.arm_level(k_prof), "short")
+        self.assertEqual(W.arm_level(k_long, "claude-subscription"), "long")
+        self.assertEqual(W.arm_level(kp_prof, "claude-subscription"), "long")
+        self.assertEqual(W.arm_level(kp_prof, "codex-subscription"), "short")
+        self.assertEqual(W.arm_level(kp_prof, "openai-api"), "short")
+
+    def test_claude_opus_5_6_estimate_uses_short_for_k_and_long_for_kp(self):
+        models = {"main": "claude-opus-5-6", "side": "claude-sonnet-5-6"}
+        prices = snap([claude_reading(models["main"], 300, 3600), claude_reading(models["side"], 300, 3600)],
+                      provider="claude-subscription")
+        est = W.estimate(DAY1, prices, models, ["A", "K", "KP"], "claude-subscription", RUN1_START)
+        self.assertIsNone(est["refused"])
+        self.assertEqual((est["per_arm"]["A"]["level"], est["per_arm"]["A"]["lifetime_s"]),
+                         ("short", {"main": 300, "side": 300}))
+        self.assertEqual((est["per_arm"]["K"]["level"], est["per_arm"]["K"]["lifetime_s"]),
+                         ("short", {"main": 300, "side": 300}))
+        self.assertEqual((est["per_arm"]["KP"]["level"], est["per_arm"]["KP"]["lifetime_s"]),
+                         ("long", {"main": 3600, "side": 3600}))
 
     def test_a_smoke_day_replays_its_own_steps(self):
         p = snap([LUNA])

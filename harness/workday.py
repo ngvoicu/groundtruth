@@ -846,14 +846,15 @@ def guard_lifetimes(plan, scenario=None, route=None):
                         f"model {model!r} ({role}) is missing from price snapshot dataset {dataset}")
             if scenario is not None:
                 level = arm_level(profile_of(scenario, arm), route or "")
-            elif base in ("K", "KP"):
-                level = "long"
-            elif base == "C":
+            else:
                 provider = e["ref"].split("/", 1)[0]
                 inferred_route = route or next((r for r, p in WP.ROUTE_PROVIDER.items() if p == provider), "")
-                level = CLIENT_LEVEL.get(inferred_route, "short")
-            else:
-                level = "short"
+                if base == "KP" and inferred_route == "claude-subscription":
+                    level = "long"
+                elif base == "C":
+                    level = CLIENT_LEVEL.get(inferred_route, "short")
+                else:
+                    level = "short"
             val = WP.safe_lifetime(e, write_lifetime(e, level))
             if not _positive_s(val):
                 return ("lifetimes", False,
@@ -922,14 +923,18 @@ def find_reference(scenario, results_root=RESULTS):
     return best and best[1]
 
 
-def arm_level(profile, route):
+def arm_level(profile, route=""):
     """The cache level an arm asks for its whole run: the vendor's client's own; pi-cache-keeper's `cacheRetention`
-    (its default, long) where the arm installs it; else Pi's default, short."""
+    (its default, short, since 0.15.0) where the arm installs it, except through Provimux on a Claude login where the
+    gateway writes the hour when the request names no lifetime; else Pi's default, short."""
     if profile.get("client") == "own":
         return CLIENT_LEVEL.get(route, "short")
     ck = (profile.get("settings") or {}).get("cacheKeeper") or {}
     if "pi-cache-keeper" in (profile.get("packages") or []):
-        return ck.get("cacheRetention", "long")
+        # Provimux writes the hour for a Claude login whose request names no lifetime
+        if profile.get("through") == "provimux" and route == "claude-subscription":
+            return "long"
+        return ck.get("cacheRetention", "short")   # the keeper's default since 0.15.0
     return "short"
 
 

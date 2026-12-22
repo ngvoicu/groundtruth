@@ -576,10 +576,12 @@ replay walks the reference arm's requests in order, per session:
 Both are priced by section 1.3's rules from the snapshot just read. An arm the reference lacks (C) is priced as A
 with the lifetime its client asks for, and marked as such.
 
-- **The lifetime an arm writes** is its level's on the target: Pi asks the short level, pi-cache-keeper its
-  `cacheRetention` (by default long); on OpenAI's routes both are the 30 minutes, on Anthropic's 5 minutes and the
-  hour. The lifetime in effect is providers.dev's safe lifetime for it (R5): 150 seconds for GPT-6.2 Sol on the
-  Codex plan. Arm C asks the hour on the Claude plan, 5 minutes on the Anthropic key, 30 minutes on OpenAI's routes.
+- **The lifetime an arm writes** is its level's on the target: Pi asks the short level, and pi-cache-keeper asks its
+  `cacheRetention` (by default short since 0.15.0) — except through Provimux on a Claude login (KP), where the
+  gateway promotes bare cache markers to the hour (long); on OpenAI's routes both are the 30 minutes, on Anthropic's
+  5 minutes and the hour. The lifetime in effect is providers.dev's safe lifetime for it (R5): 150 seconds for GPT-6.2
+  Sol on the Codex plan. Arm C asks the hour on the Claude plan, 5 minutes on the Anthropic key, 30 minutes on
+  OpenAI's routes.
 - **Keep-warm is pi-cache-keeper's own rule**, not run 1's times: in each idle period between two steps it refreshes
   5% of the lifetime (at least 25 seconds) before the cache expires, at most as many times as one miss pays for, and
   only while the cache would expire inside `keepWarmMinutes`; none while a step runs and none after a compaction.
