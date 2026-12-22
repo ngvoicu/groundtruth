@@ -375,7 +375,7 @@ export interface BootedPiSession {
 	shutdown(reason?: "quit" | "reload"): Promise<void>;
 }
 
-/** Boot a real Pi 1.9.0 `AgentSession` fully isolated to `cwd` and `agentDir`. */
+/** Boot a real Pi 1.11.0 `AgentSession` fully isolated to `cwd` and `agentDir`. */
 export async function bootPiSession(opts: BootPiSessionOptions): Promise<BootedPiSession> {
 	assertNoForbiddenStateOverlap(opts.agentDir);
 	fs.mkdirSync(opts.cwd, { recursive: true, mode: 0o700 });

@@ -5,7 +5,7 @@ Isolated Linux Docker end-to-end integration tests exercising the real assembled
 - **`provimux`** Go gateway binary (built offline from a tagged ref)
 - **`site`** (`providers.dev`) Cloudflare Worker handler (`scripts/serve-local.ts`) over `data/published/`
 - **`pi-provimux`** and **`pi-cache-keeper`** `npm pack` `.tgz` tarballs extracted strictly outside `node_modules` (`ext-gateway` / `ext-keeper`)
-- **`@earendil-works/pi-coding-agent`** + **`@earendil-works/pi-ai`** (`1.9.0` by default)
+- **`@earendil-works/pi-coding-agent`** + **`@earendil-works/pi-ai`** (`1.11.0` by default)
 
 Offline tests run inside `--network none` with all 9 vendor LLM hosts plus `providers.dev` mapped to `127.0.0.1` and served by an ephemeral self-signed CA + HTTP/2 + HTTP/1.1 + WebSocket TLS fake on port `443`. Ports `8317` and `8787` are hard-refused, Docker never publishes ports (`-p`), and zero live paid LLM API requests are ever made.
 
@@ -43,14 +43,14 @@ Repeat for `pi-cache-keeper` into `.artifacts/`.
 `scripts/run.sh` builds `pi-stack-e2e:local` automatically on first run (`BUILD_IMAGE=auto`). To test against a newer Pi release without editing `package.json`, override `PI_VERSION`:
 
 ```bash
-docker build --build-arg PI_VERSION=1.9.0 -t pi-stack-e2e:1.9.0 .
-IMAGE_NAME=pi-stack-e2e:1.9.0 BUILD_IMAGE=never ./scripts/run.sh
+docker build --build-arg PI_VERSION=1.11.0 -t pi-stack-e2e:1.11.0 .
+IMAGE_NAME=pi-stack-e2e:1.11.0 BUILD_IMAGE=never ./scripts/run.sh
 ```
 
 Or trigger a rebuild directly through `run.sh`:
 
 ```bash
-BUILD_IMAGE=always PI_VERSION=1.9.0 ./scripts/run.sh
+BUILD_IMAGE=always PI_VERSION=1.11.0 ./scripts/run.sh
 ```
 
 ## 4. Run the Offline Suite (`PDEV_SOURCE=local`, `--network none`)
@@ -92,7 +92,7 @@ npm run test:live-site
 | `SITE_DIR` | *(unset)* | Host path to the `site` checkout containing `scripts/serve-local.ts` and `data/published/`, mounted read-only at `/opt/site`. |
 | `PI_PROVIMUX_TGZ` | *(unset)* | Host path to the packed `pi-provimux` `.tgz` tarball (or unpacked dir); alias: `E2E_GATEWAY_EXT`. |
 | `PI_CACHE_KEEPER_TGZ` | *(unset)* | Host path to the packed `pi-cache-keeper` `.tgz` tarball (or unpacked dir); alias: `E2E_KEEPER_EXT`. |
-| `PI_VERSION` | `1.9.0` | Docker `ARG PI_VERSION` used when building the image. |
+| `PI_VERSION` | `1.11.0` | Docker `ARG PI_VERSION` used when building the image. |
 | `IMAGE_NAME` | `pi-stack-e2e:local` | Docker image tag run by `scripts/run.sh`. |
 | `BUILD_IMAGE` | `auto` | `auto`, `always` (`1`/`true`), or `never` (`0`/`false`). |
 | `MOUNT_SOURCE` | `1` | Mount `src/` and `tests/` read-only into `/app` so edits run without rebuilding the image. |
@@ -111,7 +111,7 @@ npm run test:live-site
 | `tests/06-live-site-canary.test.ts` | Live `https://providers.dev/api/v3` `$0` canary (`PDEV_SOURCE=live` only) with `ETag`/`304`, `/api/v2` answering `404`, strict parse across `provimux` and both extensions, and `preload.mjs` check for `0` non-loopback vendor connects. |
 | `tests/07-gateway-readings.test.ts` | The readings from the Provimux gateway alone (`/v1/provimux/readings/v3`, `provimux-readings.json`): providers.dev, healthy and newer, never asked; the gateway's bytes verbatim with `304` revalidation; an older gateway copy kept out; `503` unavailable/disabled, `/meta` `404`, `500`, refused and a missing shard leave the held copy and never reach providers.dev; Keeper's route split (gateway models over the bridge, a direct Pi route from providers.dev into `cache-keeper-readings.json`); a `/gw` sub-path and a refused off-origin redirect; `PI_OFFLINE=1`; #8: the installed tarballs hold the verified `readings/` manifest (`src/fixtures/readings-shared.sha256`) on both sides, the main-branch mirror rule, so pack both from `main`. |
 | `tests/08-readings-manifest.test.ts` | Host, no Docker. The manifest check refusing a missing, extra, divergent (one byte) or stale file and a malformed manifest; `pi-provimux` `main` and `pi-cache-keeper` `main` holding the manifest, which is byte-identical to both packages' copies. |
-| `tests/09-readings-release-compat.test.ts` | Host, no Docker. The candidate pair (both `main` by default), unpacked from git and booted together in Pi 1.9.0 over `provimux:bridge:v5` against in-process gateway (`/v1/provimux/readings/v3`) and providers.dev (`/api/v3`) answers: the manifest on both sides, every fixture shard held to both packages' own v3 validators, reading-name registration from the gateway's readings alone with its format-2 cache (earlier versions' copies left as they were), the keep-warm gate by lifetime source, the gateway's readings failing without providers.dev being asked, and Keeper's direct Pi route read from providers.dev into `cache-keeper-readings.json`. |
+| `tests/09-readings-release-compat.test.ts` | Host, no Docker. The candidate pair (both `main` by default), unpacked from git and booted together in Pi 1.11.0 over `provimux:bridge:v5` against in-process gateway (`/v1/provimux/readings/v3`) and providers.dev (`/api/v3`) answers: the manifest on both sides, every fixture shard held to both packages' own v3 validators, reading-name registration from the gateway's readings alone with its format-2 cache (earlier versions' copies left as they were), the keep-warm gate by lifetime source, the gateway's readings failing without providers.dev being asked, and Keeper's direct Pi route read from providers.dev into `cache-keeper-readings.json`. |
 | `tests/10-cross-repo-contracts.test.ts` | Host, no Docker. Verifies `scripts/check-contracts.mjs` in standalone mode (groundtruth pin checked, absent siblings skipped), `--require-siblings` failure, and a synthetic 4-sibling workspace covering `sync-readings-shared.mjs --check`, all 5 `examples.json` copies, and the `provimux:bridge:v5` directional `tsc --noEmit` probe. |
 
 ## Host Checks Without Docker (`08`, `09`)

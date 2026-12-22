@@ -151,7 +151,7 @@ function reading(c: TierCase): Record<string, unknown> {
  */
 export const DIRECT_ROUTE = {
 	piProvider: "zai",
-	model: "glm-5-turbo",
+	model: "glm-5.3",
 	shard: "acme-direct",
 	contextWindow: 300_000,
 } as const;
@@ -159,7 +159,7 @@ export const DIRECT_ROUTE = {
 function directReading(): Record<string, unknown> {
 	return {
 		model: DIRECT_ROUTE.model,
-		name: "GLM 5 Turbo",
+		name: "GLM 5.3",
 		access: "api",
 		release_date: TIERS_DAY,
 		limits: {

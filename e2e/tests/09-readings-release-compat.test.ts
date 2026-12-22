@@ -3,7 +3,7 @@
  *
  * `pi-provimux` and `pi-cache-keeper` at `CANDIDATE_GATEWAY_REF` / `CANDIDATE_KEEPER_REF` (both `main` by default)
  * are unpacked from git with `git archive` (keeping what `npm pack` keeps; no npm, no registry) and booted in a real
- * Pi 1.9.0 session (pi-provimux, pi-cache-keeper and a bridge observer on `provimux:bridge:v5`) against in-process
+ * Pi 1.11.0 session (pi-provimux, pi-cache-keeper and a bridge observer on `provimux:bridge:v5`) against in-process
  * answers: a Provimux gateway listing one Protocol 3 model per lifetime source, with its readings
  * (`/v1/provimux/readings/v3`) serving or failing, and providers.dev itself (`/api/v3`, always answering). `fetch` is
  * answered in this process and the preload denies every other connect, so no request leaves it. The readings are
