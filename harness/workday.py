@@ -87,7 +87,8 @@ MACHINE_RUNS_PER_DAY = 2          # two runs a day at most on this machine, on d
 LATE_START_S = 120                # the arms must be ready by the start: later than this, the run does not start
 SIDE_MODEL = {                    # the side model by default: the provider's next cheaper current model (section 2)
     "gpt-6.2-astra": "gpt-6.2-sol", "gpt-6.2-sol": "gpt-6-luna", "gpt-6.1-terra": "gpt-6-luna",
-    "gpt-6-luna": "gpt-6-luna", "claude-fable-5-2": "claude-sonnet-5-5", "claude-opus-5-5": "claude-sonnet-5-5",
+    "gpt-6-luna": "gpt-6-luna", "claude-fable-5-2": "claude-sonnet-5-5", "claude-opus-5-6": "claude-sonnet-5-6",
+    "claude-opus-5-5": "claude-sonnet-5-5", "claude-sonnet-5-6": "claude-haiku-5-5",
     "claude-sonnet-5-5": "claude-haiku-5-5", "claude-haiku-5-5": "claude-haiku-5-5"}
 OWN_CLIENT_STATE = {"claude-subscription": ("claude-code", "oauth-token"), "codex-subscription": ("codex-cli", "auth.json")}
 METER_EVERY_S = 900               # the meter is also read this often during the day, between the breaks
@@ -799,6 +800,58 @@ def recommended_ceiling(ceiling):
     return round(ceiling * CEILING_HEADROOM, 2)
 
 
+def _positive_s(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value > 0
+
+
+def guard_lifetimes(plan):
+    """Fail closed when any active arm lacks a positive safe cache lifetime (`rely_on_s`), preventing a day where
+    keep-warm and pre-expiry compaction silently never fire."""
+    prices = plan.get("prices")
+    if not isinstance(prices, dict):
+        return ("lifetimes", True, "no price snapshot to check (refused by ceiling)")
+    dataset = prices.get("dataset_version") or "unknown"
+    est = plan.get("estimate")
+    if est is not None and est.get("refused"):
+        return ("lifetimes", True, f"estimate refused in dataset {dataset} (refused by ceiling)")
+    arms = plan.get("arms") or []
+    roles = ("main",) if plan.get("pilot") else ("main", "side")
+    if est is not None:
+        per_arm = est.get("per_arm") or {}
+        for arm in arms:
+            info = per_arm.get(arm)
+            lifetimes = info.get("lifetime_s") if isinstance(info, dict) else None
+            if not isinstance(lifetimes, dict):
+                return ("lifetimes", False, f"arm {arm} has no safe cache lifetimes in dataset {dataset}")
+            for role in roles:
+                val = lifetimes.get(role)
+                if not _positive_s(val):
+                    return ("lifetimes", False,
+                            f"arm {arm} ({role}) has non-positive safe lifetime {val!r} in dataset {dataset}")
+        return ("lifetimes", True, f"all active arms have positive safe cache lifetimes in dataset {dataset}")
+    entries = prices.get("entries") or []
+    by_model = {e["ref"].split("/", 1)[1]: e for e in entries if isinstance(e, dict) and "/" in str(e.get("ref"))}
+    if not by_model:
+        return ("lifetimes", True, f"no estimate or snapshot entries to check in dataset {dataset}")
+    models = plan.get("models") or {}
+    long_providers = {WP.ROUTE_PROVIDER[r] for r, lvl in CLIENT_LEVEL.items() if lvl == "long"}
+    for role in roles:
+        model = models.get(role)
+        e = by_model.get(model)
+        if e is None:
+            return ("lifetimes", False,
+                    f"model {model!r} ({role}) is missing from price snapshot dataset {dataset}")
+        provider = e["ref"].split("/", 1)[0]
+        need_long = any(a.split(".")[0] in ("K", "KP") or (a.split(".")[0] == "C" and provider in long_providers)
+                        for a in arms)
+        for key in (("cache_short_s", "cache_long_s") if need_long else ("cache_short_s",)):
+            val = e.get(key)
+            if not _positive_s(val):
+                return ("lifetimes", False,
+                        f"{e['ref']} ({role}) has non-positive {key} {val!r} in dataset {dataset}")
+    return ("lifetimes", True, f"snapshot entries have positive safe cache lifetimes in dataset {dataset}")
+
+
 def guards(args, scenario, plan):
     """Every guard's answer, as (name, ok, words). A run starts only when all are ok; the dry run prints them all."""
     go = bool(getattr(args, "go", False))
@@ -823,6 +876,7 @@ def guards(args, scenario, plan):
         guard_credential(args.route, g),
         guard_ceiling(args.route, getattr(args, "ceiling_usd", None), plan["estimate"], go,
                       prices=plan.get("prices"), prices_error=plan.get("prices_error")),
+        guard_lifetimes(plan),
     ]
 
 
@@ -1197,12 +1251,14 @@ class Day:
 
     stop_reason = None
     meter = None
+    meter_header = None
+    meter_arms = ()
     ceiling_usd = None
     swept = False
 
     def __init__(self, scenario, sched, workdir, models, route, tools, credential, gateway, records, day=None,
                  session_class=None, clock=time.time, sleep=None, meter=None, own_session_class=None,
-                 ceiling_usd=None, prices=None, spend=None, private=None):
+                 ceiling_usd=None, prices=None, spend=None, private=None, meter_header=None, meter_arms=()):
         self.s, self.sched, self.workdir, self.models, self.route = scenario, sched, workdir, models, route
         self.tools, self.credential, self.gateway, self.records = tools, credential, gateway, records
         self.day = day or D.Day(sched["t0"])
@@ -1212,6 +1268,11 @@ class Day:
         self.wake = threading.Event()
         self.sleep = sleep or (lambda s: self.wake.wait(s))
         self.meter = meter
+        self.meter_header = meter_header
+        self.meter_arms = tuple(meter_arms) if meter_arms else tuple(records)
+        self.meter_scan_lock = threading.Lock()
+        self.meter_seen_at = {}     # recorder path: (last_t, seen (reading, reset_at) at last_t)
+        self.meter_file_stat = {}   # recorder path: (st_size, st_mtime_ns)
         self.stop_reason = None
         self.meter_done = set()
         self.live = []
@@ -1269,9 +1330,9 @@ class Day:
         self.wake.set()
 
     def enlist(self, sess):
-        """A session joins the day's live ones, its recorded requests watched by the spend monitor; once the end or a
-        stop has swept them, it is aborted at once."""
-        if self.ceiling_usd is not None:
+        """A session joins the day's live ones, its recorded requests watched by the spend and meter monitors; once
+        the end or a stop has swept them, it is aborted at once."""
+        if self.ceiling_usd is not None or (self.meter is not None and self.meter_header):
             sess.on_request = self.watch_spend
         with self.lock:
             self.live.append(sess)
@@ -1280,7 +1341,7 @@ class Day:
             getattr(sess, "abort", lambda: None)()
         return sess
 
-    # --- the ceiling: a plain monitor -------------------------------------------------------------------------------
+    # --- the ceiling and meter monitors -----------------------------------------------------------------------------
 
     def spent(self):
         """The priced spend so far: each arm's files priced again only when they moved."""
@@ -1294,11 +1355,62 @@ class Day:
             total += self.priced[a][1]
         return total
 
-    def watch_spend(self):
-        """The monitor: the spend priced now (a request was just recorded, or the poll); at or past the ceiling, or
-        when it cannot be priced, the day stops and every session is aborted. Returns why it stopped, or None."""
-        if self.ceiling_usd is None:
+    def scan_recorder_meters(self, header=None, arms=()):
+        """Read new plan-meter header rows from non-C arms' recorder files, deduplicated per file.
+        Returns why the run stops, or None."""
+        if self.meter is None:
             return None
+        header = self.meter_header if header is None else header
+        if not header:
+            return self.meter.stopped
+        arms = tuple(arms) if arms else (self.meter_arms or tuple(self.records))
+        with self.meter_scan_lock:
+            for a in arms:
+                if a.split(".")[0] == "C":
+                    continue
+                rec = os.path.join(self.workdir, a, "records")
+                for name in (sorted(os.listdir(rec)) if os.path.isdir(rec) else []):
+                    if not name.endswith("-recorder.jsonl"):
+                        continue
+                    path = os.path.join(rec, name)
+                    try:
+                        st = os.stat(path)
+                    except OSError:
+                        continue
+                    sig = (st.st_size, st.st_mtime_ns)
+                    if self.meter_file_stat.get(path) == sig:
+                        continue
+                    self.meter_file_stat[path] = sig
+                    last_t, seen_keys = self.meter_seen_at.get(path, (None, set()))
+                    for t, v, reset in WA.meter_readings(path, header):
+                        key = (v, reset)
+                        if last_t is not None and (t < last_t or (t == last_t and key in seen_keys)):
+                            continue
+                        if last_t is None or t > last_t:
+                            last_t, seen_keys = t, {key}
+                        else:
+                            seen_keys.add(key)
+                        why = self.meter.see(v, reset, f"{a}'s answers", "an answer", t)
+                        if why:
+                            self.meter_seen_at[path] = (last_t, seen_keys)
+                            self.stop(why)
+                            return why
+                    if last_t is not None:
+                        self.meter_seen_at[path] = (last_t, seen_keys)
+            return self.meter.stopped
+
+    def watch_spend(self):
+        """The monitor: scans recorder plan-meter headers on a subscription, and when a dollar ceiling is set, prices
+        the spend now (a request was just recorded, or the poll); at or past either limit, or when spend cannot be
+        priced, the day stops and every session is aborted. Returns why it stopped, or None."""
+        if self.stop_reason is not None:
+            return self.stop_reason
+        if self.meter is not None:
+            why = self.scan_recorder_meters()
+            if why:
+                return why
+        if self.ceiling_usd is None:
+            return self.stop_reason
         with self.spend_lock:
             if self.stop_reason is not None:
                 return self.stop_reason
@@ -1320,7 +1432,7 @@ class Day:
 
     def spend_poll(self):
         """Every SPEND_EVERY_S until the day ends: the monitor, for what no session reports as it records it (an
-        extension's refreshes between the steps)."""
+        extension's refreshes between the steps, or Pi recorder limit headers without arm C)."""
         while not self.ended():
             self.sleep(SPEND_EVERY_S)
             if self.ended() or self.watch_spend():
@@ -1334,7 +1446,7 @@ class Day:
             if where in self.meter_done:
                 return
             self.meter_done.add(where)
-        why = self.meter.read(where) or self.meter.stopped
+        why = self.scan_recorder_meters() or self.meter.read(where) or self.meter.stopped
         if why:
             self.stop(why)
 
@@ -1347,25 +1459,16 @@ class Day:
             self.stop(why)
 
     def meter_poll(self, header=None, arms=()):
-        """Every METER_EVERY_S until the day ends: a fresh reading, and the readings Pi's recorders kept from the
-        answers' headers since the last poll."""
-        seen = 0.0
+        """Every METER_EVERY_S until the day ends: a fresh reading, and any new readings Pi's recorders kept from the
+        answers' headers."""
         n = 0
         while not self.ended():
             self.sleep(METER_EVERY_S)
             if self.ended():
                 break
             n += 1
-            for a in arms:
-                rec = os.path.join(self.workdir, a, "records")
-                for name in (sorted(os.listdir(rec)) if os.path.isdir(rec) else []):
-                    if name.endswith("-recorder.jsonl") and a.split(".")[0] != "C":
-                        for t, v, reset in WA.meter_readings(os.path.join(rec, name), header):
-                            if t > seen and self.meter is not None:
-                                seen = max(seen, t)
-                                why = self.meter.see(v, reset, f"{a}'s answers", "an answer", t)
-                                if why:
-                                    self.stop(why)
+            if self.scan_recorder_meters(header, arms):
+                break
             self.meter_point(f"poll {n}")
 
     def settings_check(self, arm, where):
@@ -1512,8 +1615,10 @@ class Day:
             getattr(sess, "abort", lambda: None)()
 
     def run(self, arms, meter_header=None):
+        self.meter_header = meter_header
+        self.meter_arms = tuple(arms)
         threading.Thread(target=self.stop_at_end, daemon=True).start()
-        if self.ceiling_usd is not None:
+        if self.ceiling_usd is not None or (self.meter is not None and self.meter_header):
             threading.Thread(target=self.spend_poll, daemon=True).start()
         if self.meter is not None:
             threading.Thread(target=self.meter_poll, args=(meter_header, arms), daemon=True).start()

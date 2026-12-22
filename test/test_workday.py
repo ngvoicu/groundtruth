@@ -118,6 +118,17 @@ class Scenario(unittest.TestCase):
     def test_a_calibration_is_four_instances_of_a(self):
         self.assertEqual(W.arm_instances(["A", "A", "A", "A"]), ["A", "A.2", "A.3", "A.4"])
 
+    def test_side_model_defaults_for_claude_5_6(self):
+        self.assertEqual(W.SIDE_MODEL["claude-opus-5-6"], "claude-sonnet-5-6")
+        self.assertEqual(W.SIDE_MODEL["claude-sonnet-5-6"], "claude-haiku-5-5")
+        for model, want in (("claude-opus-5-6", "claude-sonnet-5-6"), ("claude-sonnet-5-6", "claude-haiku-5-5")):
+            args = argparse.Namespace(scenario="working-day-smoke-1.0", route="claude-subscription", model=model,
+                                      side_model=None, arms="A,K,KP", start="10:00", go=False, dry_run=True,
+                                      ceiling_usd=None, reserve=75.0, account_free="owner", pin=None, port=18598,
+                                      workdir=tempfile.gettempdir(), client_home=None, site_data=None)
+            plan = W.make_plan(args, SMOKE, now=at(9, 0), resolve=lambda *a, **k: [], snap=lambda r, m: None)
+            self.assertEqual(plan["models"], {"main": model, "side": want})
+
 
 class Schedule(unittest.TestCase):
     def test_steps_at_their_minutes_and_the_end_is_the_scenario_s(self):
@@ -420,6 +431,113 @@ class GuardCeiling(unittest.TestCase):
         self.assertFalse(W.guard_ceiling("openai-api", 1.0, None, go=True)[1])
 
 
+def claude_reading(model, short_rely=300, long_rely=3600, include_rely=True):
+    """Minimal Anthropic/Claude v3 reading for testing rely_on_s enforcement."""
+    p5, p1 = {"retention_s": 300}, {"retention_s": 3600}
+    if include_rely:
+        if short_rely is not None:
+            p5["rely_on_s"] = short_rely
+        if long_rely is not None:
+            p1["rely_on_s"] = long_rely
+    return {
+        "model": model, "name": model, "access": "subscription", "apis": ["anthropic-messages"],
+        "modalities": {"input": ["text"], "output": ["text"]},
+        "cache": {
+            "support": "yes", "short_profile": "5m", "long_profile": "1h",
+            "profiles": {"5m": p5, "1h": p1},
+            "regimes": [
+                {"when": {"cache_hint": "5m"}, "value": "5m"},
+                {"when": {"cache_hint": "1h"}, "value": "1h"},
+                {"when": {"cache_hint": "none"}, "value": "5m"},
+            ],
+            "retention": {"options": [
+                {"profile": "5m", "when": {"api": "anthropic-messages"}, "settings": []},
+                {"profile": "1h", "when": {"api": "anthropic-messages"}, "settings": []},
+            ]},
+        },
+        "price": {
+            "source": "provider-docs", "date": "2026-12-22",
+            "billing": [{"when": {}, "value": "subscription"}],
+            "reference": {"status": "known", "ref": f"anthropic/{model}"},
+            "text": [{"when": {"service_tier": "standard", "region": "global"},
+                      "value": {"input": 4.0, "output": 20.0, "cache_read": 0.2,
+                                "cache_write": {"5m": 5.0, "1h": 8.0}}}],
+            "other": [],
+        },
+    }
+
+
+class GuardLifetimes(unittest.TestCase):
+    def test_positive_lifetimes_pass_and_invalid_values_fail_closed(self):
+        good = {"arms": ["A", "K", "KP"], "prices": {"dataset_version": "ds-ok"},
+                "estimate": {"refused": None, "per_arm": {
+                    "A": {"lifetime_s": {"main": 300, "side": 300}},
+                    "K": {"lifetime_s": {"main": 3600, "side": 3600}},
+                    "KP": {"lifetime_s": {"main": 3600, "side": 3600}},
+                }}}
+        self.assertTrue(W.guard_lifetimes(good)[1])
+        for bad in (None, 0, -300, False, True, float("nan"), float("inf")):
+            with self.subTest(bad=bad):
+                plan = {"arms": ["A", "K", "KP"], "prices": {"dataset_version": "ds-bad"},
+                        "estimate": {"refused": None, "per_arm": {
+                            "A": {"lifetime_s": {"main": 300, "side": 300}},
+                            "K": {"lifetime_s": {"main": bad, "side": 3600}},
+                            "KP": {"lifetime_s": {"main": 3600, "side": 3600}},
+                        }}}
+                name, ok, words = W.guard_lifetimes(plan)
+                self.assertEqual(name, "lifetimes")
+                self.assertFalse(ok)
+                self.assertIn("K", words)
+                self.assertIn("main", words)
+                self.assertIn("ds-bad", words)
+        missing_side = {"arms": ["K"], "prices": {"dataset_version": "ds-miss"},
+                        "estimate": {"refused": None, "per_arm": {"K": {"lifetime_s": {"main": 3600}}}}}
+        self.assertFalse(W.guard_lifetimes(missing_side)[1])
+        pilot_ok = dict(missing_side, pilot=True)
+        self.assertTrue(W.guard_lifetimes(pilot_ok)[1])
+
+    def test_claude_opus_5_6_without_rely_on_s_is_strictly_refused(self):
+        opus_no_rely = claude_reading("claude-opus-5-6", include_rely=False)
+        sonnet_ok = claude_reading("claude-sonnet-5-6", short_rely=300, long_rely=3600)
+        prices = dict(snap([opus_no_rely, sonnet_ok], provider="claude-subscription"), dataset_version="ds-56-norely")
+        models = {"main": "claude-opus-5-6", "side": "claude-sonnet-5-6"}
+        est = W.estimate(DAY1, prices, models, ["A", "K", "KP"], "claude-subscription", RUN1_START)
+        self.assertIsNone(est["refused"])
+        _, ok, words = W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models, "prices": prices,
+                                          "estimate": est})
+        self.assertFalse(ok)
+        self.assertIn("main", words)
+        self.assertIn("ds-56-norely", words)
+        # Also fail closed when no replay estimate is available (e.g. missing reference run)
+        _, ok_no_est, words_no_est = W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models, "prices": prices,
+                                                        "estimate": None})
+        self.assertFalse(ok_no_est)
+        self.assertIn("claude-opus-5-6", words_no_est)
+        self.assertIn("ds-56-norely", words_no_est)
+        # Missing only long rely_on_s still refuses K/KP without an estimate
+        opus_short_only = claude_reading("claude-opus-5-6", short_rely=300, long_rely=None)
+        prices_short = dict(snap([opus_short_only, sonnet_ok], provider="claude-subscription"),
+                            dataset_version="ds-56-short")
+        _, ok_short, words_short = W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models,
+                                                      "prices": prices_short, "estimate": None})
+        self.assertFalse(ok_short)
+        self.assertIn("cache_long_s", words_short)
+        self.assertIn("ds-56-short", words_short)
+        # Both positive passes
+        opus_ok = claude_reading("claude-opus-5-6", short_rely=300, long_rely=3600)
+        prices_ok = dict(snap([opus_ok, sonnet_ok], provider="claude-subscription"), dataset_version="ds-56-ok")
+        est_ok = W.estimate(DAY1, prices_ok, models, ["A", "K", "KP"], "claude-subscription", RUN1_START)
+        self.assertTrue(W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models, "prices": prices_ok,
+                                           "estimate": est_ok})[1])
+        self.assertTrue(W.guard_lifetimes({"arms": ["A", "K", "KP"], "models": models, "prices": prices_ok,
+                                           "estimate": None})[1])
+
+    def test_delegates_when_prices_missing_or_estimate_refused(self):
+        self.assertTrue(W.guard_lifetimes({"arms": ["K"], "prices": None, "estimate": None})[1])
+        self.assertTrue(W.guard_lifetimes({"arms": ["K"], "prices": {"dataset_version": "d"},
+                                           "estimate": {"refused": "promo"}})[1])
+
+
 # --- the price snapshot and the dry run's price ----------------------------------------------------------------------
 
 class Prices(unittest.TestCase):
@@ -618,6 +736,97 @@ class TheDay(unittest.TestCase):
         self.assertEqual(len(FakeSession.sent), 3)
 
 
+class MeterRecorderScan(unittest.TestCase):
+    HEADER = "anthropic-ratelimit-unified-7d-utilization"
+
+    def _write_reading(self, wd, arm, session, t_iso, utilization, reset="1797000000"):
+        path = os.path.join(wd, arm, "records", f"{session}-recorder.jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a") as f:
+            f.write(json.dumps({"t": t_iso, "ev": "response", "limit_headers": {
+                self.HEADER: str(utilization),
+                "anthropic-ratelimit-unified-7d-reset": reset,
+            }}) + "\n")
+
+    def _day(self, wd, private, arms=("A", "K", "KP"), reserve=75.0):
+        sched = W.schedule(SMOKE, "10:00", now=at(9, 59))
+        records = {}
+        for a in arms:
+            os.makedirs(os.path.join(wd, a, "records"), exist_ok=True)
+            os.makedirs(os.path.join(wd, a, "agent"), exist_ok=True)
+            open(os.path.join(wd, a, "agent", "settings.json"), "w").write("{}")
+            records[a] = {"settings_sha256": WA.sha256_file(os.path.join(wd, a, "agent", "settings.json"))}
+        meter = W.DayMeter("claude-subscription", reserve, private, fresh=None,
+                           clock=lambda: at(10, 0), say=lambda *a: None)
+        d = W.Day(SMOKE, sched, wd, {"main": "claude-opus-5-6", "side": "claude-sonnet-5-6"},
+                  "claude-subscription", {"pi": "/tmp/pi"}, {"GT_KEY": "k"}, None, records,
+                  day=D.Day(sched["t0"], now=lambda: at(10, 0)), session_class=FakeSession,
+                  clock=lambda: at(10, 0), meter=meter, meter_header=self.HEADER, meter_arms=arms)
+        return d, meter
+
+    def test_watch_spend_and_spend_poll_trigger_reserve_stop_without_arm_c(self):
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as private:
+            d, meter = self._day(wd, private, arms=("A", "K", "KP"), reserve=75.0)
+            slept = []
+            aborted = []
+
+            class Abortable:
+                def abort(self):
+                    aborted.append(True)
+
+            d.enlist(Abortable())
+
+            def fake_sleep(s):
+                slept.append(s)
+                if len(slept) == 1:
+                    self._write_reading(wd, "A", "main", "2026-12-02T08:00:10.000Z", 0.60)
+                elif len(slept) == 2:
+                    self._write_reading(wd, "K", "main", "2026-12-02T08:00:20.000Z", 0.76)
+
+            d.sleep = fake_sleep
+            d.spend_poll()
+            self.assertEqual(slept, [W.SPEND_EVERY_S, W.SPEND_EVERY_S])
+            self.assertEqual(d.stop_reason, "the plan's meter reached the reserve")
+            self.assertEqual(d.stop_public, "the day stopped at the plan's meter")
+            self.assertEqual(aborted, [True])
+            self.assertEqual(meter.stopped, "the plan's meter reached the reserve")
+            rows = W.read_rows(meter.path)
+            self.assertEqual([r["reading"] for r in rows if "reading" in r], [60.0, 76.0])
+
+    def test_per_file_watermark_catches_earlier_timestamp_on_other_arm_and_skips_c(self):
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as private:
+            d, meter = self._day(wd, private, arms=("C", "A", "K"), reserve=75.0)
+            self._write_reading(wd, "C", "main", "2026-12-02T08:00:05.000Z", 0.99)
+            self._write_reading(wd, "K", "main", "2026-12-02T08:00:10.500Z", 0.60)
+            self.assertIsNone(d.scan_recorder_meters())
+            # Repeated scan and break meter_point must not duplicate K's reading.
+            self.assertIsNone(d.scan_recorder_meters())
+            d.meter_point("at the break coffee")
+            self.assertEqual([r["reading"] for r in W.read_rows(meter.path)], [60.0])
+            # Earlier timestamp flushed later by A must still be processed and stop the run.
+            self._write_reading(wd, "A", "main", "2026-12-02T08:00:10.200Z", 0.75)
+            why = d.scan_recorder_meters()
+            self.assertEqual(why, "the plan's meter reached the reserve")
+            self.assertEqual(d.stop_reason, "the plan's meter reached the reserve")
+            self.assertEqual([r["reading"] for r in W.read_rows(meter.path) if "reading" in r], [60.0, 75.0])
+
+    def test_day_run_starts_spend_poll_for_subscription_meter_without_ceiling(self):
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as private:
+            d, _ = self._day(wd, private, arms=("A", "K", "KP"), reserve=75.0)
+            import threading
+            spend_started = threading.Event()
+            meter_started = threading.Event()
+            seen_meter = []
+            d.run_arm = lambda a: None
+            d.spend_poll = spend_started.set
+            d.meter_poll = lambda h, arms: (seen_meter.append((h, tuple(arms))), meter_started.set())
+            d.stop_at_end = lambda: None
+            d.run(["A", "K", "KP"], meter_header=self.HEADER)
+            self.assertTrue(spend_started.wait(2.0))
+            self.assertTrue(meter_started.wait(2.0))
+            self.assertEqual(seen_meter, [(self.HEADER, ("A", "K", "KP"))])
+
+
 class DryRun(unittest.TestCase):
     def test_the_dry_run_prints_every_part_and_sends_nothing(self):
         args = argparse.Namespace(scenario="working-day-smoke-1.0", route="openai-api", model="gpt-6-luna",
@@ -633,7 +842,8 @@ class DryRun(unittest.TestCase):
         for part in ("1. The schedule", "2. The arms", "3. The entries", "4. The price", "5. The guards",
                      "Nothing was sent to a model."):
             self.assertIn(part, text)
-        self.assertEqual(len(checks), 13)
+        self.assertEqual(len(checks), 14)
+        self.assertIn(("lifetimes", True), [(n, ok) for n, ok, _ in checks])
         self.assertIn(("account's day", False), [(n, ok) for n, ok, _ in checks])     # no client home here
 
 
