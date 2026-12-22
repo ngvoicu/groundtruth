@@ -1746,7 +1746,7 @@ def run_day(args):
                                projected=day_projection(args, g, scenario, plan["arms"]))
         say("installing the arms' clients and Provimux at their pins", log=log)
         tools = WA.install_tools(wd, plan["pins"])
-        shutil.copy2(WA.RECORDER, os.path.join(wd, "recorder.ts"))
+        WA.install_recorder(wd)
         src = WA.prepare_source(wd, scenario["work"])
         for a in plan["arms"]:
             say(f"building arm {a}", log=log)

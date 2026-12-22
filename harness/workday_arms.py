@@ -58,6 +58,17 @@ RELEASE_HOSTS = frozenset({
 REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 MAX_RELEASE_REDIRECTS = 5
 RECORDER = os.path.join(HERE, "parity_recorder.ts")
+RECORDER_HELPERS = (os.path.join(HERE, "provimux_bridge_recorder.ts"),)
+
+
+def install_recorder(run_dir):
+    """Copy the recorder extension and its sibling helper modules into run_dir so relative imports resolve outside
+    harness/."""
+    dest = os.path.join(run_dir, "recorder.ts")
+    shutil.copy2(RECORDER, dest)
+    for helper in RECORDER_HELPERS:
+        shutil.copy2(helper, os.path.join(run_dir, os.path.basename(helper)))
+    return dest
 # Pi's provider per route: a key, or a subscription's login token (harness/handoff.py's pi_env), as parity's PiDriver
 PI_ROUTES = {"openai-api": "openai", "anthropic-api": "anthropic", "openrouter": "openrouter",
              "codex-subscription": "openai-codex", "claude-subscription": "anthropic"}

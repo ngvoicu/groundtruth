@@ -503,6 +503,18 @@ class CacheBreakpoints(unittest.TestCase):
                                            {"type": "text", "text": "y", "cache_control": {"type": "ephemeral"}}]}]}),
                          ["1h", None])
 
+    def test_installed_recorder_loads_outside_harness(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            recorder = WA.install_recorder(tmp)
+            self.assertEqual(recorder, os.path.join(tmp, "recorder.ts"))
+            self.assertTrue(os.path.isfile(recorder))
+            for helper in WA.RECORDER_HELPERS:
+                self.assertTrue(os.path.isfile(os.path.join(tmp, os.path.basename(helper))))
+            script = 'const m = await import(process.argv[1]); if (typeof m.default !== "function") process.exit(1);'
+            res = subprocess.run(["node", "--input-type=module", "-e", script, recorder],
+                                 capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
