@@ -106,10 +106,38 @@ def ttl_seconds(v):
 # ---------------------------------------------------------------------------------------------------------------
 # Requests
 
+def _pi_write_split(u):
+    """Pi's cache-write total and per-lifetime split (or None when Pi gave no breakdown).
+
+    Pi 1.11.0 reports `cacheWrite` (total) and `cacheWrite1h` (the 1h subset; 0 when the provider omitted the split
+    or when no 1h tokens were written). A bare `cacheWrite1h: 0` without `cacheWrite5m` therefore yields no split so
+    R5 takes the next source; a positive `cacheWrite1h <= cacheWrite` splits into `{300: cacheWrite - cacheWrite1h,
+    3600: cacheWrite1h}`; explicit `cacheWrite<ttl>` keys (e.g. `cacheWrite5m` + `cacheWrite1h`) are kept when
+    non-negative and summing to `cacheWrite`."""
+    raw = {}
+    for k, n in u.items():
+        m = re.fullmatch(r"cacheWrite(\d+[smhd])", k)
+        if m and n is not None:
+            ttl = ttl_seconds(m.group(1))
+            if ttl:
+                raw[ttl] = int(n)
+    has_total = u.get("cacheWrite") is not None
+    if not raw or any(v < 0 for v in raw.values()):
+        return int(u.get("cacheWrite") or 0), None
+    if list(raw) == [3600]:
+        w1h = raw[3600]
+        write = int(u["cacheWrite"] or 0) if has_total else w1h
+        if w1h <= 0 or w1h > write:
+            return write, None
+        return write, {300: write - w1h, 3600: w1h}
+    write = int(u["cacheWrite"] or 0) if has_total else sum(raw.values())
+    return write, (raw if sum(raw.values()) == write else None)
+
+
 def tokens_of_usage(u):
     """A provider's usage as (tokens, writes by lifetime or None, cached_reported). OpenAI's Responses usage counts
     cached and written tokens inside input_tokens; Anthropic's Messages usage counts them apart; Pi's own usage
-    (input, cacheRead, cacheWrite, output) is uncached input apart too."""
+    (input, cacheRead, cacheWrite, output, optional cacheWrite1h/cacheWrite5m) is uncached input apart too."""
     if u is None:
         return None, None, False
     if "input_tokens_details" in u or ("input_tokens" in u and "cache_read_input_tokens" not in u
@@ -142,9 +170,9 @@ def tokens_of_usage(u):
             split = None
         return ({"uncached": int(u.get("input_tokens") or 0), "cache_read": int(u.get("cache_read_input_tokens") or 0),
                  "cache_write": write, "output": int(u.get("output_tokens") or 0)}, split, True)
-    # Pi's usage: no split by lifetime (Pi turns a missing split into the short one: R5 takes the next source)
+    write, split = _pi_write_split(u)
     return ({"uncached": int(u.get("input") or 0), "cache_read": int(u.get("cacheRead") or 0),
-             "cache_write": int(u.get("cacheWrite") or 0), "output": int(u.get("output") or 0)}, None,
+             "cache_write": write, "output": int(u.get("output") or 0)}, split,
             "cacheRead" in u)
 
 
@@ -280,7 +308,7 @@ def requests_of(arm_dir, prices, arm=None):
                     r["by"] = x.get("by") or "extension"
                     r["trigger"] = x.get("trigger") or r["trigger"]
         if x.get("event") == "warm" and x.get("usage") and x.get("action") in ("warm", "missed", "cancelled"):
-            tokens, split, _ = tokens_of_usage({k: x["usage"].get(k, 0) for k in ("input", "cacheRead", "cacheWrite", "output")})
+            tokens, split, _ = tokens_of_usage(x["usage"])
             model = (x.get("model") or "").split("/")[-1]
             sess = _session_of_model(arm, model)
             if sess is None:   # one model in both sessions: the session whose context it refreshed

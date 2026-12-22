@@ -70,6 +70,67 @@ class Usage(unittest.TestCase):
         t, split, cached = WR.tokens_of_usage({"input": 3, "cacheRead": 147117, "cacheWrite": 692, "output": 1152})
         self.assertEqual(t, toks(3, 147117, 692, 1152))
         self.assertIsNone(split)
+        self.assertTrue(cached)
+
+    def test_pis_usage_cache_write_1h(self):
+        # Pi 1.11.0 compaction write all at 1h
+        u = {"input": 4, "output": 2562, "cacheRead": 150980, "cacheWrite": 2352,
+             "totalTokens": 155898, "cacheWrite1h": 2352, "reasoning": 0}
+        t, split, cached = WR.tokens_of_usage(u)
+        self.assertEqual(t, toks(4, 150980, 2352, 2562))
+        self.assertEqual(split, {300: 0, 3600: 2352})
+        self.assertTrue(cached)
+
+        # Partial 1h subset without explicit cacheWrite5m: remainder is 5m
+        t, split, cached = WR.tokens_of_usage(
+            {"input": 4, "cacheRead": 50000, "cacheWrite": 3000, "cacheWrite1h": 2000, "output": 100})
+        self.assertEqual(t, toks(4, 50000, 3000, 100))
+        self.assertEqual(split, {300: 1000, 3600: 2000})
+        self.assertTrue(cached)
+
+        # Bare cacheWrite1h=0 without cacheWrite5m gives no split (Pi encodes omitted splits as 0)
+        for cw in (1753, 0):
+            t, split, cached = WR.tokens_of_usage(
+                {"input": 4, "cacheRead": 118603, "cacheWrite": cw, "cacheWrite1h": 0, "output": 2267})
+            self.assertEqual(t, toks(4, 118603, cw, 2267))
+            self.assertIsNone(split)
+            self.assertTrue(cached)
+
+        # Missing cacheWrite total falls back to cacheWrite1h
+        t, split, _ = WR.tokens_of_usage({"input": 1, "cacheRead": 0, "cacheWrite1h": 500, "output": 2})
+        self.assertEqual(t, toks(1, 0, 500, 2))
+        self.assertEqual(split, {300: 0, 3600: 500})
+
+    def test_pis_usage_mixed_cache_write_5m_and_1h(self):
+        # Explicit cacheWrite5m + cacheWrite1h
+        t, split, cached = WR.tokens_of_usage(
+            {"input": 4, "cacheRead": 1000, "cacheWrite": 300, "cacheWrite5m": 100, "cacheWrite1h": 200, "output": 7})
+        self.assertEqual(t, toks(4, 1000, 300, 7))
+        self.assertEqual(split, {300: 100, 3600: 200})
+        self.assertTrue(cached)
+
+        # Explicit 5m-only split (cacheWrite5m present with cacheWrite1h=0, or alone)
+        t, split, _ = WR.tokens_of_usage(
+            {"input": 4, "cacheRead": 1000, "cacheWrite": 300, "cacheWrite5m": 300, "cacheWrite1h": 0, "output": 7})
+        self.assertEqual(split, {300: 300, 3600: 0})
+        t, split, _ = WR.tokens_of_usage(
+            {"input": 4, "cacheRead": 1000, "cacheWrite": 300, "cacheWrite5m": 300, "output": 7})
+        self.assertEqual(split, {300: 300})
+
+        # Missing cacheWrite total sums explicit buckets
+        t, split, _ = WR.tokens_of_usage(
+            {"input": 4, "cacheRead": 1000, "cacheWrite5m": 100, "cacheWrite1h": 200, "output": 7})
+        self.assertEqual(t, toks(4, 1000, 300, 7))
+        self.assertEqual(split, {300: 100, 3600: 200})
+
+        # Inconsistent or negative splits are discarded
+        for bad in (
+            {"input": 4, "cacheRead": 0, "cacheWrite": 100, "cacheWrite1h": 200, "output": 1},
+            {"input": 4, "cacheRead": 0, "cacheWrite": 500, "cacheWrite5m": 100, "cacheWrite1h": 200, "output": 1},
+            {"input": 4, "cacheRead": 0, "cacheWrite": 100, "cacheWrite1h": -10, "output": 1},
+        ):
+            _, split, _ = WR.tokens_of_usage(bad)
+            self.assertIsNone(split, bad)
 
     def test_what_a_request_asked(self):
         self.assertEqual(WR.asked_of({"prompt_cache_options": {"ttl": "30m"}}), ("prompt_cache_options.ttl=30m", 1800))
@@ -306,7 +367,7 @@ class AnthropicWritesAtTheAskedLifetime(unittest.TestCase):
 
     T0 = "2026-12-03T09:00:00.000Z"
 
-    def arm(self, tmp, ttl, usage, refresh=None):
+    def arm(self, tmp, ttl, usage, refresh=None, events=None):
         d = os.path.join(tmp, "X")
         os.makedirs(d)
         request = {"t": self.T0, "ev": "request", "model": "claude-opus-5-5", "prompt_cache_options": None,
@@ -316,6 +377,10 @@ class AnthropicWritesAtTheAskedLifetime(unittest.TestCase):
                          {"t": "2026-12-03T09:00:05.000Z", "ev": "answer", "type": "message_stop",
                           "model": "claude-opus-5-5", "usage": usage}):
                 f.write(json.dumps(line) + "\n")
+        if events:
+            with open(os.path.join(d, "main-events.jsonl"), "w") as f:
+                for line in events:
+                    f.write(json.dumps(line) + "\n")
         if refresh:
             with open(os.path.join(d, "keeper.jsonl"), "w") as f:
                 f.write(json.dumps(refresh) + "\n")
@@ -353,6 +418,66 @@ class AnthropicWritesAtTheAskedLifetime(unittest.TestCase):
         self.assertEqual(len(kw), 1)
         self.assertEqual((kw[0]["write_lifetime_s"], kw[0]["write_lifetime_from"]), (3600, "request"))
         self.assertAlmostEqual(kw[0]["usd"], 0.08)
+
+    def test_pi_compaction_prices_cache_write_1h_at_the_1_hour_rate(self):
+        # Gateway-added 1h cache (recorder saw cache_ttl=None, answer gave 1h split); compaction comes from Pi events
+        work_1h = dict(self.NO_SPLIT, cache_creation={"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 10000})
+        compaction = [
+            {"at": "2026-12-03T09:10:00.000Z", "type": "compaction_start", "reason": "manual"},
+            {"at": "2026-12-03T09:10:18.000Z", "type": "compaction_end", "reason": "manual", "aborted": False,
+             "result": {"tokensBefore": 152595, "estimatedTokensAfter": 11337,
+                        "usage": {"input": 4, "output": 2562, "cacheRead": 150980, "cacheWrite": 2352,
+                                  "cacheWrite1h": 2352, "totalTokens": 155898}}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = self.arm(tmp, None, work_1h, events=compaction)
+        cp = [r for r in rows if r["kind"] == "compaction"]
+        self.assertEqual(len(cp), 1)
+        self.assertEqual((cp[0]["write_lifetime_s"], cp[0]["write_lifetime_from"]), (3600, "answer"))
+        self.assertEqual(cp[0]["write_by_lifetime"], {300: 0, 3600: 2352})
+        want = (4 * 5 + 150980 * 0.5 + 2352 * 8 + 2562 * 25) / 1e6
+        self.assertAlmostEqual(cp[0]["usd"], want, places=9)
+
+    def test_pi_compaction_prices_mixed_5m_and_1h_writes(self):
+        compaction = [
+            {"at": "2026-12-03T09:10:00.000Z", "type": "compaction_start", "reason": "manual"},
+            {"at": "2026-12-03T09:10:10.000Z", "type": "compaction_end", "reason": "manual", "aborted": False,
+             "result": {"tokensBefore": 120000, "estimatedTokensAfter": 20000,
+                        "usage": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 10000,
+                                  "cacheWrite5m": 4000, "cacheWrite1h": 6000}}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = self.arm(tmp, None, self.NO_SPLIT, events=compaction)
+        cp = [r for r in rows if r["kind"] == "compaction"][0]
+        self.assertEqual((cp["write_lifetime_s"], cp["write_lifetime_from"]), (3600, "answer"))
+        self.assertEqual(cp["write_by_lifetime"], {300: 4000, 3600: 6000})
+        self.assertAlmostEqual(cp["usd"], (4000 * 5 + 6000 * 8) / 1e6, places=9)
+
+    def test_pi_compaction_zero_cache_write_1h_falls_back_by_r5(self):
+        # Bare cacheWrite1h=0 without cacheWrite5m must not override a 1h session's asked ttl, and defaults to 5m otherwise
+        compaction = [
+            {"at": "2026-12-03T09:10:00.000Z", "type": "compaction_start", "reason": "manual"},
+            {"at": "2026-12-03T09:10:10.000Z", "type": "compaction_end", "reason": "manual", "aborted": False,
+             "result": {"tokensBefore": 120000, "estimatedTokensAfter": 20000,
+                        "usage": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 10000, "cacheWrite1h": 0}}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cp_1h = [r for r in self.arm(tmp, "1h", self.NO_SPLIT, events=compaction) if r["kind"] == "compaction"][0]
+        self.assertEqual((cp_1h["write_lifetime_s"], cp_1h["write_lifetime_from"], cp_1h["usd"]), (3600, "request", 0.08))
+        with tempfile.TemporaryDirectory() as tmp:
+            cp_5m = [r for r in self.arm(tmp, None, self.NO_SPLIT, events=compaction) if r["kind"] == "compaction"][0]
+        self.assertEqual((cp_5m["write_lifetime_s"], cp_5m["write_lifetime_from"], cp_5m["usd"]), (300, "default", 0.05))
+
+    def test_a_keeper_s_refresh_with_cache_write_1h_without_asked_ttl(self):
+        refresh = {"event": "warm", "action": "warm", "model": "anthropic/claude-opus-5-5", "seconds": 2.0,
+                   "at": "2026-12-03T09:55:02.000Z", "contextTokens": 10000,
+                   "usage": {"input": 0, "cacheRead": 0, "cacheWrite": 10000, "cacheWrite1h": 10000, "output": 0}}
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = self.arm(tmp, None, self.NO_SPLIT, refresh)
+        kw = [r for r in rows if r["kind"] == "keep-warm"][0]
+        self.assertEqual((kw["write_lifetime_s"], kw["write_lifetime_from"]), (3600, "answer"))
+        self.assertEqual(kw["write_by_lifetime"], {300: 0, 3600: 10000})
+        self.assertAlmostEqual(kw["usd"], 0.08)
 
 
 def calibration_record(run_id, totals):
