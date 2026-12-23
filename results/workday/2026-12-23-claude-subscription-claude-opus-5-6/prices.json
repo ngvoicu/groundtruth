@@ -1,0 +1,115 @@
+{
+ "source": "https://providers.dev/api/v3/readings/claude-subscription",
+ "dataset_version": "76f4592d661f1245",
+ "generated_at": "2026-12-22T19:49:42Z",
+ "read_at": "2026-12-23T06:15:07Z",
+ "reader": null,
+ "entries": [
+  {
+   "ref": "claude-subscription/claude-opus-5-6",
+   "billing": "reference",
+   "price_from": "anthropic/claude-opus-5-6",
+   "rates": [
+    {
+     "meter": "input",
+     "lifetime_s": null,
+     "usd_per_million": 4
+    },
+    {
+     "meter": "cache_read",
+     "lifetime_s": null,
+     "usd_per_million": 0.2
+    },
+    {
+     "meter": "output",
+     "lifetime_s": null,
+     "usd_per_million": 20
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 300,
+     "usd_per_million": 5
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 3600,
+     "usd_per_million": 8
+    }
+   ],
+   "tiers": [],
+   "next_change": null,
+   "introductory": null,
+   "service_tiers": [],
+   "retention": {
+    "options": [
+     {
+      "value": "5m",
+      "retention_s": 300,
+      "profile": "short"
+     },
+     {
+      "value": "1h",
+      "retention_s": 3600,
+      "profile": "long"
+     }
+    ],
+    "default": "5m"
+   },
+   "cache_short_s": 300,
+   "cache_long_s": 3600
+  },
+  {
+   "ref": "claude-subscription/claude-sonnet-5-6",
+   "billing": "reference",
+   "price_from": "anthropic/claude-sonnet-5-6",
+   "rates": [
+    {
+     "meter": "input",
+     "lifetime_s": null,
+     "usd_per_million": 2
+    },
+    {
+     "meter": "cache_read",
+     "lifetime_s": null,
+     "usd_per_million": 0.1
+    },
+    {
+     "meter": "output",
+     "lifetime_s": null,
+     "usd_per_million": 10
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 300,
+     "usd_per_million": 2.5
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 3600,
+     "usd_per_million": 4
+    }
+   ],
+   "tiers": [],
+   "next_change": null,
+   "introductory": null,
+   "service_tiers": [],
+   "retention": {
+    "options": [
+     {
+      "value": "5m",
+      "retention_s": 300,
+      "profile": "short"
+     },
+     {
+      "value": "1h",
+      "retention_s": 3600,
+      "profile": "long"
+     }
+    ],
+    "default": "5m"
+   },
+   "cache_short_s": 300,
+   "cache_long_s": 3600
+  }
+ ]
+}

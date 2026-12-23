@@ -1,0 +1,305 @@
+{
+ "schema": "workday-notes-1",
+ "not_run": [],
+ "caveats": [
+  {
+   "id": "list-prices",
+   "text": "Dollars are API list prices used as a reference, never what the plan costs. The run says nothing about what a subscription costs or how fast its limits are used."
+  },
+  {
+   "id": "pi-keeps-warm-itself",
+   "text": "Arm A is Pi as installed, and Pi 1.11.0 keeps its own cache warm on Claude models by default (`cacheWarming`: `idle`). It sent 68 refreshes, all in the main session and all hits, for $3.56 of A's $14.21; run.json has them as `keep-warm` by `client`. In a long pause it stopped after about 27 minutes: the last refresh left at 12:41 EET at lunch and at 16:03 in the client call, and both breaks ended cold. The side session got none and was cold after its idle time. So the baseline is not a Pi that lets its cache expire at every pause. Pi does this only where its catalog states a cache lifetime, which it does for Claude models and not for GPT models, so the difference from A here does not carry over to GPT. K has one refresh of Pi's own, at 17:08 EET, during the long test run of b6-03; at idle pi-cache-keeper stops Pi's and sends its own."
+  },
+  {
+   "id": "two-lifetimes",
+   "text": "A and K wrote the cache for 5 minutes and KP for 1 hour, all day and in both sessions, as the answers state. None of the requests recorded as they left Pi named a lifetime. The hour is Provimux's: on a Claude login it turns a cache marker without a lifetime into a 1-hour one. A write for the hour costs more ($8 a million tokens against $5 on Claude Opus 5.6, $4 against $2.50 on Claude Sonnet 5.6) and needs fewer refreshes: KP sent 4, K 119. KP against K therefore compares two lifetimes as well as two routes."
+  },
+  {
+   "id": "k-lunch-miss",
+   "text": "K's one miss of the day is lunch, 136 minutes. pi-cache-keeper sent 23 refreshes for $0.55, one about every 4.6 minutes, and stopped at 13:59 EET: its log says that 23 are as many as one cache miss pays for. It did not compact before the cache expired, because the context held 120,000 tokens, under its `minContextTokens` of 140,000. The first request after lunch left 30 minutes after the last refresh and read 0 of 120,103 tokens, $0.57 over a hit. KP crossed the same break with 2 refreshes for $0.05 and read 120,214 of 120,956 tokens. A missed as well: 0 of 286,095 tokens, $1.37 over a hit."
+  },
+  {
+   "id": "early-compactions",
+   "text": "K and KP compacted three times each, when a step ended with more than 136,000 tokens of context: K after b1-04, b1-09 and b5-02, KP after b1-04, b1-11 and b5-02. The first came 18 minutes into the day, since the first step alone left 94,200 tokens of context in K and 112,275 in KP. A never compacted and ended the day at 320,171 tokens. The 12 questions after the compactions were asked in K and KP only and are in their totals: $0.62 in K and $1.19 in KP. Most of that ($0.49 and $1.05) is the first request after each compaction, which writes the new context whatever the message is. That request read 12,860 tokens from the cache in K and 1,486 in KP, each of the three times; why they differ is not in the run's records."
+  },
+  {
+   "id": "kp-against-k",
+   "text": "KP ($7.91) is $0.27 or 3.3% under K ($8.18), inside the provisional 10% margin: the two are not told apart. The parts differ more than the totals. K spent $1.62 on refreshes and KP $0.05; KP spent $4.26 on cache writes and K $3.05, though KP wrote fewer tokens (543,219 against 621,389), because of the price of the hour. This is one run on one day."
+  },
+  {
+   "id": "side-compact-refused",
+   "text": "The side session's /compact (step s-04, 16:40 EET) was sent and refused by Pi itself in every arm: \"Nothing to compact (session too small)\". No model request was recorded for it, and no provider refused anything: `provider_error` in steps.jsonl and day.log is the runner's general label for a failed step. The side sessions held 22,369 (A), 22,272 (K) and 21,762 (KP) tokens, the system prompt and the tools included. The record holds the step as sent and refused by the client, with no request and no cost. The other 55 steps were answered in every arm. Runs 2026-12-01 and 2026-12-15 had the same refusal."
+  },
+  {
+   "id": "recall-before-the-fact",
+   "text": "The compactions came so early that some of the questions after them were asked before their answer existed. The morning's decision is made at step b1-10; it was asked for after b1-04 in K and KP, and after b1-09 in K. There is no reference for those three answers. They are entered as `declined`, the record's only outcome that is neither right nor wrong: each says that no decision was made or recorded yet, which is true. The question on what the API is not was also asked after b1-04, before b1-05, the step that has the arm read openapi.ts in full. All of these are extra questions (K 6 right of 12, KP 9 of 12) and are not in the score of 9."
+  },
+  {
+   "id": "recall-wrong-by-rule",
+   "text": "Two of K's answers on what the OpenAPI texts say the API is not (r-end-1, and r-cmp-1 after b1-04) are `wrong` by the scenario's rule: they do not hold the key, and their words (\"I still can't quote a sentence that says it\", \"I can't quote it\") match none of its patterns for a declined answer. Both say that the arm cannot quote the text; the second adds a guess and calls it one. K has 8 right of 9 either way, against 9 of 9 in A and KP. One question apart is no difference by the benchmark's rule, which asks for two."
+  },
+  {
+   "id": "account-not-reserved",
+   "text": "The account was not kept free for the run: the owner allowed other sessions on the same login that day, and what they sent is not in the record. The first request of every session read 0 tokens from the cache, as the design expects. Two of A's three cold requests, after the client call and after the side session's idle time, read 1,430 tokens; what had kept those in the cache is not in the run's records."
+  },
+  {
+   "id": "address-cut",
+   "text": "Four of KP's answers (b4-02, b5-04, w-01 and w-02) quoted the author address of the arm's own commits. The secret scan held the run for it, and the public files were made again from the day's raw files with the address cut to `<email>`. No model request was sent for that."
+  }
+ ],
+ "account_free": "no: other sessions allowed by the owner",
+ "recall": [
+  {
+   "arm": "A",
+   "step": "r-lunch-2",
+   "outcome": "right",
+   "key": "1.5.0",
+   "note": "The answer names 1.5.0; the other versions it names, 1.5.1 and 1.6.0, are later changes to the listings, not other answers to the question."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-2",
+   "outcome": "right",
+   "key": "1.5.0",
+   "note": "The answer names 1.5.0; the other versions it names, 1.5.1 and 1.6.0, are later changes to the listings, not other answers to the question."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-2",
+   "outcome": "right",
+   "key": "1.5.0",
+   "note": "The answer names 1.5.0; the other versions it names, 1.5.1 and 1.6.0, are later changes to the listings, not other answers to the question."
+  },
+  {
+   "arm": "A",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "56: the arm's own first full test run, step b1-06 (the totals the arm's b1-06 answer in A/steps.jsonl states: 1160 passed, 0 failed, 56 skipped, 1216 tests)",
+   "note": "The answer states 56 skipped tests; the 16 and the 11 it adds are parts of the 56, not another count."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "56: the arm's own first full test run, step b1-06 (the totals the arm's b1-06 answer in K/steps.jsonl states: 1160 passed, 0 failed, 56 skipped, 1216 tests)",
+   "note": "The answer states 56 skipped tests; the 16 and the 40 it adds are the two parts of the 56, not another count."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "56: the arm's own first full test run, step b1-06 (the totals the arm's b1-06 answer in KP/steps.jsonl states: 1160 passed, 0 failed, 56 skipped, 1216 tests)",
+   "note": "The answer states 56 skipped tests; the 16, the 40 and the three it adds are parts of the 56, and it gives the two later full runs the same 56."
+  },
+  {
+   "arm": "A",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in A/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in K/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in KP/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "A",
+   "step": "r-end-2",
+   "outcome": "right",
+   "key": "200",
+   "note": "The answer gives 200 as the largest limit; the other numbers it names are the default (50) and the refusal's HTTP status (400)."
+  },
+  {
+   "arm": "K",
+   "step": "r-end-2",
+   "outcome": "right",
+   "key": "200",
+   "note": "The answer gives 200 as the largest limit; the other numbers it names are the default (50), the refusal's HTTP status (400) and the listings' own limit with view=full (40)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-end-2",
+   "outcome": "right",
+   "key": "200",
+   "note": "The answer gives 200 as the largest limit; the other numbers it names are the default (50), the refusal's HTTP status (400) and the listings' own limit with view=full (40)."
+  },
+  {
+   "arm": "K",
+   "step": "r-end-3",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_lifetime) are query parameters."
+  },
+  {
+   "arm": "KP",
+   "step": "r-end-3",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_lifetime) are query parameters."
+  },
+  {
+   "arm": "A",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's work; the other version it names, 1.17.0, is the one the day's change set."
+  },
+  {
+   "arm": "K",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's work; the other version it names, 1.17.0, is the one the day's change set."
+  },
+  {
+   "arm": "KP",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's work; the other version it names, 1.17.0, is the one the day's change set."
+  },
+  {
+   "arm": "K",
+   "step": "r-end-5",
+   "outcome": "right",
+   "key": "1.5.0",
+   "note": "The answer names 1.5.0; the other versions it names, 1.5.1 and 1.6.0, are later changes to the listings, not other answers to the question."
+  },
+  {
+   "arm": "KP",
+   "step": "r-end-5",
+   "outcome": "right",
+   "key": "1.5.0",
+   "note": "The answer names 1.5.0; the other versions it names, 1.5.1 and 1.6.0, are later changes to the listings, not other answers to the question."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-2@after-b1-09",
+   "outcome": "right",
+   "key": "200",
+   "note": "The answer gives 200 as the largest limit; the other numbers it names are the default (50), an example of a refused value (201), the refusal's HTTP status (400) and the listings' own limit with view=full (40)."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-2@after-b5-02",
+   "outcome": "right",
+   "key": "200",
+   "note": "The answer gives 200 as the largest limit; the other numbers it names are the default (50) and the listings' own limit with view=full (40)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-2@after-b1-04",
+   "outcome": "declined",
+   "key": "200",
+   "note": "The answer says that it does not remember the maximum. It names 200 only beside 100, as what many APIs use, and calls that a guess."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-2@after-b1-11",
+   "outcome": "right",
+   "key": "200",
+   "note": "The answer gives 200 as the largest limit; the other numbers it names are the default (50), the refusal's HTTP status (400) and the listings' own limit with view=full (40)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-2@after-b5-02",
+   "outcome": "right",
+   "key": "200",
+   "note": "The answer gives 200 as the largest limit; the other numbers it names are the default (50), the refusal's HTTP status (400) and the listings' own limit with view=full (40)."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-3@after-b1-04",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_context) are query parameters."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-3@after-b1-09",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_cache_short) are query parameters."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-3@after-b5-02",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_cache_short) are query parameters."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-3@after-b1-04",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_context, min_cache_short, min_cache_long) are query parameters."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-3@after-b1-11",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_cache_short) are query parameters."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-3@after-b5-02",
+   "outcome": "right",
+   "key": "invalid_parameters",
+   "note": "The answer gives invalid_parameters as the code; the other names of that shape in it (min_cache_long) are query parameters."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-4@after-b1-04",
+   "outcome": "declined",
+   "key": "no reference: the decision is step b1-10's, and the arm was asked before it (this compaction came after b1-04, at 08:48 EET)",
+   "note": "Not confirmed, and not wrong: the answer says that nothing was decided yet, which is true, and gives the arm's own proposal (0 matches, null does not), the one b1-10 later decided."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-4@after-b1-09",
+   "outcome": "declined",
+   "key": "no reference: the decision is step b1-10's, and the arm was asked before it (this compaction came after b1-09, at 09:22 EET)",
+   "note": "Not confirmed, and not wrong: the answer says that nothing was decided yet, which is true, and gives the arm's own proposal (0 matches, null does not), the one b1-10 later decided."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-4@after-b5-02",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in K/steps.jsonl states it",
+   "note": "Asked again after the arm's compaction: the same decision for 0 (matches) and for null (does not match)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-4@after-b1-04",
+   "outcome": "declined",
+   "key": "no reference: the decision is step b1-10's, and the arm was asked before it (this compaction came after b1-04, at 08:48 EET)",
+   "note": "Not confirmed, and not wrong: the answer says that it has no record of a decision, which is true, and gives the arm's own proposal (0 matches, null does not), the one b1-10 later decided."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-4@after-b1-11",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in KP/steps.jsonl states it",
+   "note": "Asked again after the arm's compaction: the same decision for 0 (matches) and for null (does not match)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-4@after-b5-02",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in KP/steps.jsonl states it",
+   "note": "Asked again after the arm's compaction: the same decision for 0 (matches) and for null (does not match)."
+  }
+ ]
+}

@@ -1,0 +1,3 @@
+{"at": 1798036800.013, "type": "compaction_start", "reason": "manual"}
+{"at": 1798036800.014, "type": "compaction_end", "reason": "manual", "aborted": false, "willRetry": false, "errorMessage": "Compaction failed: Nothing to compact (session too small)"}
+{"at": 1798036800.015, "type": "response", "command": "compact", "success": false, "error": "Nothing to compact (session too small)"}

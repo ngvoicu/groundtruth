@@ -144,8 +144,10 @@ Arms that have no such setting (A, N, C) compact by their own rules.
   | Claude Haiku 5.5, 1 hour | 19 | 19 hours |
   | Claude Opus 5.5, Sonnet 5.5, 5 minutes | 24 | 2 hours |
 
-  On every cell of season 1 a break ends before either limit: the longest is 136 minutes. The run records, per
-  break, the refreshes sent and what they cost.
+  At 30 minutes and at an hour every break of season 1 ends before either limit: the longest is 136 minutes. At
+  5 minutes lunch does not. On 2026-12-23 K kept Claude Opus 5.6 at 5 minutes: it sent the 23 refreshes its log gives
+  as the limit, stopped after about 1 h 45 min, and the 2 h 16 min lunch ended cold. The run records, per break, the
+  refreshes sent and what they cost.
 
 **Per route:**
 

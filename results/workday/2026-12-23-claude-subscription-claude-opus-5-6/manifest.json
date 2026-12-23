@@ -1,0 +1,217 @@
+{
+ "schema": "workday-manifest-1",
+ "id": "2026-12-23-claude-subscription-claude-opus-5-6",
+ "kind": "benchmark",
+ "written_by": "harness/workday.py at 68bf5cf",
+ "scenario": {
+  "id": "working-day",
+  "version": "1.0",
+  "sha256": "ab230a990ab680968dd0082379139495a1668e5f0b10621c4be10198d6848f8b"
+ },
+ "date": "2026-12-23",
+ "clock": {
+  "timezone": "Europe/Bucharest",
+  "start": "08:30"
+ },
+ "route": {
+  "id": "claude-subscription",
+  "kind": "subscription",
+  "provider": "claude-subscription",
+  "plan": null
+ },
+ "models": {
+  "main": "claude-opus-5-6",
+  "side": "claude-sonnet-5-6"
+ },
+ "thinking": "medium",
+ "pins": [
+  {
+   "name": "@earendil-works/pi-coding-agent",
+   "version": "1.11.0",
+   "kind": "npm",
+   "integrity": "sha512-fbrXgetaUwe5gn6rU4KUe5kzqZOzuupjmerbTNCa+0KPtkdJpVUkQEMC1WF93T1zT6qC+oOk961uUFKv24WbPA==",
+   "used_by": [
+    "A",
+    "K",
+    "KP"
+   ]
+  },
+  {
+   "name": "pi-cache-keeper",
+   "version": "0.16.0",
+   "kind": "npm",
+   "integrity": "sha512-iaaqkiw3ppY6mOob8z04otmyUkiX8VKMahev3UxhjhAJYiB/K/6YQU1yqPS/ZXQIcDKcJ3P8JaUuFws3mOALwQ==",
+   "used_by": [
+    "K",
+    "KP"
+   ]
+  },
+  {
+   "name": "pi-provimux",
+   "version": "105.1.8",
+   "kind": "npm",
+   "integrity": "sha512-7KbiWo3dxfTE/RvTYK4uFaVeXAXmsWUvqdqpPwn+kycfn19is3IbL6yFxrjVGx/ioWyCCddFTOOj/IksMpIICg==",
+   "used_by": [
+    "KP"
+   ]
+  },
+  {
+   "name": "provimux",
+   "version": "8.1.33-pmx.3",
+   "kind": "binary",
+   "integrity": "sha256:461b1e82052c00a0901cef22652f42f53ce099a357193a09419f6657f686c439",
+   "used_by": [
+    "KP"
+   ]
+  }
+ ],
+ "noise": {
+  "margin_pct": 10.0,
+  "basis": "provisional",
+  "calibration_runs": [],
+  "spread_pct": null,
+  "arms": null
+ },
+ "arms": [
+  {
+   "id": "A",
+   "profile": "A",
+   "label": "Pi alone",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.11.0"
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium"
+   },
+   "settings_sha256": "7ef67500aa0c539f3026857d03c1e3fb0e9d1e9019d73567e15fcb4a7f4f72b3",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "claude-opus-5-6",
+     "entry": "claude-subscription/claude-opus-5-6",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "claude-sonnet-5-6",
+     "entry": "claude-subscription/claude-sonnet-5-6",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": null
+  },
+  {
+   "id": "K",
+   "profile": "K",
+   "label": "Pi with pi-cache-keeper",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.11.0"
+   },
+   "packages": [
+    {
+     "name": "pi-cache-keeper",
+     "version": "0.16.0"
+    }
+   ],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium",
+    "packages": [
+     "npm:pi-cache-keeper@0.16.0"
+    ],
+    "cacheKeeper": {
+     "keepWarmMinutes": 240,
+     "compactAtTokens": 136000
+    }
+   },
+   "settings_sha256": "e4a1a4558a8fe862c54c8d7d67b292803d810abe3d4226657f2af17a369a05ad",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "claude-opus-5-6",
+     "entry": "claude-subscription/claude-opus-5-6",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "claude-sonnet-5-6",
+     "entry": "claude-subscription/claude-sonnet-5-6",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": "cache-keeper.jsonl"
+  },
+  {
+   "id": "KP",
+   "profile": "KP",
+   "label": "Pi with pi-cache-keeper, through Provimux",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.11.0"
+   },
+   "packages": [
+    {
+     "name": "pi-cache-keeper",
+     "version": "0.16.0"
+    },
+    {
+     "name": "pi-provimux",
+     "version": "105.1.8"
+    }
+   ],
+   "through": "provimux",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium",
+    "packages": [
+     "npm:pi-cache-keeper@0.16.0",
+     "npm:pi-provimux@105.1.8"
+    ],
+    "cacheKeeper": {
+     "keepWarmMinutes": 240,
+     "compactAtTokens": 136000
+    }
+   },
+   "settings_sha256": "02a67b3496d5f39cf82ec149c086962fe45f7775373f6393a63ffd9feab14882",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "claude-opus-5-6",
+     "entry": "claude-subscription/claude-opus-5-6",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "claude-sonnet-5-6",
+     "entry": "claude-subscription/claude-sonnet-5-6",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": "cache-keeper.jsonl"
+  }
+ ]
+}

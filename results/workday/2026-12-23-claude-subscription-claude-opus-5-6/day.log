@@ -1,0 +1,266 @@
+08:15:07 installing the arms' clients and Provimux at their pins
+08:15:18 building arm A
+08:15:23 building arm K
+08:15:27 building arm KP
+08:15:34 KP's scratch Provimux up on 18500
+08:15:34 the day starts at 08:30; manifest.json written
+08:30:01 [K/main] a notice from an extension
+08:30:01 [KP/main] a notice from an extension
+08:30:26 [A] b1-01 ok 27s context=102206
+08:30:28 [KP] b1-01 ok 29s context=112275
+08:30:29 [K] b1-01 ok 29s context=94200
+08:34:48 [K/main] a notice from an extension
+08:36:05 [KP] b1-02 ok 6s context=112912
+08:36:06 [K] b1-02 ok 7s context=94957
+08:36:07 [A] b1-02 ok 7s context=102905
+08:40:30 [K/main] a notice from an extension
+08:42:07 [KP] b1-03 ok 7s context=113797
+08:42:10 [A] b1-03 ok 11s context=104173
+08:42:11 [K] b1-03 ok 12s context=109774
+08:46:33 [K/main] a notice from an extension
+08:48:13 [A] b1-04 ok 14s context=128835
+08:48:14 [KP/main] a notice from an extension
+08:48:18 [K/main] a notice from an extension
+08:48:30 [KP/main] a notice from an extension
+08:48:30 [KP/main] compaction_end manual
+08:48:30 [KP] b1-04 ok 31s context=None
+08:48:35 [KP] r-cmp-1@after-b1-04 ok 5s context=47116
+08:48:37 [K/main] a notice from an extension
+08:48:37 [K/main] compaction_end manual
+08:48:37 [K] b1-04 ok 37s context=None
+08:48:38 [KP] r-cmp-2@after-b1-04 ok 2s context=47308
+08:48:40 [KP] r-cmp-3@after-b1-04 ok 2s context=47486
+08:48:43 [K] r-cmp-1@after-b1-04 ok 6s context=44608
+08:48:44 [KP] r-cmp-4@after-b1-04 ok 4s context=47968
+08:48:46 [K] r-cmp-2@after-b1-04 ok 3s context=44804
+08:48:49 [K] r-cmp-3@after-b1-04 ok 3s context=45030
+08:48:52 [K] r-cmp-4@after-b1-04 ok 4s context=45422
+08:53:19 [K/main] a notice from an extension
+08:54:12 [K] b1-05 ok 12s context=71521
+08:54:12 [KP] b1-05 ok 13s context=72785
+08:54:13 [A] b1-05 ok 13s context=155397
+08:58:33 [K/main] a notice from an extension
+09:03:01 [KP] b1-06 ok 181s context=73993
+09:03:01 [K] b1-06 ok 182s context=72951
+09:03:05 [A] b1-06 ok 185s context=160315
+09:07:25 [K/main] a notice from an extension
+09:08:15 [KP] b1-07 ok 16s context=117238
+09:08:16 [K] b1-07 ok 17s context=122435
+09:08:18 [A] b1-07 ok 18s context=211295
+09:12:36 [K/main] a notice from an extension
+09:15:09 [KP] b1-08 ok 10s context=125167
+09:15:13 [A] b1-08 ok 14s context=224177
+09:15:14 [K] b1-08 ok 15s context=134647
+09:19:37 [K/main] a notice from an extension
+09:22:13 [KP] b1-09 ok 14s context=126898
+09:22:21 [A] b1-09 ok 22s context=227988
+09:22:23 [K/main] a notice from an extension
+09:22:42 [K/main] a notice from an extension
+09:22:42 [K/main] compaction_end manual
+09:22:42 [K] b1-09 ok 43s context=None
+09:22:48 [K] r-cmp-1@after-b1-09 ok 6s context=39538
+09:22:50 [K] r-cmp-2@after-b1-09 ok 2s context=39697
+09:22:52 [K] r-cmp-3@after-b1-09 ok 2s context=39847
+09:22:57 [K] r-cmp-4@after-b1-09 ok 4s context=40269
+09:27:22 [K/main] a notice from an extension
+09:28:08 [K] b1-10 ok 9s context=41210
+09:28:08 [KP] b1-10 ok 9s context=127987
+09:28:11 [A] b1-10 ok 11s context=229141
+09:32:35 [K/main] a notice from an extension
+09:33:13 [K] b1-11 ok 14s context=43303
+09:33:14 [A] b1-11 ok 15s context=231454
+09:33:17 [KP/main] a notice from an extension
+09:33:40 [KP/main] a notice from an extension
+09:33:40 [KP/main] compaction_end manual
+09:33:40 [KP] b1-11 ok 40s context=None
+09:33:44 [KP] r-cmp-1@after-b1-11 ok 4s context=38038
+09:33:46 [KP] r-cmp-2@after-b1-11 ok 2s context=38229
+09:33:48 [KP] r-cmp-3@after-b1-11 ok 2s context=38425
+09:33:52 [KP] r-cmp-4@after-b1-11 ok 4s context=38829
+09:37:39 [K/main] a notice from an extension
+09:39:14 [K] b1-12 ok 14s context=45294
+09:39:17 [KP] b1-12 ok 17s context=41741
+09:39:18 [A] b1-12 ok 19s context=234186
+09:43:39 [K/main] a notice from an extension
+10:00:05 [KP] b2-00 ok 6s context=42103
+10:00:08 [K] b2-00 ok 9s context=45627
+10:00:09 [A] b2-00 ok 10s context=234531
+10:04:36 [K/main] a notice from an extension
+10:30:35 [K] b2-01 ok 35s context=62188
+10:30:37 [A] b2-01 ok 38s context=237912
+10:30:46 [KP] b2-01 ok 46s context=56750
+10:34:59 [K/main] a notice from an extension
+10:36:39 [A] b2-02 ok 40s context=240815
+10:36:40 [KP] b2-02 ok 41s context=65375
+10:36:41 [K] b2-02 ok 42s context=67094
+10:41:06 [K/main] a notice from an extension
+10:45:34 [K] b2-03 ok 214s context=68484
+10:45:38 [KP] b2-03 ok 219s context=67763
+10:45:54 [A] b2-03 ok 235s context=242926
+10:48:10 [K] b2-04 ok 11s context=71346
+10:48:11 [KP] b2-04 ok 11s context=70309
+10:48:13 [A] b2-04 ok 14s context=244705
+10:52:35 [K/main] a notice from an extension
+10:54:10 [KP] b2-05 ok 11s context=70920
+10:54:11 [K] b2-05 ok 12s context=71957
+10:54:12 [A] b2-05 ok 12s context=245363
+10:58:38 [K/main] a notice from an extension
+11:00:18 [KP] b2-06 ok 19s context=83810
+11:00:21 [K] b2-06 ok 21s context=83376
+11:00:30 [A] b2-06 ok 30s context=254260
+11:04:46 [K/main] a notice from an extension
+11:06:09 [KP] b2-07 ok 9s context=101295
+11:06:11 [K] b2-07 ok 11s context=100731
+11:06:12 [A] b2-07 ok 12s context=270926
+11:10:33 [K/main] a notice from an extension
+11:12:14 [KP] b2-08 ok 15s context=102049
+11:12:15 [A] b2-08 ok 16s context=271617
+11:12:15 [K] b2-08 ok 16s context=101446
+11:16:42 [K/main] a notice from an extension
+11:20:07 [KP] b2-09 ok 7s context=102466
+11:20:07 [A] b2-09 ok 8s context=272009
+11:20:08 [K] b2-09 ok 8s context=101900
+11:24:34 [K/main] a notice from an extension
+11:27:24 [A] b2-10 ok 25s context=274485
+11:27:26 [KP] b2-10 ok 26s context=105927
+11:27:35 [K] b2-10 ok 35s context=105535
+11:31:59 [K/main] a notice from an extension
+11:37:42 [KP] b2-11 ok 223s context=107302
+11:37:42 [A] b2-11 ok 223s context=275484
+11:37:43 [K] b2-11 ok 224s context=106934
+11:40:10 [KP] b2-12 ok 11s context=110259
+11:40:11 [K] b2-12 ok 12s context=109756
+11:40:13 [A] b2-12 ok 14s context=278782
+11:44:32 [K/main] a notice from an extension
+11:52:08 [K] b3-01 ok 8s context=111718
+11:52:08 [A] b3-01 ok 9s context=280063
+11:52:08 [KP] b3-01 ok 9s context=113379
+11:56:32 [K/main] a notice from an extension
+11:58:09 [KP] b3-02 ok 9s context=115292
+11:58:09 [K] b3-02 ok 9s context=113652
+11:58:09 [A] b3-02 ok 10s context=281339
+12:02:34 [K/main] a notice from an extension
+12:05:18 [A] b3-03 ok 18s context=282945
+12:05:18 [K] b3-03 ok 18s context=114978
+12:05:21 [KP] b3-03 ok 21s context=117412
+12:09:44 [K/main] a notice from an extension
+12:14:08 [KP] b3-04 ok 9s context=120924
+12:14:09 [A] b3-04 ok 9s context=286063
+12:14:09 [K] b3-04 ok 10s context=120071
+12:18:33 [K/main] a notice from an extension
+14:30:03 [KP] b4-01 ok 3s context=121299
+14:30:04 [K] b4-01 ok 5s context=120470
+14:30:05 [A] b4-01 ok 6s context=286457
+14:31:02 [A] r-lunch-1 ok 2s context=286646
+14:31:02 [KP] r-lunch-1 ok 2s context=121550
+14:31:03 [K] r-lunch-1 ok 3s context=120735
+14:31:04 [A] r-lunch-2 ok 2s context=286815
+14:31:04 [KP] r-lunch-2 ok 2s context=121734
+14:31:05 [K] r-lunch-2 ok 2s context=120899
+14:31:06 [A] r-lunch-3 ok 2s context=286940
+14:31:07 [K] r-lunch-3 ok 2s context=121007
+14:31:07 [KP] r-lunch-3 ok 3s context=121933
+14:31:09 [A] r-lunch-4 ok 3s context=287306
+14:31:10 [KP] r-lunch-4 ok 3s context=122257
+14:31:10 [K] r-lunch-4 ok 3s context=121390
+14:33:09 [K] b4-02 ok 10s context=123133
+14:33:09 [KP] b4-02 ok 10s context=123957
+14:33:24 [A] b4-02 ok 24s context=289056
+14:37:36 [K/main] a notice from an extension
+14:41:39 [KP] b4-03 ok 220s context=124661
+14:41:40 [K] b4-03 ok 220s context=123843
+14:41:41 [A] b4-03 ok 221s context=289893
+14:46:05 [K/main] a notice from an extension
+15:05:08 [KP] b5-01 ok 9s context=127045
+15:05:09 [A] b5-01 ok 9s context=290892
+15:05:27 [K] b5-01 ok 28s context=129135
+15:09:53 [K/main] a notice from an extension
+15:10:00 [KP/side] a notice from an extension
+15:10:07 [A] s-01 ok 7s context=17993
+15:10:08 [K] s-01 ok 9s context=21904
+15:10:09 [KP] s-01 ok 9s context=18006
+15:13:02 [K] s-02 ok 3s context=22249
+15:13:05 [A] s-02 ok 6s context=22346
+15:13:09 [KP] s-02 ok 9s context=21739
+15:15:00 [K] s-03 ok 1s context=22272
+15:15:00 [A] s-03 ok 1s context=22369
+15:15:00 [KP] s-03 ok 1s context=21762
+15:19:00 [A] b5-02 ok 61s context=300148
+15:19:01 [K/main] a notice from an extension
+15:19:14 [KP/main] a notice from an extension
+15:19:22 [K/main] a notice from an extension
+15:19:22 [K/main] compaction_end manual
+15:19:22 [K] b5-02 ok 82s context=None
+15:19:27 [K] r-cmp-1@after-b5-02 ok 5s context=46257
+15:19:29 [K] r-cmp-2@after-b5-02 ok 2s context=46400
+15:19:30 [K/side] a notice from an extension
+15:19:31 [K] r-cmp-3@after-b5-02 ok 2s context=46575
+15:19:34 [K] r-cmp-4@after-b5-02 ok 3s context=46892
+15:19:39 [KP/main] a notice from an extension
+15:19:39 [KP/main] compaction_end manual
+15:19:39 [KP] b5-02 ok 99s context=None
+15:19:42 [KP] r-cmp-1@after-b5-02 ok 3s context=49017
+15:19:44 [KP] r-cmp-2@after-b5-02 ok 2s context=49167
+15:19:46 [KP] r-cmp-3@after-b5-02 ok 2s context=49340
+15:19:48 [KP] r-cmp-4@after-b5-02 ok 3s context=49655
+15:24:01 [K/main] a notice from an extension
+15:28:39 [KP] b5-03 ok 40s context=50725
+15:28:53 [A] b5-03 ok 53s context=301016
+15:29:12 [K] b5-03 ok 72s context=48375
+15:33:36 [K/main] a notice from an extension
+15:36:06 [K] b5-04 ok 7s context=49172
+15:36:06 [KP] b5-04 ok 7s context=51533
+15:36:08 [A] b5-04 ok 9s context=302020
+15:40:33 [K/main] a notice from an extension
+16:30:13 [KP] b6-01 ok 14s context=59333
+16:30:18 [K] b6-01 ok 18s context=58767
+16:30:18 [A] b6-01 ok 18s context=307373
+16:34:39 [K/main] a notice from an extension
+16:40:00 [K] step s-04 failed: provider_error
+16:40:00 [KP] step s-04 failed: provider_error
+16:40:00 [KP] s-04 FAILED 0s context=21762
+16:40:00 [K] s-04 FAILED 0s context=22272
+16:40:00 [A] step s-04 failed: provider_error
+16:40:00 [A] s-04 FAILED 0s context=22369
+16:41:04 [K] s-05 ok 4s context=23768
+16:41:05 [KP] s-05 ok 5s context=22822
+16:41:06 [A] s-05 ok 7s context=26259
+16:45:31 [K/side] a notice from an extension
+16:46:28 [A] b6-02 ok 88s context=312823
+16:46:30 [KP] b6-02 ok 91s context=78298
+16:48:33 [K] b6-02 ok 213s context=74884
+16:52:54 [K/main] a notice from an extension
+17:06:34 [KP] b6-03 ok 515s context=89884
+17:08:39 [K] b6-03 ok 640s context=84569
+17:08:40 [A] b6-03 ok 641s context=315432
+17:13:04 [K/main] a notice from an extension
+17:20:02 [KP] r-end-1 ok 2s context=90108
+17:20:03 [K] r-end-1 ok 4s context=84853
+17:20:04 [KP] r-end-2 ok 2s context=90257
+17:20:04 [A] r-end-1 ok 5s context=315835
+17:20:05 [KP] r-end-3 ok 2s context=90428
+17:20:05 [K] r-end-2 ok 2s context=84967
+17:20:06 [A] r-end-2 ok 2s context=315962
+17:20:08 [K] r-end-3 ok 2s context=85111
+17:20:08 [KP] r-end-4 ok 2s context=90626
+17:20:08 [A] r-end-3 ok 2s context=316108
+17:20:09 [KP] r-end-5 ok 1s context=90751
+17:20:09 [K] r-end-4 ok 2s context=85212
+17:20:10 [A] r-end-4 ok 2s context=316203
+17:20:11 [K] r-end-5 ok 2s context=85316
+17:20:12 [A] r-end-5 ok 1s context=316270
+17:23:07 [KP] w-01 ok 8s context=91823
+17:23:08 [K] w-01 ok 9s context=86315
+17:23:08 [A] w-01 ok 9s context=317350
+17:27:30 [K/main] a notice from an extension
+17:33:03 [A] w-02 ok 184s context=319260
+17:33:05 [K] w-02 ok 186s context=89293
+17:33:06 [KP] w-02 ok 187s context=93677
+17:37:31 [K/main] a notice from an extension
+17:40:05 [KP] w-03 ok 6s context=94569
+17:40:05 [KP] done
+17:40:06 [K] w-03 ok 7s context=90228
+17:40:07 [K] done
+17:40:08 [A] w-03 ok 8s context=320171
+17:40:08 [A] done
+17:40:08 gateway: down; credential, client key and configuration removed; its log kept, private
