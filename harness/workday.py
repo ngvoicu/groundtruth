@@ -57,6 +57,8 @@ try:
     import fcntl
 except ImportError:
     fcntl = None
+import functools
+import glob
 import hashlib
 import inspect
 import json
@@ -962,6 +964,20 @@ def keep_warm_minutes(profile):
     return ((profile.get("settings") or {}).get("cacheKeeper") or {}).get("keepWarmMinutes") or 0
 
 
+# What pi-cache-keeper also logs on an arm it then keeps warm: the first answer had no cache to read yet, and the
+# scratch gateway had not answered yet as Pi started.
+KEEP_WARM_NOT_YET = ("the last answer did not use the prompt cache",
+                     "the Provimux gateway is rebinding or has not confirmed protocol 3")
+
+
+def keep_warm_refusal(log):
+    """Why pi-cache-keeper will not keep the arm's cache warm, in its own words from its log, or None: an idle period
+    it left to Pi (`left`) or declined, for a reason that does not pass by itself."""
+    refused = [str(r.get("reason") or "no reason given") for r in read_rows(log)
+               if r.get("event") == "warm" and r.get("action") in ("left", "declined")]
+    return next((why for why in reversed(refused) if not why.startswith(KEEP_WARM_NOT_YET)), None)
+
+
 def pi_cache_warming_mode(profile):
     """Pi 1.11.0's built-in cacheWarming mode for an arm ('idle' by default, 'streaming', or 'off')."""
     if profile.get("client") != "pi":
@@ -1181,6 +1197,9 @@ def print_plan(args, scenario, plan, checks, out=print):
         if p["client"] == "own" and args.route in WA.OWN_CLIENT:
             client = WA.OWN_CLIENT[args.route]
             out("        " + own_words(client, args.route, scenario, plan["models"]))
+        elif WA.needs_pi_login(p, args.route):
+            out(f"        and {json.dumps(WA.PI_LOGIN_SETTINGS)}, with the plan's login as Pi's own in "
+                f"<work>/{a}/agent/auth.json (mode 600, no refresh token, deleted when the day ends)")
     for a, why in plan["not_run"]:
         out(f"   {a:<4} not run: {why}")
     if isinstance(plan["pins"], str):
@@ -1289,14 +1308,12 @@ def _accepts_kw(callable_obj, name):
     )
 
 
-def alert_unexpected_exit(arm, name, detail, run_id=None, popen=None):
+def critical_alert(title, message, run_id=None, popen=None):
     """Fire-and-forget critical macOS alert via /usr/bin/osascript (never blocks, never raises)."""
     if popen is None and sys.platform != "darwin":
         return None
-    title = f"Workday Pi exited unexpectedly ({arm}/{name})"
-    prefix = f"Run {run_id}: " if run_id else ""
-    message = (f"{prefix}[{arm}/{name}] Pi exited unexpectedly ({detail}). "
-               "No auto-restart — remaining steps on this session will fail.")
+    if run_id:
+        message = f"Run {run_id}: {message}"
     argv = [
         "/usr/bin/osascript",
         "-e", "on run argv",
@@ -1321,6 +1338,18 @@ def alert_unexpected_exit(arm, name, detail, run_id=None, popen=None):
     return t
 
 
+def alert_unexpected_exit(arm, name, detail, run_id=None, popen=None):
+    return critical_alert(f"Workday Pi exited unexpectedly ({arm}/{name})",
+                          f"[{arm}/{name}] Pi exited unexpectedly ({detail}). "
+                          "No auto-restart — remaining steps on this session will fail.", run_id, popen)
+
+
+def alert_keep_warm_refused(arm, step, why, run_id=None, popen=None):
+    return critical_alert(f"Workday keep-warm refused ({arm})",
+                          f"[{arm}] pi-cache-keeper refused keep-warm after {step}: {why}. "
+                          "The arm goes on without its refreshes.", run_id, popen)
+
+
 class Day:
     """One run's day: its schedule, the arms' records, the stop at the end, on a subscription the plan's meter
     (`meter`, a DayMeter), whose reserve stops it too, and on a key the approved ceiling (`ceiling_usd`), held by a
@@ -1340,19 +1369,21 @@ class Day:
     meter_arms = ()
     ceiling_usd = None
     on_unexpected_exit = None
+    on_keep_warm_refused = None
     swept = False
     done = False
 
     def __init__(self, scenario, sched, workdir, models, route, tools, credential, gateway, records, day=None,
                  session_class=None, clock=time.time, sleep=None, meter=None, own_session_class=None,
                  ceiling_usd=None, prices=None, spend=None, private=None, meter_header=None, meter_arms=(),
-                 on_unexpected_exit=None):
+                 on_unexpected_exit=None, on_keep_warm_refused=None):
         self.s, self.sched, self.workdir, self.models, self.route = scenario, sched, workdir, models, route
         self.tools, self.credential, self.gateway, self.records = tools, credential, gateway, records
         self.day = day or D.Day(sched["t0"])
         self.session_class = session_class or WA.PiSession
         self.own_session_class = own_session_class or session_class or WA.own_session_class(route)
         self.on_unexpected_exit = on_unexpected_exit
+        self.on_keep_warm_refused = on_keep_warm_refused
         self.clock = clock
         self.wake = threading.Event()
         self.sleep = sleep or (lambda s: self.wake.wait(s))
@@ -1580,6 +1611,16 @@ class Day:
         if not row["same"]:
             self.say(f"[{arm}] the settings file changed ({where}): the arm is partial from here")
 
+    def keep_warm_check(self, arm, step):
+        """After an arm's first answered step: a day.log warning and an alert when pi-cache-keeper refused to keep
+        its cache warm, which would otherwise show only in the report, after the day."""
+        why = keep_warm_refusal(os.path.join(self.workdir, arm, "agent", "cache-keeper.jsonl"))
+        if why is None:
+            return
+        self.say(f"[{arm}] WARNING: pi-cache-keeper refused keep-warm after {step}: {why}")
+        if self.on_keep_warm_refused is not None:
+            self.on_keep_warm_refused(arm, step, why)
+
     def open_session(self, arm, name):
         profile = profile_of(self.s, arm)
         role = next(x["role"] for x in self.s["sessions"] if x["id"] == name)
@@ -1591,7 +1632,8 @@ class Day:
                                           self.tools[client], self.s["thinking"], say=self.say, day=self.day,
                                           meter=self.meter_seen, clock=self.clock)
             return self.enlist(sess)
-        env = WA.arm_env(arm_dir, profile, os.path.dirname(self.tools["pi"]), self.credential, self.gateway)
+        env = WA.arm_env(arm_dir, profile, os.path.dirname(self.tools["pi"]), self.credential, self.gateway,
+                         self.route)
         model = WA.pi_model(profile, self.route, self.models[role])
         kw = dict(say=self.say, day=self.day)
         if _accepts_kw(self.session_class, "on_unexpected_exit"):
@@ -1657,7 +1699,9 @@ class Day:
         (recall), before anything else."""
         rec = os.path.join(self.workdir, arm, "records", "steps.jsonl")
         sessions, seen = {}, {}
-        own = profile_of(self.s, arm)["client"] == "own"
+        profile = profile_of(self.s, arm)
+        own = profile["client"] == "own"
+        keep_warm_unchecked = keep_warm_minutes(profile) > 0
         never = None
         try:
             for step in self.s["steps"]:
@@ -1689,6 +1733,9 @@ class Day:
                         self.records.setdefault(arm, {})["not_run"] = never
                         self.say(f"[{arm}] never started: {never['reason']}")
                         continue
+                if ok and name == "main" and keep_warm_unchecked:
+                    keep_warm_unchecked = False
+                    self.keep_warm_check(arm, step["id"])
                 if step["id"] in self.break_after:
                     self.meter_point(f"at the break {self.break_after[step['id']]['id']}")
                 n = len(sess.compactions)
@@ -1828,7 +1875,8 @@ def run_day(args):
         src = WA.prepare_source(wd, scenario["work"])
         for a in plan["arms"]:
             say(f"building arm {a}", log=log)
-            records[a] = WA.build_arm(wd, a, profile_of(scenario, a), scenario, args.route, plan["pins"], tools, src, g)
+            records[a] = WA.build_arm(wd, a, profile_of(scenario, a), scenario, args.route, plan["pins"], tools, src, g,
+                                      login)
         credential = P.credential_env(args.route, g, login)
         if plan["port"] is not None:
             gateway = WA.scratch_gateway(wd, args.route, credential, tools["provimux"], plan["port"], login).up()
@@ -1842,7 +1890,7 @@ def run_day(args):
         for a in plan["arms"]:
             prof, ad = profile_of(scenario, a), os.path.join(wd, a)
             envs.append(WA.own_env(ad, args.route, credential) if prof["client"] == "own" else
-                        WA.arm_env(ad, prof, os.path.dirname(tools["pi"]), credential, gateway))
+                        WA.arm_env(ad, prof, os.path.dirname(tools["pi"]), credential, gateway, args.route))
         ok, words = guard_ports(plan["port"], envs)[1:]
         if not ok:
             raise SystemExit(f"--go: {words}")
@@ -1861,14 +1909,13 @@ def run_day(args):
             if not clean:
                 raise SystemExit("--go: refused, nothing sent: the secret scan found something in manifest.json; "
                                  "named in <client-home>/workday/<run>/scan-findings.txt (private)")
-        on_unexpected_exit = None
+        alerts = {}
         if sys.platform == "darwin" and getattr(args, "go", False):
-            rid = plan["run_id"]
-            on_unexpected_exit = lambda arm, name, detail, _rid=rid: alert_unexpected_exit(
-                arm, name, detail, run_id=_rid)
+            alerts = {"on_unexpected_exit": functools.partial(alert_unexpected_exit, run_id=plan["run_id"]),
+                      "on_keep_warm_refused": functools.partial(alert_keep_warm_refused, run_id=plan["run_id"])}
         day = Day(scenario, sched, wd, plan["models"], args.route, tools, credential, gateway, records, meter=meter,
                   ceiling_usd=ceiling, prices=plan["prices"], private=private_dir(g, plan["run_id"]),
-                  on_unexpected_exit=on_unexpected_exit)
+                  **alerts)
         # Claim the account's day only immediately before Day.run(), under runs.jsonl.lock, so any pre-flight
         # refusal (day rule, ports, meter, manifest scan) never burns the day's lock or publishes a 0-request folder.
         claim(g, {"date": sched["date"], "route": args.route, "run": plan["run_id"], "workdir": wd,
@@ -1885,6 +1932,9 @@ def run_day(args):
             for a in plan["arms"]:
                 records[a].setdefault("stopped", day.stop_public)
     finally:
+        for a in plan["arms"]:      # first: no failure below may leave the login behind
+            if WA.needs_pi_login(profile_of(scenario, a), args.route):
+                WA.remove_pi_login(os.path.join(wd, a))
         if gateway:
             say(P.gateway_down(os.path.join(wd, "KP", "gw")), log=log)
         if meter is not None:
@@ -2081,13 +2131,16 @@ def report(run_dir):
 
 
 def gateway_down(which, g=None):
-    """The scratch gateway of a run, by its id (from the ledger) or its work folder."""
+    """After a crash: a run's scratch gateway down and its arms' Pi logins deleted, by the run's id (from the ledger)
+    or its work folder."""
     wd = which
     if not os.path.isdir(wd):
         rows = [r for r in ledger(g or P.client_home() or "") if r.get("run") == which]
         if not rows:
             raise SystemExit(f"gateway-down: no run {which} in the ledger and no such folder")
         wd = rows[-1]["workdir"]
+    for agent in glob.glob(os.path.join(wd, "*", "agent")):
+        WA.remove_pi_login(os.path.dirname(agent))
     return P.gateway_down(os.path.join(wd, "KP", "gw"))
 
 

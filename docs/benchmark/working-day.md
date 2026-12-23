@@ -155,6 +155,11 @@ Arms that have no such setting (A, N, C) compact by their own rules.
 | A subscription (Claude, Codex) | A, K, KP (C, K, KP through 2026-12-15) | Through December 15, 2026, a subscription's day ran C, K, and KP; starting December 23, 2026, it runs A, K, and KP so plain Pi gives the day a baseline against Pi with the stack, direct and through Provimux. Three arms keep the plan's meter for its owner |
 | Devin | not in season 1 | Pi has no provider for it, so only C and KP could run, and the Devin CLI reports no cached tokens on GPT models |
 
+**K on the Codex subscription has one setting more, `transport: sse`.** pi-cache-keeper refreshes a direct Codex login
+only over SSE, and only when Pi holds it as its own ChatGPT login, not as a key named in `models.json` (section 3.3,
+Secrets). A keeps Pi's default, WebSocket first, so on that route K and A differ by the extension and by the transport,
+and a result must say so.
+
 An arm that cannot run on a route is listed as not run, with the reason, every time (section 1.8). On the OpenAI key
 C is attempted with one request at each run: OpenAI refused Codex on this organisation's keys on 2026-11-30 and
 2026-12-01, and the page says so until that changes.
@@ -512,7 +517,7 @@ python3 harness/workday.py --scenario working-day-1.0 --route openai-api --model
 | `--skip-pilot` | The Codex plan's day with no pilot first, the owner's choice: no projection, the reserve alone stops it. Not with `--pilot` |
 
 Other commands: `report <run>` (build `run.json` again from the raw files, offline), `validate <run or workday.json>`,
-`gateway-down <run>` (after a crash).
+`gateway-down <run>` (after a crash: the scratch gateway down, the Pi login file of arm K deleted).
 
 **What the dry run prints**, having sent nothing to a model:
 
@@ -559,8 +564,14 @@ $12.74, $8.59, $7.39 and $8.91, to the cent; and the expected and ceiling figure
   folders of Pi, Claude Code and Codex are never touched.
 - **The day's end, at the moment of sending.** The time is read again just before a command is written to a client;
   from 20:30 nothing is written, and a session opened after the end's sweep is aborted as it opens.
-- **Secrets.** A key or token goes to a child's environment only and is never printed or written. The run's public
-  files are made in the work folder first (no home folder path, no plan's quota field or figure) and pass
+- **Keep-warm refused.** After the first answered message of an arm with pi-cache-keeper the runner reads the
+  extension's log: a refusal to keep the cache warm is a WARNING in `day.log` at once, and an alert on macOS. The day
+  goes on.
+- **Secrets.** A key or token goes to a child's environment only and is never printed or written, but for a
+  subscription's login where a client reads it from a file of its own (mode 600, in the run's folder): arm C's Codex
+  CLI, the scratch gateway, and arm K's Pi on the Codex subscription (`K/agent/auth.json`, the access token with no
+  refresh token), which the runner deletes when the day ends, on an error or a SIGTERM too. The run's public files are
+  made in the work folder first (no home folder path, no plan's quota field or figure) and pass
   `harness/scan_secrets.py`, its secrets from the run's own credential files only, before anything is copied into
   `results/`. A finding stops the copy and the publication, and is named in `<client-home>/workday/<run>/`, never in
   the repository.

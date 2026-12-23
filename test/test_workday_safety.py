@@ -6,19 +6,24 @@ network, or reads the owner's ~/.pi, ~/.claude or ~/.codex.
 
     python3 -m unittest discover -s test -p "test_workday_safety.py"
 """
+import argparse
+import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(REPO, "harness"))
 sys.path.insert(0, HERE)
 import day as D  # noqa: E402
+import handoff as H  # noqa: E402
 import scan_secrets as SS  # noqa: E402
 import workday as W  # noqa: E402
 import workday_arms as WA  # noqa: E402
@@ -650,7 +655,6 @@ class ReleaseAssetDownload(unittest.TestCase):
         import http.client
         import io
         import urllib.error
-        from unittest import mock
         import ports as PT
 
         with tempfile.TemporaryDirectory() as td:
@@ -719,7 +723,6 @@ class ReleaseAssetDownload(unittest.TestCase):
     def test_302_to_disallowed_host_http_downgrade_forbidden_port_or_loop_refused(self):
         import io
         import urllib.error
-        from unittest import mock
         import ports as PT
         routes = {}
         srv, port, hits = self._start_server(routes)
@@ -763,8 +766,6 @@ class ReleaseAssetDownload(unittest.TestCase):
             srv.server_close()
 
     def test_failed_install_tools_does_not_claim_account_day(self):
-        import argparse
-        from unittest import mock
         with tempfile.TemporaryDirectory() as g, tempfile.TemporaryDirectory() as parent:
             wd = os.path.join(parent, "run-1")
             sched = W.schedule(SMOKE, "10:00", now=at(9, 0))
@@ -793,9 +794,6 @@ class ReleaseAssetDownload(unittest.TestCase):
     def test_pre_claim_failure_with_partial_records_does_not_publish(self):
         """A failure after one or more build_arm() calls succeed, but before claim(), must not publish to
         results/workday/ or trip guard_account_day() on retry."""
-        import argparse
-        from unittest import mock
-
         for mode in ("second_build_arm", "credential_env"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as g, tempfile.TemporaryDirectory() as parent:
                 sched = W.schedule(SMOKE, "10:00", now=at(9, 0))
@@ -852,12 +850,272 @@ class ReleaseAssetDownload(unittest.TestCase):
                 self.assertTrue(W.guard_account_day("openai-api", sched["date"], g, results=(results_root,))[1])
 
 
+# --- arm K on the Codex plan: Pi's own login, over SSE, gone when the day ends --------------------------------------
+
+CODEX_LOGIN = H.Login("codex-subscription", "codex", "made-up-access", expires=1798135140, account="made-up-account")
+K_PINS = [WA.Pin("@earendil-works/pi-coding-agent", "1.11.0", "npm", "sha512-x", ["A", "K", "KP"]),
+          WA.Pin("pi-cache-keeper", "0.16.0", "npm", "sha512-y", ["K", "KP"]),
+          WA.Pin("pi-provimux", "0.16.0", "npm", "sha512-y", ["KP"])]
+
+
+@contextlib.contextmanager
+def offline_builds():
+    """WA.build_arm with no clone, no npm and no Pi: `pi install` only records the package in the arm's settings."""
+    def fake_run(argv, env, cwd=None, **kw):
+        if "install" in argv:
+            path = os.path.join(env["PI_CODING_AGENT_DIR"], "settings.json")
+            with open(path) as f:
+                s = json.load(f)
+            s.setdefault("packages", []).append(argv[-1])
+            with open(path, "w") as f:
+                json.dump(s, f)
+        return "1.11.0"
+
+    with mock.patch.object(WA, "clone_work", side_effect=lambda run_dir, d, *a: os.path.join(d, "work")), \
+            mock.patch.object(WA, "run", side_effect=fake_run), \
+            mock.patch.object(WA, "sandboxed", side_effect=lambda argv, run_dir: argv), \
+            mock.patch.object(WA, "npm_lock_integrity", return_value=("0.16.0", "sha512-y")):
+        yield
+
+
+def build(wd, arm, route, login=CODEX_LOGIN):
+    with offline_builds():
+        return WA.build_arm(wd, arm, W.profile_of(DAY1, arm), DAY1, route, K_PINS, {"pi": "/tmp/pi"}, "/tmp/src",
+                            login=login)
+
+
+class PiCodexLogin(unittest.TestCase):
+    def test_arm_k_on_the_codex_plan_holds_the_login_and_asks_sse(self):
+        with tempfile.TemporaryDirectory() as wd:
+            agent = os.path.join(wd, "K", "agent")
+            os.makedirs(agent)
+            path = os.path.join(agent, "auth.json")
+            open(path, "w").write("{}")
+            os.chmod(path, 0o644)
+            rec = build(wd, "K", "codex-subscription")
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            with open(path) as f:
+                self.assertEqual(json.load(f), {"openai-codex": {
+                    "type": "oauth", "access": "made-up-access", "refresh": "", "expires": 1798135140000,
+                    "accountId": "made-up-account"}})
+            self.assertFalse(os.path.exists(os.path.join(agent, "models.json")))
+            with open(os.path.join(agent, "settings.json")) as f:
+                written = json.load(f)
+            self.assertEqual(written, rec["settings"])
+            self.assertEqual(written["transport"], "sse")
+            self.assertEqual(written["cacheKeeper"], W.profile_of(DAY1, "K")["settings"]["cacheKeeper"])
+            self.assertEqual(rec["settings_sha256"], WA.sha256_file(rec["settings_path"]))
+            self.assertNotIn("made-up", json.dumps(rec))
+            self.assertTrue(W.guard_levels(DAY1, ["A", "K", "KP"], K_PINS)[1])
+            env = WA.arm_env(os.path.join(wd, "K"), W.profile_of(DAY1, "K"), "/tmp/b", {"GT_KEY": "k"},
+                             route="codex-subscription")
+            self.assertNotIn("GT_KEY", env)
+
+    def test_every_other_arm_and_route_is_as_before(self):
+        for arm, route, provider in (("A", "codex-subscription", "openai-codex"), ("KP", "codex-subscription", None),
+                                     ("A", "claude-subscription", "anthropic"),
+                                     ("K", "claude-subscription", "anthropic"),
+                                     ("KP", "claude-subscription", None), ("K", "openai-api", "openai")):
+            with self.subTest(arm=arm, route=route), tempfile.TemporaryDirectory() as wd:
+                rec = build(wd, arm, route)
+                agent = os.path.join(wd, arm, "agent")
+                self.assertFalse(os.path.exists(os.path.join(agent, "auth.json")))
+                self.assertNotIn("transport", rec["settings"])
+                models = os.path.join(agent, "models.json")
+                self.assertEqual(os.path.exists(models), provider is not None)
+                if provider:
+                    with open(models) as f:
+                        self.assertEqual(json.load(f), {"providers": {provider: {"apiKey": "$GT_KEY"}}})
+                    env = WA.arm_env(os.path.join(wd, arm), W.profile_of(DAY1, arm), "/tmp/b", {"GT_KEY": "k"},
+                                     route=route)
+                    self.assertEqual(env["GT_KEY"], "k")
+
+    def test_a_login_without_an_account_or_an_expiry_is_refused(self):
+        for login in (None, H.Login("codex-subscription", "codex", "made-up-access", expires=1798135140),
+                      H.Login("codex-subscription", "codex", "made-up-access", account="made-up-account")):
+            with self.subTest(login=login), tempfile.TemporaryDirectory() as wd:
+                with self.assertRaises(SystemExit) as e:
+                    build(wd, "K", "codex-subscription", login)
+                self.assertNotIn("made-up", str(e.exception))
+                self.assertFalse(os.path.exists(os.path.join(wd, "K", "agent", "auth.json")))
+
+    def test_the_login_is_never_published_and_the_scan_refuses_its_file(self):
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as dest:
+            build(wd, "K", "codex-subscription")
+            WA.copy_public(os.path.join(wd, "K"), dest)
+            self.assertEqual(os.listdir(dest), ["settings.json"])
+            self.assertTrue(SS.client_findings(os.path.join("K", "auth.json"), "{}"))
+
+    def test_gateway_down_after_a_crash_deletes_the_login(self):
+        with tempfile.TemporaryDirectory() as wd:
+            build(wd, "K", "codex-subscription")
+            open(os.path.join(wd, "day.log"), "w").close()
+            with mock.patch.object(W.P, "gateway_down", return_value="down") as down:
+                self.assertEqual(W.gateway_down(wd), "down")
+            down.assert_called_once()
+            self.assertFalse(os.path.exists(os.path.join(wd, "K", "agent", "auth.json")))
+
+    def test_run_day_deletes_the_login_however_the_day_ends(self):
+        for how, raised in (("over", None), ("error", RuntimeError), ("SIGTERM", SystemExit), ("build", SystemExit)):
+            with self.subTest(how=how), tempfile.TemporaryDirectory() as g, tempfile.TemporaryDirectory() as parent:
+                sched = W.schedule(DAY1, "10:00", now=at(9, 0))
+                run_id = f"{sched['date']}-codex-subscription-gpt-6-luna"
+                wd, results = os.path.join(parent, run_id), os.path.join(parent, "results", run_id)
+                login_file = os.path.join(wd, "K", "agent", "auth.json")
+                arms = ["K", "A"]
+                plan = {"now": at(9, 0), "arms": arms, "not_run": [], "schedule": sched,
+                        "models": {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "pins": K_PINS,
+                        "prices": snap([LUNA]), "prices_error": None, "estimate": None, "run_id": run_id,
+                        "results": results, "workdir": wd, "port": None, "client_home": g, "pilot": False}
+                args = argparse.Namespace(scenario="working-day-1.0", route="codex-subscription", model="gpt-6-luna",
+                                          side_model=None, arms="K,A", start="10:00", go=True, dry_run=False,
+                                          pilot=False, skip_pilot=True, ceiling_usd=None, reserve=90.0,
+                                          account_free="a test", pin=None, port=None, workdir=parent, client_home=g,
+                                          site_data=None)
+                held = []
+
+                class StandInDay:
+                    stop_reason = None
+
+                    def __init__(self, *a, **k):
+                        pass
+
+                    def run(self, *a):
+                        held.append(os.path.isfile(login_file))
+                        if how == "error":
+                            raise RuntimeError("a made-up failure")
+                        if how == "SIGTERM":
+                            signal.raise_signal(signal.SIGTERM)
+
+                real_build = WA.build_arm
+
+                def build_arm(run_dir, arm_id, *a):
+                    if how == "build" and arm_id == "A":
+                        held.append(os.path.isfile(login_file))
+                        raise SystemExit("arm A: a made-up failure")
+                    return real_build(run_dir, arm_id, *a)
+
+                stand_ins = (
+                    (W, "make_plan", lambda *a: plan), (W, "guards", lambda *a: [("ok", True, "ok")]),
+                    (W, "print_plan", mock.Mock()), (W.P, "keep_awake", mock.Mock()), (W.P, "NightLock", mock.Mock()),
+                    (H, "refresh", mock.Mock()), (H, "read_login", lambda *a: CODEX_LOGIN),
+                    (H, "check_fresh", mock.Mock()),
+                    (W, "make_meter", lambda *a, **k: mock.Mock(**{"start.return_value": None})),
+                    (WA, "install_tools", lambda *a: {"pi": "/tmp/pi"}), (WA, "install_recorder", mock.Mock()),
+                    (WA, "prepare_source", lambda *a: "/tmp/src"), (WA, "build_arm", build_arm),
+                    (W, "guard_day_rule", lambda *a: ("day rule", True, "ok")), (W, "claim", mock.Mock()),
+                    (W, "scan_or_hold", lambda *a: (True, None)), (W, "noise_of", lambda *a: []),
+                    (W, "report", mock.Mock()), (W, "Day", StandInDay))
+                with offline_builds(), contextlib.ExitStack() as patched:
+                    for where, name, stand_in in stand_ins:
+                        patched.enter_context(mock.patch.object(where, name, stand_in))
+                    with self.assertRaises(raised) if raised else contextlib.nullcontext():
+                        W.run_day(args)
+                self.assertEqual(held, [True], "the login must be there while the arms run")
+                self.assertFalse(os.path.exists(login_file))
+                left = [os.path.join(d, f) for d, _, fs in os.walk(parent) for f in fs]
+                self.assertEqual([p for p in left if "made-up-access" in open(p).read()], [])
+
+
+# --- pi-cache-keeper's refusal, seen after the first step -------------------------------------------------------------
+
+# Rows of pi-cache-keeper 0.16.0's own log on 2026-12-23, without their session ids.
+KEEPER_DATA = {"event": "data", "source": "direct", "action": "updated", "models": 18, "downloaded": True,
+               "at": "2026-12-23T06:30:01.154Z"}
+KEEPER_REFUSED = {"event": "warm", "action": "left",
+                  "reason": "Keeper could not verify that the built-in Codex provider is free of custom or native "
+                            "overrides", "secondsLeft": 0, "model": "openai-codex/gpt-6.2-sol",
+                  "at": "2026-12-23T07:30:43.195Z"}
+KEEPER_WEBSOCKET = {**KEEPER_REFUSED, "reason": 'Observed transport "auto": Keeper needs an explicit Codex SSE turn. '
+                                                "Pi can send WebSocket requests without Keeper's final check, and HTTP "
+                                                "reuse of that cache is unverified"}
+KEEPER_NO_CACHE_YET = {**KEEPER_REFUSED, "reason": "the last answer did not use the prompt cache"}
+KEEPER_GATEWAY_STARTING = {"event": "warm", "action": "declined",
+                           "reason": "the Provimux gateway is rebinding or has not confirmed protocol 3, so nothing "
+                                     "paid is sent through it until it has", "secondsLeft": 0,
+                           "model": "provimux/gpt-6.2-sol", "at": "2026-12-23T07:30:01.574Z"}
+KEEPER_WARMED = [{"event": "warm", "secondsLeft": 30, "action": "pi-stopped",
+                  "reason": "this extension keeps this idle period's cache warm (Pi would have stopped)",
+                  "at": "2026-12-23T06:34:48.020Z"},
+                 {"event": "warm", "secondsLeft": 25, "action": "warm", "refresh": 1, "verdict": "hit",
+                  "at": "2026-12-23T06:34:55.582Z"},
+                 {"event": "warm", "secondsLeft": 0, "action": "skip", "stop": "unable",
+                  "reason": "you switched the model or the branch, or the conversation was compacted, so the extension "
+                            "no longer has the request to re-send", "at": "2026-12-23T06:48:30.857Z"}]
+
+
+class KeepWarmRefused(unittest.TestCase):
+    def day_of(self, arm, rows_after_first_step, failed=()):
+        """The smoke day of one arm whose pi-cache-keeper logs these rows in its first answered step: the day.log's
+        warnings, and what the alert was called with, with the steps sent by then."""
+        alerts, sent = [], []
+
+        class Session(Steps):
+            def step(self, kind, text):
+                sent.append(kind)
+                if len(sent) in failed:
+                    return None, "", False
+                with open(log, "a") as f:
+                    f.writelines(json.dumps(r) + "\n" for r in rows_after_first_step)
+                rows_after_first_step.clear()
+                return None, "ok", True
+
+        with tempfile.TemporaryDirectory() as wd, \
+                mock.patch.object(W.subprocess, "Popen", side_effect=AssertionError("nothing may be spawned")):
+            for sub in ("records", "agent"):
+                os.makedirs(os.path.join(wd, arm, sub))
+            log = os.path.join(wd, arm, "agent", "cache-keeper.jsonl")
+            sched = W.schedule(SMOKE, "10:00", now=at(9, 59))
+            clock = [at(10, 0)]
+            gateway = mock.Mock(base_url="http://127.0.0.1:18500", key="made-up")
+            W.Day(SMOKE, sched, wd, {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "codex-subscription",
+                  {"pi": "/tmp/pi"}, {"GT_KEY": "k"}, gateway, {arm: {"settings_sha256": None}},
+                  day=D.Day(sched["t0"], now=lambda: clock[0]), session_class=Session, clock=lambda: clock[0],
+                  sleep=lambda s: clock.__setitem__(0, clock[0] + s),
+                  on_keep_warm_refused=lambda *a: alerts.append((*a, len(sent)))).run_arm(arm)
+            with open(os.path.join(wd, "day.log")) as f:
+                return [x.split(" ", 1)[1].strip() for x in f if "WARNING" in x], alerts
+
+    def test_a_refusal_is_logged_and_alerted_right_after_the_first_step(self):
+        for arm, row in (("K", KEEPER_REFUSED), ("K", KEEPER_WEBSOCKET), ("KP", KEEPER_REFUSED)):
+            with self.subTest(arm=arm, reason=row["reason"]):
+                warned, alerts = self.day_of(arm, [KEEPER_DATA, row])
+                self.assertEqual(warned, [f"[{arm}] WARNING: pi-cache-keeper refused keep-warm after b1-01: "
+                                          f"{row['reason']}"])
+                self.assertEqual(alerts, [(arm, "b1-01", row["reason"], 1)])
+
+    def test_a_refusal_after_the_gateway_s_start_is_still_seen(self):
+        self.assertEqual(len(self.day_of("KP", [KEEPER_GATEWAY_STARTING, KEEPER_REFUSED])[1]), 1)
+        self.assertEqual(len(self.day_of("K", [KEEPER_REFUSED, KEEPER_NO_CACHE_YET])[1]), 1)
+
+    def test_the_first_step_that_fails_leaves_the_check_to_the_next_answered_one(self):
+        # the smoke day's second main message is b1-02, after the side session's first
+        warned, alerts = self.day_of("K", [KEEPER_REFUSED], failed=(1,))
+        self.assertEqual([a[:2] for a in alerts], [("K", "b1-02")])
+        self.assertEqual(len(warned), 1)
+
+    def test_an_arm_that_keeps_warm_and_an_arm_without_the_extension_stay_silent(self):
+        for arm, logged in (("K", []), ("K", [KEEPER_DATA]), ("K", [KEEPER_DATA, KEEPER_NO_CACHE_YET]),
+                            ("K", [KEEPER_DATA, *KEEPER_WARMED]), ("KP", [KEEPER_GATEWAY_STARTING]),
+                            ("KP", [KEEPER_GATEWAY_STARTING, *KEEPER_WARMED]), ("A", [KEEPER_REFUSED])):
+            with self.subTest(arm=arm, logged=len(logged)):
+                self.assertEqual(self.day_of(arm, logged), ([], []))
+
+    def test_the_alert_names_the_arm_the_step_and_the_reason(self):
+        popen = mock.Mock()
+        W.alert_keep_warm_refused("K", "b1-01", KEEPER_REFUSED["reason"], run_id="a-run", popen=popen).join(3.0)
+        argv = popen.call_args.args[0]
+        self.assertEqual(argv[0], "/usr/bin/osascript")
+        self.assertEqual(argv[-2], "Workday keep-warm refused (K)")
+        for words in ("Run a-run: [K]", "after b1-01", KEEPER_REFUSED["reason"]):
+            self.assertIn(words, argv[-1])
+
+
 class MissingPricesRefusedOnAllRoutes(unittest.TestCase):
     """When providers.dev pricing fails or refuses an entry (`prices=None`), --go is refused on EVERY route
     (API key and subscription alike)."""
 
     def test_subscription_routes_refuse_missing_prices(self):
-        import argparse
         for route, model in (("claude-subscription", "claude-opus-5-5"), ("codex-subscription", "gpt-6.2-sol"),
                              ("openai-api", "gpt-6-luna")):
             with self.subTest(route=route):

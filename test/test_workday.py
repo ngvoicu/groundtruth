@@ -1328,7 +1328,7 @@ class PiUnexpectedExit(unittest.TestCase):
                 seen = {}
 
                 def fake_day(*a, **k):
-                    seen["on_unexpected_exit"] = k.get("on_unexpected_exit")
+                    seen.update(k)
                     raise StopBeforeRun()
 
                 with mock.patch.object(W.sys, "platform", plat), \
@@ -1347,10 +1347,8 @@ class PiUnexpectedExit(unittest.TestCase):
                         mock.patch.object(W, "Day", side_effect=fake_day):
                     with self.assertRaises(StopBeforeRun):
                         W.run_day(args)
-                if expect_cb:
-                    self.assertTrue(callable(seen.get("on_unexpected_exit")))
-                else:
-                    self.assertIsNone(seen.get("on_unexpected_exit"))
+                for alert in ("on_unexpected_exit", "on_keep_warm_refused"):
+                    self.assertEqual(callable(seen.get(alert)), expect_cb, alert)
 
     def test_step_sent_to_killed_pi_session_records_client_exited_and_validates(self):
         # Category classification and no HTTP status attachment for local client exits.
