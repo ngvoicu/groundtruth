@@ -898,6 +898,9 @@ def guards(args, scenario, plan):
 # their 30 minutes (section 5.1); on Anthropic's it is the hour. Another provider: the entry's own options.
 PI_LEVEL_S = {"openai": {"short": 1800, "long": 1800}, "openai-codex": {"short": 1800, "long": 1800},
               "anthropic": {"short": 300, "long": 3600}, "claude-subscription": {"short": 300, "long": 3600}}
+# Pi 1.11.0's built-in cache warmer (`cache-warming.js`: `getPromptCacheTtlMs`) only activates on models whose Pi
+# catalog entry declares `promptCache` — Claude models on Anthropic's routes only in Pi 1.11.0 (never GPT/Codex).
+PI_WARMER_TTL_S = {"anthropic": {"short": 300, "long": 3600}, "claude-subscription": {"short": 300, "long": 3600}}
 # The level the vendor's own client asks for (arm C, priced as plain Pi with it): Claude Code an hour on the plan and
 # five minutes on a key, the Codex CLI OpenAI's 30 minutes.
 CLIENT_LEVEL = {"claude-subscription": "long", "anthropic-api": "short", "codex-subscription": "short",
@@ -958,9 +961,29 @@ def keep_warm_minutes(profile):
     return ((profile.get("settings") or {}).get("cacheKeeper") or {}).get("keepWarmMinutes") or 0
 
 
+def pi_cache_warming_mode(profile):
+    """Pi 1.11.0's built-in cacheWarming mode for an arm ('idle' by default, 'streaming', or 'off')."""
+    if profile.get("client") != "pi":
+        return "off"
+    mode = (profile.get("settings") or {}).get("cacheWarming", "idle")
+    return mode if mode in ("idle", "streaming", "off") else "off"
+
+
+def pi_warmer_ttl_s(profile, entry, level):
+    """The promptCache TTL (seconds) Pi 1.11.0's catalog declares for `entry` at `level`, or None where Pi's catalog
+    has none (anything other than direct Anthropic/Claude models in Pi 1.11.0) or warming is off."""
+    if pi_cache_warming_mode(profile) == "off" or profile.get("through") == "provimux":
+        return None
+    provider, model = entry["ref"].split("/", 1)
+    ttls = PI_WARMER_TTL_S.get(provider)
+    if not ttls or not model.startswith("claude-"):
+        return None
+    return ttls.get(level)
+
+
 def replay_arms(scenario, arms, route, entries, reference_arms):
     """What the replay needs of each arm: the reference arm it replays (an arm the reference lacks, the baseline,
-    marked), the lifetime its requests write per role, and its keep-warm window."""
+    marked), the lifetime its requests write per role, its keep-warm window, and Pi's built-in warmer parameters."""
     out = []
     for a in arms:
         p = profile_of(scenario, a)
@@ -972,7 +995,9 @@ def replay_arms(scenario, arms, route, entries, reference_arms):
             marked = f"priced as arm {as_} of the reference, with the {level} level its client asks for"
         out.append({"id": a, "as": as_, "marked": marked, "level": level,
                     "write_lifetime_s": {r: write_lifetime(e, level) for r, e in entries.items()},
-                    "keep_warm_minutes": keep_warm_minutes(p)})
+                    "keep_warm_minutes": keep_warm_minutes(p),
+                    "pi_cache_warming": pi_cache_warming_mode(p),
+                    "pi_warmer_ttl_s": {r: pi_warmer_ttl_s(p, e, level) for r, e in entries.items()}})
     return out
 
 

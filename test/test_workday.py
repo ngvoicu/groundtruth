@@ -673,6 +673,69 @@ class Estimate(unittest.TestCase):
         self.assertEqual((est["per_arm"]["KP"]["level"], est["per_arm"]["KP"]["lifetime_s"]),
                          ("long", {"main": 3600, "side": 3600}))
 
+    def test_pi_builtin_idle_warmer_applies_to_claude_models_only(self):
+        models = {"main": "claude-opus-5-6", "side": "claude-sonnet-5-6"}
+        for route, provider in (("claude-subscription", "claude-subscription"), ("anthropic-api", "anthropic")):
+            prices = snap([claude_reading(models["main"], 300, 3600), claude_reading(models["side"], 300, 3600)],
+                          provider=provider)
+            est = W.estimate(DAY1, prices, models, ["A", "K", "KP", "C"], route, RUN1_START)["per_arm"]
+            # Plain Pi A warms gaps above the $0.05 savings threshold (~96k tokens on Opus) up to 30m idle cap.
+            self.assertGreater(est["A"]["refreshes"]["expected"], 40, route)
+            self.assertLess(est["A"]["cold"]["expected"], 15, route)
+            self.assertLess(est["A"]["expected"], 12.0, route)
+            self.assertGreater(est["A"]["ceiling"], 25.0, route)
+            self.assertGreaterEqual(est["A"]["ceiling"], est["A"]["expected"], route)
+            self.assertLess(est["K"]["expected"], est["A"]["expected"], route)
+            # Arm C is not Pi: zero Pi-warmer refreshes.
+            self.assertEqual(est["C"]["refreshes"]["expected"], 0, route)
+            # Smoke stays below the ~96k savings threshold -> 0 Pi refreshes.
+            smoke_est = W.estimate(SMOKE, prices, models, ["A"], route, RUN1_START)["per_arm"]["A"]
+            self.assertEqual(smoke_est["refreshes"]["expected"], 0, route)
+        # Explicit cacheWarming: "off" disables Pi's warmer even on Claude.
+        s_off = json.loads(json.dumps({k: v for k, v in DAY1.items()}))
+        s_off["arms"][0]["settings"] = {"cacheWarming": "off"}
+        c_prices = snap([claude_reading(models["main"], 300, 3600), claude_reading(models["side"], 300, 3600)],
+                        provider="claude-subscription")
+        est_off = W.estimate(s_off, c_prices, models, ["A"], "claude-subscription", RUN1_START)["per_arm"]["A"]
+        self.assertEqual(est_off["refreshes"], {"expected": 0, "ceiling": 0})
+        self.assertGreater(est_off["cold"]["expected"], 30)
+        self.assertGreater(est_off["expected"], 25.0)
+        # GPT / Codex / OpenRouter entries have no Pi catalog promptCache TTL -> zero Pi refreshes even at 300s / 150s.
+        a_prof = W.profile_of(DAY1, "A")
+        for route, provider, mod, short_s in (
+            ("openai-api", "openai", "gpt-6.2-astra", 300),
+            ("codex-subscription", "openai-codex", "gpt-6.2-sol", 150),
+            ("openrouter", "openrouter", "claude-opus-5-6", 300),
+        ):
+            r = entry(mod, 4, 0.2, 5, 20)
+            r["cache"]["profiles"]["30m"]["rely_on_s"] = short_s
+            p = snap([r], provider=provider)
+            self.assertIsNone(W.pi_warmer_ttl_s(a_prof, p["entries"][0], "short"), route)
+            got = W.estimate(DAY1, p, {"main": mod, "side": mod}, ["A", "K"], route, RUN1_START)["per_arm"]
+            self.assertEqual(got["A"]["refreshes"], {"expected": 0, "ceiling": 0}, route)
+            self.assertGreater(got["A"]["cold"]["expected"], 30, route)
+            self.assertLess(got["K"]["expected"], got["A"]["expected"], route)
+
+    def test_claude_reference_client_refreshes_do_not_leak_to_gpt_or_codex(self):
+        # A future Claude reference run will carry `by: "client"` keep-warm rows in arm A; replaying it on GPT/Codex
+        # must never copy those Pi refreshes onto non-Claude models.
+        ref = WP.read_reference(RUN1)
+        first_main = next(r for r in ref["arms"]["A"] if r["session"] == "main")
+        second_main = [r for r in ref["arms"]["A"] if r["session"] == "main"][1]
+        fake_pi_kw = dict(first_main, at=first_main["done"], done=first_main["done"], step=None,
+                          kind="keep-warm", by="client", trigger="cache_warm",
+                          tokens={"uncached": 2, "cache_read": 100000, "cache_write": 0, "output": 1})
+        ref["arms"]["A"] = [first_main, fake_pi_kw, second_main] + ref["arms"]["A"][2:]
+        for route, provider, mod, short_s in (
+            ("openai-api", "openai", "gpt-6.2-astra", 1800),
+            ("codex-subscription", "openai-codex", "gpt-6.2-sol", 150),
+        ):
+            r = entry(mod, 4, 0.2, 5, 20)
+            r["cache"]["profiles"]["30m"]["rely_on_s"] = short_s
+            p = snap([r], provider=provider)
+            got = W.estimate(DAY1, p, {"main": mod, "side": mod}, ["A"], route, RUN1_START, reference=ref)["per_arm"]["A"]
+            self.assertEqual(got["refreshes"], {"expected": 0, "ceiling": 0}, route)
+
     def test_a_smoke_day_replays_its_own_steps(self):
         p = snap([LUNA])
         m = {"main": "gpt-6-luna", "side": "gpt-6-luna"}

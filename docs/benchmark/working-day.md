@@ -33,7 +33,7 @@ price, which breaks its cache survived, what it compacted, and what it still rem
 |---|---|---|
 | 1 | What is a version | The scenario file. `major.minor`: anything that changes what an arm is sent or how it is scored is a new major; a new arm is a new minor. Runs are compared only inside one major |
 | 2 | What may change inside a version | The model and route, the start time (08:00 to 11:15), the released versions of the tools, the prices, which arms run |
-| 3 | The arms | A plain Pi (the baseline), N Pi with pi-cached-compaction, K Pi with pi-cache-keeper, KP the same through Provimux, C the vendor's own client. A key route runs A, N, K, KP and C where the vendor's client takes the key; a subscription runs C, K and KP |
+| 3 | The arms | A plain Pi (the baseline), N Pi with pi-cached-compaction, K Pi with pi-cache-keeper, KP the same through Provimux, C the vendor's own client. A key route runs A, N, K, KP and C where the vendor's client takes the key; through December 15, 2026, a subscription's day ran C, K, and KP; starting December 23, 2026, it runs A, K, and KP so the day has a baseline for comparison |
 | 4 | The clock | All arms of a run on one clock, one credential, each in its own home and clone. An arm is never run later and added |
 | 5 | Prices | providers.dev's list prices read at the run's start and stored with the run, applied per request by R3 to R5. A subscription is counted at its reference price, with the plan's meter read before and after the run |
 | 6 | A cache miss | A request that read less than half of what its session had just sent. Judged per request; a break's outcome is its first request's. A miss is "explained" when the idle time was longer than the lifetime in effect |
@@ -152,7 +152,7 @@ Arms that have no such setting (A, N, C) compact by their own rules.
 | Route | Arms | Why |
 |---|---|---|
 | A key (OpenAI, Anthropic, OpenRouter) | A, N, K, KP, and C where the vendor's client accepts the key | The full comparison, on money |
-| A subscription (Claude, Codex) | C, K, KP | The plan's own client against Pi with the stack, direct and through Provimux. No A and no N: three arms keep the plan's meter for its owner |
+| A subscription (Claude, Codex) | A, K, KP (C, K, KP through 2026-12-15) | Through December 15, 2026, a subscription's day ran C, K, and KP; starting December 23, 2026, it runs A, K, and KP so plain Pi gives the day a baseline against Pi with the stack, direct and through Provimux. Three arms keep the plan's meter for its owner |
 | Devin | not in season 1 | Pi has no provider for it, so only C and KP could run, and the Devin CLI reports no cached tokens on GPT models |
 
 An arm that cannot run on a route is listed as not run, with the reason, every time (section 1.8). On the OpenAI key
@@ -418,13 +418,13 @@ differently will differ, so each figure is good to about a third.
 |---|---|---|---|---|---|---|
 | 1 | GPT-6.2 Sol (GPT-6 Luna) | OpenAI key | A four times: the calibration | $13 | $13 | nothing |
 | 2 | GPT-6.2 Astra (GPT-6.2 Sol) | OpenAI key | A, N, K, KP; C attempted | $38 | $39 | the released fix of the Provimux arm, or KP repeats run 1's gap |
-| 3 | Claude Opus 5.5 (Sonnet 5.5) | Claude subscription | C, K, KP | $17 at the reference price; about 3 to 4 points of the week's meter | $18 | the plan's meter under its reserve |
-| 4 | GPT-6.2 Sol (GPT-6 Luna) | Codex subscription | C, K, KP | $7 at the reference price; the meter is not known: 4 to 32 points | $37 | a pilot first |
+| 3 | Claude Opus 5.5 (Sonnet 5.5) | Claude subscription | A, K, KP | $17 at the reference price; about 3 to 4 points of the week's meter | $18 | the plan's meter under its reserve |
+| 4 | GPT-6.2 Sol (GPT-6 Luna) | Codex subscription | A, K, KP (C, K, KP on 2026-12-15) | $7 at the reference price; the meter is not known: 4 to 32 points | $37 | a pilot first |
 | 5 | Claude Opus 5.5 (Sonnet 5.5) | Anthropic key | A, N, K, KP, C | $28 | $68 | credits |
-| 6 | Claude Sonnet 5.5 (Haiku 5.5) | Claude subscription | C, K, KP | $9 at the reference price; about 2 points | $9 | |
+| 6 | Claude Sonnet 5.5 (Haiku 5.5) | Claude subscription | A, K, KP | $9 at the reference price; about 2 points | $9 | |
 | 7 | GPT-6.1 Terra (GPT-6 Luna) | OpenAI key | A, N, K, KP; C attempted | $5 | $5 | |
 | 8 | Claude Haiku 5.5 (Haiku 5.5) | Anthropic key | A, N, K, KP, C | $4 | $9 | credits |
-| 9 | Claude Fable 5.2 (Sonnet 5.5) | Claude subscription | C, K, KP | $25 at the reference price; about 6 points | $27 | |
+| 9 | Claude Fable 5.2 (Sonnet 5.5) | Claude subscription | A, K, KP | $25 at the reference price; about 6 points | $27 | |
 | 10 | GPT-6 Luna (GPT-6 Luna) | OpenAI key | A, N, K, KP; C attempted | $1 | $1 | |
 | 11 | One open model, chosen then by OpenRouter's own coding ranking | OpenRouter key | A, N, K, KP | $5 | $49 | at DeepSeek V4 Pro's prices; the ceiling is with nothing read from the cache |
 | 2b | Cell 2 again, on another day | | | $38 | $39 | |
@@ -586,6 +586,11 @@ with the lifetime its client asks for, and marked as such.
   5% of the lifetime (at least 25 seconds) before the cache expires, at most as many times as one miss pays for, and
   only while the cache would expire inside `keepWarmMinutes`; none while a step runs and none after a compaction.
   On run 1's own lifetime the reference's refreshes stand (the rule gives the same 11 there).
+- **Pi's built-in cache warmer (`cacheWarming: "idle"`)** is modeled in `expected` only on models where Pi's catalog
+  declares a cache lifetime (Claude models on Anthropic's routes in Pi 1.11.0, never GPT/Codex): refreshes at 90%
+  of the catalog TTL (at least 10 seconds before expiry) up to the fixed safety cap (30 minutes idle at 15%
+  continuation probability, 60 minutes while streaming) whenever expected savings meet the $0.05 threshold. `ceiling`
+  keeps the no-Pi-warmer worst-case bound.
 - **A compaction before expiry** is kept where the reference had it, sent before the target's expiry.
 - **The ceiling is never below the expected**, gap by gap: the reference's misses stay misses in both.
 - A price the rules leave unknown (a cache-write price providers.dev does not publish) refuses the dry run's price,
@@ -618,10 +623,10 @@ A client's session files hold its whole system prompt and are never committed, a
 | Field | Meaning |
 |---|---|
 | `at`, `session`, `step` | When it left, in which session, for which step (null during a break) |
-| `kind` | `work`, `keep-warm` or `compaction` |
+| `kind` | `work`, `keep-warm` (by `extension` or by `client` for Pi's built-in `cache_warm` refreshes) or `compaction` |
 | `model`, `status` | As answered |
 | `tokens` | `uncached`, `cache_read`, `cache_write`, `output`, as the provider reported them |
-| `write_lifetime_s` | The lifetime written, and `write_lifetime_from`: `answer`, `request` or `default` (R5) |
+| `write_lifetime_s` | The lifetime written, and `write_lifetime_from`: `answer`, `request`, `session_answer` (unsplit keep-warm rows inheriting the session's answered write lifetime) or `default` (R5) |
 | `asked` | What the request asked of the cache, as sent. A session whose requests differ in it has `one_level: false` in `run.json` |
 | `idle_s`, `prior_prompt_tokens` | Since the session's previous request, and that request's prompt |
 | `outcome` | `first`, `rewrite`, `hit`, `miss` or `not_reported` (section 1.4) |

@@ -479,6 +479,239 @@ class AnthropicWritesAtTheAskedLifetime(unittest.TestCase):
         self.assertEqual(kw["write_by_lifetime"], {300: 0, 3600: 10000})
         self.assertAlmostEqual(kw["usd"], 0.08)
 
+    def test_kp_keeper_warm_with_cache_write_inherits_session_answered_3600s_lifetime(self):
+        # KP Claude login: bare markers (cache_ttl=None) promoted to 1h by Provimux; work answers report 1h split,
+        # a subsequent 0-write hit reports {5m: 0, 1h: 0}, and Keeper's warm log omits cacheWrite1h.
+        work_1h = dict(self.NO_SPLIT, cache_creation={"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 10000})
+        hit_zero = {"input_tokens": 2, "cache_read_input_tokens": 10000, "cache_creation_input_tokens": 0,
+                    "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 0}, "output_tokens": 10}
+        refresh = {"event": "warm", "action": "warm", "model": "provimux/claude-opus-5-5", "seconds": 1.5,
+                   "at": "2026-12-03T09:55:02.000Z", "contextTokens": 10000,
+                   "usage": {"input": 4, "cacheRead": 100000, "cacheWrite": 2000, "output": 1}}
+        with tempfile.TemporaryDirectory() as tmp:
+            d = os.path.join(tmp, "KP")
+            os.makedirs(d)
+            with open(os.path.join(d, "main-recorder.jsonl"), "w") as f:
+                for line in (
+                    {"t": self.T0, "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+                    {"t": "2026-12-03T09:00:05.000Z", "ev": "answer", "type": "message_stop",
+                     "model": "claude-opus-5-5", "usage": work_1h},
+                    {"t": "2026-12-03T09:01:00.000Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+                    {"t": "2026-12-03T09:01:03.000Z", "ev": "answer", "type": "message_stop",
+                     "model": "claude-opus-5-5", "usage": hit_zero},
+                ):
+                    f.write(json.dumps(line) + "\n")
+            with open(os.path.join(d, "cache-keeper.jsonl"), "w") as f:
+                f.write(json.dumps(refresh) + "\n")
+            arm = {"id": "KP", "extension_log": "cache-keeper.jsonl",
+                   "sessions": [{"session": "main", "model": "claude-opus-5-5", "entry": OPUS["ref"],
+                                 "window_tokens": None}]}
+            rows, sessions = WR.requests_of(d, {"entries": [OPUS]}, arm)
+        kw = [r for r in rows if r["kind"] == "keep-warm"]
+        self.assertEqual(len(kw), 1)
+        self.assertEqual((kw[0]["write_lifetime_s"], kw[0]["write_lifetime_from"]), (3600, "session_answer"))
+        want_1h = (4 * 5 + 100000 * 0.5 + 2000 * 8 + 1 * 25) / 1e6
+        want_5m = (4 * 5 + 100000 * 0.5 + 2000 * 5 + 1 * 25) / 1e6
+        self.assertAlmostEqual(kw[0]["usd"], want_1h, places=9)
+        self.assertEqual(sessions[0]["lifetime_s"], 3600)
+        impact = WR.inherited_keep_warm_impact({"KP": rows}, {"entries": [OPUS]})
+        self.assertEqual((impact["rows"], impact["writes_count"], impact["write_tokens"]), (1, 1, 2000))
+        self.assertAlmostEqual(impact["usd"], round(want_1h, 6), places=6)
+        self.assertAlmostEqual(impact["default_usd"], round(want_5m, 6), places=6)
+        self.assertAlmostEqual(impact["delta_usd"], 0.006, places=6)
+        self.assertEqual(impact["by_arm"]["KP"]["writes_count"], 1)
+
+        # Direct 5m session: inherits 300s with $0 delta vs default; session without any split falls back to default.
+        work_5m = dict(self.NO_SPLIT, cache_creation={"ephemeral_5m_input_tokens": 10000, "ephemeral_1h_input_tokens": 0})
+        with tempfile.TemporaryDirectory() as tmp:
+            rows_5m = self.arm(tmp, None, work_5m, refresh)
+        kw_5m = [r for r in rows_5m if r["kind"] == "keep-warm"][0]
+        self.assertEqual((kw_5m["write_lifetime_s"], kw_5m["write_lifetime_from"]), (300, "session_answer"))
+        self.assertAlmostEqual(kw_5m["usd"], want_5m, places=9)
+        self.assertEqual(WR.inherited_keep_warm_impact({"K": rows_5m}, {"entries": [OPUS]})["delta_usd"], 0.0)
+        with tempfile.TemporaryDirectory() as tmp:
+            rows_def = self.arm(tmp, None, self.NO_SPLIT, refresh)
+        kw_def = [r for r in rows_def if r["kind"] == "keep-warm"][0]
+        self.assertEqual((kw_def["write_lifetime_s"], kw_def["write_lifetime_from"]), (300, "default"))
+
+
+class PiBuiltInCacheWarm(unittest.TestCase):
+    """Pi 1.11.0's built-in cache_warm refreshes are labeled distinctly from ordinary work (kind='keep-warm',
+    by='client', trigger='cache_warm') only when BOTH `warming: warm` precedes the request AND the reply has
+    output == 1."""
+
+    def _run_recorder(self, tmp, lines, keeper_lines=None, arm_id="A"):
+        d = os.path.join(tmp, arm_id)
+        os.makedirs(d)
+        with open(os.path.join(d, "main-recorder.jsonl"), "w") as f:
+            for line in lines:
+                f.write(json.dumps(line) + "\n")
+        ext_log = None
+        if keeper_lines is not None:
+            ext_log = "cache-keeper.jsonl"
+            with open(os.path.join(d, ext_log), "w") as f:
+                for line in keeper_lines:
+                    f.write(json.dumps(line) + "\n")
+        arm = {"id": arm_id, "extension_log": ext_log,
+               "sessions": [{"session": "main", "model": "claude-opus-5-5", "entry": OPUS["ref"],
+                             "window_tokens": None}]}
+        return WR.requests_of(d, {"entries": [OPUS]}, arm)
+
+    def _ans(self, t, read, write, out):
+        return {"t": t, "ev": "answer", "type": "message_stop", "model": "claude-opus-5-5",
+                "usage": {"input_tokens": 4, "cache_read_input_tokens": read,
+                          "cache_creation_input_tokens": write,
+                          "cache_creation": {"ephemeral_5m_input_tokens": write, "ephemeral_1h_input_tokens": 0},
+                          "output_tokens": out}}
+
+    def test_warming_warm_with_1_token_reply_is_labeled_client_keep_warm(self):
+        lines = [
+            {"t": "2026-12-23T09:00:00.000Z", "ev": "agent_start"},
+            {"t": "2026-12-23T09:00:00.100Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            {"t": "2026-12-23T09:00:01.000Z", "ev": "response", "status": 200},
+            self._ans("2026-12-23T09:00:10.000Z", 0, 120000, 300),
+            {"t": "2026-12-23T09:00:10.010Z", "ev": "settled"},
+            # Pi 1.11.0 automatic idle refresh during a 7-minute break
+            {"t": "2026-12-23T09:04:40.000Z", "ev": "warming", "action": "warm"},
+            {"t": "2026-12-23T09:04:40.005Z", "ev": "headers", "names": []},
+            {"t": "2026-12-23T09:04:40.010Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            {"t": "2026-12-23T09:04:40.500Z", "ev": "response", "status": 200},
+            self._ans("2026-12-23T09:04:41.000Z", 120000, 0, 1),
+            # Next step after the break
+            {"t": "2026-12-23T09:07:10.000Z", "ev": "agent_start"},
+            {"t": "2026-12-23T09:07:10.100Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            {"t": "2026-12-23T09:07:11.000Z", "ev": "response", "status": 200},
+            self._ans("2026-12-23T09:07:20.000Z", 120000, 500, 200),
+            {"t": "2026-12-23T09:07:20.010Z", "ev": "settled"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            rows, _ = self._run_recorder(tmp, lines)
+            with open(os.path.join(tmp, "A", "steps.jsonl"), "w") as f:
+                for st in (
+                    {"id": "b1-01", "to": "main", "kind": "msg", "recall": False,
+                     "scheduled": WR.ts_of("2026-12-23T09:00:00.000Z"),
+                     "t_sent": WR.ts_of("2026-12-23T09:00:00.000Z"),
+                     "t_first": WR.ts_of("2026-12-23T09:00:01.000Z"),
+                     "t_done": WR.ts_of("2026-12-23T09:00:10.010Z"), "ok": True, "context": 120000, "answer": "ok"},
+                    {"id": "b2-00", "to": "main", "kind": "msg", "recall": False,
+                     "scheduled": WR.ts_of("2026-12-23T09:07:10.000Z"),
+                     "t_sent": WR.ts_of("2026-12-23T09:07:10.000Z"),
+                     "t_first": WR.ts_of("2026-12-23T09:07:11.000Z"),
+                     "t_done": WR.ts_of("2026-12-23T09:07:20.010Z"), "ok": True, "context": 120500, "answer": "ok"},
+                ):
+                    f.write(json.dumps(st) + "\n")
+            scenario = {"steps": [{"id": "b1-01", "session": "main"}, {"id": "b2-00", "session": "main"}],
+                        "breaks": [{"id": "coffee", "session": "main", "after_step": "b1-01", "before_step": "b2-00"}]}
+            steps = WR.steps_of(os.path.join(tmp, "A"), scenario, rows, ("main",))
+            brks = WR.breaks_of(scenario, rows, {"main": 300}, steps, {"entries": [OPUS]})
+            evts = WR.events_of(rows)
+        self.assertEqual([r["kind"] for r in rows], ["work", "keep-warm", "work"])
+        kw = rows[1]
+        self.assertEqual((kw["by"], kw["trigger"], kw["step"], kw["outcome"]), ("client", "cache_warm", None, "hit"))
+        self.assertAlmostEqual(kw["usd"], (4 * 5 + 120000 * 0.5 + 1 * 25) / 1e6, places=9)
+        self.assertEqual(steps[0]["requests"], 1)
+        self.assertAlmostEqual(steps[0]["idle_usd"], kw["usd"], places=6)
+        self.assertEqual((brks[0]["kept_warm"], brks[0]["first_request"]), (1, "hit"))
+        self.assertAlmostEqual(brks[0]["idle_s"], 420.1, places=1)
+        self.assertAlmostEqual(brks[0]["spent_usd"], kw["usd"], places=6)
+        self.assertEqual(len(evts), 1)
+        self.assertEqual((evts[0]["kind"], evts[0]["by"], evts[0]["trigger"], evts[0]["verdict"]),
+                         ("keep-warm", "client", "cache_warm", "hit"))
+        self.assertEqual(WS.check_shape(evts[0], "workday-run-1", "#/$defs/event"), [])
+
+    def test_warming_warm_without_1_token_reply_or_after_agent_start_stays_work_in_k(self):
+        # In arm K, pi-cache-keeper stops Pi's refresh after `warming: warm` is logged:
+        # (1) no agent_start, next request replies with output > 1 -> work;
+        # (2) agent_start clears warm_pending even if reply has output == 1 -> work;
+        # (3) `warming: stop` followed by output == 1 -> work;
+        # (4) ordinary work request with output == 1 and no warming row -> work;
+        # (5) if an extension refresh also passed the recorder within 3s, twin attributes it to extension.
+        lines = [
+            {"t": "2026-12-23T09:00:00.000Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            self._ans("2026-12-23T09:00:05.000Z", 0, 120000, 100),
+            # (1) K stops Pi's warming: warm; next recorded request has output == 50 (not 1)
+            {"t": "2026-12-23T09:04:35.000Z", "ev": "warming", "action": "warm"},
+            {"t": "2026-12-23T09:06:00.000Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            self._ans("2026-12-23T09:06:05.000Z", 120000, 100, 50),
+            # (2) K stops Pi's warming: warm; agent_start begins next turn which happens to answer in 1 token
+            {"t": "2026-12-23T09:10:35.000Z", "ev": "warming", "action": "warm"},
+            {"t": "2026-12-23T09:12:00.000Z", "ev": "agent_start"},
+            {"t": "2026-12-23T09:12:00.100Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            self._ans("2026-12-23T09:12:02.000Z", 120100, 100, 1),
+            # (3) warming: stop followed by 1-token reply
+            {"t": "2026-12-23T09:16:32.000Z", "ev": "warming", "action": "stop"},
+            {"t": "2026-12-23T09:17:00.000Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            self._ans("2026-12-23T09:17:02.000Z", 120200, 100, 1),
+            # (4) no warming row at all, 1-token reply
+            {"t": "2026-12-23T09:18:00.000Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            self._ans("2026-12-23T09:18:02.000Z", 120300, 100, 1),
+            # (5) K stops Pi's warming: warm, and K's own refresh also passes the recorder -> twin keeps extension
+            {"t": "2026-12-23T09:22:32.000Z", "ev": "warming", "action": "warm"},
+            {"t": "2026-12-23T09:22:37.000Z", "ev": "request", "model": "claude-opus-5-5", "cache_ttl": None},
+            self._ans("2026-12-23T09:22:38.000Z", 120400, 0, 1),
+        ]
+        keeper = [
+            {"event": "warm", "action": "pi-stopped", "model": "anthropic/claude-opus-5-5",
+             "at": "2026-12-23T09:04:35.002Z"},
+            {"event": "warm", "action": "warm", "model": "anthropic/claude-opus-5-5", "seconds": 1.0,
+             "at": "2026-12-23T09:22:38.000Z", "contextTokens": 120400,
+             "usage": {"input": 4, "cacheRead": 120400, "cacheWrite": 0, "output": 1}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            rows, _ = self._run_recorder(tmp, lines, keeper_lines=keeper, arm_id="K")
+        self.assertEqual(len(rows), 6)
+        for r in rows[:5]:
+            self.assertEqual((r["kind"], r["by"], r["trigger"]), ("work", "client", None), r["at"])
+        self.assertEqual((rows[5]["kind"], rows[5]["by"], rows[5]["trigger"]), ("keep-warm", "extension", "warm"))
+
+    def test_round_trip_client_keep_warm_and_inherited_kp_write_pass_schema_and_check_record(self):
+        # Round-trip a modified copy of run 1 with:
+        # - Arm A: a Pi built-in cache_warm refresh (`warming: warm` + `output == 1`) during the coffee break
+        # - Arm K: keep-warm rows and check_record + check_shape passing 0 errors
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "repo")
+            os.makedirs(os.path.join(root, "plan", "workday"))
+            shutil.copy(os.path.join(ROOT, "plan", "workday", "working-day-1.0.json"),
+                        os.path.join(root, "plan", "workday"))
+            run_dir = os.path.join(root, "results", "workday", os.path.basename(RUN1))
+            shutil.copytree(RUN1, run_dir)
+            rec_path = os.path.join(run_dir, "A", "main-recorder.jsonl")
+            with open(rec_path) as f:
+                rec_lines = [json.loads(ln) for ln in f if ln.strip()]
+            # Inject a Pi built-in cache_warm refresh inside Arm A's coffee break (between b1-12 and b2-00).
+            # Find the last answer before 10:15Z (coffee break starts ~10:12Z, b2-00 starts ~10:33Z).
+            insert_at = next(i for i, x in enumerate(rec_lines)
+                             if x.get("ev") == "answer" and x["t"] > "2026-12-01T10:10:00Z") + 1
+            sample_req = next(x for x in rec_lines if x.get("ev") == "request")
+            pi_warm_block = [
+                {"t": "2026-12-01T10:18:00.000Z", "ev": "warming", "action": "warm"},
+                dict(sample_req, t="2026-12-01T10:18:00.010Z"),
+                {"t": "2026-12-01T10:18:00.400Z", "ev": "response", "status": 200},
+                {"t": "2026-12-01T10:18:01.000Z", "ev": "answer", "type": "response.completed",
+                 "model": sample_req.get("model"),
+                 "usage": {"input_tokens": 120003,
+                           "input_tokens_details": {"cached_tokens": 120000, "cache_write_tokens": 0,
+                                                    "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 0}},
+                           "output_tokens": 1}},
+            ]
+            rec_lines[insert_at:insert_at] = pi_warm_block
+            with open(rec_path, "w") as f:
+                f.writelines(json.dumps(x) + "\n" for x in rec_lines)
+            record, stale = WR.write(run_dir, root=root)
+            self.assertIn("run.json", stale)
+            self.assertIn("A/requests.jsonl", stale)
+            parsed = {a["id"]: WS.read_jsonl(os.path.join(run_dir, a["id"], "requests.jsonl"))
+                      for a in record["arms"]}
+            self.assertEqual(WS.check_shape(record, "workday-run-1"), [])
+            self.assertEqual(WS.check_record(record, parsed, root=root), [])
+            arm_a = next(a for a in record["arms"] if a["id"] == "A")
+            self.assertEqual(arm_a["totals"]["keep_warm_count"], 1)
+            self.assertGreater(arm_a["totals"]["keep_warm_usd"], 0)
+            self.assertEqual([(e["kind"], e["by"], e["trigger"]) for e in arm_a["events"]],
+                             [("keep-warm", "client", "cache_warm")])
+            coffee = next(b for b in arm_a["breaks"] if b["break"] == "coffee")
+            self.assertEqual(coffee["kept_warm"], 1)
+
 
 def calibration_record(run_id, totals):
     """A calibration run's record, as far as the margin reads it."""

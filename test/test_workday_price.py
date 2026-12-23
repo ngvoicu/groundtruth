@@ -707,5 +707,40 @@ class TheKeepersRule(unittest.TestCase):
         self.assertEqual(n["ceiling"]["refreshes"], 6)
 
 
+class PiBuiltInWarmerRule(unittest.TestCase):
+    """Pi 1.11.0's built-in cache warmer (`cache-warming.js`): 90% TTL delay (min 10s margin), $0.05 minimum
+    expected savings (15% idle continuation probability, 100% streaming), and fixed 30m idle / 60m streaming caps."""
+
+    OPUS = {"ref": "anthropic/claude-opus-5-6", "billing": "per_use", "price_from": None,
+            "rates": [{"meter": "input", "lifetime_s": None, "usd_per_million": 4.0},
+                      {"meter": "output", "lifetime_s": None, "usd_per_million": 20.0},
+                      {"meter": "cache_read", "lifetime_s": None, "usd_per_million": 0.2},
+                      {"meter": "cache_write", "lifetime_s": 300, "usd_per_million": 5.0},
+                      {"meter": "cache_write", "lifetime_s": 3600, "usd_per_million": 8.0}],
+            "tiers": [], "next_change": None, "introductory": None, "service_tiers": [],
+            "retention": {"default": "5m", "options": [{"value": "5m", "retention_s": 300, "profile": "short"},
+                                                       {"value": "1h", "retention_s": 3600, "profile": "long"}]},
+            "cache_short_s": 300, "cache_long_s": 3600}
+
+    def test_delay_and_savings_threshold(self):
+        self.assertEqual(WP.pi_warm_delay_s(300), 270)
+        self.assertEqual(WP.pi_warm_delay_s(3600), 3240)
+        self.assertIsNone(WP.pi_warm_delay_s(10))
+        # On Opus 5.6 (5m): idle threshold is ~96,193 tokens; streaming threshold is ~10,874 tokens.
+        self.assertFalse(WP.pi_warm_pays(self.OPUS, 96000, 300, AT, phase="idle"))
+        self.assertTrue(WP.pi_warm_pays(self.OPUS, 96500, 300, AT, phase="idle"))
+        self.assertFalse(WP.pi_warm_pays(self.OPUS, 10000, 300, AT, phase="streaming"))
+        self.assertTrue(WP.pi_warm_pays(self.OPUS, 11000, 300, AT, phase="streaming"))
+
+    def test_30m_idle_cap_and_1h_ttl_zero_idle_refreshes(self):
+        # 5m TTL over a 136m break: fires at 270..1620s (6 refreshes), stops at 30m (1800s) cap.
+        self.assertEqual(WP.pi_warm_times(0, 136 * 60, 300, self.OPUS, 120000, 300, AT, phase="idle"),
+                         [270, 540, 810, 1080, 1350, 1620])
+        # 1h TTL delay (3240s) exceeds the 30m idle cap -> 0 idle refreshes.
+        self.assertEqual(WP.pi_warm_times(0, 136 * 60, 3600, self.OPUS, 120000, 3600, AT, phase="idle"), [])
+        # Streaming cap is 60m (3600s) -> 13 refreshes over a 90m wait.
+        self.assertEqual(len(WP.pi_warm_times(0, 90 * 60, 300, self.OPUS, 120000, 300, AT, phase="streaming")), 13)
+
+
 if __name__ == "__main__":
     unittest.main()

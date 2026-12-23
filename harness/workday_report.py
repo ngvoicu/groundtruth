@@ -235,16 +235,23 @@ def requests_of(arm_dir, prices, arm=None):
     for sess in sessions:
         pending = None
         status = None
+        warm_pending = False
         for r in read_jsonl(os.path.join(arm_dir, f"{sess}-recorder.jsonl")):
             ev = r.get("ev")
-            if ev == "request":
+            if ev == "warming":
+                warm_pending = r.get("action") == "warm"
+            elif ev in ("agent_start", "settled"):
+                warm_pending = False
+            elif ev == "request":
                 if pending is not None:
+                    pending.pop("_from_warming", None)
                     rows.append(pending)
                 asked, asked_s = asked_of(r)
                 pending = {"at": r["t"], "done": None, "session": sess, "kind": "work", "by": "client",
                            "trigger": None, "model": r.get("model"), "status": None, "tokens": None,
                            "write_by_lifetime": None, "asked": asked, "asked_s": asked_s, "asked_recorded": True,
-                           "service_tier": None}
+                           "service_tier": None, "_from_warming": warm_pending}
+                warm_pending = False
                 status = None
             elif ev == "response":
                 status = r.get("status")
@@ -256,15 +263,23 @@ def requests_of(arm_dir, prices, arm=None):
                 tier = r.get("service_tier")
                 if tier is None and isinstance(usage, dict):
                     tier = usage.get("service_tier")
+                from_warming = pending.pop("_from_warming", False)
                 pending.update({"done": r["t"], "model": r.get("model") or pending["model"], "tokens": tokens,
                                 "write_by_lifetime": split, "answer_type": r.get("type"),
                                 "service_tier": tier})
+                # Pi 1.11.0's built-in cache_warm emits `warming: warm` right before sending a 1-token replay;
+                # require both conditions because in arm K `warming: warm` also appears when pi-cache-keeper stops it.
+                if from_warming and tokens is not None and tokens["output"] == 1:
+                    pending["kind"] = "keep-warm"
+                    pending["by"] = "client"
+                    pending["trigger"] = "cache_warm"
                 if pending["status"] is None and r.get("type") in ("response.completed", "message_stop"):
                     pending["status"] = 200
                 reported[sess] = reported[sess] or cached
                 rows.append(pending)
                 pending = None
         if pending is not None:
+            pending.pop("_from_warming", None)
             rows.append(pending)
         # the client's compactions: Pi's compaction_end with the summary request's usage; and arm C's own client's
         # (Claude Code's compact_boundary, the Codex CLI's compacted record), which the runner writes as a
@@ -317,10 +332,11 @@ def requests_of(arm_dir, prices, arm=None):
                                                         if r["session"] == s and r["tokens"]), default=math.inf))
             done = ts_of(x["at"])
             sent = done - float(x.get("seconds") or 0)
-            twin = next((r for r in rows if r["kind"] == "work" and r["session"] == sess and r["tokens"]
+            twin = next((r for r in rows if r["by"] == "client" and r["kind"] in ("work", "keep-warm")
+                         and r["session"] == sess and r["tokens"]
                          and abs(ts_of(r["at"]) - sent) < 3 and r["tokens"]["cache_read"] == tokens["cache_read"]), None)
             if twin is not None:   # it also passed the recorder: counted once, as the refresh
-                twin["kind"], twin["by"] = "keep-warm", "extension"
+                twin["kind"], twin["by"], twin["trigger"] = "keep-warm", "extension", x.get("action")
                 continue
             rows.append({"at": iso(sent), "done": iso(done), "session": sess, "kind": "keep-warm", "by": "extension",
                          "trigger": x.get("action"), "model": model, "status": None, "tokens": tokens,
@@ -333,6 +349,12 @@ def requests_of(arm_dir, prices, arm=None):
         srows = [r for r in rows if r["session"] == sess]
         asked_set = {r["asked"] for r in srows if r["asked_recorded"]}
         asked_s = next((r["asked_s"] for r in srows if r["asked_recorded"] and r["asked_s"]), None)
+        answered_writes = [
+            wp.lifetime_in_effect(entry, None, r["write_by_lifetime"])[0]
+            for r in srows
+            if entry is not None and r["tokens"] and r["tokens"]["cache_write"] and r["write_by_lifetime"]
+        ]
+        answered_s = max(dict.fromkeys(answered_writes), key=answered_writes.count) if answered_writes else None
         prior_prompt, prior_done = None, None
         written = []
         for r in srows:
@@ -344,8 +366,14 @@ def requests_of(arm_dir, prices, arm=None):
                 continue
             if entry is None:
                 raise SystemExit(f"{arm['id']}/{sess}: entry {info.get('entry')!r} is not in prices.json")
-            lifetime, source = wp.lifetime_in_effect(entry, r["asked_s"] if r["asked_recorded"] else asked_s,
-                                                     r["write_by_lifetime"])
+            asked_for_row = r["asked_s"] if r["asked_recorded"] else asked_s
+            lifetime, source = wp.lifetime_in_effect(entry, asked_for_row, r["write_by_lifetime"])
+            # Keeper's journal omits cacheWrite1h and refreshes bypass the recorder: when a keep-warm row carries no
+            # write split and the session sent no explicit ttl (e.g. KP Claude login promoted to 1h by Provimux),
+            # inherit the session's answered cache-write lifetime instead of silently falling back to the entry default.
+            if (r["kind"] == "keep-warm" and r["write_by_lifetime"] is None
+                    and asked_for_row is None and answered_s is not None):
+                lifetime, source = answered_s, "session_answer"
             r["write_lifetime_s"], r["write_lifetime_from"] = lifetime, source
             if r["tokens"]["cache_write"]:
                 written.append(lifetime)
@@ -373,6 +401,49 @@ def usd_of(r):
     """A row's dollars in a sum: a compaction whose cost the client did not give (None) adds nothing, and says so
     apart (the `compaction-cost-unknown` caveat)."""
     return r["usd"] or 0.0
+
+
+def inherited_keep_warm_impact(rows, prices):
+    """Count and dollar impact of keep-warm rows that inherited the session's answered cache-write lifetime
+    (`write_lifetime_from == 'session_answer'`) relative to pricing them at the entry's default lifetime."""
+    rows_total = writes_count = write_tokens = 0
+    usd_total = default_total = 0.0
+    by_arm = {}
+    for arm_id, arm_rows in rows.items():
+        arm_rows_n = arm_writes_n = arm_tokens = 0
+        arm_usd = arm_default = 0.0
+        for r in arm_rows:
+            if r.get("kind") != "keep-warm" or r.get("write_lifetime_from") != "session_answer":
+                continue
+            arm_rows_n += 1
+            toks = r.get("tokens")
+            if not toks or not toks.get("cache_write"):
+                continue
+            entry = entry_for(prices, r.get("entry"))
+            if entry is None:
+                continue
+            default_lt, _ = wp.lifetime_in_effect(entry, None, None)
+            default_usd = price_row(entry, dict(r, write_lifetime_s=default_lt, write_by_lifetime=None))
+            arm_writes_n += 1
+            arm_tokens += toks["cache_write"]
+            arm_usd += usd_of(r)
+            arm_default += default_usd
+        if arm_rows_n:
+            by_arm[arm_id] = {
+                "rows": arm_rows_n, "writes_count": arm_writes_n, "write_tokens": arm_tokens,
+                "usd": round(arm_usd, 6), "default_usd": round(arm_default, 6),
+                "delta_usd": round(arm_usd - arm_default, 6),
+            }
+            rows_total += arm_rows_n
+            writes_count += arm_writes_n
+            write_tokens += arm_tokens
+            usd_total += arm_usd
+            default_total += arm_default
+    return {
+        "rows": rows_total, "writes_count": writes_count, "write_tokens": write_tokens,
+        "usd": round(usd_total, 6), "default_usd": round(default_total, 6),
+        "delta_usd": round(usd_total - default_total, 6), "by_arm": by_arm,
+    }
 
 
 def _prompt(r):
@@ -1006,6 +1077,14 @@ def main(argv=None):
         t = a["totals"]
         print(f"{a['id']:>3} {a['status']:<8} " + (f"${t['usd']:.2f}, {t['requests']} requests, "
                                                     f"recall {a['recall']['right']}/{a['recall']['asked']}" if t else (a["reason"] or "")))
+    by_arm_rows = {a["id"]: read_jsonl(os.path.join(run_dir, a["id"], "requests.jsonl")) for a in record["arms"]
+                   if a["totals"]}
+    impact = inherited_keep_warm_impact(by_arm_rows, record["prices"])
+    if impact["writes_count"]:
+        detail = ", ".join(f"{a}: {v['writes_count']} ({v['write_tokens']:,} tok, {v['delta_usd']:+.6f} USD)"
+                           for a, v in sorted(impact["by_arm"].items()) if v["writes_count"])
+        print(f"note: {impact['writes_count']} keep-warm write row(s) inherited session answered lifetime "
+              f"({detail}; total {impact['delta_usd']:+.6f} USD vs default)")
     print(("wrote " + ", ".join(stale)) if stale else "nothing changed")
 
 

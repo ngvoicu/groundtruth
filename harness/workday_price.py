@@ -1117,6 +1117,10 @@ def rates_at(entry, input_tokens, write_lifetime_s, at=None, service_tier=None):
 
 EXPIRY_LEAD_S = 20             # pi-cache-keeper's EXPIRY_LEAD_MS: it compacts before expiry this long before it
 REFRESH_OUTPUT_TOKENS = 16     # what run 1's refreshes answered (a one-token cap that some APIs raise)
+PI_WARM_MAX_AGE_S = 60 * 60    # Pi 1.11.0 CACHE_WARMING_MAX_AGE_MS (streaming safety limit: 60 minutes)
+PI_WARM_MAX_IDLE_AGE_S = 30 * 60  # Pi 1.11.0 CACHE_WARMING_MAX_IDLE_AGE_MS (idle safety limit: 30 minutes)
+PI_WARM_MIN_SAVINGS_USD = 0.05    # Pi 1.11.0 CACHE_WARMING_MINIMUM_EXPECTED_SAVINGS ($0.05)
+PI_WARM_IDLE_PROB = 0.15          # Pi 1.11.0 CACHE_WARMING_IDLE_CONTINUATION_PROBABILITY (15%)
 
 
 def _at(s):
@@ -1162,6 +1166,50 @@ def refresh_times(idle_from, next_at, lifetime_s, keep_warm_minutes, limit):
     while len(out) < limit and last + lifetime_s < idle_from + keep_warm_minutes * 60:
         t = last + every
         if t >= next_at:
+            break
+        out.append(t)
+        last = t
+    return out
+
+
+def pi_warm_delay_s(ttl_s):
+    """Pi 1.11.0's `getCacheWarmingDelayMs` in seconds: 90% of TTL while keeping at least 10 s of margin."""
+    if not ttl_s or ttl_s <= 10:
+        return None
+    return max(1, int(min(ttl_s * 0.9, ttl_s - 10)))
+
+
+def pi_warm_pays(entry, prompt, write_lifetime_s, at, phase="idle"):
+    """Pi 1.11.0's `evaluateCacheWarming`: whether a refresh of `prompt` tokens in `phase` ('idle' or 'streaming')
+    meets the `$0.05` minimum expected-savings threshold (`prob * missCost - warmCost >= 0.05`)."""
+    if not prompt:
+        return False
+    write, read = rates_at(entry, prompt, write_lifetime_s, at)
+    if read is None:
+        return False
+    if write is None:
+        eff = effective(entry, prompt, at)
+        if eff is None or eff[0]["input"] is None:
+            return False
+        write = eff[0]["input"]
+    warm = price_request(entry, {"uncached": 0, "cache_read": prompt, "cache_write": 0, "output": 1},
+                         write_lifetime_s, at)
+    miss = max(0.0, prompt * (write - read) / 1e6)
+    prob = PI_WARM_IDLE_PROB if phase == "idle" else 1.0
+    return (prob * miss - warm) >= PI_WARM_MIN_SAVINGS_USD
+
+
+def pi_warm_times(idle_from, next_at, ttl_s, entry, prompt, write_lifetime_s, at, phase="idle"):
+    """When Pi 1.11.0's built-in `CacheWarmer` refreshes between `idle_from` and `next_at`: every
+    `pi_warm_delay_s(ttl_s)` until the fixed safety cap (30 min idle, 60 min streaming) when `pi_warm_pays` holds."""
+    delay = pi_warm_delay_s(ttl_s)
+    if delay is None or not pi_warm_pays(entry, prompt, write_lifetime_s, at, phase=phase):
+        return []
+    deadline = idle_from + (PI_WARM_MAX_IDLE_AGE_S if phase == "idle" else PI_WARM_MAX_AGE_S)
+    out, last = [], idle_from
+    while True:
+        t = last + delay
+        if t > deadline or t >= next_at:
             break
         out.append(t)
         last = t
@@ -1226,11 +1274,14 @@ def _ts_of(t):
     return t if isinstance(t, (int, float)) else _at(t)
 
 
-def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None):
+def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None, pi_cache_warming="off",
+             pi_warmer_ttl_s=None):
     """One session of one arm, replayed. `target` is {entry, write_lifetime_s, lifetime_s}: the target's entry for
     the session's model, the lifetime the arm's requests write there, and the lifetime in effect for it (None: not
     known). `ref_lifetime_s(row)` is the reference's lifetime in effect for a row; `end_ts` the end of the arm's day
-    (its last request's answer), to which the session's last idle time runs."""
+    (its last request's answer), to which the session's last idle time runs. When `pi_warmer_ttl_s` is set (Pi
+    1.11.0's catalog `promptCache` TTL — Claude models only), `expected` accounts for Pi's built-in `cacheWarming`
+    ('idle' or 'streaming') while `ceiling` keeps the no-Pi-warmer worst-case bound."""
     e, W, L = target["entry"], target["write_lifetime_s"], target["lifetime_s"]
 
     def usd(tokens):
@@ -1257,6 +1308,7 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None):
         # the reference's own gap: its refreshes, and the idle time after the last of them
         ref_cost = sum(usd(k["tokens"]) for k in ref_kw)
         ref_idle = at_r - (_ts_of(ref_kw[-1]["done"]) if ref_kw else start)
+        strip_ref = not kw_by_rule and any(k.get("by") == "client" for k in ref_kw)
         # the extension's rule on the target
         made, made_cost, made_idle = [], 0.0, at_r - start
         if kw_by_rule and pi_idle and prev["kind"] != "compaction":
@@ -1265,13 +1317,36 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None):
             made_cost = len(made) * usd({"uncached": 0, "cache_read": P, "cache_write": 0,
                                          "output": REFRESH_OUTPUT_TOKENS})
             made_idle = at_r - (made[-1] if made else start)
+        # Pi 1.11.0's built-in cache warmer (active on Claude models where Pi's catalog has a TTL):
+        # idle gaps when pi-cache-keeper is not keeping the gap warm, and streaming gaps while a tool runs.
+        pi_made, pi_cost, pi_made_idle = [], 0.0, at_r - start
+        pi_active = bool(pi_warmer_ttl_s and prev["kind"] != "compaction" and (
+            (pi_idle and not kw_by_rule and pi_cache_warming == "idle")
+            or (not pi_idle and pi_cache_warming in ("idle", "streaming"))))
+        if pi_active:
+            P = prompt_of(prev["tokens"])
+            phase = "idle" if pi_idle else "streaming"
+            pi_made = pi_warm_times(start, at_r, pi_warmer_ttl_s, e, P, W, at, phase=phase)
+            pi_cost = len(pi_made) * usd({"uncached": 0, "cache_read": P, "cache_write": 0, "output": 1})
+            pi_made_idle = at_r - (pi_made[-1] if pi_made else start)
         # expected
-        as_ref = not kw_by_rule or (L is not None and L == Lr)
-        kw_cost, idle, n_kw = (ref_cost, ref_idle, len(ref_kw)) if as_ref else (made_cost, made_idle, len(made))
-        goes_cold = judged and L is not None and Lr is not None and L < Lr and idle > L
+        if pi_active:
+            as_ref = False
+            kw_cost, idle, n_kw = pi_cost, pi_made_idle, len(pi_made)
+        elif kw_by_rule:
+            as_ref = L is not None and L == Lr
+            kw_cost, idle, n_kw = (ref_cost, ref_idle, len(ref_kw)) if as_ref else (made_cost, made_idle, len(made))
+        else:
+            as_ref = not strip_ref
+            kw_cost, idle, n_kw = (0.0, at_r - start, 0) if strip_ref else (ref_cost, ref_idle, len(ref_kw))
+        goes_cold = judged and L is not None and idle > L and (
+            (Lr is not None and L < Lr) or (bool(ref_kw) and not as_ref))
         e_gap = kw_cost + usd(cold(t) if goes_cold else t)
         # ceiling
-        c_kw, c_idle, c_n = (made_cost, made_idle, len(made)) if kw_by_rule else (ref_cost, ref_idle, len(ref_kw))
+        if kw_by_rule:
+            c_kw, c_idle, c_n = made_cost, made_idle, len(made)
+        else:
+            c_kw, c_idle, c_n = (0.0, at_r - start, 0) if strip_ref else (ref_cost, ref_idle, len(ref_kw))
         c_cold = judged and (L is None or c_idle > L)
         c_gap = c_kw + usd(cold(t) if c_cold else t)
         exp += e_gap
@@ -1288,15 +1363,31 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None):
     if prev is not None and end_ts is not None:
         start = _ts_of(prev["done"])
         ref_cost = sum(usd(k["tokens"]) for k in ref_kw)
+        strip_ref = not kw_by_rule and any(k.get("by") == "client" for k in ref_kw)
         made_cost, made = 0.0, []
         if kw_by_rule and prev["kind"] != "compaction":
             P = prompt_of(prev["tokens"])
             made = refresh_times(start, end_ts, L, keep_warm_minutes, refresh_limit(e, P, W, at))
             made_cost = len(made) * usd({"uncached": 0, "cache_read": P, "cache_write": 0,
                                          "output": REFRESH_OUTPUT_TOKENS})
-        as_ref = not kw_by_rule or (L is not None and L == ref_lifetime_s(prev))
-        e_gap, n_kw = (ref_cost, len(ref_kw)) if as_ref else (made_cost, len(made))
-        c_gap, c_n = (made_cost, len(made)) if kw_by_rule else (ref_cost, len(ref_kw))
+        pi_end_active = bool(pi_warmer_ttl_s and not kw_by_rule and pi_cache_warming == "idle"
+                             and prev["kind"] != "compaction")
+        pi_end_made, pi_end_cost = [], 0.0
+        if pi_end_active:
+            P = prompt_of(prev["tokens"])
+            pi_end_made = pi_warm_times(start, end_ts, pi_warmer_ttl_s, e, P, W, at, phase="idle")
+            pi_end_cost = len(pi_end_made) * usd({"uncached": 0, "cache_read": P, "cache_write": 0, "output": 1})
+        if pi_end_active:
+            e_gap, n_kw = pi_end_cost, len(pi_end_made)
+        elif kw_by_rule:
+            as_ref = L is not None and L == ref_lifetime_s(prev)
+            e_gap, n_kw = (ref_cost, len(ref_kw)) if as_ref else (made_cost, len(made))
+        else:
+            e_gap, n_kw = (0.0, 0) if strip_ref else (ref_cost, len(ref_kw))
+        if kw_by_rule:
+            c_gap, c_n = made_cost, len(made)
+        else:
+            c_gap, c_n = (0.0, 0) if strip_ref else (ref_cost, len(ref_kw))
         exp += e_gap
         ceil += max(e_gap, c_gap)
         counts["expected"]["refreshes"] += n_kw
@@ -1359,7 +1450,9 @@ def replay(reference, arms, entries, at=None, rows_of=None, end_at=None):
             res["lifetime_s"][sess], res["write_lifetime_s"][sess] = L, W
             x, c, n = _session([r for r in rows if r["session"] == sess],
                                {"entry": e, "write_lifetime_s": W, "lifetime_s": L},
-                               ref_lifetime_s, arm.get("keep_warm_minutes") or 0, first_ts, end_ts)
+                               ref_lifetime_s, arm.get("keep_warm_minutes") or 0, first_ts, end_ts,
+                               pi_cache_warming=arm.get("pi_cache_warming", "off"),
+                               pi_warmer_ttl_s=(arm.get("pi_warmer_ttl_s") or {}).get(role))
             res["expected"] += x
             res["ceiling"] += c
             for k in ("expected", "ceiling"):
