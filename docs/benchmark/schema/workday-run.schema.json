@@ -384,7 +384,7 @@
      },
      "reason": {
       "type": "string",
-      "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|[0-9]+ steps failed, [0-9]+ skipped|no request was answered|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the route [a-z0-9-]+ has no vendor's own client|the runner has no driver for this arm)$"
+      "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout|client_exited)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|[0-9]+ steps failed, [0-9]+ skipped|no request was answered|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the route [a-z0-9-]+ has no vendor's own client|the runner has no driver for this arm)$"
      },
      "evidence": {
       "$ref": "#/$defs/failure"
@@ -1634,15 +1634,15 @@
     "string",
     "null"
    ],
-   "pattern": "^(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?$",
-   "description": "A provider's or a client's failure, never in its own words (a refusal can carry a plan's quota): one category (rate_limited, plan_limit, billing, auth, provider_error, timeout), the HTTP status when known, and an error code (letters and underscores, no figure) where a person wrote one. The words are kept in <client-home>/workday/<run>/, private."
+   "pattern": "^(?:rate_limited|plan_limit|billing|auth|provider_error|timeout|client_exited)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?$",
+   "description": "A provider's or a client's failure, never in its own words (a refusal can carry a plan's quota): one category (rate_limited, plan_limit, billing, auth, provider_error, timeout, client_exited), the HTTP status when known (none for client_exited), and an error code (letters and underscores, no figure) where a person wrote one. The words are kept in <client-home>/workday/<run>/, private."
   },
   "arm_reason": {
    "type": [
     "string",
     "null"
    ],
-   "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|[0-9]+ steps failed, [0-9]+ skipped|no request was answered|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the route [a-z0-9-]+ has no vendor's own client|the runner has no driver for this arm)$",
+   "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout|client_exited)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|[0-9]+ steps failed, [0-9]+ skipped|no request was answered|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the route [a-z0-9-]+ has no vendor's own client|the runner has no driver for this arm)$",
    "description": "Why an arm did not run, stopped or is partial: a failure's category, or one of the runner's own sentences. Never a provider's or a client's words."
   },
   "step_reason": {
@@ -1650,7 +1650,7 @@
     "string",
     "null"
    ],
-   "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|refused by the client: (?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|(?:Compaction failed: )?Nothing to compact \\(session too small\\))|not sent|not reached before the day's end|the day's end \\(no request after it\\)|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the day stopped: the session was aborted|the arm never started|codex exec has no compact command)$",
+   "pattern": "^(?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout|client_exited)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|refused by the client: (?:(?:rate_limited|plan_limit|billing|auth|provider_error|timeout|client_exited)(?: \\(HTTP [1-5][0-9]{2}\\))?(?:: [a-z][a-z_]{0,79})?|(?:Compaction failed: )?Nothing to compact \\(session too small\\))|not sent|not reached before the day's end|the day's end \\(no request after it\\)|the day stopped(?: at its dollar ceiling| at the plan's meter|: its spend could not be priced)|the day stopped: the session was aborted|the arm never started|codex exec has no compact command)$",
    "description": "Why a step failed, was refused or was skipped: a failure's category, Pi's own `Nothing to compact`, or one of the runner's own sentences. Never a provider's or a client's words."
   }
  }

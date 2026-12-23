@@ -52,12 +52,14 @@ QUOTA_KEY = re.compile(r"quota|allowance|rate[_-]?limit|utili[sz]ation|usage[_-]
 # A failure in a public file is never in the provider's or the client's own words (a refusal can carry a plan's
 # quota: "5-hour limit: 73% used"): only one of these categories, the HTTP status when known, and a run's hand-written
 # error code (letters and underscores, no figure). The words go to <client-home>/workday/<run>/, private.
-FAILURE_CATEGORIES = ("rate_limited", "plan_limit", "billing", "auth", "provider_error", "timeout")
-FAILURE = r"(?:rate_limited|plan_limit|billing|auth|provider_error|timeout)(?: \(HTTP [1-5][0-9]{2}\))?(?:: [a-z][a-z_]{0,79})?"
+FAILURE_CATEGORIES = ("rate_limited", "plan_limit", "billing", "auth", "provider_error", "timeout", "client_exited")
+FAILURE = r"(?:rate_limited|plan_limit|billing|auth|provider_error|timeout|client_exited)(?: \(HTTP [1-5][0-9]{2}\))?(?:: [a-z][a-z_]{0,79})?"
 FAILURE_RE = re.compile(f"^{FAILURE}$")
 # Pi's own refusal of a /compact (no provider in it), as run 1 recorded it
 PI_OWN_RE = re.compile(r"^(?:Compaction failed: )?Nothing to compact \(session too small\)$")
 
+_CLIENT_EXITED = re.compile(r"\bclient[_ ]exited\b|\bpi exited\b", re.I)
+_BROKEN_PIPE = re.compile(r"\bbroken pipe\b|brokenpipeerror|\berrno 32\b|\bwrite to closed file\b", re.I)
 _AUTH = re.compile(r"cannot be used for codex|codex_byok|not allowed|unauthori[sz]ed|forbidden|invalid (?:api )?key"
                    r"|invalid x-api-key|authentication|not logged in|\blog ?in\b|permission|organization (?:has been )?"
                    r"(?:disabled|restricted)", re.I)
@@ -71,6 +73,8 @@ _STATUS = re.compile(r"(?<![\d.,])(400|401|402|403|404|408|409|413|422|429|500|5
 def failure_category(words, status=None):
     """The category of a provider's or a client's failure, from its own words and HTTP status: never the words."""
     w = str(words or "")
+    if _CLIENT_EXITED.search(w):
+        return "client_exited"
     if status in (401, 403) or _AUTH.search(w):
         return "auth"
     if status == 402 or _BILLING.search(w):
@@ -81,16 +85,21 @@ def failure_category(words, status=None):
         return "rate_limited"
     if status in (408, 504) or _TIMEOUT.search(w):
         return "timeout"
+    if status is None and _BROKEN_PIPE.search(w):
+        return "client_exited"
     return "provider_error"
 
 
 def public_failure(words, status=None):
     """A failure as a public file carries it: its category, and the HTTP status when known (given, or the first
-    status code the words name), e.g. `rate_limited (HTTP 429)`. Never the words themselves."""
+    status code the words name), e.g. `rate_limited (HTTP 429)`. Never the words themselves. Local client exits
+    (`client_exited`) never carry an HTTP status."""
     if status is None:
         m = _STATUS.search(str(words or ""))
         status = int(m.group(1)) if m else None
     cat = failure_category(words, status)
+    if cat == "client_exited":
+        return cat
     return cat + (f" (HTTP {status})" if isinstance(status, int) and 100 <= status <= 599 else "")
 
 

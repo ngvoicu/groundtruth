@@ -58,6 +58,7 @@ try:
 except ImportError:
     fcntl = None
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -1276,6 +1277,50 @@ def priced_spend(workdir, arms, scenario, models, route, prices):
     return total
 
 
+def _accepts_kw(callable_obj, name):
+    try:
+        params = inspect.signature(callable_obj).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(
+        (p.name == name and p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY))
+        or p.kind == inspect.Parameter.VAR_KEYWORD
+        for p in params
+    )
+
+
+def alert_unexpected_exit(arm, name, detail, run_id=None, popen=None):
+    """Fire-and-forget critical macOS alert via /usr/bin/osascript (never blocks, never raises)."""
+    if popen is None and sys.platform != "darwin":
+        return None
+    title = f"Workday Pi exited unexpectedly ({arm}/{name})"
+    prefix = f"Run {run_id}: " if run_id else ""
+    message = (f"{prefix}[{arm}/{name}] Pi exited unexpectedly ({detail}). "
+               "No auto-restart — remaining steps on this session will fail.")
+    argv = [
+        "/usr/bin/osascript",
+        "-e", "on run argv",
+        "-e", "display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 10800",
+        "-e", "end run",
+        title,
+        message,
+    ]
+    spawn = popen or subprocess.Popen
+
+    def _run():
+        try:
+            p = spawn(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            wait = getattr(p, "wait", None)
+            if callable(wait):
+                wait()
+        except Exception:  # noqa: BLE001 - alert must never interrupt the run
+            pass
+
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+    return t
+
+
 class Day:
     """One run's day: its schedule, the arms' records, the stop at the end, on a subscription the plan's meter
     (`meter`, a DayMeter), whose reserve stops it too, and on a key the approved ceiling (`ceiling_usd`), held by a
@@ -1294,17 +1339,20 @@ class Day:
     meter_header = None
     meter_arms = ()
     ceiling_usd = None
+    on_unexpected_exit = None
     swept = False
     done = False
 
     def __init__(self, scenario, sched, workdir, models, route, tools, credential, gateway, records, day=None,
                  session_class=None, clock=time.time, sleep=None, meter=None, own_session_class=None,
-                 ceiling_usd=None, prices=None, spend=None, private=None, meter_header=None, meter_arms=()):
+                 ceiling_usd=None, prices=None, spend=None, private=None, meter_header=None, meter_arms=(),
+                 on_unexpected_exit=None):
         self.s, self.sched, self.workdir, self.models, self.route = scenario, sched, workdir, models, route
         self.tools, self.credential, self.gateway, self.records = tools, credential, gateway, records
         self.day = day or D.Day(sched["t0"])
         self.session_class = session_class or WA.PiSession
         self.own_session_class = own_session_class or session_class or WA.own_session_class(route)
+        self.on_unexpected_exit = on_unexpected_exit
         self.clock = clock
         self.wake = threading.Event()
         self.sleep = sleep or (lambda s: self.wake.wait(s))
@@ -1545,8 +1593,13 @@ class Day:
             return self.enlist(sess)
         env = WA.arm_env(arm_dir, profile, os.path.dirname(self.tools["pi"]), self.credential, self.gateway)
         model = WA.pi_model(profile, self.route, self.models[role])
+        kw = dict(say=self.say, day=self.day)
+        if _accepts_kw(self.session_class, "on_unexpected_exit"):
+            kw["on_unexpected_exit"] = self.on_unexpected_exit
+        if _accepts_kw(self.session_class, "day_ended"):
+            kw["day_ended"] = self.ended
         sess = self.session_class(arm, name, model, env, arm_dir, self.workdir, self.tools["pi"], self.s["thinking"],
-                                  say=self.say, day=self.day)
+                                  **kw)
         return self.enlist(sess)
 
     RUN1_KIND = {"message": "msg", "recall": "msg", "compact": "compact"}
@@ -1808,8 +1861,14 @@ def run_day(args):
             if not clean:
                 raise SystemExit("--go: refused, nothing sent: the secret scan found something in manifest.json; "
                                  "named in <client-home>/workday/<run>/scan-findings.txt (private)")
+        on_unexpected_exit = None
+        if sys.platform == "darwin" and getattr(args, "go", False):
+            rid = plan["run_id"]
+            on_unexpected_exit = lambda arm, name, detail, _rid=rid: alert_unexpected_exit(
+                arm, name, detail, run_id=_rid)
         day = Day(scenario, sched, wd, plan["models"], args.route, tools, credential, gateway, records, meter=meter,
-                  ceiling_usd=ceiling, prices=plan["prices"], private=private_dir(g, plan["run_id"]))
+                  ceiling_usd=ceiling, prices=plan["prices"], private=private_dir(g, plan["run_id"]),
+                  on_unexpected_exit=on_unexpected_exit)
         # Claim the account's day only immediately before Day.run(), under runs.jsonl.lock, so any pre-flight
         # refusal (day rule, ports, meter, manifest scan) never burns the day's lock or publishes a 0-request folder.
         claim(g, {"date": sched["date"], "route": args.route, "run": plan["run_id"], "workdir": wd,

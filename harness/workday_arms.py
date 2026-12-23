@@ -797,12 +797,29 @@ class Session:
         raise NotImplementedError
 
 
+def format_exit_status(rc):
+    """Human-readable exit status for a subprocess return code (`signal 9 (SIGKILL)`, `exit 1`, or unknown)."""
+    if not isinstance(rc, int) or isinstance(rc, bool):
+        return "unknown exit status"
+    if rc < 0:
+        sig = -rc
+        try:
+            name = signal.Signals(sig).name
+        except ValueError:
+            return f"signal {sig}"
+        return f"signal {sig} ({name})"
+    return f"exit {rc}"
+
+
 class PiSession(Session):
     """Pi in RPC mode with harness/parity_recorder.ts loaded, which records every request's cache fields and usage
     and changes nothing. Arms A, N, K and KP. `day` (harness/day.py's Day) caps every wait at the day's end."""
 
-    def __init__(self, arm, name, model, env, arm_dir, run_dir, pi, thinking, say=print, day=None, popen=None):
+    def __init__(self, arm, name, model, env, arm_dir, run_dir, pi, thinking, say=print, day=None, popen=None,
+                 on_unexpected_exit=None, day_ended=None):
         self.arm, self.name, self.say, self.day = arm, name, say, day
+        self.on_unexpected_exit = on_unexpected_exit
+        self._day_ended_fn = day_ended
         rec = os.path.join(arm_dir, "records")
         self.events = open(f"{rec}/{name}-events.jsonl", "a", buffering=1)
         os.makedirs(f"{arm_dir}/sessions/{name}", exist_ok=True)
@@ -819,8 +836,74 @@ class PiSession(Session):
         self.compactions = []
         self.wlock = threading.RLock()
         self.aborted = False
+        self._closing = False
+        self._busy = False
+        self._exited_detail = None
         self.last_error = self.failure = None
-        threading.Thread(target=self._read, daemon=True).start()
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
+
+    def _day_ended(self):
+        if self._day_ended_fn is not None:
+            try:
+                if self._day_ended_fn():
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
+        if self.day is None:
+            return False
+        ended = getattr(self.day, "ended", None)
+        if callable(ended):
+            try:
+                if ended():
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
+        may_send = getattr(self.day, "may_send", None)
+        if callable(may_send):
+            try:
+                if not may_send():
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
+        return False
+
+    def _exit_detail(self):
+        rc = None
+        try:
+            rc = self.p.wait(timeout=2)
+        except Exception:  # noqa: BLE001
+            poll = getattr(self.p, "poll", None)
+            if callable(poll):
+                try:
+                    rc = poll()
+                except Exception:  # noqa: BLE001
+                    rc = None
+        return format_exit_status(rc)
+
+    def _is_dead(self):
+        with self.wlock:
+            if self._exited_detail is not None:
+                return True
+        poll = getattr(self.p, "poll", None)
+        if callable(poll):
+            try:
+                return poll() is not None
+            except Exception:  # noqa: BLE001
+                return False
+        return False
+
+    def _client_exited_error(self):
+        with self.wlock:
+            detail = self._exited_detail
+        if detail is None:
+            detail = self._exit_detail()
+            with self.wlock:
+                self._exited_detail = detail
+        msg = f"client exited ({detail})"
+        self.failure = msg
+        self.last_error = msg
+        return msg
 
     def _read(self):
         buf = b""
@@ -854,7 +937,26 @@ class PiSession(Session):
                         self.recorded()
                     except Exception as e:  # noqa: BLE001 - the reader goes on; the day's poll prices it again
                         self.say(f"[{self.arm}/{self.name}] the spend monitor failed ({type(e).__name__})")
+        with self.wlock:
+            closing = self._closing or self.aborted
+            busy = self._busy
+        intentional = closing or self._day_ended()
+        detail = None
+        if not intentional:
+            detail = self._exit_detail()
+            with self.wlock:
+                self._exited_detail = detail
         self.q.put({"type": "__eof__"})
+        if not intentional:
+            when = "during a step" if busy else "while idle"
+            self.say(f"[{self.arm}/{self.name}] Pi exited unexpectedly ({detail}) {when}; "
+                     "no restart — remaining steps on this session will fail")
+            cb = self.on_unexpected_exit
+            if cb is not None:
+                try:
+                    cb(self.arm, self.name, detail)
+                except Exception as e:  # noqa: BLE001 - alert callback must never crash the reader thread
+                    self.say(f"[{self.arm}/{self.name}] unexpected-exit alert failed ({type(e).__name__})")
 
     def _write(self, obj):
         with self.wlock:
@@ -865,6 +967,7 @@ class PiSession(Session):
         """Abort the turn running, and every later one: from here no command that reaches a model is written."""
         with self.wlock:
             self.aborted = True
+            self._closing = True
             try:
                 self._write({"type": "abort"})
             except Exception:  # noqa: BLE001
@@ -883,39 +986,52 @@ class PiSession(Session):
                 why = dispatch_gate(self.day, self.aborted)
                 if why:
                     raise NotSent(why)
-            self._write({"id": cid, **cmd})
-        self.failure = None
-        resp, settled, first, text = None, not settle, None, []
-        deadline = time.time() + timeout
-        while time.time() < deadline:
+            if self._is_dead():
+                raise RuntimeError(self._client_exited_error())
             try:
-                ev = self.q.get(timeout=2)
-            except queue.Empty:
-                continue
-            t = ev.get("type")
-            if t == "__eof__":
-                raise RuntimeError("pi exited")
-            if t == "message_update" and first is None:
-                first = time.time()
-            if t == "message_end" and (ev.get("message") or {}).get("role") == "assistant":
-                msg = ev["message"]
-                for b in msg.get("content") or []:
-                    if b.get("type") == "text":
-                        text.append(b.get("text", ""))
-                # the provider's failure (a 429, an overload): the turn ends in it unless a later answer replaces it
-                if msg.get("stopReason") == "error":
-                    self.failure = str(msg.get("errorMessage") or "the provider answered with an error")
-                elif msg.get("stopReason") != "aborted":
-                    self.failure = None
-            if t == "response" and ev.get("id") == cid:
-                resp = ev
-                if not ev.get("success") or (settle and (ev.get("data") or {}).get("disposition") == "handled"):
+                self._write({"id": cid, **cmd})
+            except (BrokenPipeError, OSError, ValueError) as e:
+                if isinstance(e, BrokenPipeError) or self._is_dead():
+                    raise RuntimeError(self._client_exited_error()) from e
+                raise
+            self._busy = True
+        try:
+            self.failure = None
+            resp, settled, first, text = None, not settle, None, []
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                try:
+                    ev = self.q.get(timeout=2)
+                except queue.Empty:
+                    continue
+                t = ev.get("type")
+                if t == "__eof__":
+                    self.q.put(ev)
+                    raise RuntimeError(self._client_exited_error())
+                if t == "message_update" and first is None:
+                    first = time.time()
+                if t == "message_end" and (ev.get("message") or {}).get("role") == "assistant":
+                    msg = ev["message"]
+                    for b in msg.get("content") or []:
+                        if b.get("type") == "text":
+                            text.append(b.get("text", ""))
+                    # the provider's failure (a 429, an overload): the turn ends in it unless a later answer replaces it
+                    if msg.get("stopReason") == "error":
+                        self.failure = str(msg.get("errorMessage") or "the provider answered with an error")
+                    elif msg.get("stopReason") != "aborted":
+                        self.failure = None
+                if t == "response" and ev.get("id") == cid:
+                    resp = ev
+                    if not ev.get("success") or (settle and (ev.get("data") or {}).get("disposition") == "handled"):
+                        return resp, first, text
+                if t == "agent_settled":
+                    settled = True
+                if resp is not None and settled:
                     return resp, first, text
-            if t == "agent_settled":
-                settled = True
-            if resp is not None and settled:
-                return resp, first, text
-        raise RuntimeError(f"timeout on {cmd.get('type')}")
+            raise RuntimeError(f"timeout on {cmd.get('type')}")
+        finally:
+            with self.wlock:
+                self._busy = False
 
     def context(self):
         r, _, _ = self.call({"type": "get_session_stats"}, timeout=60)
@@ -923,10 +1039,10 @@ class PiSession(Session):
         return {"context": (d.get("contextUsage") or {}).get("tokens"), "tokens": d.get("tokens"), "cost": d.get("cost")}
 
     def step(self, kind, text):
+        self.last_error = None
         if kind == "compact":
             r, first, _ = self.call({"type": "compact"}, timeout=1800)
             return first, ((r.get("data") or {}).get("summary") or r.get("error") or "")[:4000], r.get("success")
-        self.last_error = None
         r, first, out = self.call({"type": "prompt", "message": text}, timeout=5400, settle=True)
         if self.failure:
             self.last_error = self.failure
@@ -936,11 +1052,16 @@ class PiSession(Session):
         return first, "\n".join(out), r.get("success")
 
     def close(self):
+        with self.wlock:
+            self._closing = True
         try:
             self.p.stdin.close()
             self.p.wait(timeout=30)
         except Exception:  # noqa: BLE001
-            self.p.terminate()
+            try:
+                self.p.terminate()
+            except OSError:
+                pass
 
 
 def iso_ms(t):

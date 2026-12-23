@@ -8,9 +8,13 @@ import argparse
 import datetime as dt
 import json
 import os
+import signal
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -20,6 +24,7 @@ import ports as PT  # noqa: E402
 import workday as W  # noqa: E402
 import workday_arms as WA  # noqa: E402
 import workday_price as WP  # noqa: E402
+import workday_schema as WS  # noqa: E402
 
 
 def at(h, m, s=0, day=2):
@@ -1041,6 +1046,407 @@ class Events(unittest.TestCase):
                                                                           {"usage": {"input": 5}, "tokensBefore": 140000}))
         fail = {"type": "response", "id": "c3", "command": "compact", "success": False, "error": "Nothing to compact"}
         self.assertEqual(json.loads(WA.event_line(fail, at(10, 0))), dict(fail, at=round(at(10, 0), 3)))
+
+
+class PiUnexpectedExit(unittest.TestCase):
+    @staticmethod
+    def _dummy_popen(code):
+        def _spawn(_argv, **k):
+            return subprocess.Popen(
+                [sys.executable, "-c", code],
+                stdin=k["stdin"], stdout=k["stdout"], stderr=k["stderr"],
+            )
+        return _spawn
+
+    @staticmethod
+    def _arm_dirs(root, arm="A"):
+        d = os.path.join(root, arm)
+        for sub in ("records", "sessions", "work", "agent"):
+            os.makedirs(os.path.join(d, sub), exist_ok=True)
+        return d
+
+    def test_format_exit_status(self):
+        self.assertEqual(WA.format_exit_status(-signal.SIGKILL), f"signal {int(signal.SIGKILL)} (SIGKILL)")
+        self.assertEqual(WA.format_exit_status(-signal.SIGTERM), f"signal {int(signal.SIGTERM)} (SIGTERM)")
+        self.assertEqual(WA.format_exit_status(-999), "signal 999")
+        self.assertEqual(WA.format_exit_status(0), "exit 0")
+        self.assertEqual(WA.format_exit_status(1), "exit 1")
+        self.assertEqual(WA.format_exit_status(None), "unknown exit status")
+        self.assertEqual(WA.format_exit_status(True), "unknown exit status")
+
+    def test_unexpected_sigkill_while_idle_logs_and_alerts_immediately_without_restart(self):
+        said, alerts = [], []
+        said_ev, alert_ev = threading.Event(), threading.Event()
+
+        def on_say(*a):
+            said.append(" ".join(str(x) for x in a))
+            said_ev.set()
+
+        def on_exit(arm, name, detail):
+            alerts.append((arm, name, detail))
+            alert_ev.set()
+
+        with tempfile.TemporaryDirectory() as wd:
+            arm_dir = self._arm_dirs(wd, "A")
+            sess = WA.PiSession(
+                "A", "main", "openai/gpt-6-luna", {}, arm_dir, wd, "/tmp/pi", "medium",
+                say=on_say, day=D.Day(at(10, 0), now=lambda: at(12, 0)),
+                popen=self._dummy_popen("import sys; sys.stdin.read()"),
+                on_unexpected_exit=on_exit,
+            )
+            try:
+                os.kill(sess.p.pid, signal.SIGKILL)
+                self.assertTrue(said_ev.wait(3.0), "expected immediate say() on SIGKILL")
+                self.assertTrue(alert_ev.wait(3.0), "expected immediate on_unexpected_exit callback")
+                sess._reader.join(3.0)
+                self.assertFalse(sess._reader.is_alive())
+                self.assertEqual(alerts, [("A", "main", f"signal {int(signal.SIGKILL)} (SIGKILL)")])
+                self.assertEqual(len(said), 1)
+                self.assertIn("[A/main]", said[0])
+                self.assertIn("Pi exited unexpectedly", said[0])
+                self.assertIn("SIGKILL", said[0])
+                self.assertIn("while idle", said[0])
+                self.assertIn("no restart", said[0])
+                # No auto-restart: a later step fails on the dead process with a client-exited marker.
+                with self.assertRaises(RuntimeError) as ctx:
+                    sess.step("message", "Are you still there?")
+                self.assertIn("client exited", str(ctx.exception))
+                self.assertEqual(sess.last_error, f"client exited (signal {int(signal.SIGKILL)} (SIGKILL))")
+                self.assertEqual(sess.failure, sess.last_error)
+            finally:
+                sess.close()
+
+    def test_unexpected_nonzero_exit_while_idle_logs_and_alerts_immediately(self):
+        said, alerts = [], []
+        alert_ev = threading.Event()
+        with tempfile.TemporaryDirectory() as wd:
+            arm_dir = self._arm_dirs(wd, "K")
+            sess = WA.PiSession(
+                "K", "side", "openai/gpt-6-luna", {}, arm_dir, wd, "/tmp/pi", "medium",
+                say=lambda *a: said.append(" ".join(str(x) for x in a)),
+                day=D.Day(at(10, 0), now=lambda: at(12, 0)),
+                popen=self._dummy_popen("import sys; sys.exit(1)"),
+                on_unexpected_exit=lambda arm, name, detail: (alerts.append((arm, name, detail)), alert_ev.set()),
+            )
+            try:
+                self.assertTrue(alert_ev.wait(3.0), "expected immediate alert on non-zero exit")
+                sess._reader.join(3.0)
+                self.assertEqual(alerts, [("K", "side", "exit 1")])
+                self.assertEqual(len(said), 1)
+                self.assertIn("[K/side]", said[0])
+                self.assertIn("exit 1", said[0])
+                self.assertIn("while idle", said[0])
+            finally:
+                sess.close()
+
+    def test_normal_close_does_not_log_or_alert(self):
+        said, alerts = [], []
+        with tempfile.TemporaryDirectory() as wd:
+            arm_dir = self._arm_dirs(wd, "A")
+            sess = WA.PiSession(
+                "A", "main", "openai/gpt-6-luna", {}, arm_dir, wd, "/tmp/pi", "medium",
+                say=lambda *a: said.append(" ".join(str(x) for x in a)),
+                day=D.Day(at(10, 0), now=lambda: at(12, 0)),
+                popen=self._dummy_popen("import sys; sys.stdin.read()"),
+                on_unexpected_exit=lambda *a: alerts.append(a),
+            )
+            sess.close()
+            sess._reader.join(3.0)
+            self.assertFalse(sess._reader.is_alive())
+        self.assertEqual(alerts, [])
+        self.assertEqual(said, [])
+
+    def test_day_ended_and_abort_do_not_log_or_alert(self):
+        class EndedDay:
+            def ended(self):
+                return True
+
+        for label, day_obj in (
+            ("past_day_end", D.Day(at(10, 0), now=lambda: at(20, 31))),
+            ("ended_method", EndedDay()),
+        ):
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as wd:
+                said, alerts = [], []
+                arm_dir = self._arm_dirs(wd, "A")
+                sess = WA.PiSession(
+                    "A", "main", "openai/gpt-6-luna", {}, arm_dir, wd, "/tmp/pi", "medium",
+                    say=lambda *a: said.append(" ".join(str(x) for x in a)),
+                    day=day_obj,
+                    popen=self._dummy_popen("import sys; sys.exit(1)"),
+                    on_unexpected_exit=lambda *a: alerts.append(a),
+                )
+                try:
+                    sess._reader.join(3.0)
+                    self.assertFalse(sess._reader.is_alive())
+                    self.assertEqual(alerts, [])
+                    self.assertEqual(said, [])
+                finally:
+                    sess.close()
+
+        with self.subTest(case="aborted"), tempfile.TemporaryDirectory() as wd:
+            said, alerts = [], []
+            arm_dir = self._arm_dirs(wd, "A")
+            sess = WA.PiSession(
+                "A", "main", "openai/gpt-6-luna", {}, arm_dir, wd, "/tmp/pi", "medium",
+                say=lambda *a: said.append(" ".join(str(x) for x in a)),
+                day=D.Day(at(10, 0), now=lambda: at(12, 0)),
+                popen=self._dummy_popen("import sys; sys.stdin.read()"),
+                on_unexpected_exit=lambda *a: alerts.append(a),
+            )
+            try:
+                sess.abort()
+                os.kill(sess.p.pid, signal.SIGKILL)
+                sess._reader.join(3.0)
+                self.assertFalse(sess._reader.is_alive())
+                self.assertEqual(alerts, [])
+                self.assertEqual(said, [])
+            finally:
+                sess.close()
+
+    def test_day_integration_logs_to_day_log_and_suppresses_after_day_ended(self):
+        alerts = []
+        alert_ev = threading.Event()
+        with tempfile.TemporaryDirectory() as wd:
+            arm_dir = self._arm_dirs(wd, "A")
+            settings_path = os.path.join(arm_dir, "agent", "settings.json")
+            open(settings_path, "w").write("{}")
+            records = {"A": {"settings_sha256": WA.sha256_file(settings_path)}}
+            sched = W.schedule(SMOKE, "10:00", now=at(9, 59))
+            clock = [at(10, 5)]
+            spawn = self._dummy_popen("import sys; sys.stdin.read()")
+            d = W.Day(
+                SMOKE, sched, wd, {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "openai-api",
+                {"pi": "/tmp/pi"}, {"GT_KEY": "k"}, None, records,
+                day=D.Day(sched["t0"], now=lambda: clock[0]),
+                session_class=lambda *a, **k: WA.PiSession(*a, popen=spawn, **k),
+                clock=lambda: clock[0],
+                on_unexpected_exit=lambda arm, name, detail: (alerts.append((arm, name, detail)), alert_ev.set()),
+            )
+            sess_main = d.open_session("A", "main")
+            try:
+                os.kill(sess_main.p.pid, signal.SIGKILL)
+                self.assertTrue(alert_ev.wait(3.0))
+                sess_main._reader.join(3.0)
+                self.assertEqual(alerts, [("A", "main", f"signal {int(signal.SIGKILL)} (SIGKILL)")])
+                day_log = open(d.log).read()
+                self.assertIn("[A/main] Pi exited unexpectedly (signal 9 (SIGKILL)) while idle", day_log)
+            finally:
+                sess_main.close()
+
+            # Past the scenario's end (still before 20:30): Day.ended() suppresses unexpected-exit alerts.
+            clock[0] = sched["end"] + 60
+            self.assertTrue(d.ended())
+            sess_side = d.open_session("A", "side")
+            try:
+                os.kill(sess_side.p.pid, signal.SIGKILL)
+                sess_side._reader.join(3.0)
+                self.assertEqual(len(alerts), 1)
+                day_log = open(d.log).read()
+                self.assertNotIn("[A/side] Pi exited unexpectedly", day_log)
+            finally:
+                sess_side.close()
+
+    def test_alert_unexpected_exit_is_nonblocking_safe_and_darwin_only(self):
+        started = threading.Event()
+        release = threading.Event()
+        calls = []
+
+        class BlockingProc:
+            def wait(self):
+                started.set()
+                release.wait(5.0)
+                return 0
+
+        def fake_popen(argv, **kw):
+            calls.append((argv, kw))
+            return BlockingProc()
+
+        t = W.alert_unexpected_exit(
+            "A", "main", "signal 9 (SIGKILL)",
+            run_id="2026-12-23-codex-subscription-gpt-6-luna",
+            popen=fake_popen,
+        )
+        self.assertIsNotNone(t)
+        self.assertTrue(started.wait(3.0), "alert worker should start immediately")
+        self.assertTrue(t.is_alive(), "caller returned while osascript is still open")
+        release.set()
+        t.join(3.0)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(len(calls), 1)
+        argv, kw = calls[0]
+        self.assertEqual(argv[0], "/usr/bin/osascript")
+        script = "\n".join(argv)
+        self.assertIn("display alert", script)
+        self.assertIn("as critical", script)
+        self.assertIn("giving up after 10800", script)
+        self.assertIn("A/main", argv[-2])
+        self.assertIn("2026-12-23-codex-subscription-gpt-6-luna", argv[-1])
+        self.assertIn("signal 9 (SIGKILL)", argv[-1])
+        self.assertEqual(kw["stdin"], subprocess.DEVNULL)
+        self.assertEqual(kw["stdout"], subprocess.DEVNULL)
+        self.assertEqual(kw["stderr"], subprocess.DEVNULL)
+
+        # Missing/failing osascript must never raise.
+        t_err = W.alert_unexpected_exit(
+            "A", "main", "exit 1",
+            popen=lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("no osascript")),
+        )
+        t_err.join(3.0)
+        self.assertFalse(t_err.is_alive())
+
+        # Non-darwin must not spawn osascript.
+        with mock.patch.object(W.sys, "platform", "linux"), \
+                mock.patch.object(W.subprocess, "Popen") as m_popen:
+            self.assertIsNone(W.alert_unexpected_exit("A", "main", "signal 9 (SIGKILL)"))
+            m_popen.assert_not_called()
+
+    def test_run_day_wires_mac_alert_only_on_darwin(self):
+        class StopBeforeRun(Exception):
+            pass
+
+        for plat, expect_cb in (("darwin", True), ("linux", False)):
+            with self.subTest(platform=plat), tempfile.TemporaryDirectory() as g, \
+                    tempfile.TemporaryDirectory() as parent:
+                sched = W.schedule(SMOKE, "10:00", now=at(9, 0))
+                run_id = f"{sched['date']}-openai-api-gpt-6-luna"
+                wd = os.path.join(parent, run_id)
+                plan = {
+                    "now": at(9, 0), "arms": ["A"], "not_run": [], "schedule": sched,
+                    "models": {"main": "gpt-6-luna", "side": "gpt-6-luna"},
+                    "pins": [WA.Pin("@earendil-works/pi-coding-agent", "1.7.0", "npm", "sha512-x", ["A"])],
+                    "prices": snap([LUNA]), "prices_error": None,
+                    "estimate": {"expected": 0.1, "ceiling": 0.2, "refused": None},
+                    "run_id": run_id, "results": os.path.join(parent, "results", run_id),
+                    "workdir": wd, "port": None, "client_home": g, "pilot": False,
+                }
+                args = argparse.Namespace(
+                    scenario="working-day-smoke-1.0", route="openai-api", model="gpt-6-luna",
+                    side_model=None, arms="A", start="10:00", go=True, dry_run=False,
+                    pilot=False, ceiling_usd=5.0, reserve=None, account_free=None,
+                    pin=None, port=None, workdir=parent, client_home=g, site_data=None,
+                )
+                seen = {}
+
+                def fake_day(*a, **k):
+                    seen["on_unexpected_exit"] = k.get("on_unexpected_exit")
+                    raise StopBeforeRun()
+
+                with mock.patch.object(W.sys, "platform", plat), \
+                        mock.patch.object(W, "make_plan", return_value=plan), \
+                        mock.patch.object(W, "guards", return_value=[("ok", True, "ok")]), \
+                        mock.patch.object(W, "print_plan"), \
+                        mock.patch.object(W.P, "keep_awake"), \
+                        mock.patch.object(WA, "install_tools", return_value={"pi": "/tmp/pi"}), \
+                        mock.patch.object(WA, "install_recorder"), \
+                        mock.patch.object(WA, "prepare_source", return_value="/tmp/src"), \
+                        mock.patch.object(WA, "build_arm", return_value={"arm": "A", "settings": {},
+                                                                         "settings_sha256": "0" * 64, "pi": "1.7.0"}), \
+                        mock.patch.object(W.P, "credential_env", return_value={"GT_KEY": "k"}), \
+                        mock.patch.object(W, "guard_day_rule", return_value=("day rule", True, "ok")), \
+                        mock.patch.object(W, "scan_or_hold", return_value=(True, None)), \
+                        mock.patch.object(W, "Day", side_effect=fake_day):
+                    with self.assertRaises(StopBeforeRun):
+                        W.run_day(args)
+                if expect_cb:
+                    self.assertTrue(callable(seen.get("on_unexpected_exit")))
+                else:
+                    self.assertIsNone(seen.get("on_unexpected_exit"))
+
+    def test_step_sent_to_killed_pi_session_records_client_exited_and_validates(self):
+        # Category classification and no HTTP status attachment for local client exits.
+        for raw in (
+            "client exited (signal 9 (SIGKILL))",
+            "client exited (exit 1)",
+            "client exited (exit 500)",
+            "pi exited",
+            "ERROR [Errno 32] Broken pipe",
+        ):
+            self.assertEqual(WS.public_failure(raw), "client_exited", raw)
+            self.assertRegex(WS.public_failure(raw), WS.FAILURE_RE)
+        self.assertEqual(WS.public_failure("client exited (signal 9 (SIGKILL))", status=502), "client_exited")
+        # Upstream HTTP 502 with broken pipe still classifies as provider_error with its HTTP status.
+        self.assertEqual(WS.public_failure("502 Bad Gateway: write tcp: broken pipe"), "provider_error (HTTP 502)")
+
+        # End-to-end Day.send() on a SIGKILLed PiSession records error == "client_exited" (never provider_error)
+        # both after an idle kill and on a mid-step kill, and passes workday_schema validation.
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as priv:
+            arm_dir = self._arm_dirs(wd, "A")
+            settings_path = os.path.join(arm_dir, "agent", "settings.json")
+            open(settings_path, "w").write("{}")
+            records = {"A": {"settings_sha256": WA.sha256_file(settings_path)}}
+            sched = W.schedule(SMOKE, "10:00", now=at(9, 59))
+            clock = [at(10, 5)]
+            spawn = self._dummy_popen("import sys; sys.stdin.read()")
+            d = W.Day(
+                SMOKE, sched, wd, {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "openai-api",
+                {"pi": "/tmp/pi"}, {"GT_KEY": "k"}, None, records,
+                day=D.Day(sched["t0"], now=lambda: clock[0]),
+                session_class=lambda *a, **k: WA.PiSession(*a, popen=spawn, **k),
+                clock=lambda: clock[0],
+                private=priv,
+            )
+            steps_path = os.path.join(arm_dir, "records", "steps.jsonl")
+
+            # 1) Killed while idle before step is sent.
+            sess_idle = d.open_session("A", "main")
+            try:
+                os.kill(sess_idle.p.pid, signal.SIGKILL)
+                sess_idle._reader.join(3.0)
+                ok = d.send("A", sess_idle, SMOKE["steps"][0], steps_path)
+                self.assertFalse(ok)
+            finally:
+                sess_idle.close()
+
+            # 2) Killed mid-step while waiting for a response.
+            sess_mid = d.open_session("A", "side")
+            try:
+                def kill_soon():
+                    for _ in range(300):
+                        if sess_mid._busy:
+                            break
+                        threading.Event().wait(0.01)
+                    os.kill(sess_mid.p.pid, signal.SIGKILL)
+
+                killer = threading.Thread(target=kill_soon, daemon=True)
+                killer.start()
+                ok_mid = d.send("A", sess_mid, SMOKE["steps"][1], steps_path)
+                killer.join(3.0)
+                sess_mid._reader.join(3.0)
+                self.assertFalse(ok_mid)
+            finally:
+                sess_mid.close()
+
+            step_rows = [json.loads(line) for line in open(steps_path) if line.strip()]
+            self.assertEqual(len(step_rows), 2)
+            for row in step_rows:
+                self.assertFalse(row["ok"])
+                self.assertEqual(row["error"], "client_exited")
+                self.assertEqual(row["answer"], "")
+                self.assertRegex(row["error"], WS.FAILURE_RE)
+                self.assertEqual(WS.public_refusal(row["error"]), "client_exited")
+
+            fail_rows = [json.loads(line) for line in open(os.path.join(priv, "failures.jsonl")) if line.strip()]
+            self.assertEqual(len(fail_rows), 2)
+            for frow in fail_rows:
+                self.assertEqual(frow["category"], "client_exited")
+                self.assertIn("client exited", frow["words"])
+                self.assertIn("SIGKILL", frow["words"])
+
+        # Schema validation across all failure/reason definitions in workday-run & workday-manifest schemas.
+        WS._loaded.clear()
+        for ptr in ("#/$defs/failure", "#/$defs/arm_reason", "#/$defs/step_reason"):
+            self.assertEqual(WS.check_shape("client_exited", "workday-run-1", ptr), [], ptr)
+        self.assertEqual(
+            WS.check_shape(
+                {"what": "A", "reason": "client_exited", "evidence": "client_exited"},
+                "workday-run-1", "#/properties/not_run/items",
+            ),
+            [],
+        )
+        self.assertEqual(
+            WS.check_shape("client_exited", "workday-manifest-1", "#/properties/arms/items/properties/reason"),
+            [],
+        )
 
 
 if __name__ == "__main__":

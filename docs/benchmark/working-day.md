@@ -311,8 +311,9 @@ are exact, and they are what a single run can prove.
 - **A failure is published by its category, never in the provider's words.** A refusal can carry a plan's quota
   ("5-hour limit: 73% used"), and the site publishes none, so no public file tries to filter one out of the words:
   an arm's `reason` and `evidence`, a step's `error` and `reason`, `not_run` in `notes.json`, the events and the
-  day's log carry one of `rate_limited`, `plan_limit`, `billing`, `auth`, `provider_error`, `timeout`, with the HTTP
-  status when known (`rate_limited (HTTP 429)`), and, where a person wrote one in `notes.json`, the provider's error
+  day's log carry one of `rate_limited`, `plan_limit`, `billing`, `auth`, `provider_error`, `timeout`, `client_exited`,
+  with the HTTP status when known (`rate_limited (HTTP 429)`; `client_exited` carries no HTTP status), and, where a
+  person wrote one in `notes.json`, the provider's error
   code (letters and underscores, no figure: `auth: codex_byok_restricted_by_api_credit_promo`). The provider's or
   the client's own words go to `<client-home>/workday/<run>/failures.jsonl` only, private. The validator and the
   site's schema accept nothing else in those fields.
