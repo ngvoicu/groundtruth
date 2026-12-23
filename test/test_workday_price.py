@@ -741,6 +741,35 @@ class PiBuiltInWarmerRule(unittest.TestCase):
         # Streaming cap is 60m (3600s) -> 13 refreshes over a 90m wait.
         self.assertEqual(len(WP.pi_warm_times(0, 90 * 60, 300, self.OPUS, 120000, 300, AT, phase="streaming")), 13)
 
+    def test_client_streaming_refresh_in_k_does_not_leak_to_non_pi_warmer_target(self):
+        # A future 300s Claude reference run's K arm can hold a Pi streaming refresh (by="client") inside a long
+        # tool gap; replaying it onto a non-Pi-warmer target with L == Lr == 300 (e.g. openrouter/claude-opus-5-6
+        # arm K) must not copy that client refresh or keep the gap warm.
+        or_opus = copy.deepcopy(self.OPUS)
+        or_opus["ref"] = "openrouter/claude-opus-5-6"
+        target = {"entry": or_opus, "write_lifetime_s": 300, "lifetime_s": 300}
+        tok = {"uncached": 0, "cache_read": 100000, "cache_write": 500, "output": 100}
+        kw_tok = {"uncached": 2, "cache_read": 100000, "cache_write": 0, "output": 1}
+        rows = [
+            dict(row(0, "s1", tok, outcome="first"), write_lifetime_s=300),
+            dict(row(275, None, kw_tok, kind="keep-warm", trigger="cache_warm", took=1),
+                 by="client", write_lifetime_s=300),
+            dict(row(325, "s1", tok, outcome="hit"), write_lifetime_s=300),
+            dict(row(600, None, kw_tok, kind="keep-warm", trigger="cache_warm", took=1),
+                 by="client", write_lifetime_s=300),
+        ]
+        # Streaming gap (320s > 300s) and short end-of-day tail (273s < 275s keeper lead) both drop client refreshes.
+        _, _, counts = WP._session(rows, target, lambda r: 300, 240, AT, end_ts=603,
+                                   pi_cache_warming="idle", pi_warmer_ttl_s=None)
+        self.assertEqual(counts["expected"], {"refreshes": 0, "cold": 1})
+        self.assertEqual(counts["ceiling"], {"refreshes": 0, "cold": 1})
+        # On a direct Claude target with Pi's catalog TTL, Pi's streaming warmer fires and keeps the gap warm.
+        claude_target = {"entry": self.OPUS, "write_lifetime_s": 300, "lifetime_s": 300}
+        _, _, claude_counts = WP._session(rows, claude_target, lambda r: 300, 240, AT, end_ts=603,
+                                          pi_cache_warming="idle", pi_warmer_ttl_s=300)
+        self.assertEqual(claude_counts["expected"], {"refreshes": 1, "cold": 0})
+        self.assertEqual(claude_counts["ceiling"], {"refreshes": 0, "cold": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

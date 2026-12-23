@@ -110,7 +110,11 @@ class Scenario(unittest.TestCase):
         self.assertEqual(arms, ["A", "N", "K", "KP", "C"])         # C attempted on the OpenAI key
         self.assertEqual(not_run, [])
         arms, not_run = W.default_arms(DAY1, "claude-subscription")
-        self.assertEqual(arms, ["C", "K", "KP"])
+        self.assertEqual(arms, ["A", "K", "KP"])
+        self.assertEqual(not_run, [])
+        arms, not_run = W.default_arms(DAY1, "codex-subscription")
+        self.assertEqual(arms, ["A", "K", "KP"])
+        self.assertEqual(not_run, [])
         arms, not_run = W.default_arms(DAY1, "openrouter")
         self.assertEqual(arms, ["A", "N", "K", "KP"])
         self.assertEqual([a for a, _ in not_run], ["C"])

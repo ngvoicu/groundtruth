@@ -7,7 +7,7 @@
     python3 harness/workday.py --scenario working-day-smoke-1.0 --route openai-api --model gpt-6-luna \
         --start now --go --ceiling-usd 5                                 # the runner's smoke day
     python3 harness/workday.py --scenario working-day-1.0 --route claude-subscription --model claude-opus-5-5 \
-        --go --reserve 80 --account-free "the owner, 2026-12-09"         # a subscription: C, K and KP
+        --go --reserve 80 --account-free "the owner, 2026-12-09"         # a subscription: A, K and KP
     python3 harness/workday.py --scenario working-day-1.0 --route codex-subscription --model gpt-6.2-sol \
         --pilot --dry-run                                                 # the pilot: arm C, the first work block
     python3 harness/workday.py report results/workday/<run>             # run.json again from the raw files; sends nothing
@@ -204,9 +204,9 @@ def route_kind(route):
 def default_arms(scenario, route):
     """The arms a route runs when --arms is not given (section 1.2), and those listed as not run with the reason:
     A, N, K, KP and C on a key where the vendor's client takes it (on the OpenAI key C is attempted at every run);
-    C, K, KP on a subscription. OpenRouter has no vendor's own client."""
+    A, K, KP on a subscription. OpenRouter has no vendor's own client."""
     have = [a["id"] for a in scenario["arms"]]
-    want = ("A", "N", "K", "KP", "C") if route_kind(route) == "key" else ("C", "K", "KP")
+    want = ("A", "N", "K", "KP", "C") if route_kind(route) == "key" else ("A", "K", "KP")
     arms, not_run = [], []
     for a in want:
         if a not in have:

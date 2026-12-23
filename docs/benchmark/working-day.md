@@ -418,18 +418,21 @@ differently will differ, so each figure is good to about a third.
 |---|---|---|---|---|---|---|
 | 1 | GPT-6.2 Sol (GPT-6 Luna) | OpenAI key | A four times: the calibration | $13 | $13 | nothing |
 | 2 | GPT-6.2 Astra (GPT-6.2 Sol) | OpenAI key | A, N, K, KP; C attempted | $38 | $39 | the released fix of the Provimux arm, or KP repeats run 1's gap |
-| 3 | Claude Opus 5.5 (Sonnet 5.5) | Claude subscription | A, K, KP | $17 at the reference price; about 3 to 4 points of the week's meter | $18 | the plan's meter under its reserve |
-| 4 | GPT-6.2 Sol (GPT-6 Luna) | Codex subscription | A, K, KP (C, K, KP on 2026-12-15) | $7 at the reference price; the meter is not known: 4 to 32 points | $37 | a pilot first |
+| 3 | Claude Opus 5.5 (Sonnet 5.5) | Claude subscription | C, K, KP | $17 at the reference price; about 3 to 4 points of the week's meter | $18 | the plan's meter under its reserve |
+| 4 | GPT-6.2 Sol (GPT-6 Luna) | Codex subscription | C, K, KP | $7 at the reference price; the meter is not known: 4 to 32 points | $37 | a pilot first |
 | 5 | Claude Opus 5.5 (Sonnet 5.5) | Anthropic key | A, N, K, KP, C | $28 | $68 | credits |
-| 6 | Claude Sonnet 5.5 (Haiku 5.5) | Claude subscription | A, K, KP | $9 at the reference price; about 2 points | $9 | |
+| 6 | Claude Sonnet 5.5 (Haiku 5.5) | Claude subscription | C, K, KP | $9 at the reference price; about 2 points | $9 | |
 | 7 | GPT-6.1 Terra (GPT-6 Luna) | OpenAI key | A, N, K, KP; C attempted | $5 | $5 | |
 | 8 | Claude Haiku 5.5 (Haiku 5.5) | Anthropic key | A, N, K, KP, C | $4 | $9 | credits |
-| 9 | Claude Fable 5.2 (Sonnet 5.5) | Claude subscription | A, K, KP | $25 at the reference price; about 6 points | $27 | |
+| 9 | Claude Fable 5.2 (Sonnet 5.5) | Claude subscription | C, K, KP | $25 at the reference price; about 6 points | $27 | |
 | 10 | GPT-6 Luna (GPT-6 Luna) | OpenAI key | A, N, K, KP; C attempted | $1 | $1 | |
 | 11 | One open model, chosen then by OpenRouter's own coding ranking | OpenRouter key | A, N, K, KP | $5 | $49 | at DeepSeek V4 Pro's prices; the ceiling is with nothing read from the cache |
 | 2b | Cell 2 again, on another day | | | $38 | $39 | |
 | 12, 12b | GPT-6.2 Sol (GPT-6 Luna): the candidates of section 1.9, on two days | OpenAI key | A, D, D1, D2, D3, K, K3 | $18 each | $19 each | a pi-cache-keeper release with the candidates as settings; scenario 1.1 |
 | 3b | Cell 3 again, in another week | | | 3 to 4 points | | |
+
+This 2026-12-02 matrix keeps the original C, K, KP subscription estimates; starting December 23, 2026, subscription
+days run A, K, KP (section 1.2).
 
 **Per arm, expected**, where the cell has the four Pi arms: A, N, K, KP.
 

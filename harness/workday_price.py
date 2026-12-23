@@ -1308,7 +1308,7 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None, p
         # the reference's own gap: its refreshes, and the idle time after the last of them
         ref_cost = sum(usd(k["tokens"]) for k in ref_kw)
         ref_idle = at_r - (_ts_of(ref_kw[-1]["done"]) if ref_kw else start)
-        strip_ref = not kw_by_rule and any(k.get("by") == "client" for k in ref_kw)
+        has_client_kw = any(k.get("by") == "client" for k in ref_kw)
         # the extension's rule on the target
         made, made_cost, made_idle = [], 0.0, at_r - start
         if kw_by_rule and pi_idle and prev["kind"] != "compaction":
@@ -1334,11 +1334,11 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None, p
             as_ref = False
             kw_cost, idle, n_kw = pi_cost, pi_made_idle, len(pi_made)
         elif kw_by_rule:
-            as_ref = L is not None and L == Lr
+            as_ref = L is not None and L == Lr and not has_client_kw
             kw_cost, idle, n_kw = (ref_cost, ref_idle, len(ref_kw)) if as_ref else (made_cost, made_idle, len(made))
         else:
-            as_ref = not strip_ref
-            kw_cost, idle, n_kw = (0.0, at_r - start, 0) if strip_ref else (ref_cost, ref_idle, len(ref_kw))
+            as_ref = not has_client_kw
+            kw_cost, idle, n_kw = (0.0, at_r - start, 0) if has_client_kw else (ref_cost, ref_idle, len(ref_kw))
         goes_cold = judged and L is not None and idle > L and (
             (Lr is not None and L < Lr) or (bool(ref_kw) and not as_ref))
         e_gap = kw_cost + usd(cold(t) if goes_cold else t)
@@ -1346,7 +1346,7 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None, p
         if kw_by_rule:
             c_kw, c_idle, c_n = made_cost, made_idle, len(made)
         else:
-            c_kw, c_idle, c_n = (0.0, at_r - start, 0) if strip_ref else (ref_cost, ref_idle, len(ref_kw))
+            c_kw, c_idle, c_n = (0.0, at_r - start, 0) if has_client_kw else (ref_cost, ref_idle, len(ref_kw))
         c_cold = judged and (L is None or c_idle > L)
         c_gap = c_kw + usd(cold(t) if c_cold else t)
         exp += e_gap
@@ -1363,7 +1363,7 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None, p
     if prev is not None and end_ts is not None:
         start = _ts_of(prev["done"])
         ref_cost = sum(usd(k["tokens"]) for k in ref_kw)
-        strip_ref = not kw_by_rule and any(k.get("by") == "client" for k in ref_kw)
+        has_client_kw = any(k.get("by") == "client" for k in ref_kw)
         made_cost, made = 0.0, []
         if kw_by_rule and prev["kind"] != "compaction":
             P = prompt_of(prev["tokens"])
@@ -1380,14 +1380,14 @@ def _session(rows, target, ref_lifetime_s, keep_warm_minutes, at, end_ts=None, p
         if pi_end_active:
             e_gap, n_kw = pi_end_cost, len(pi_end_made)
         elif kw_by_rule:
-            as_ref = L is not None and L == ref_lifetime_s(prev)
+            as_ref = L is not None and L == ref_lifetime_s(prev) and not has_client_kw
             e_gap, n_kw = (ref_cost, len(ref_kw)) if as_ref else (made_cost, len(made))
         else:
-            e_gap, n_kw = (0.0, 0) if strip_ref else (ref_cost, len(ref_kw))
+            e_gap, n_kw = (0.0, 0) if has_client_kw else (ref_cost, len(ref_kw))
         if kw_by_rule:
             c_gap, c_n = made_cost, len(made)
         else:
-            c_gap, c_n = (0.0, 0) if strip_ref else (ref_cost, len(ref_kw))
+            c_gap, c_n = (0.0, 0) if has_client_kw else (ref_cost, len(ref_kw))
         exp += e_gap
         ceil += max(e_gap, c_gap)
         counts["expected"]["refreshes"] += n_kw
