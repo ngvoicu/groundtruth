@@ -583,7 +583,7 @@ $12.74, $8.59, $7.39 and $8.91, to the cent; and the expected and ceiling figure
 
 ### 3.4 The dry run's price
 
-The reference run is the newest run of the scenario's major that counts; today that is run 1. For each arm, the
+The reference run is the newest run of the scenario's major that counts, on whatever route it ran. For each arm, the
 replay walks the reference arm's requests in order, per session:
 
 - **expected**: a request keeps its hit or miss where the target's lifetime in effect is at least the reference's;

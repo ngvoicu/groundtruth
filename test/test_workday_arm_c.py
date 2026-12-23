@@ -24,7 +24,7 @@ import ports as PT  # noqa: E402
 import workday as W  # noqa: E402
 import workday_arms as WA  # noqa: E402
 from test_scan_secrets import scan  # noqa: E402
-from test_workday import DAY1, SMOKE, at  # noqa: E402
+from test_workday import DAY1, RUN1, SMOKE, at  # noqa: E402
 
 STANDIN = os.path.join(HERE, "standin_clients")
 NO_PROBE = lambda profile: None  # noqa: E731 - the Keychain barrier's probe (harness/test_keychain_barrier.py's)
@@ -557,8 +557,8 @@ class Pilot(unittest.TestCase):
         import test_workday as TW
         p = TW.snap([TW.entry("gpt-6.2-sol", 2, 0.1, 2.5, 10), TW.entry("gpt-6-luna", 0.1, 0.01, 0.125, 0.5)])
         m = {"main": "gpt-6.2-sol", "side": "gpt-6-luna"}
-        day = W.estimate(DAY1, p, m, ["C"], "openai-api", at(8, 30))
-        block = W.estimate(W.pilot_scenario(DAY1), p, m, ["C"], "openai-api", at(8, 30))
+        day = W.estimate(DAY1, p, m, ["C"], "openai-api", at(8, 30), reference=RUN1)
+        block = W.estimate(W.pilot_scenario(DAY1), p, m, ["C"], "openai-api", at(8, 30), reference=RUN1)
         self.assertLess(block["per_arm"]["C"]["expected"], day["per_arm"]["C"]["expected"] / 3)
         self.assertGreater(block["per_arm"]["C"]["expected"], 0)
 

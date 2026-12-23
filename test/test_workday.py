@@ -8,6 +8,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -620,15 +621,33 @@ def run1_prices():
         return json.load(f)
 
 
-class Estimate(unittest.TestCase):
-    """The dry run's price: run 1 replayed per request (section 3.4)."""
+class Reference(unittest.TestCase):
+    """The run the dry run's price replays (section 3.4)."""
 
-    def test_the_reference_is_the_newest_run_of_the_major_that_counts(self):
-        self.assertEqual(W.find_reference(DAY1), RUN1)
-        self.assertEqual(W.find_reference(SMOKE), RUN1)
-        two = json.loads(json.dumps({k: v for k, v in DAY1.items()}))
-        two["version"] = "2.0"
-        self.assertIsNone(W.find_reference(two))
+    def test_it_is_the_newest_run_of_the_major_that_counts(self):
+        run1, codex, claude = (os.path.basename(RUN1), "2026-12-15-codex-subscription-gpt-6.2-sol",
+                               "2026-12-23-claude-subscription-claude-opus-5-6")
+        two = dict(DAY1, version="2.0")
+        with tempfile.TemporaryDirectory() as root:
+            def publish(run):
+                os.mkdir(os.path.join(root, run))
+                shutil.copy(os.path.join(os.path.dirname(RUN1), run, "run.json"), os.path.join(root, run))
+
+            self.assertIsNone(W.find_reference(DAY1, root))
+            for run, reference in ((run1, run1), (codex, run1), (claude, claude)):     # the Codex day does not count
+                publish(run)
+                self.assertEqual(W.find_reference(DAY1, root), os.path.join(root, reference))
+                self.assertEqual(W.find_reference(SMOKE, root), os.path.join(root, reference))
+                self.assertIsNone(W.find_reference(two, root))
+
+
+class Estimate(unittest.TestCase):
+    """The dry run's price: run 1 replayed per request (section 3.4), whatever run is the newest."""
+
+    def setUp(self):
+        pinned = mock.patch.object(W, "find_reference", return_value=RUN1)
+        pinned.start()
+        self.addCleanup(pinned.stop)
 
     def test_run_1_s_four_totals_to_the_cent(self):
         """The test of section 3.2: on run 1's own cell, at run 1's prices, the replay gives its totals."""
