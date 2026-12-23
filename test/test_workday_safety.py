@@ -346,6 +346,12 @@ def a_run(root, text):
     return wd, g, {"results": dest, "run_id": "2026-12-02-openai-api-m"}
 
 
+def tree(root):
+    """Every file under `root`: its content's hash and its time."""
+    return {p: (WA.sha256_file(p), os.stat(p).st_mtime_ns)
+            for p in (os.path.join(d, n) for d, _, names in os.walk(root) for n in names)}
+
+
 class ScanBeforeCopy(unittest.TestCase):
     def test_a_finding_stops_the_copy_and_is_named_privately(self):
         with tempfile.TemporaryDirectory() as root:
@@ -410,11 +416,7 @@ class ScanBeforeCopy(unittest.TestCase):
                 f.write(f"[A] committed as {author}\n")
             W.private_write_row(W.ledger_path(g), {"run": run, "workdir": wd})
 
-            def raw_files():
-                return {p: (WA.sha256_file(p), os.stat(p).st_mtime_ns)
-                        for p in (os.path.join(d, n) for d, _, names in os.walk(wd) for n in names)
-                        if not p.startswith(os.path.join(wd, "public"))}
-            before, results = raw_files(), os.path.join(root, "results")
+            before, results = tree(wd), os.path.join(root, "results")
             with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), mock.patch.object(W, "RESULTS", results), \
                     mock.patch.object(W, "report") as report:
                 with self.assertRaisesRegex(SystemExit, "credential files"):
@@ -427,15 +429,41 @@ class ScanBeforeCopy(unittest.TestCase):
                         W.main(["publish", run])
                 self.assertFalse(os.path.exists(os.path.join(results, run)))
                 report.assert_not_called()
+                public = os.path.join(results, run)
                 for which in (run, wd):
                     W.main(["publish", which])
-                    report.assert_called_with(os.path.join(results, run))
-            public = os.path.join(results, run)
+                    report.assert_called_with(public)
+                published = tree(public)
+                with mock.patch.object(WA, "EMAIL_IN_TEXT", re.compile("(?!)")):
+                    with self.assertRaisesRegex(SystemExit, "held by the secret scan"):
+                        W.main(["publish", run])
+                self.assertEqual(tree(public), published)       # held again: what was published stays
+                with self.assertRaisesRegex(SystemExit, "the run id or its work folder"):
+                    W.main(["publish", public])                 # the published folder is no work folder
+                self.assertEqual(tree(public), published)
             self.assertEqual(sorted(os.listdir(public)), ["A", "day.log", "manifest.json"])
             with open(os.path.join(public, "A", "steps.jsonl")) as f:
                 self.assertEqual(json.loads(f.read()), {"id": "b1-01", "answer": f"Author: Alice <<email>>\n{kept}"})
             self.assertEqual(W.scan(public, g, "claude-subscription")[0], True)
-            self.assertEqual(raw_files(), before)
+            shutil.rmtree(os.path.join(wd, "public"))
+            self.assertEqual(tree(wd), before)
+
+    def test_a_pilot_and_a_day_that_never_started_are_not_published(self):
+        for run, steps, refusal in (("2026-12-02-codex-subscription-m-pilot", True, "a pilot is never published"),
+                                    ("2026-12-02-codex-subscription-m", False, "the run id or its work folder")):
+            with self.subTest(run=run), tempfile.TemporaryDirectory() as root:
+                wd, g, _ = a_run(root, "fine")
+                with open(os.path.join(wd, "manifest.json"), "w") as f:
+                    json.dump({"id": run, "route": {"id": "codex-subscription"}, "scenario": {"id": "working-day"},
+                               "arms": [{"id": "A"}]}, f)
+                if not steps:
+                    os.remove(os.path.join(wd, "A", "records", "steps.jsonl"))
+                before = tree(root)
+                with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), \
+                        mock.patch.object(W, "RESULTS", os.path.join(root, "results")), \
+                        self.assertRaisesRegex(SystemExit, refusal):
+                    W.main(["publish", wd])
+                self.assertEqual(tree(root), before)
 
     def test_home_paths_and_quota_figures_are_dropped_wherever_they_are(self):
         home = os.path.expanduser("~")

@@ -2099,7 +2099,8 @@ def publish(wd, plan, records, g=None, route=None, scanner=None):
     """The public raw files, staged in the work folder (<work>/public: each file through the public filter), then
     the secret scan over that stage, and only when it is clean, the stage copied into the repository's results
     folder. A finding stops the copy and the publication: nothing more goes into results/ (the manifest copied there
-    before the first request is taken back), the finding is named privately (scan_or_hold), and False is returned."""
+    before the first request is taken back; a run already published stays as it is), the finding is named privately
+    (scan_or_hold), and False is returned."""
     dest = plan["results"]
     stage = os.path.join(wd, "public")
     if os.path.isdir(stage):
@@ -2112,11 +2113,8 @@ def publish(wd, plan, records, g=None, route=None, scanner=None):
         WA.copy_public(os.path.join(wd, a), os.path.join(stage, a))
     clean, where = scan_or_hold(stage, g, route, plan["run_id"], scanner)
     if not clean:
-        early = os.path.join(dest, "manifest.json")
-        if os.path.isfile(early):
-            os.remove(early)
-        if os.path.isdir(dest) and not os.listdir(dest):
-            os.rmdir(dest)
+        if os.path.isdir(dest) and os.listdir(dest) == ["manifest.json"]:
+            shutil.rmtree(dest)
         say("secret scan: FINDINGS: nothing copied into results/, nothing published; named privately in "
             "<client-home>/workday/<run>/scan-findings.txt")
         return False
@@ -2153,17 +2151,22 @@ def work_folder(which, g):
 def publish_again(which, g=None):
     """A finished day's public files made again from its raw ones, which are only read, then its report: for a day the
     secret scan held, once the public filter covers what it found. The scan is the day's own, so it needs the run's
-    credential files. Sends nothing."""
+    credential files. Refuses a pilot, and a folder without an arm's raw steps (a published run, a day that never
+    started). Sends nothing."""
     g = g or P.client_home()
     wd = work_folder(which, g)
     with open(os.path.join(wd, "manifest.json")) as f:
         man = json.load(f)
+    if man["id"].endswith("-pilot"):
+        raise SystemExit("publish: a pilot is never published")
+    built = [a["id"] for a in man["arms"] if os.path.isdir(os.path.join(wd, a["id"], "records"))]
+    if not any(os.path.isfile(os.path.join(wd, a, "records", "steps.jsonl")) for a in built):
+        raise SystemExit(f"publish: no arm's raw steps in {wd}: give the run id or its work folder")
     route = man["route"]["id"]
     credentials = run_credentials(g, route)
     if not credentials or not all(os.path.isfile(c) for c in credentials):
         raise SystemExit("publish: the secret scan needs the run's own credential files: set GROUNDTRUTH_CLIENT_HOME")
     plan = {"run_id": man["id"], "results": os.path.join(results_folder(man["scenario"]), man["id"])}
-    built = [a["id"] for a in man["arms"] if os.path.isdir(os.path.join(wd, a["id"], "records"))]
     if not publish(wd, plan, built, g, route):
         raise SystemExit("publish: held by the secret scan, nothing copied into results/")
     first_report(plan["results"])

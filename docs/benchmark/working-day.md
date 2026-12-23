@@ -516,10 +516,10 @@ python3 harness/workday.py --scenario working-day-1.0 --route openai-api --model
 | `--pilot` | The first work block only, for one arm: a subscription's meter rate |
 | `--skip-pilot` | The Codex plan's day with no pilot first, the owner's choice: no projection, the reserve alone stops it. Not with `--pilot` |
 
-Other commands: `report <run>` (build `run.json` again from the raw files, offline), `publish <run>` (a finished day's
-public files made, scanned and copied again from its work folder, then the report, offline: for a day the secret scan
-held), `validate <run or workday.json>`, `gateway-down <run>` (after a crash: the scratch gateway down, the Pi login
-file of arm K deleted).
+Other commands: `report <run>` (build `run.json` again from the raw files, offline),
+`publish <run id or work folder>` (a finished day's public files made, scanned and copied again from its raw ones, then
+the report, offline: for a day the secret scan held; never a pilot), `validate <run or workday.json>`,
+`gateway-down <run id or work folder>` (after a crash: the scratch gateway down, the Pi login file of arm K deleted).
 
 **What the dry run prints**, having sent nothing to a model:
 
