@@ -1028,10 +1028,13 @@ class DryRuns(unittest.TestCase):
 
     def test_the_claude_day_s_dry_run(self):
         with tempfile.TemporaryDirectory() as g:
-            text, checks = self.run_dry(self.args("claude-subscription", "claude-opus-5-5", "--reserve", "80",
-                                                  "--account-free", "the chief, test"), g)
+            # Explicit --arms C,K,KP: subscription defaults are A,K,KP, and this test covers arm C's dry-run output.
+            text, checks = self.run_dry(self.args("claude-subscription", "claude-opus-5-5", "--arms", "C,K,KP",
+                                                  "--reserve", "80", "--account-free", "the chief, test"), g)
+        self.assertIn("C    The vendor's own client", text)
         self.assertIn("claude -p --output-format stream-json", text)
         self.assertIn("CLAUDE_CODE_OAUTH_TOKEN", text)
+        self.assertEqual(checks["arms"], (True, "C, K, KP"))
         self.assertFalse(checks["credential"][0])          # no token file in this client home
         self.assertTrue(checks["meter"][0])
 
