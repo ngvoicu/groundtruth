@@ -1,0 +1,377 @@
+{
+  "probeVersion": "0.3.7",
+  "label": "elorian--glimpse",
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "format": "responses",
+  "model": "elorian/glimpse",
+  "request": {
+    "method": "POST",
+    "path": "/responses",
+    "bodyExtra": null,
+    "prefixTokens": 2500,
+    "maxOutput": 16,
+    "stream": false,
+    "cacheKey": "per-sample",
+    "sessionId": "none",
+    "warmFraction": 0.5,
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "(not recorded)",
+      "x-api-key": "(not recorded)"
+    },
+    "body": {
+      "model": "elorian/glimpse",
+      "input": [
+        {
+          "role": "developer",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<prefix: about 2500 tokens of words filler, one per sample>"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "Reply with the single word OK."
+            }
+          ]
+        }
+      ],
+      "max_output_tokens": 16,
+      "store": false,
+      "stream": false,
+      "prompt_cache_key": "groundtruth-jwpp60f2-<sample>"
+    }
+  },
+  "runSalt": "jwpp60f2",
+  "replicas": 3,
+  "cacheKey": true,
+  "plannedAges": [
+    150000,
+    300000,
+    450000,
+    600000,
+    900000,
+    1200000,
+    1500000,
+    1800000,
+    2400000,
+    3000000,
+    3600000,
+    4500000,
+    5400000,
+    7200000
+  ],
+  "startedAt": "2026-12-23T17:41:45.630Z",
+  "status": "stopped-early",
+  "spent": {
+    "requests": 68,
+    "promptTokens": 210257,
+    "cachedTokens": 27200,
+    "outputTokens": 1088,
+    "requestsWithoutOutput": 0,
+    "replyHeaders": {
+      "x-cpa-auth-kind": {
+        "(absent)": 68
+      }
+    }
+  },
+  "checks": [
+    {
+      "sampleId": "2.5m-r1",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 150003,
+      "promptTokens": 3128,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r2",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 150724,
+      "promptTokens": 3114,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r3",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 151379,
+      "promptTokens": 3085,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r1",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 300002,
+      "promptTokens": 3141,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r2",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 300001,
+      "promptTokens": 3099,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r3",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 300824,
+      "promptTokens": 3084,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r1",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 450006,
+      "promptTokens": 3141,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r2",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 450851,
+      "promptTokens": 3121,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r3",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 450551,
+      "promptTokens": 3094,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r1",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 600001,
+      "promptTokens": 3086,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r2",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 600737,
+      "promptTokens": 3072,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r3",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 601302,
+      "promptTokens": 3072,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r1",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 900004,
+      "promptTokens": 3114,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r2",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 900751,
+      "promptTokens": 3060,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r3",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 901578,
+      "promptTokens": 3075,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r1",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1200003,
+      "promptTokens": 3092,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r2",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1200132,
+      "promptTokens": 3078,
+      "cachedTokens": 1600,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r3",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1200681,
+      "promptTokens": 3107,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r1",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1500002,
+      "promptTokens": 3106,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r2",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1500922,
+      "promptTokens": 3082,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r3",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1500855,
+      "promptTokens": 3112,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r1",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1800000,
+      "promptTokens": 3057,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r2",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1800927,
+      "promptTokens": 3075,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r3",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1801607,
+      "promptTokens": 3089,
+      "cachedTokens": 0,
+      "warm": false,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  ],
+  "control": {
+    "prime": {
+      "promptTokens": 3091,
+      "cachedTokens": 0,
+      "outputTokens": 16
+    },
+    "check": {
+      "promptTokens": 3091,
+      "cachedTokens": 1600,
+      "outputTokens": 16
+    },
+    "warm": true,
+    "cachedShare": 0.5176,
+    "replyHeaders": {
+      "prime": {
+        "x-cpa-auth-kind": "(absent)"
+      },
+      "check": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  },
+  "requests": {
+    "cap": 87,
+    "sent": 68,
+    "refused": 0
+  },
+  "finishedAt": "2026-12-23T18:11:56.973Z"
+}

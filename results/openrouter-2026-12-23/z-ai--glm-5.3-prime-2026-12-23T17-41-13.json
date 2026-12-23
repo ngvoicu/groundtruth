@@ -1,0 +1,575 @@
+{
+  "probeVersion": "0.3.7",
+  "label": "z-ai--glm-5.3-prime",
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "format": "responses",
+  "model": "z-ai/glm-5.3-prime",
+  "request": {
+    "method": "POST",
+    "path": "/responses",
+    "bodyExtra": null,
+    "prefixTokens": 2500,
+    "maxOutput": 16,
+    "stream": false,
+    "cacheKey": "per-sample",
+    "sessionId": "none",
+    "warmFraction": 0.5,
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "(not recorded)",
+      "x-api-key": "(not recorded)"
+    },
+    "body": {
+      "model": "z-ai/glm-5.3-prime",
+      "input": [
+        {
+          "role": "developer",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<prefix: about 2500 tokens of words filler, one per sample>"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "Reply with the single word OK."
+            }
+          ]
+        }
+      ],
+      "max_output_tokens": 16,
+      "store": false,
+      "stream": false,
+      "prompt_cache_key": "groundtruth-yzo767gb-<sample>"
+    }
+  },
+  "runSalt": "yzo767gb",
+  "replicas": 3,
+  "cacheKey": true,
+  "plannedAges": [
+    150000,
+    300000,
+    450000,
+    600000,
+    900000,
+    1200000,
+    1500000,
+    1800000,
+    2400000,
+    3000000,
+    3600000,
+    4500000,
+    5400000,
+    7200000
+  ],
+  "startedAt": "2026-12-23T17:41:13.752Z",
+  "status": "completed",
+  "spent": {
+    "requests": 86,
+    "promptTokens": 228696,
+    "cachedTokens": 91648,
+    "outputTokens": 692,
+    "requestsWithoutOutput": 0,
+    "replyHeaders": {
+      "x-cpa-auth-kind": {
+        "(absent)": 86
+      }
+    }
+  },
+  "checks": [
+    {
+      "sampleId": "2.5m-r1",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 150009,
+      "promptTokens": 2649,
+      "cachedTokens": 2560,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r2",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 151746,
+      "promptTokens": 2679,
+      "cachedTokens": 2560,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2.5m-r3",
+      "targetAgeMs": 150000,
+      "actualAgeMs": 153543,
+      "promptTokens": 2677,
+      "cachedTokens": 2560,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r1",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 300001,
+      "promptTokens": 2673,
+      "cachedTokens": 2560,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r2",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 301291,
+      "promptTokens": 2655,
+      "cachedTokens": 2560,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "5m-r3",
+      "targetAgeMs": 300000,
+      "actualAgeMs": 302726,
+      "promptTokens": 2673,
+      "cachedTokens": 2560,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r1",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 450004,
+      "promptTokens": 2662,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r2",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 451177,
+      "promptTokens": 2666,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "7.5m-r3",
+      "targetAgeMs": 450000,
+      "actualAgeMs": 452685,
+      "promptTokens": 2659,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r1",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 600001,
+      "promptTokens": 2661,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r2",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 601463,
+      "promptTokens": 2664,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "10m-r3",
+      "targetAgeMs": 600000,
+      "actualAgeMs": 602748,
+      "promptTokens": 2677,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r1",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 900004,
+      "promptTokens": 2668,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r2",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 900738,
+      "promptTokens": 2683,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "15m-r3",
+      "targetAgeMs": 900000,
+      "actualAgeMs": 902368,
+      "promptTokens": 2615,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r1",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1200003,
+      "promptTokens": 2667,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r2",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1201228,
+      "promptTokens": 2642,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "20m-r3",
+      "targetAgeMs": 1200000,
+      "actualAgeMs": 1202354,
+      "promptTokens": 2647,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r1",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1500002,
+      "promptTokens": 2624,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r2",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1501667,
+      "promptTokens": 2667,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "25m-r3",
+      "targetAgeMs": 1500000,
+      "actualAgeMs": 1502095,
+      "promptTokens": 2655,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r1",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1799999,
+      "promptTokens": 2640,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r2",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1801629,
+      "promptTokens": 2665,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "30m-r3",
+      "targetAgeMs": 1800000,
+      "actualAgeMs": 1803100,
+      "promptTokens": 2644,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "40m-r1",
+      "targetAgeMs": 2400000,
+      "actualAgeMs": 2400004,
+      "promptTokens": 2665,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "40m-r2",
+      "targetAgeMs": 2400000,
+      "actualAgeMs": 2401500,
+      "promptTokens": 2675,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "40m-r3",
+      "targetAgeMs": 2400000,
+      "actualAgeMs": 2402859,
+      "promptTokens": 2646,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "50m-r1",
+      "targetAgeMs": 3000000,
+      "actualAgeMs": 3000011,
+      "promptTokens": 2689,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "50m-r2",
+      "targetAgeMs": 3000000,
+      "actualAgeMs": 3001138,
+      "promptTokens": 2652,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "50m-r3",
+      "targetAgeMs": 3000000,
+      "actualAgeMs": 3002393,
+      "promptTokens": 2680,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "1h-r1",
+      "targetAgeMs": 3600000,
+      "actualAgeMs": 3600004,
+      "promptTokens": 2651,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "1h-r2",
+      "targetAgeMs": 3600000,
+      "actualAgeMs": 3601148,
+      "promptTokens": 2674,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "1h-r3",
+      "targetAgeMs": 3600000,
+      "actualAgeMs": 3602078,
+      "promptTokens": 2673,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "75m-r1",
+      "targetAgeMs": 4500000,
+      "actualAgeMs": 4500008,
+      "promptTokens": 2646,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "75m-r2",
+      "targetAgeMs": 4500000,
+      "actualAgeMs": 4501627,
+      "promptTokens": 2642,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "75m-r3",
+      "targetAgeMs": 4500000,
+      "actualAgeMs": 4502547,
+      "promptTokens": 2656,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "90m-r1",
+      "targetAgeMs": 5400000,
+      "actualAgeMs": 5400005,
+      "promptTokens": 2646,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "90m-r2",
+      "targetAgeMs": 5400000,
+      "actualAgeMs": 5401413,
+      "promptTokens": 2715,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "90m-r3",
+      "targetAgeMs": 5400000,
+      "actualAgeMs": 5403020,
+      "promptTokens": 2631,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2h-r1",
+      "targetAgeMs": 7200000,
+      "actualAgeMs": 7200008,
+      "promptTokens": 2653,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2h-r2",
+      "targetAgeMs": 7200000,
+      "actualAgeMs": 7201179,
+      "promptTokens": 2664,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    },
+    {
+      "sampleId": "2h-r3",
+      "targetAgeMs": 7200000,
+      "actualAgeMs": 7202604,
+      "promptTokens": 2654,
+      "cachedTokens": 2048,
+      "warm": true,
+      "replyHeaders": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  ],
+  "control": {
+    "prime": {
+      "promptTokens": 2624,
+      "cachedTokens": 0,
+      "outputTokens": 2
+    },
+    "check": {
+      "promptTokens": 2624,
+      "cachedTokens": 2560,
+      "outputTokens": 2
+    },
+    "warm": true,
+    "cachedShare": 0.9756,
+    "replyHeaders": {
+      "prime": {
+        "x-cpa-auth-kind": "(absent)"
+      },
+      "check": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  },
+  "requests": {
+    "cap": 87,
+    "sent": 86,
+    "refused": 0
+  },
+  "finishedAt": "2026-12-23T19:41:40.237Z"
+}

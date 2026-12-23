@@ -20719,28 +20719,67 @@
    }
   },
   {
-   "id": "openrouter-direct/R1h",
+   "id": "openrouter-2026-12-23/anthropic--claude-opus-5.5-1h",
    "route": "openrouter",
    "client": "direct",
    "model": "anthropic/claude-opus-5.5",
    "models_dev": "openrouter/anthropic/claude-opus-5.5",
    "base_model": "anthropic/claude-opus-5-5",
    "options": {
-    "cache_control": "top-level",
+    "cache_control": {
+     "type": "ephemeral",
+     "ttl": "1h"
+    },
     "session_id": true,
     "ttl": "1h"
    },
-   "setting_id": "c8f9822a9be9",
-   "date": "2026-11-04",
-   "source": "results/openrouter-direct/R1h-2026-11-04T18-58-55.json",
+   "setting_id": "d46cec5d2923",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/anthropic--claude-opus-5.5-1h-2026-12-23T17-39-23.json",
    "control": {
     "warm": 1,
     "total": 1
    },
    "checks": [
     {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
      "age": "10m",
      "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
      "warm": 3,
      "total": 3
     },
@@ -20751,25 +20790,49 @@
      "total": 3
     },
     {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 3,
+     "total": 3
+    },
+    {
      "age": "65m",
      "age_s": 3900,
      "warm": 0,
-     "total": 2
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 0,
+     "total": 3
     }
    ],
    "late_excluded": 0,
    "counts": true,
-   "all_warm_through_s": 1800,
+   "all_warm_through_s": 3600,
    "first_miss_s": 3900,
-   "tested_from_s": 600,
+   "tested_from_s": 150,
    "why_not": null,
    "thin_ages_s": [],
    "unchecked_between_s": null,
-   "unchecked_documented_age_s": 3600,
-   "last_warm_s": 1800,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
    "first_all_cold_s": 3900,
    "tools": {
-    "probe": "0.1.0",
+    "probe": "0.3.7",
     "client": null,
     "pi": null,
     "pi_extension": null,
@@ -20780,7 +20843,7 @@
     "cache_warming": null
    },
    "prompt_tokens": null,
-   "stale": "measured on 2026-11-04, before 2026-11-24",
+   "note": "OpenRouter's default route, answered by Claude Platform on AWS (86 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -20792,9 +20855,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-04",
-     "size_not_established: the run records its control's priming at 4,284 tokens; its checks' prompts at 4,273 to 4,348 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
-     "documented_age_unchecked: 1h",
+     "size_not_established: the run records its control's priming at 4,305 tokens; its checks' prompts at 4,271 to 4,364 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21013,6 +21074,91 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/baidu--ernie-light-dt-1.0-intl",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/baidu--ernie-light-dt-1.0-intl replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,647 tokens; its checks' prompts at 2,593 to 2,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/baidu--ernie-light-dt-1.0-intl",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "baidu/ernie-light-dt-1.0-intl",
+   "models_dev": "openrouter/baidu/ernie-light-dt-1.0-intl",
+   "base_model": null,
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/baidu--ernie-light-dt-1.0-intl-2026-12-23T17-41-29.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 300,
+   "first_all_cold_s": 450,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Baidu (56 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -21024,8 +21170,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,647 tokens; its checks' prompts at 2,593 to 2,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,638 tokens; its checks' prompts at 2,623 to 2,695 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21144,6 +21289,125 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2 replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,512 tokens; its checks' prompts at 2,485 to 2,584 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4-flash-vision-exp",
+   "models_dev": "openrouter/deepseek/deepseek-v4-flash-vision-exp",
+   "base_model": "deepseek/deepseek-v4-flash-vision-exp",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2026-12-23T15-55-10.json",
+   "control": {
+    "warm": 0,
+    "total": 1
+   },
+   "checks": [],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 0,
+   "tested_from_s": null,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": null,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by DeepInfra (2 replies)",
+   "stands": false,
+   "latest": false,
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "not_standing: another run of its setting gives the value",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4-flash-vision-exp",
+   "models_dev": "openrouter/deepseek/deepseek-v4-flash-vision-exp",
+   "base_model": "deepseek/deepseek-v4-flash-vision-exp",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2026-12-23T19-51-22.json",
+   "control": {
+    "warm": 0,
+    "total": 2
+   },
+   "checks": [],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 0,
+   "tested_from_s": null,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": null,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "no cache seen in two controls on 23 December, each a session of its own, so no timed check was made; OpenRouter's default route, answered by DeepInfra (2 replies)",
+   "continues": "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp",
    "stands": true,
    "latest": true,
    "proof": {
@@ -21155,8 +21419,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,512 tokens; its checks' prompts at 2,485 to 2,584 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample; the checks published with it are those of openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp, which it continues",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -21449,6 +21712,127 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-04, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/deepseek--deepseek-v4-pro",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-04, before 2026-11-24; openrouter-2026-12-23/deepseek--deepseek-v4-pro replaces it",
+     "before_2026-11-24: measured on 2026-11-04",
+     "size_not_established: the run records its control's priming at 2,515 tokens; its checks' prompts at 2,445 to 2,611 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4-pro",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4-pro",
+   "models_dev": "openrouter/deepseek/deepseek-v4-pro",
+   "base_model": "deepseek/deepseek-v4-pro",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/deepseek--deepseek-v4-pro-2026-12-23T17-39-54.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 450,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": 600,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Relace (28 replies), Baidu (18 replies), SiliconFlow (15 replies), Alibaba (11 replies), DeepInfra (2 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -21460,8 +21844,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-04",
-     "size_not_established: the run records its control's priming at 2,515 tokens; its checks' prompts at 2,445 to 2,611 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,470 tokens; its checks' prompts at 2,449 to 2,632 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22006,6 +22389,151 @@
    "prompt_tokens": null,
    "note": "OpenRouter's default route: 1 check(s) were answered by another upstream than the one their sample was primed on (20m-r2: primed on PrimeIntellect, answered by Morph: cold (0/2528 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/deepseek--deepseek-v4.1-flash-1017",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/deepseek--deepseek-v4.1-flash-1017 replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,548 tokens; its checks' prompts at 2,496 to 2,584 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4.1-flash-1017",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4.1-flash-1017",
+   "models_dev": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+   "base_model": "deepseek/deepseek-v4.1-flash-1017",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/deepseek--deepseek-v4.1-flash-1017-2026-12-23T17-40-26.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "90m",
+     "age_s": 5400,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "2h",
+     "age_s": 7200,
+     "warm": 2,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 450,
+   "first_miss_s": 600,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 7200,
+   "first_all_cold_s": 3600,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "Cohere reported the whole prompt as cached on all 7 first requests it answered, each with a prompt never sent before, so its 7 warm checks show no lifetime; without them every check still hit through 450 s (2 of 2 at 7.5 minutes); OpenRouter's default route, answered by InferenceNet (20 replies), Fireworks (18 replies), Cohere (14 replies), Particle AI (13 replies), PrimeIntellect (6 replies), Wafer (4 replies), ModelRun (4 replies), DeepInfra (4 replies), Relace (2 replies), Sail Research (1 reply); 1 check was answered by another upstream than the one its sample was primed on (1h-r2: primed on Particle AI, answered by Sail Research: cold (0/2563 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stands": true,
    "latest": true,
    "proof": {
@@ -22017,8 +22545,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,548 tokens; its checks' prompts at 2,496 to 2,584 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,496 tokens; its checks' prompts at 2,483 to 2,592 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22282,6 +22809,115 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/elorian--glimpse",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/elorian--glimpse replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,898 tokens; its checks' prompts at 2,897 to 2,936 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/elorian--glimpse",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "elorian/glimpse",
+   "models_dev": "openrouter/elorian/glimpse",
+   "base_model": null,
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/elorian--glimpse-2026-12-23T17-41-45.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 900,
+   "first_miss_s": 1200,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1200,
+   "first_all_cold_s": 1500,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Together (68 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -22293,8 +22929,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,898 tokens; its checks' prompts at 2,897 to 2,936 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 3,091 tokens; its checks' prompts at 3,057 to 3,141 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -22552,6 +23187,65 @@
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
      "before_2026-11-24: measured on 2026-11-04",
      "size_not_established: the run records its control's priming at 4,665 tokens; its checks' prompts at 4,642 to 4,682 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/google--gemini-3.8-flash-8k",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "google/gemini-3.8-flash",
+   "models_dev": "openrouter/google/gemini-3.8-flash",
+   "base_model": "google/gemini-3.8-flash",
+   "options": {
+    "prefix_tokens": 8000
+   },
+   "setting_id": "e6589a9e6c5b",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/google--gemini-3.8-flash-8k-2026-12-23T15-51-07.json",
+   "control": {
+    "warm": 0,
+    "total": 1
+   },
+   "checks": [],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 0,
+   "tested_from_s": null,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": null,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Google (2 replies)",
+   "stands": true,
+   "latest": true,
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -23055,6 +23749,85 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/ibm-granite--granite-4.2-8b",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/ibm-granite--granite-4.2-8b replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,819 tokens; its checks' prompts at 2,760 to 2,810 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/ibm-granite--granite-4.2-8b",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "ibm-granite/granite-4.2-8b",
+   "models_dev": "openrouter/ibm-granite/granite-4.2-8b",
+   "base_model": "ibm/granite-4.2-8b",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/ibm-granite--granite-4.2-8b-2026-12-23T17-43-18.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 150,
+   "first_all_cold_s": 300,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by CoreWeave (53 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -23066,8 +23839,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,819 tokens; its checks' prompts at 2,760 to 2,810 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,794 tokens; its checks' prompts at 2,750 to 2,830 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -23257,6 +24029,121 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/inclusionai--ling-3.1-flash",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/inclusionai--ling-3.1-flash replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,776 tokens; its checks' prompts at 2,722 to 2,829 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/inclusionai--ling-3.1-flash",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "inclusionai/ling-3.1-flash",
+   "models_dev": "openrouter/inclusionai/ling-3.1-flash",
+   "base_model": "inclusionai/ling-3.1-flash",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/inclusionai--ling-3.1-flash-2026-12-23T15-57-11.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1500,
+   "first_all_cold_s": 1800,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Ant Digital (71 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -23268,8 +24155,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,776 tokens; its checks' prompts at 2,722 to 2,829 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,765 tokens; its checks' prompts at 2,725 to 2,824 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -23818,6 +24704,145 @@
    "prompt_tokens": null,
    "note": "OpenRouter's default route: 1 check(s) were answered by another upstream than the one their sample was primed on (2h-r3: primed on Google, answered by Meta: cold (0/2632 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/meta--muse-ember",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/meta--muse-ember replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,600 tokens; its checks' prompts at 2,585 to 2,666 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/meta--muse-ember",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-ember",
+   "models_dev": "openrouter/meta/muse-ember",
+   "base_model": null,
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/meta--muse-ember-2026-12-23T17-43-02.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "90m",
+     "age_s": 5400,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 1500,
+   "first_miss_s": 1800,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3600,
+   "first_all_cold_s": 4500,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Google (80 replies), Meta (3 replies); 1 check was answered by another upstream than the one its sample was primed on (75m-r2: primed on Meta, answered by Google: cold (0/2648 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stands": true,
    "latest": true,
    "proof": {
@@ -23829,8 +24854,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,600 tokens; its checks' prompts at 2,585 to 2,666 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,614 tokens; its checks' prompts at 2,561 to 2,680 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24310,6 +25334,127 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/meta--muse-spark-open",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/meta--muse-spark-open replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,745 tokens; its checks' prompts at 2,710 to 2,795 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/meta--muse-spark-open",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-spark-open",
+   "models_dev": "openrouter/meta/muse-spark-open",
+   "base_model": "meta/muse-spark-open",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/meta--muse-spark-open-2026-12-23T15-54-09.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 1800,
+   "first_miss_s": 2400,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": 2400,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by BaseTen (68 replies), Fireworks (4 replies), Together (2 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -24321,8 +25466,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,745 tokens; its checks' prompts at 2,710 to 2,795 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,767 tokens; its checks' prompts at 2,702 to 2,796 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24513,6 +25657,151 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-04, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/meta--muse-wonder",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-04, before 2026-11-24; openrouter-2026-12-23/meta--muse-wonder replaces it",
+     "before_2026-11-24: measured on 2026-11-04",
+     "size_not_established: the run records its control's priming at 2,616 tokens; its checks' prompts at 2,586 to 2,680 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/meta--muse-wonder",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-wonder",
+   "models_dev": "openrouter/meta/muse-wonder",
+   "base_model": "meta/muse-wonder-1.0",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/meta--muse-wonder-2026-12-23T17-40-57.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "90m",
+     "age_s": 5400,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "2h",
+     "age_s": 7200,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 1200,
+   "first_miss_s": 1500,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 5400,
+   "first_all_cold_s": 7200,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Google (64 replies), Meta (22 replies); 2 checks were answered by another upstream than the one their sample was primed on (75m-r3: primed on Meta, answered by Google: cold (0/2620 cached); 2h-r2: primed on Google, answered by Meta: cold (0/2613 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stands": true,
    "latest": true,
    "proof": {
@@ -24524,8 +25813,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-04",
-     "size_not_established: the run records its control's priming at 2,616 tokens; its checks' prompts at 2,586 to 2,680 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,619 tokens; its checks' prompts at 2,599 to 2,669 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -24614,6 +25902,139 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/minimax--minimax-m3.1-flash",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/minimax--minimax-m3.1-flash replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,473 tokens; its checks' prompts at 2,437 to 2,518 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/minimax--minimax-m3.1-flash",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "minimax/minimax-m3.1-flash",
+   "models_dev": "openrouter/minimax/minimax-m3.1-flash",
+   "base_model": "minimax/MiniMax-M3.1-Flash",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/minimax--minimax-m3.1-flash-2026-12-23T15-55-40.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 450,
+   "first_miss_s": 600,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3000,
+   "first_all_cold_s": 2400,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by ModelRun (38 replies), Doubleword (21 replies), Venice (11 replies), Parasail (7 replies), Fireworks (2 replies), DigitalOcean (1 reply); 4 checks were answered by another upstream than the one their sample was primed on (1h-r3: primed on Venice, answered by Doubleword: cold (128/2430 cached); 75m-r1: primed on ModelRun, answered by Parasail: cold (128/2459 cached); 75m-r2: primed on Venice, answered by Parasail: cold (128/2462 cached); 75m-r3: primed on Venice, answered by DigitalOcean: cold (128/2474 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stands": true,
    "latest": true,
    "proof": {
@@ -24625,8 +26046,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,473 tokens; its checks' prompts at 2,437 to 2,518 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,474 tokens; its checks' prompts at 2,430 to 2,511 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -25043,6 +26463,109 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-04, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/mistralai--mistral-large-4-0",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-04, before 2026-11-24; openrouter-2026-12-23/mistralai--mistral-large-4-0 replaces it",
+     "before_2026-11-24: measured on 2026-11-04",
+     "size_not_established: the run records its control's priming at 2,756 tokens; its checks' prompts at 2,730 to 2,810 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/mistralai--mistral-large-4-0",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "mistralai/mistral-large-4-0",
+   "models_dev": "openrouter/mistralai/mistral-large-4-0",
+   "base_model": "mistral/mistral-large-4",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/mistralai--mistral-large-4-0-2026-12-23T15-52-08.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 450,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 900,
+   "first_all_cold_s": 450,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Mistral (65 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -25054,8 +26577,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-04",
-     "size_not_established: the run records its control's priming at 2,756 tokens; its checks' prompts at 2,730 to 2,810 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,742 tokens; its checks' prompts at 2,716 to 2,786 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -26192,6 +27714,151 @@
    "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (30m-r1: primed on Venice, answered by CoreWeave: cold (0/2872 cached); 1h-r2: primed on DeepInfra, answered by CoreWeave: cold (0/2835 cached); 90m-r1: primed on DeepInfra, answered by CoreWeave: cold (0/2878 cached); 75m-r3: primed on DeepInfra, answered by Darkbloom: cold (0/2849 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/nvidia--nemotron-3.5-super-vl",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/nvidia--nemotron-3.5-super-vl replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,836 tokens; its checks' prompts at 2,788 to 2,900 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/nvidia--nemotron-3.5-super-vl",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "models_dev": "openrouter/nvidia/nemotron-3.5-super-vl",
+   "base_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/nvidia--nemotron-3.5-super-vl-2026-12-23T17-40-10.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "90m",
+     "age_s": 5400,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "2h",
+     "age_s": 7200,
+     "warm": 2,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 7200,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by CoreWeave (49 replies), PrimaLabs (19 replies), Crusoe (16 replies), Together (1 reply), BaseTen (1 reply); 2 checks were answered by another upstream than the one their sample was primed on (1h-r2: primed on CoreWeave, answered by Together: cold (0/2883 cached); 2h-r2: primed on PrimaLabs, answered by BaseTen: cold (0/2847 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stands": true,
    "latest": true,
    "proof": {
@@ -26203,8 +27870,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,836 tokens; its checks' prompts at 2,788 to 2,900 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,843 tokens; its checks' prompts at 2,804 to 2,883 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27749,6 +29415,127 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/openai--gpt-6.2-astra",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/openai--gpt-6.2-astra replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,405 tokens; its checks' prompts at 2,352 to 2,419 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/openai--gpt-6.2-astra",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "openai/gpt-6.2-astra",
+   "models_dev": "openrouter/openai/gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/openai--gpt-6.2-astra-2026-12-23T15-50-37.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "32.5m",
+     "age_s": 1950,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 1800,
+   "first_miss_s": 1950,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": 1950,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by OpenAI (77 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -27760,8 +29547,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,405 tokens; its checks' prompts at 2,352 to 2,419 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,370 tokens; its checks' prompts at 2,346 to 2,426 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -27863,6 +29649,127 @@
    "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (15m-r3: primed on Amazon Bedrock, answered by OpenAI: cold (0/2406 cached); 15m-r2: primed on Amazon Bedrock, answered by OpenAI: cold (0/2396 cached); 20m-r2: primed on Amazon Bedrock, answered by OpenAI: cold (0/2405 cached); 20m-r3: primed on Amazon Bedrock, answered by OpenAI: cold (0/2356 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/openai--gpt-6.2-sol",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/openai--gpt-6.2-sol replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,421 tokens; its checks' prompts at 2,347 to 2,424 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/openai--gpt-6.2-sol",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "openai/gpt-6.2-sol",
+   "models_dev": "openrouter/openai/gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/openai--gpt-6.2-sol-2026-12-23T15-50-52.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "32.5m",
+     "age_s": 1950,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 1800,
+   "first_miss_s": 1950,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": 1950,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by OpenAI (77 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -27874,8 +29781,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,421 tokens; its checks' prompts at 2,347 to 2,424 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,400 tokens; its checks' prompts at 2,347 to 2,436 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28084,6 +29990,115 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/particle-ai--particle-1",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/particle-ai--particle-1 replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,590 tokens; its checks' prompts at 2,555 to 2,636 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/particle-ai--particle-1",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "particle-ai/particle-1",
+   "models_dev": "openrouter/particle-ai/particle-1",
+   "base_model": null,
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/particle-ai--particle-1-2026-12-23T15-57-26.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 0,
+     "total": 2
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 150,
+   "first_miss_s": 300,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1200,
+   "first_all_cold_s": 1500,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "the run ended at its 30-minute checks on the provider's HTTP 429 (rate-limited upstream), which the probe does not retry; the checks answered before it stand, later ages untested; OpenRouter's default route, answered by Particle AI (67 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -28095,8 +30110,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,590 tokens; its checks' prompts at 2,555 to 2,636 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,561 tokens; its checks' prompts at 2,538 to 2,614 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28684,6 +30698,79 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/qwen--qwen3.8-flash",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/qwen--qwen3.8-flash replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,938 tokens; its checks' prompts at 2,881 to 2,980 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-flash",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-flash",
+   "models_dev": "openrouter/qwen/qwen3.8-flash",
+   "base_model": "alibaba/qwen3.8-flash",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/qwen--qwen3.8-flash-2026-12-23T17-42-15.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": null,
+   "first_all_cold_s": 150,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "nothing asked about caching; OpenRouter's default route, answered by Alibaba (50 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -28695,8 +30782,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,938 tokens; its checks' prompts at 2,881 to 2,980 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,895 tokens; its checks' prompts at 2,915 to 2,971 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28803,6 +30889,125 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/qwen--qwen3.8-max-0902-2",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/qwen--qwen3.8-max-0902-2 replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,949 tokens; its checks' prompts at 2,855 to 2,993 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-max-0902",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-max-0902",
+   "models_dev": "openrouter/qwen/qwen3.8-max-0902",
+   "base_model": "alibaba/qwen3.8-max-0902",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/qwen--qwen3.8-max-0902-2026-12-23T19-51-07.json",
+   "control": {
+    "warm": 0,
+    "total": 1
+   },
+   "checks": [],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 0,
+   "tested_from_s": null,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": null,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Alibaba (2 replies)",
+   "stands": false,
+   "latest": false,
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "not_standing: another run of its setting gives the value",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-max-0902-2",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-max-0902",
+   "models_dev": "openrouter/qwen/qwen3.8-max-0902",
+   "base_model": "alibaba/qwen3.8-max-0902",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/qwen--qwen3.8-max-0902-2026-12-23T20-04-49.json",
+   "control": {
+    "warm": 0,
+    "total": 2
+   },
+   "checks": [],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 0,
+   "tested_from_s": null,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": null,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "nothing asked about caching; no cache seen in two controls on 23 December, each a session of its own, so no timed check was made; OpenRouter's default route, answered by Alibaba (2 replies)",
+   "continues": "openrouter-2026-12-23/qwen--qwen3.8-max-0902",
    "stands": true,
    "latest": true,
    "proof": {
@@ -28814,8 +31019,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,949 tokens; its checks' prompts at 2,855 to 2,993 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "stopped_at_cold_control: its control did not meet the warm threshold, so it ended there and primed no sample; the checks published with it are those of openrouter-2026-12-23/qwen--qwen3.8-max-0902, which it continues",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -28999,6 +31203,115 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/qwen--qwen3.8-omni-flash",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/qwen--qwen3.8-omni-flash replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,902 tokens; its checks' prompts at 2,888 to 2,954 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-omni-flash",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-omni-flash",
+   "models_dev": "openrouter/qwen/qwen3.8-omni-flash",
+   "base_model": "alibaba/qwen3.8-omni-flash",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/qwen--qwen3.8-omni-flash-2026-12-23T15-56-10.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 150,
+   "first_miss_s": 300,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1200,
+   "first_all_cold_s": 900,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Alibaba (68 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -29010,8 +31323,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,902 tokens; its checks' prompts at 2,888 to 2,954 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,917 tokens; its checks' prompts at 2,839 to 2,960 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29317,6 +31629,127 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/qwen--qwen4-max",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/qwen--qwen4-max replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,918 tokens; its checks' prompts at 2,871 to 2,969 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen4-max",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen4-max",
+   "models_dev": "openrouter/qwen/qwen4-max",
+   "base_model": "alibaba/qwen4-max",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/qwen--qwen4-max-2026-12-23T17-39-39.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": 2400,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "nothing asked about caching; OpenRouter's default route, answered by Alibaba (74 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -29328,8 +31761,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,918 tokens; its checks' prompts at 2,871 to 2,969 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,896 tokens; its checks' prompts at 2,837 to 2,969 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -29663,6 +32095,151 @@
    "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (75m-r1: primed on BaseTen, answered by DigitalOcean: cold (32/2851 cached); 90m-r2: primed on BaseTen, answered by Nebius: cold (0/2824 cached); 2h-r3: primed on BaseTen, answered by Together: cold (16/2839 cached); 2h-r2: primed on CoreWeave, answered by Together: cold (16/2840 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/reflection--beam-1.0-501b-a23b",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/reflection--beam-1.0-501b-a23b replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,876 tokens; its checks' prompts at 2,806 to 2,882 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/reflection--beam-1.0-501b-a23b",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "reflection/beam-1.0-501b-a23b",
+   "models_dev": "openrouter/reflection/beam-1.0-501b-a23b",
+   "base_model": "reflection/beam-1.0-501b-a23b",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/reflection--beam-1.0-501b-a23b-2026-12-23T17-42-31.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "90m",
+     "age_s": 5400,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "2h",
+     "age_s": 7200,
+     "warm": 3,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 7200,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by CoreWeave (84 replies), BaseTen (2 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -29674,8 +32251,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,876 tokens; its checks' prompts at 2,806 to 2,882 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,795 tokens; its checks' prompts at 2,806 to 2,908 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -30334,6 +32910,121 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/tencent--hy4-flash",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/tencent--hy4-flash replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,693 tokens; its checks' prompts at 2,643 to 2,716 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/tencent--hy4-flash",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "tencent/hy4-flash",
+   "models_dev": "openrouter/tencent/hy4-flash",
+   "base_model": "tencent/hy4-flash",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/tencent--hy4-flash-2026-12-23T15-57-42.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1500,
+   "first_all_cold_s": 1200,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Pearl Research (32 replies), DeepInfra (27 replies), Tencent (11 replies), Fireworks (1 reply)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -30345,8 +33036,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,693 tokens; its checks' prompts at 2,643 to 2,716 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,672 tokens; its checks' prompts at 2,643 to 2,717 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -30687,6 +33377,139 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/thinkingmachines--inkling-2-small",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/thinkingmachines--inkling-2-small replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 3,158 tokens; its checks' prompts at 3,213 to 3,250 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/thinkingmachines--inkling-2-small",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "thinkingmachines/inkling-2-small",
+   "models_dev": "openrouter/thinkingmachines/inkling-2-small",
+   "base_model": "thinkingmachines/inkling-2-small",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/thinkingmachines--inkling-2-small-2026-12-23T15-55-55.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 150,
+   "first_miss_s": 300,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 3000,
+   "first_all_cold_s": 300,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by PrimeIntellect (67 replies), Reka (6 replies), Together (5 replies), Modal (2 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -30698,8 +33521,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 3,158 tokens; its checks' prompts at 3,213 to 3,250 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 3,247 tokens; its checks' prompts at 3,172 to 3,258 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -31429,6 +34251,103 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-04, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/x-ai--grok-4.7",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-04, before 2026-11-24; openrouter-2026-12-23/x-ai--grok-4.7 replaces it",
+     "before_2026-11-24: measured on 2026-11-04",
+     "size_not_established: the run records its control's priming at 3,468 tokens; its checks' prompts at 3,488 to 3,537 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/x-ai--grok-4.7",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "x-ai/grok-4.7",
+   "models_dev": "openrouter/x-ai/grok-4.7",
+   "base_model": "xai/grok-4.7",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/x-ai--grok-4.7-2026-12-23T15-51-22.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 150,
+   "first_miss_s": 300,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 600,
+   "first_all_cold_s": 900,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by xAI (62 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -31440,8 +34359,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-04",
-     "size_not_established: the run records its control's priming at 3,468 tokens; its checks' prompts at 3,488 to 3,537 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 3,516 tokens; its checks' prompts at 3,496 to 3,563 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -31573,6 +34491,103 @@
    "prompt_tokens": null,
    "note": "OpenRouter's default route: 4 check(s) were answered by another upstream than the one their sample was primed on (1h-r3: primed on Xiaomi, answered by Cohere: cold (0/2784 cached); 50m-r1: primed on Xiaomi, answered by Cohere: cold (0/2791 cached); 75m-r2: primed on Xiaomi, answered by Cohere: cold (0/2763 cached); 2h-r1: primed on Xiaomi, answered by Cohere: cold (0/2819 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired",
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/xiaomi--mimo-v2.6-flash",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/xiaomi--mimo-v2.6-flash replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,808 tokens; its checks' prompts at 2,740 to 2,870 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/xiaomi--mimo-v2.6-flash",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "xiaomi/mimo-v2.6-flash",
+   "models_dev": "openrouter/xiaomi/mimo-v2.6-flash",
+   "base_model": "xiaomi/mimo-v2.6-flash",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/xiaomi--mimo-v2.6-flash-2026-12-23T15-52-53.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 0,
+   "first_miss_s": 150,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 600,
+   "first_all_cold_s": 900,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Inworld (62 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -31584,8 +34599,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,808 tokens; its checks' prompts at 2,740 to 2,870 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,832 tokens; its checks' prompts at 2,742 to 2,887 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -31716,6 +34730,121 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/xiaomi--mimo-v2.6-pro",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/xiaomi--mimo-v2.6-pro replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,775 tokens; its checks' prompts at 2,760 to 2,849 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/xiaomi--mimo-v2.6-pro",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "xiaomi/mimo-v2.6-pro",
+   "models_dev": "openrouter/xiaomi/mimo-v2.6-pro",
+   "base_model": "xiaomi/mimo-v2.6-pro",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/xiaomi--mimo-v2.6-pro-2026-12-23T15-52-23.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 450,
+   "first_miss_s": 600,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1500,
+   "first_all_cold_s": 1800,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Inworld (60 replies), DeepInfra (8 replies), PrimaLabs (3 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -31727,8 +34856,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,775 tokens; its checks' prompts at 2,760 to 2,849 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,821 tokens; its checks' prompts at 2,765 to 2,861 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -32152,6 +35280,103 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-04, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/z-ai--glm-5.3",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-04, before 2026-11-24; openrouter-2026-12-23/z-ai--glm-5.3 replaces it",
+     "before_2026-11-24: measured on 2026-11-04",
+     "size_not_established: the run records its control's priming at 2,645 tokens; its checks' prompts at 2,599 to 2,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/z-ai--glm-5.3",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "z-ai/glm-5.3",
+   "models_dev": "openrouter/z-ai/glm-5.3",
+   "base_model": "zhipuai/glm-5.3",
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/z-ai--glm-5.3-2026-12-23T17-40-42.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 300,
+   "first_miss_s": 450,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 600,
+   "first_all_cold_s": 900,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Wafer (27 replies), InferenceNet (9 replies), Decart (7 replies), Cohere (5 replies), Inceptron (4 replies), Reka (3 replies), Fireworks (3 replies), Relace (2 replies), Pearl Research (2 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -32163,8 +35388,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-04",
-     "size_not_established: the run records its control's priming at 2,645 tokens; its checks' prompts at 2,599 to 2,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,628 tokens; its checks' prompts at 2,626 to 2,704 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -32793,6 +36017,151 @@
    },
    "prompt_tokens": null,
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/z-ai--glm-5.3-prime",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/z-ai--glm-5.3-prime replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,678 tokens; its checks' prompts at 2,618 to 2,708 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/z-ai--glm-5.3-prime",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "z-ai/glm-5.3-prime",
+   "models_dev": "openrouter/z-ai/glm-5.3-prime",
+   "base_model": null,
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/z-ai--glm-5.3-prime-2026-12-23T17-41-13.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "1h",
+     "age_s": 3600,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "75m",
+     "age_s": 4500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "90m",
+     "age_s": 5400,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "2h",
+     "age_s": 7200,
+     "warm": 3,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 7200,
+   "first_miss_s": null,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 7200,
+   "first_all_cold_s": null,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Alibaba (86 replies)",
    "stands": true,
    "latest": true,
    "proof": {
@@ -32804,8 +36173,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,678 tokens; its checks' prompts at 2,618 to 2,708 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,624 tokens; its checks' prompts at 2,615 to 2,715 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -33140,6 +36508,127 @@
    "prompt_tokens": null,
    "note": "the alias resolved to deepseek/deepseek-v4-pro-0813 in every one of the run's 50 answered requests (generation model deepseek/deepseek-v4-pro-20260813); OpenRouter may point the alias at another model later, so this measurement is of 2026-11-18",
    "stale": "measured on 2026-11-18, before 2026-11-24",
+   "stands": false,
+   "latest": false,
+   "replaced_by": "openrouter-2026-12-23/alias-deepseek--deepseek-pro-latest",
+   "proof": {
+    "met": false,
+    "clients_present": [],
+    "clients_missing": [
+     "pi",
+     "pi+cliproxyapi"
+    ],
+    "reasons": [
+     "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
+     "stale: measured on 2026-11-18, before 2026-11-24; openrouter-2026-12-23/alias-deepseek--deepseek-pro-latest replaces it",
+     "before_2026-11-24: measured on 2026-11-18",
+     "size_not_established: the run records its control's priming at 2,487 tokens; its checks' prompts at 2,466 to 2,544 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "client_missing: no run through pi meets the bar",
+     "client_missing: no run through pi+cliproxyapi meets the bar"
+    ]
+   }
+  },
+  {
+   "id": "openrouter-2026-12-23/alias-deepseek--deepseek-pro-latest",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "~deepseek/deepseek-pro-latest",
+   "models_dev": "openrouter/~deepseek/deepseek-pro-latest",
+   "base_model": null,
+   "options": {},
+   "setting_id": "d827049039f8",
+   "date": "2026-12-23",
+   "source": "results/openrouter-2026-12-23/alias-deepseek--deepseek-pro-latest-2026-12-23T15-54-39.json",
+   "control": {
+    "warm": 1,
+    "total": 1
+   },
+   "checks": [
+    {
+     "age": "2.5m",
+     "age_s": 150,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "5m",
+     "age_s": 300,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "7.5m",
+     "age_s": 450,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "10m",
+     "age_s": 600,
+     "warm": 2,
+     "total": 3
+    },
+    {
+     "age": "15m",
+     "age_s": 900,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "20m",
+     "age_s": 1200,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "25m",
+     "age_s": 1500,
+     "warm": 3,
+     "total": 3
+    },
+    {
+     "age": "30m",
+     "age_s": 1800,
+     "warm": 1,
+     "total": 3
+    },
+    {
+     "age": "40m",
+     "age_s": 2400,
+     "warm": 0,
+     "total": 3
+    },
+    {
+     "age": "50m",
+     "age_s": 3000,
+     "warm": 0,
+     "total": 3
+    }
+   ],
+   "late_excluded": 0,
+   "counts": true,
+   "all_warm_through_s": 450,
+   "first_miss_s": 600,
+   "tested_from_s": 150,
+   "why_not": null,
+   "thin_ages_s": [],
+   "unchecked_between_s": null,
+   "unchecked_documented_age_s": null,
+   "last_warm_s": 1800,
+   "first_all_cold_s": 900,
+   "tools": {
+    "probe": "0.3.7",
+    "client": null,
+    "pi": null,
+    "pi_extension": null,
+    "pi_provimux": null,
+    "provimux": null,
+    "cliproxyapi": null,
+    "transport": null,
+    "cache_warming": null
+   },
+   "prompt_tokens": null,
+   "note": "OpenRouter's default route, answered by Inworld (37 replies), Wafer (26 replies), CoreWeave (7 replies), Pearl Research (4 replies); the alias resolved to deepseek/deepseek-v4-pro-20260813",
    "stands": true,
    "latest": true,
    "proof": {
@@ -33151,8 +36640,7 @@
     ],
     "reasons": [
      "not_a_client_people_use: direct is not a client people use on openrouter (only pi, pi+cliproxyapi)",
-     "before_2026-11-24: measured on 2026-11-18",
-     "size_not_established: the run records its control's priming at 2,487 tokens; its checks' prompts at 2,466 to 2,544 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
+     "size_not_established: the run records its control's priming at 2,548 tokens; its checks' prompts at 2,465 to 2,595 tokens; not its samples' primings (the TypeScript probe writes no usage for them), so the size its samples were primed at is not established",
      "client_missing: no run through pi meets the bar",
      "client_missing: no run through pi+cliproxyapi meets the bar"
     ]
@@ -35170,6 +38658,30 @@
   {
    "id": "openrouter-2026-12-21/inclusionai--ling-3.2-air",
    "reason": "OpenRouter 2026-12-21 batch: failed on request 1 with HTTP 429 rate-limited upstream (Featherless); no control or timed checks (raw file: results/openrouter-2026-12-21/inclusionai--ling-3.2-air-2026-12-21T20-02-22.json)"
+  },
+  {
+   "id": "openrouter-direct/R1h",
+   "reason": "replaced by openrouter-2026-12-23/anthropic--claude-opus-5.5-1h, the same request (a top-level 1-hour cache_control and a session_id) with checks at 40, 50 and 60 minutes; R1h checked nothing between 30 minutes (3 of 3) and 65 (0 of 2), and its file, of probe 0.1.0, does not record the request, so the two would count as different settings (raw file: results/openrouter-direct/R1h-2026-11-04T18-58-55.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-omni-flash-5m",
+   "reason": "sent with a 5-minute cache_control, but none of its 65 replies wrote a token to the cache, so it says nothing about a 5-minute cache; its checks agree with the run that asked nothing, openrouter-2026-12-23/qwen--qwen3.8-omni-flash (150 s both) (raw file: results/openrouter-2026-12-23/qwen--qwen3.8-omni-flash-5m-2026-12-23T17-44-06.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen4-max-5m",
+   "reason": "sent with a 5-minute cache_control in the Messages format: every check hit at 150 s, 0 of 3 at 300 s. providers.dev would file it as a \"long\" lifetime of its own instead of pooling it with the runs that asked nothing, so the unmarked openrouter-2026-12-23/qwen--qwen4-max alone sets the model's lifetime (0 s); the marked result is in results/openrouter-2026-12-23/README.md (raw file: results/openrouter-2026-12-23/qwen--qwen4-max-5m-2026-12-23T17-43-34.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-flash-5m",
+   "reason": "sent with a 5-minute cache_control in the Messages format: every check hit at 150 s, 1 of 3 at 300 s. providers.dev would file it as a \"long\" lifetime of its own instead of pooling it with the runs that asked nothing, so the unmarked openrouter-2026-12-23/qwen--qwen3.8-flash alone sets the model's lifetime (0 s); the marked result is in results/openrouter-2026-12-23/README.md (raw file: results/openrouter-2026-12-23/qwen--qwen3.8-flash-5m-2026-12-23T17-43-50.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-max-0902-5m",
+   "reason": "sent with a 5-minute cache_control in the Messages format: every check hit at 150 s, 2 of 3 at 300 s. providers.dev would file it as a \"long\" lifetime of its own instead of pooling it with the runs that asked nothing, so the unmarked openrouter-2026-12-23/qwen--qwen3.8-max-0902 alone sets the model's lifetime (0 s); the marked result is in results/openrouter-2026-12-23/README.md (raw file: results/openrouter-2026-12-23/qwen--qwen3.8-max-0902-5m-2026-12-23T19-51-37.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/alias-deepseek--deepseek-flash-latest-8k",
+   "reason": "Cohere reported 5 of the 6 never-sent prompts it answered first as cached whole, so its warm checks show no lifetime; pooled by hit rate, as providers.dev does, they raise this model from 900 s to 1800 s. Without this run openrouter-2026-11-18/alias-deepseek--deepseek-flash-latest-8k stands, at 900 s (raw file: results/openrouter-2026-12-23/alias-deepseek--deepseek-flash-latest-8k-2026-12-23T17-42-46.json)"
   }
  ]
 }

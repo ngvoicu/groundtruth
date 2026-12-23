@@ -120,16 +120,16 @@ class F2TheSizeARunRecords(unittest.TestCase):
             "google-api-2026-12-20/gemini-4-hydrogen": 22680,
             "google-api-2026-12-21/gemini-helium": 22699,
         }
-        self.assertEqual(len(typescript), 197)
-        # the 0.3.7 Google C2 ladders record their priming medians; the 195 other runs do not
+        self.assertEqual(len(typescript), 229)
+        # the 0.3.7 Google C2 ladders record their priming medians; the 227 other runs do not
         older = [e for e in typescript if e["id"] not in c2_expected]
-        self.assertEqual(len(older), 195)
+        self.assertEqual(len(older), 227)
         for e in older:
-            # 18 ended at their cold control and primed no sample: they say so instead (test_proof_round3.py)
+            # 23 ended at their cold control and primed no sample: they say so instead (test_proof_round3.py)
             if "stopped_at_cold_control" not in codes(e["proof"]):
                 self.assertIn("size_not_established", codes(e["proof"]), e["id"])
             self.assertNotIn("size_not_recorded", codes(e["proof"]), e["id"])
-        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in older), 18)
+        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in older), 23)
         c2 = {e["id"]: e for e in typescript if e["id"] in c2_expected}
         self.assertEqual({k: v["prompt_tokens"] for k, v in c2.items()}, c2_expected)
         for rid, e in c2.items():
@@ -293,7 +293,24 @@ class F6TheReplacementStands(unittest.TestCase):
             "agent-gateway-2026-11-27/S1": "parity-2026-12-03-codex-sol-gw/sol-gw",
             "agent-gateway-2026-11-27/S2": "parity-2026-12-03-codex-sol-gw/sol-gw",
             "ember-2026-11-10/E1": "parity-2026-12-03-muse/ember-gw",
-            "harness-2026-11-07/H6": "parity-2026-12-03-muse/wonder-gw"})
+            "harness-2026-11-07/H6": "parity-2026-12-03-muse/wonder-gw",
+            # OpenRouter's models measured again on 2026-12-23
+            **{f"openrouter-2026-11-18/{model}": f"openrouter-2026-12-23/{model}" for model in (
+                "alias-deepseek--deepseek-pro-latest", "baidu--ernie-light-dt-1.0-intl",
+                "deepseek--deepseek-v4.1-flash-1017", "elorian--glimpse",
+                "ibm-granite--granite-4.2-8b", "inclusionai--ling-3.1-flash", "meta--muse-ember",
+                "meta--muse-spark-open", "minimax--minimax-m3.1-flash", "nvidia--nemotron-3.5-super-vl",
+                "openai--gpt-6.2-astra", "openai--gpt-6.2-sol", "particle-ai--particle-1", "qwen--qwen3.8-flash",
+                "qwen--qwen3.8-omni-flash", "qwen--qwen4-max", "reflection--beam-1.0-501b-a23b", "tencent--hy4-flash",
+                "thinkingmachines--inkling-2-small", "xiaomi--mimo-v2.6-flash", "xiaomi--mimo-v2.6-pro",
+                "z-ai--glm-5.3-prime")},
+            **{f"openrouter-2026-11-18/{model}": f"openrouter-2026-12-23/{model}-2" for model in (
+                "deepseek--deepseek-v4-flash-vision-exp", "qwen--qwen3.8-max-0902")},  # a second control each
+            "openrouter-direct/R6": "openrouter-2026-12-23/x-ai--grok-4.7",
+            "openrouter-direct/R8": "openrouter-2026-12-23/deepseek--deepseek-v4-pro",
+            "openrouter-direct/R9": "openrouter-2026-12-23/z-ai--glm-5.3",
+            "openrouter-direct/R10": "openrouter-2026-12-23/meta--muse-wonder",
+            "openrouter-direct/R11": "openrouter-2026-12-23/mistralai--mistral-large-4-0"})
         for rid, by in retired.items():
             # the replacement counts, is current, and meets the proof's standing (no not_standing reason); the
             # published `stands` is main's, which a denser replaced run may still hold (H8, D1p, D2p)

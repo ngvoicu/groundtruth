@@ -251,20 +251,6 @@
    }
   },
   {
-   "id": "openrouter-direct/R1h",
-   "file": "results/openrouter-direct/R1h-2026-11-04T18-58-55.json",
-   "route": "openrouter",
-   "model": "anthropic/claude-opus-5.5",
-   "client": "direct",
-   "models_dev": "openrouter/anthropic/claude-opus-5.5",
-   "base_model": "anthropic/claude-opus-5-5",
-   "options": {
-    "cache_control": "top-level",
-    "session_id": true,
-    "ttl": "1h"
-   }
-  },
-  {
    "id": "openrouter-direct/R2",
    "file": "results/openrouter-direct/R2-2026-11-04T18-59-03.json",
    "route": "openrouter",
@@ -3501,6 +3487,380 @@
    "base_model": "magicpath/juice-1",
    "options": {},
    "note": "no cache read observed with a ~2,500-token prompt (0 cached tokens at the immediate control); no 8k follow-up run; upstream ignored max_output_tokens=16 (generated 9,260 and 5,115 output tokens across 2 control requests)"
+  },
+  {
+   "id": "openrouter-2026-12-23/anthropic--claude-opus-5.5-1h",
+   "file": "results/openrouter-2026-12-23/anthropic--claude-opus-5.5-1h-2026-12-23T17-39-23.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "anthropic/claude-opus-5.5",
+   "models_dev": "openrouter/anthropic/claude-opus-5.5",
+   "base_model": "anthropic/claude-opus-5-5",
+   "options": {
+    "cache_control": {
+     "type": "ephemeral",
+     "ttl": "1h"
+    },
+    "session_id": true,
+    "ttl": "1h"
+   },
+   "note": "OpenRouter's default route, answered by Claude Platform on AWS (86 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/openai--gpt-6.2-astra",
+   "file": "results/openrouter-2026-12-23/openai--gpt-6.2-astra-2026-12-23T15-50-37.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "openai/gpt-6.2-astra",
+   "models_dev": "openrouter/openai/gpt-6.2-astra",
+   "base_model": "openai/gpt-6.2-astra",
+   "options": {},
+   "note": "OpenRouter's default route, answered by OpenAI (77 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/openai--gpt-6.2-sol",
+   "file": "results/openrouter-2026-12-23/openai--gpt-6.2-sol-2026-12-23T15-50-52.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "openai/gpt-6.2-sol",
+   "models_dev": "openrouter/openai/gpt-6.2-sol",
+   "base_model": "openai/gpt-6.2-sol",
+   "options": {},
+   "note": "OpenRouter's default route, answered by OpenAI (77 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/google--gemini-3.8-flash-8k",
+   "file": "results/openrouter-2026-12-23/google--gemini-3.8-flash-8k-2026-12-23T15-51-07.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "google/gemini-3.8-flash",
+   "models_dev": "openrouter/google/gemini-3.8-flash",
+   "base_model": "google/gemini-3.8-flash",
+   "options": {
+    "prefix_tokens": 8000
+   },
+   "note": "OpenRouter's default route, answered by Google (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/x-ai--grok-4.7",
+   "file": "results/openrouter-2026-12-23/x-ai--grok-4.7-2026-12-23T15-51-22.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "x-ai/grok-4.7",
+   "models_dev": "openrouter/x-ai/grok-4.7",
+   "base_model": "xai/grok-4.7",
+   "options": {},
+   "note": "OpenRouter's default route, answered by xAI (62 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen4-max",
+   "file": "results/openrouter-2026-12-23/qwen--qwen4-max-2026-12-23T17-39-39.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen4-max",
+   "models_dev": "openrouter/qwen/qwen4-max",
+   "base_model": "alibaba/qwen4-max",
+   "options": {},
+   "note": "nothing asked about caching; OpenRouter's default route, answered by Alibaba (74 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4-pro",
+   "file": "results/openrouter-2026-12-23/deepseek--deepseek-v4-pro-2026-12-23T17-39-54.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4-pro",
+   "models_dev": "openrouter/deepseek/deepseek-v4-pro",
+   "base_model": "deepseek/deepseek-v4-pro",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Relace (28 replies), Baidu (18 replies), SiliconFlow (15 replies), Alibaba (11 replies), DeepInfra (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/mistralai--mistral-large-4-0",
+   "file": "results/openrouter-2026-12-23/mistralai--mistral-large-4-0-2026-12-23T15-52-08.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "mistralai/mistral-large-4-0",
+   "models_dev": "openrouter/mistralai/mistral-large-4-0",
+   "base_model": "mistral/mistral-large-4",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Mistral (65 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/xiaomi--mimo-v2.6-pro",
+   "file": "results/openrouter-2026-12-23/xiaomi--mimo-v2.6-pro-2026-12-23T15-52-23.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "xiaomi/mimo-v2.6-pro",
+   "models_dev": "openrouter/xiaomi/mimo-v2.6-pro",
+   "base_model": "xiaomi/mimo-v2.6-pro",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Inworld (60 replies), DeepInfra (8 replies), PrimaLabs (3 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/nvidia--nemotron-3.5-super-vl",
+   "file": "results/openrouter-2026-12-23/nvidia--nemotron-3.5-super-vl-2026-12-23T17-40-10.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "nvidia/nemotron-3.5-super-vl",
+   "models_dev": "openrouter/nvidia/nemotron-3.5-super-vl",
+   "base_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "options": {},
+   "note": "OpenRouter's default route, answered by CoreWeave (49 replies), PrimaLabs (19 replies), Crusoe (16 replies), Together (1 reply), BaseTen (1 reply); 2 checks were answered by another upstream than the one their sample was primed on (1h-r2: primed on CoreWeave, answered by Together: cold (0/2883 cached); 2h-r2: primed on PrimaLabs, answered by BaseTen: cold (0/2847 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-23/xiaomi--mimo-v2.6-flash",
+   "file": "results/openrouter-2026-12-23/xiaomi--mimo-v2.6-flash-2026-12-23T15-52-53.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "xiaomi/mimo-v2.6-flash",
+   "models_dev": "openrouter/xiaomi/mimo-v2.6-flash",
+   "base_model": "xiaomi/mimo-v2.6-flash",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Inworld (62 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4.1-flash-1017",
+   "file": "results/openrouter-2026-12-23/deepseek--deepseek-v4.1-flash-1017-2026-12-23T17-40-26.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4.1-flash-1017",
+   "models_dev": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+   "base_model": "deepseek/deepseek-v4.1-flash-1017",
+   "options": {},
+   "note": "Cohere reported the whole prompt as cached on all 7 first requests it answered, each with a prompt never sent before, so its 7 warm checks show no lifetime; without them every check still hit through 450 s (2 of 2 at 7.5 minutes); OpenRouter's default route, answered by InferenceNet (20 replies), Fireworks (18 replies), Cohere (14 replies), Particle AI (13 replies), PrimeIntellect (6 replies), Wafer (4 replies), ModelRun (4 replies), DeepInfra (4 replies), Relace (2 replies), Sail Research (1 reply); 1 check was answered by another upstream than the one its sample was primed on (1h-r2: primed on Particle AI, answered by Sail Research: cold (0/2563 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-23/z-ai--glm-5.3",
+   "file": "results/openrouter-2026-12-23/z-ai--glm-5.3-2026-12-23T17-40-42.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "z-ai/glm-5.3",
+   "models_dev": "openrouter/z-ai/glm-5.3",
+   "base_model": "zhipuai/glm-5.3",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Wafer (27 replies), InferenceNet (9 replies), Decart (7 replies), Cohere (5 replies), Inceptron (4 replies), Reka (3 replies), Fireworks (3 replies), Relace (2 replies), Pearl Research (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/meta--muse-wonder",
+   "file": "results/openrouter-2026-12-23/meta--muse-wonder-2026-12-23T17-40-57.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-wonder",
+   "models_dev": "openrouter/meta/muse-wonder",
+   "base_model": "meta/muse-wonder-1.0",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Google (64 replies), Meta (22 replies); 2 checks were answered by another upstream than the one their sample was primed on (75m-r3: primed on Meta, answered by Google: cold (0/2620 cached); 2h-r2: primed on Google, answered by Meta: cold (0/2613 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-23/z-ai--glm-5.3-prime",
+   "file": "results/openrouter-2026-12-23/z-ai--glm-5.3-prime-2026-12-23T17-41-13.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "z-ai/glm-5.3-prime",
+   "models_dev": "openrouter/z-ai/glm-5.3-prime",
+   "base_model": null,
+   "options": {},
+   "note": "OpenRouter's default route, answered by Alibaba (86 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/meta--muse-spark-open",
+   "file": "results/openrouter-2026-12-23/meta--muse-spark-open-2026-12-23T15-54-09.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-spark-open",
+   "models_dev": "openrouter/meta/muse-spark-open",
+   "base_model": "meta/muse-spark-open",
+   "options": {},
+   "note": "OpenRouter's default route, answered by BaseTen (68 replies), Fireworks (4 replies), Together (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/baidu--ernie-light-dt-1.0-intl",
+   "file": "results/openrouter-2026-12-23/baidu--ernie-light-dt-1.0-intl-2026-12-23T17-41-29.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "baidu/ernie-light-dt-1.0-intl",
+   "models_dev": "openrouter/baidu/ernie-light-dt-1.0-intl",
+   "base_model": null,
+   "options": {},
+   "note": "OpenRouter's default route, answered by Baidu (56 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/alias-deepseek--deepseek-pro-latest",
+   "file": "results/openrouter-2026-12-23/alias-deepseek--deepseek-pro-latest-2026-12-23T15-54-39.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "~deepseek/deepseek-pro-latest",
+   "models_dev": "openrouter/~deepseek/deepseek-pro-latest",
+   "base_model": null,
+   "options": {},
+   "note": "OpenRouter's default route, answered by Inworld (37 replies), Wafer (26 replies), CoreWeave (7 replies), Pearl Research (4 replies); the alias resolved to deepseek/deepseek-v4-pro-20260813"
+  },
+  {
+   "id": "openrouter-2026-12-23/elorian--glimpse",
+   "file": "results/openrouter-2026-12-23/elorian--glimpse-2026-12-23T17-41-45.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "elorian/glimpse",
+   "models_dev": "openrouter/elorian/glimpse",
+   "base_model": null,
+   "options": {},
+   "note": "OpenRouter's default route, answered by Together (68 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-flash",
+   "file": "results/openrouter-2026-12-23/qwen--qwen3.8-flash-2026-12-23T17-42-15.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-flash",
+   "models_dev": "openrouter/qwen/qwen3.8-flash",
+   "base_model": "alibaba/qwen3.8-flash",
+   "options": {},
+   "note": "nothing asked about caching; OpenRouter's default route, answered by Alibaba (50 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/minimax--minimax-m3.1-flash",
+   "file": "results/openrouter-2026-12-23/minimax--minimax-m3.1-flash-2026-12-23T15-55-40.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "minimax/minimax-m3.1-flash",
+   "models_dev": "openrouter/minimax/minimax-m3.1-flash",
+   "base_model": "minimax/MiniMax-M3.1-Flash",
+   "options": {},
+   "note": "OpenRouter's default route, answered by ModelRun (38 replies), Doubleword (21 replies), Venice (11 replies), Parasail (7 replies), Fireworks (2 replies), DigitalOcean (1 reply); 4 checks were answered by another upstream than the one their sample was primed on (1h-r3: primed on Venice, answered by Doubleword: cold (128/2430 cached); 75m-r1: primed on ModelRun, answered by Parasail: cold (128/2459 cached); 75m-r2: primed on Venice, answered by Parasail: cold (128/2462 cached); 75m-r3: primed on Venice, answered by DigitalOcean: cold (128/2474 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-23/thinkingmachines--inkling-2-small",
+   "file": "results/openrouter-2026-12-23/thinkingmachines--inkling-2-small-2026-12-23T15-55-55.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "thinkingmachines/inkling-2-small",
+   "models_dev": "openrouter/thinkingmachines/inkling-2-small",
+   "base_model": "thinkingmachines/inkling-2-small",
+   "options": {},
+   "note": "OpenRouter's default route, answered by PrimeIntellect (67 replies), Reka (6 replies), Together (5 replies), Modal (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-omni-flash",
+   "file": "results/openrouter-2026-12-23/qwen--qwen3.8-omni-flash-2026-12-23T15-56-10.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-omni-flash",
+   "models_dev": "openrouter/qwen/qwen3.8-omni-flash",
+   "base_model": "alibaba/qwen3.8-omni-flash",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Alibaba (68 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/reflection--beam-1.0-501b-a23b",
+   "file": "results/openrouter-2026-12-23/reflection--beam-1.0-501b-a23b-2026-12-23T17-42-31.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "reflection/beam-1.0-501b-a23b",
+   "models_dev": "openrouter/reflection/beam-1.0-501b-a23b",
+   "base_model": "reflection/beam-1.0-501b-a23b",
+   "options": {},
+   "note": "OpenRouter's default route, answered by CoreWeave (84 replies), BaseTen (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/meta--muse-ember",
+   "file": "results/openrouter-2026-12-23/meta--muse-ember-2026-12-23T17-43-02.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "meta/muse-ember",
+   "models_dev": "openrouter/meta/muse-ember",
+   "base_model": null,
+   "options": {},
+   "note": "OpenRouter's default route, answered by Google (80 replies), Meta (3 replies); 1 check was answered by another upstream than the one its sample was primed on (75m-r2: primed on Meta, answered by Google: cold (0/2648 cached)). Such a check was not answered by the upstream its sample was primed on: its miss is what the default route gave and does not show whether a cache at that upstream had expired"
+  },
+  {
+   "id": "openrouter-2026-12-23/inclusionai--ling-3.1-flash",
+   "file": "results/openrouter-2026-12-23/inclusionai--ling-3.1-flash-2026-12-23T15-57-11.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "inclusionai/ling-3.1-flash",
+   "models_dev": "openrouter/inclusionai/ling-3.1-flash",
+   "base_model": "inclusionai/ling-3.1-flash",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Ant Digital (71 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/particle-ai--particle-1",
+   "file": "results/openrouter-2026-12-23/particle-ai--particle-1-2026-12-23T15-57-26.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "particle-ai/particle-1",
+   "models_dev": "openrouter/particle-ai/particle-1",
+   "base_model": null,
+   "options": {},
+   "note": "the run ended at its 30-minute checks on the provider's HTTP 429 (rate-limited upstream), which the probe does not retry; the checks answered before it stand, later ages untested; OpenRouter's default route, answered by Particle AI (67 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/tencent--hy4-flash",
+   "file": "results/openrouter-2026-12-23/tencent--hy4-flash-2026-12-23T15-57-42.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "tencent/hy4-flash",
+   "models_dev": "openrouter/tencent/hy4-flash",
+   "base_model": "tencent/hy4-flash",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Pearl Research (32 replies), DeepInfra (27 replies), Tencent (11 replies), Fireworks (1 reply)"
+  },
+  {
+   "id": "openrouter-2026-12-23/ibm-granite--granite-4.2-8b",
+   "file": "results/openrouter-2026-12-23/ibm-granite--granite-4.2-8b-2026-12-23T17-43-18.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "ibm-granite/granite-4.2-8b",
+   "models_dev": "openrouter/ibm-granite/granite-4.2-8b",
+   "base_model": "ibm/granite-4.2-8b",
+   "options": {},
+   "note": "OpenRouter's default route, answered by CoreWeave (53 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp",
+   "file": "results/openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2026-12-23T15-55-10.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4-flash-vision-exp",
+   "models_dev": "openrouter/deepseek/deepseek-v4-flash-vision-exp",
+   "base_model": "deepseek/deepseek-v4-flash-vision-exp",
+   "options": {},
+   "note": "OpenRouter's default route, answered by DeepInfra (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2",
+   "file": "results/openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2026-12-23T19-51-22.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "deepseek/deepseek-v4-flash-vision-exp",
+   "models_dev": "openrouter/deepseek/deepseek-v4-flash-vision-exp",
+   "base_model": "deepseek/deepseek-v4-flash-vision-exp",
+   "options": {},
+   "continues": "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp",
+   "note": "no cache seen in two controls on 23 December, each a session of its own, so no timed check was made; OpenRouter's default route, answered by DeepInfra (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-max-0902",
+   "file": "results/openrouter-2026-12-23/qwen--qwen3.8-max-0902-2026-12-23T19-51-07.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-max-0902",
+   "models_dev": "openrouter/qwen/qwen3.8-max-0902",
+   "base_model": "alibaba/qwen3.8-max-0902",
+   "options": {},
+   "note": "OpenRouter's default route, answered by Alibaba (2 replies)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-max-0902-2",
+   "file": "results/openrouter-2026-12-23/qwen--qwen3.8-max-0902-2026-12-23T20-04-49.json",
+   "route": "openrouter",
+   "client": "direct",
+   "model": "qwen/qwen3.8-max-0902",
+   "models_dev": "openrouter/qwen/qwen3.8-max-0902",
+   "base_model": "alibaba/qwen3.8-max-0902",
+   "options": {},
+   "continues": "openrouter-2026-12-23/qwen--qwen3.8-max-0902",
+   "note": "nothing asked about caching; no cache seen in two controls on 23 December, each a session of its own, so no timed check was made; OpenRouter's default route, answered by Alibaba (2 replies)"
   }
  ],
  "excluded": [
@@ -3851,6 +4211,30 @@
   {
    "id": "openrouter-2026-12-21/inclusionai--ling-3.2-air",
    "reason": "OpenRouter 2026-12-21 batch: failed on request 1 with HTTP 429 rate-limited upstream (Featherless); no control or timed checks (raw file: results/openrouter-2026-12-21/inclusionai--ling-3.2-air-2026-12-21T20-02-22.json)"
+  },
+  {
+   "id": "openrouter-direct/R1h",
+   "reason": "replaced by openrouter-2026-12-23/anthropic--claude-opus-5.5-1h, the same request (a top-level 1-hour cache_control and a session_id) with checks at 40, 50 and 60 minutes; R1h checked nothing between 30 minutes (3 of 3) and 65 (0 of 2), and its file, of probe 0.1.0, does not record the request, so the two would count as different settings (raw file: results/openrouter-direct/R1h-2026-11-04T18-58-55.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-omni-flash-5m",
+   "reason": "sent with a 5-minute cache_control, but none of its 65 replies wrote a token to the cache, so it says nothing about a 5-minute cache; its checks agree with the run that asked nothing, openrouter-2026-12-23/qwen--qwen3.8-omni-flash (150 s both) (raw file: results/openrouter-2026-12-23/qwen--qwen3.8-omni-flash-5m-2026-12-23T17-44-06.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen4-max-5m",
+   "reason": "sent with a 5-minute cache_control in the Messages format: every check hit at 150 s, 0 of 3 at 300 s. providers.dev would file it as a \"long\" lifetime of its own instead of pooling it with the runs that asked nothing, so the unmarked openrouter-2026-12-23/qwen--qwen4-max alone sets the model's lifetime (0 s); the marked result is in results/openrouter-2026-12-23/README.md (raw file: results/openrouter-2026-12-23/qwen--qwen4-max-5m-2026-12-23T17-43-34.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-flash-5m",
+   "reason": "sent with a 5-minute cache_control in the Messages format: every check hit at 150 s, 1 of 3 at 300 s. providers.dev would file it as a \"long\" lifetime of its own instead of pooling it with the runs that asked nothing, so the unmarked openrouter-2026-12-23/qwen--qwen3.8-flash alone sets the model's lifetime (0 s); the marked result is in results/openrouter-2026-12-23/README.md (raw file: results/openrouter-2026-12-23/qwen--qwen3.8-flash-5m-2026-12-23T17-43-50.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/qwen--qwen3.8-max-0902-5m",
+   "reason": "sent with a 5-minute cache_control in the Messages format: every check hit at 150 s, 2 of 3 at 300 s. providers.dev would file it as a \"long\" lifetime of its own instead of pooling it with the runs that asked nothing, so the unmarked openrouter-2026-12-23/qwen--qwen3.8-max-0902 alone sets the model's lifetime (0 s); the marked result is in results/openrouter-2026-12-23/README.md (raw file: results/openrouter-2026-12-23/qwen--qwen3.8-max-0902-5m-2026-12-23T19-51-37.json)"
+  },
+  {
+   "id": "openrouter-2026-12-23/alias-deepseek--deepseek-flash-latest-8k",
+   "reason": "Cohere reported 5 of the 6 never-sent prompts it answered first as cached whole, so its warm checks show no lifetime; pooled by hit rate, as providers.dev does, they raise this model from 900 s to 1800 s. Without this run openrouter-2026-11-18/alias-deepseek--deepseek-flash-latest-8k stands, at 900 s (raw file: results/openrouter-2026-12-23/alias-deepseek--deepseek-flash-latest-8k-2026-12-23T17-42-46.json)"
   }
  ],
  "served": [

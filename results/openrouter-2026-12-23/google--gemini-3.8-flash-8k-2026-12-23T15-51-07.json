@@ -1,0 +1,113 @@
+{
+  "probeVersion": "0.3.7",
+  "label": "google--gemini-3.8-flash-8k",
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "format": "responses",
+  "model": "google/gemini-3.8-flash",
+  "request": {
+    "method": "POST",
+    "path": "/responses",
+    "bodyExtra": null,
+    "prefixTokens": 8000,
+    "maxOutput": 16,
+    "stream": false,
+    "cacheKey": "per-sample",
+    "sessionId": "none",
+    "warmFraction": 0.5,
+    "headers": {
+      "content-type": "application/json",
+      "authorization": "(not recorded)",
+      "x-api-key": "(not recorded)"
+    },
+    "body": {
+      "model": "google/gemini-3.8-flash",
+      "input": [
+        {
+          "role": "developer",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<prefix: about 8000 tokens of words filler, one per sample>"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "Reply with the single word OK."
+            }
+          ]
+        }
+      ],
+      "max_output_tokens": 16,
+      "store": false,
+      "stream": false,
+      "prompt_cache_key": "groundtruth-tv44dx8x-<sample>"
+    }
+  },
+  "runSalt": "tv44dx8x",
+  "replicas": 3,
+  "cacheKey": true,
+  "plannedAges": [
+    150000,
+    300000,
+    450000,
+    600000,
+    900000,
+    1200000,
+    1500000,
+    1800000,
+    2400000,
+    3000000,
+    3600000,
+    4500000,
+    5400000,
+    7200000
+  ],
+  "startedAt": "2026-12-23T15:51:07.862Z",
+  "status": "no-observable-cache",
+  "spent": {
+    "requests": 2,
+    "promptTokens": 14862,
+    "cachedTokens": 0,
+    "outputTokens": 26,
+    "requestsWithoutOutput": 0,
+    "replyHeaders": {
+      "x-cpa-auth-kind": {
+        "(absent)": 2
+      }
+    }
+  },
+  "checks": [],
+  "control": {
+    "prime": {
+      "promptTokens": 7431,
+      "cachedTokens": 0,
+      "outputTokens": 13
+    },
+    "check": {
+      "promptTokens": 7431,
+      "cachedTokens": 0,
+      "outputTokens": 13
+    },
+    "warm": false,
+    "cachedShare": 0,
+    "replyHeaders": {
+      "prime": {
+        "x-cpa-auth-kind": "(absent)"
+      },
+      "check": {
+        "x-cpa-auth-kind": "(absent)"
+      }
+    }
+  },
+  "error": "an immediate re-send was not served from cache",
+  "finishedAt": "2026-12-23T15:51:15.806Z",
+  "requests": {
+    "cap": 87,
+    "sent": 2,
+    "refused": 0
+  }
+}

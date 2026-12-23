@@ -299,6 +299,13 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   `1/3` warm; `90m` `1/3` warm; `2h` `3/3` warm); C3 parity skipped by owner decision. Measured under the
   pre-2027-01-12 free-write tariff (until `2027-01-11`); re-evaluate when Google's `1.25x` cache-write pricing starts on
   `2027-01-12`. One run in `observed.json`.
+- `openrouter-2026-12-23/`: 32 OpenRouter models of the November runs measured again, straight with a key (probe 0.3.7).
+  Claude Opus 5.5 with a 1-hour marker: warm through 60 minutes, cold at 65 (replaces R1h). GPT-6.2 Sol and Astra: warm
+  through 30 minutes, cold at 32.5. GLM 5.3 Prime: warm through 2 hours. Most open-weight routes miss at random, and ten
+  runs cut short the same day differ widely from their repeats. Qwen with a 5-minute marker held 2.5 minutes on three
+  models. Qwen3.8 Max (unmarked) and DeepSeek V4 Flash Vision: no cache seen in two controls. Cohere reported prompts it
+  had never seen as cached. 33 runs in `observed.json`; Qwen's four marked runs and `~deepseek/deepseek-flash-latest`
+  (Cohere) are excluded. See the folder's README.
 
 ## The limits rows of observed.json (2026-11-17)
 

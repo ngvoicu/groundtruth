@@ -191,9 +191,9 @@ class TheGap(unittest.TestCase):
         with open(os.path.join(ROOT, "observed.json")) as f:
             observed = json.load(f)
         marked = sorted(c["id"] for c in observed["cache"] if c.get("unchecked_documented_age_s"))
-        # four runs, A2 no longer among them: its 30 minutes were OpenAI's for the API, not the Codex plan's
-        self.assertEqual(marked, ["agent-gateway-2026-11-27/F1", "cpa-8.0.53-or/P2", "cpa-8.0.53/K1-nobeta",
-                                  "openrouter-direct/R1h"])
+        # three runs, A2 no longer among them: its 30 minutes were OpenAI's for the API, not the Codex plan's; nor
+        # openrouter-direct/R1h, replaced on 2026-12-23 by a run that checks 1 hour
+        self.assertEqual(marked, ["agent-gateway-2026-11-27/F1", "cpa-8.0.53-or/P2", "cpa-8.0.53/K1-nobeta"])
         f1 = next(c for c in observed["cache"] if c["id"] == "agent-gateway-2026-11-27/F1")
         self.assertEqual(f1["unchecked_documented_age_s"], 3600)
         self.assertEqual((f1["all_warm_through_s"], f1["first_all_cold_s"]), (3300, 3900))  # its numbers unchanged
