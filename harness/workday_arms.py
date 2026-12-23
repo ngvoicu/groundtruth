@@ -1665,6 +1665,10 @@ QUOTA_IN_TEXT = re.compile(r"((?:[\w-]*quota[\w-]*|[\w-]*ratelimit[\w-]*|[\w-]*-
 WEEKLY_FIGURE = re.compile(r"\d+(?:\.\d+)?\s*%(?=[^.\n%]{0,60}\bweek)|(?<=week)([^.\n%]{0,60}?)\d+(?:\.\d+)?\s*%", re.I)
 # The owner's home folder: any /Users/<name> or /home/<name>, and $HOME's own value
 HOME_IN_TEXT = re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+")
+# An e-mail address (a git author's, in an answer), by the secret scan's own pattern. The scan reads the file as it is
+# written, where JSON's escape of a line break or of a non-ASCII character ends in a letter or a digit (\n, \u00e9)
+# and passes for an address's first part: a "@name.word" right after such a character is cut too.
+EMAIL_IN_TEXT = re.compile(r"(?:[\w.%+-]+|(?<=[^ -~]))@" + SS.EMAIL.pattern.partition("@")[2])
 # Neutral / already-hashed identifiers (matching harness/parity_upstream.py and harness/codex_cache_ab.py)
 SHA12_RE = re.compile(r"^sha12:[0-9a-f]{12}$")
 NEUTRAL_ACCOUNT_RE = re.compile(r"^[a-z]+(-[a-z0-9]+)*-\d+$")
@@ -1693,9 +1697,9 @@ def public_response_id(value):
 
 
 def public_text(text, home=None):
-    """A text as it may be published: no home folder's path (it names the owner), no plan's quota figure, and every
-    identifier the secret scan refuses (the provider's: a response, an item, an account; a client's session) as its
-    sha12 tag."""
+    """A text as it may be published: no home folder's path (it names the owner), no e-mail address, no plan's quota
+    figure, and every identifier the secret scan refuses (the provider's: a response, an item, an account; a client's
+    session) as its sha12 tag."""
     if not isinstance(text, str) or not text:
         return text
     home = os.path.expanduser("~") if home is None else home
@@ -1705,6 +1709,7 @@ def public_text(text, home=None):
     text = QUOTA_IN_TEXT.sub(lambda m: m.group(1) + "<quota>", text)
     for identifier in (SS.PROVIDER_ID, SS.SESSION_ID):
         text = identifier.sub(lambda m: sha12(m.group(0)), text)
+    text = EMAIL_IN_TEXT.sub("<email>", text)
     return WEEKLY_FIGURE.sub(lambda m: (m.group(1) or "") + "<quota>", text)
 
 
@@ -1721,10 +1726,10 @@ def public_value(v, home=None):
 def public_line(line, home=None):
     """One line of a raw .jsonl file as it may be published: without any header of a plan's meter in `limit_headers`
     (and its name in `header_names`, kept), without any field of a plan's quota anywhere (QUOTA_KEY: a header, a
-    client's refusal, a setting), without the home folder's path, a quota figure or a raw identifier (the provider's, a
-    session's) in any text or field name (tool results, logs, errors, the items a usage attributes tokens to), and None
-    for an event that is a meter reading (Claude Code's rate_limit_event). A line that is not JSON passes through
-    public_text."""
+    client's refusal, a setting), without the home folder's path, an e-mail address, a quota figure or a raw identifier
+    (the provider's, a session's) in any text or field name (answers, tool results, logs, errors, the items a usage
+    attributes tokens to), and None for an event that is a meter reading (Claude Code's rate_limit_event). A line that
+    is not JSON passes through public_text."""
     try:
         d = json.loads(line)
     except ValueError:

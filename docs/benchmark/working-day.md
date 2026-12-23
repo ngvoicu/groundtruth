@@ -516,8 +516,10 @@ python3 harness/workday.py --scenario working-day-1.0 --route openai-api --model
 | `--pilot` | The first work block only, for one arm: a subscription's meter rate |
 | `--skip-pilot` | The Codex plan's day with no pilot first, the owner's choice: no projection, the reserve alone stops it. Not with `--pilot` |
 
-Other commands: `report <run>` (build `run.json` again from the raw files, offline), `validate <run or workday.json>`,
-`gateway-down <run>` (after a crash: the scratch gateway down, the Pi login file of arm K deleted).
+Other commands: `report <run>` (build `run.json` again from the raw files, offline), `publish <run>` (a finished day's
+public files made, scanned and copied again from its work folder, then the report, offline: for a day the secret scan
+held), `validate <run or workday.json>`, `gateway-down <run>` (after a crash: the scratch gateway down, the Pi login
+file of arm K deleted).
 
 **What the dry run prints**, having sent nothing to a model:
 
@@ -571,7 +573,7 @@ $12.74, $8.59, $7.39 and $8.91, to the cent; and the expected and ceiling figure
   subscription's login where a client reads it from a file of its own (mode 600, in the run's folder): arm C's Codex
   CLI, the scratch gateway, and arm K's Pi on the Codex subscription (`K/agent/auth.json`, the access token with no
   refresh token), which the runner deletes when the day ends, on an error or a SIGTERM too. The run's public files are
-  made in the work folder first (no home folder path, no plan's quota field or figure) and pass
+  made in the work folder first (no home folder path, no e-mail address, no plan's quota field or figure) and pass
   `harness/scan_secrets.py`, its secrets from the run's own credential files only, before anything is copied into
   `results/`. A finding stops the copy and the publication, and is named in `<client-home>/workday/<run>/`, never in
   the repository.

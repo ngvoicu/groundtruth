@@ -10,6 +10,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -376,6 +377,65 @@ class ScanBeforeCopy(unittest.TestCase):
                 f.write(json.dumps({"id": "b1-01", "answer": "done"}) + "\n")
             self.assertTrue(W.publish(wd, plan, {"A": {}}, g, "openai-api"))
             self.assertEqual(sorted(os.listdir(plan["results"])), ["A", "manifest.json"])
+
+    def test_an_e_mail_address_is_cut_as_the_scan_would_find_it(self):
+        author, other = "alice.dev" + "@example.test", "git-author" + "@sample.invalid"   # in parts: this file is scanned
+        for text, public in (
+                (f"Author: Alice <{author}>", "Author: Alice <<email>>"),
+                (f"by {author}, {other}.", "by <email>, <email>."),
+                (f"log:\n{author}\tfix", "log:\n<email>\tfix"),
+                ("jos\u00e9" + "@example.test wrote it", "<email> wrote it"),
+                ("one\n" + "@example.test", "one\n<email>")):       # written as \\n@..., an address to the scan
+            with self.subTest(text=text):
+                line = WA.public_line(json.dumps({"answer": text}))
+                self.assertEqual(json.loads(line), {"answer": public})
+                self.assertFalse(bool(SS.EMAIL.search(line)))
+        for text in ("npm:@earendil-works/pi-coding-agent@1.11.0", "add\n@earendil-works/pi-coding-agent",
+                     "r-cmp-1@after-b1-04", "foo@1.2.3", "provimux@v8.1.20-pmx.1", "claude-opus-5-6",
+                     "https://registry.npmjs.org/@earendil-works/pi-coding-agent"):
+            with self.subTest(text=text):
+                line = json.dumps({"id": text, "answer": text})
+                self.assertEqual(WA.public_line(line), line)
+
+    def test_a_held_day_is_published_again_from_its_raw_files(self):
+        author = "alice.dev" + "@example.test"
+        kept = "npm:@earendil-works/pi-coding-agent@1.11.0 after r-cmp-1@after-b1-04"
+        run = "2026-12-02-claude-subscription-m"
+        with tempfile.TemporaryDirectory() as root:
+            wd, g, _ = a_run(root, f"Author: Alice <{author}>\n{kept}")
+            with open(os.path.join(wd, "manifest.json"), "w") as f:
+                json.dump({"id": run, "route": {"id": "claude-subscription"}, "scenario": {"id": "working-day"},
+                           "arms": [{"id": "A"}, {"id": "C"}]}, f)      # C never built: no folder of its own
+            with open(os.path.join(wd, "day.log"), "w") as f:
+                f.write(f"[A] committed as {author}\n")
+            W.private_write_row(W.ledger_path(g), {"run": run, "workdir": wd})
+
+            def raw_files():
+                return {p: (WA.sha256_file(p), os.stat(p).st_mtime_ns)
+                        for p in (os.path.join(d, n) for d, _, names in os.walk(wd) for n in names)
+                        if not p.startswith(os.path.join(wd, "public"))}
+            before, results = raw_files(), os.path.join(root, "results")
+            with mock.patch.dict(os.environ, {"GROUNDTRUTH_CLIENT_HOME": g}), mock.patch.object(W, "RESULTS", results), \
+                    mock.patch.object(W, "report") as report:
+                with self.assertRaisesRegex(SystemExit, "credential files"):
+                    W.main(["publish", run])
+                os.makedirs(os.path.join(g, "claude-code"))
+                with open(os.path.join(g, "claude-code", "oauth-token"), "w") as f:
+                    f.write("made-up-" + "t0ken" * 5)
+                with mock.patch.object(WA, "EMAIL_IN_TEXT", re.compile("(?!)")):    # the filter as it was: held
+                    with self.assertRaisesRegex(SystemExit, "held by the secret scan"):
+                        W.main(["publish", run])
+                self.assertFalse(os.path.exists(os.path.join(results, run)))
+                report.assert_not_called()
+                for which in (run, wd):
+                    W.main(["publish", which])
+                    report.assert_called_with(os.path.join(results, run))
+            public = os.path.join(results, run)
+            self.assertEqual(sorted(os.listdir(public)), ["A", "day.log", "manifest.json"])
+            with open(os.path.join(public, "A", "steps.jsonl")) as f:
+                self.assertEqual(json.loads(f.read()), {"id": "b1-01", "answer": f"Author: Alice <<email>>\n{kept}"})
+            self.assertEqual(W.scan(public, g, "claude-subscription")[0], True)
+            self.assertEqual(raw_files(), before)
 
     def test_home_paths_and_quota_figures_are_dropped_wherever_they_are(self):
         home = os.path.expanduser("~")

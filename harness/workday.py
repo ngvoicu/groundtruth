@@ -11,6 +11,7 @@
     python3 harness/workday.py --scenario working-day-1.0 --route codex-subscription --model gpt-6.2-sol \
         --pilot --dry-run                                                 # the pilot: arm C, the first work block
     python3 harness/workday.py report results/workday/<run>             # run.json again from the raw files; sends nothing
+    python3 harness/workday.py publish <run id or work folder>          # a finished day's public files and report again
     python3 harness/workday.py validate <run folder or workday.json>
     python3 harness/workday.py gateway-down <run id or work folder>     # after a crash
 
@@ -193,6 +194,10 @@ def load_scenario(name, plan_dir=PLAN_DIR):
 
 def is_smoke(scenario):
     return scenario["id"].endswith("-smoke")
+
+
+def results_folder(scenario):
+    return SMOKE_RESULTS if is_smoke(scenario) else RESULTS
 
 
 def route_kind(route):
@@ -1120,8 +1125,8 @@ def make_plan(args, scenario, now=None, resolve=None, snap=None):
     start_ts = sched["t0"] if isinstance(sched, dict) else now
     est = estimate(scenario, prices, models, arms, args.route, start_ts) if prices else None
     date = sched["date"] if isinstance(sched, dict) else D.local(now).date().isoformat()
-    results_root = SMOKE_RESULTS if is_smoke(scenario) else RESULTS
-    rid = run_id(date, args.route, args.model, results_root)
+    results = results_folder(scenario)
+    rid = run_id(date, args.route, args.model, results)
     if pilot_mode:
         rid = f"{date}-{args.route}-{args.model}-pilot"
     port = None
@@ -1130,7 +1135,7 @@ def make_plan(args, scenario, now=None, resolve=None, snap=None):
     g = args.client_home or P.client_home()
     return {"now": now, "arms": arms, "not_run": not_run, "schedule": sched, "models": models, "pins": pins,
             "prices": prices, "prices_error": prices_error, "estimate": est, "run_id": rid,
-            "results": None if pilot_mode else os.path.join(results_root, rid),
+            "results": None if pilot_mode else os.path.join(results, rid),
             "workdir": os.path.join(args.workdir or WORK_ROOT, rid), "port": port, "client_home": g,
             "pilot": pilot_mode}
 
@@ -1957,16 +1962,13 @@ def run_day(args):
     if published is False:
         raise SystemExit("the day is over, but nothing was copied into results/ and nothing is published: the secret "
                          "scan found something in the run's raw files (named in <client-home>/workday/<run>/"
-                         "scan-findings.txt, private)")
+                         "scan-findings.txt, private); once the public filter covers it: workday.py publish <run>")
     if pilot_mode:
         say("the pilot is over: its rate is in <client-home>/workday/pilots.jsonl (private); its raw files stay in "
             "the work folder", log=log)
         return
     say(f"the day is over: raw files in {os.path.relpath(plan['results'], ROOT)}", log=log)
-    try:
-        report(plan["results"])
-    except (NotImplementedError, SystemExit, Exception) as e:  # noqa: BLE001 - the raw files stand without it
-        say(f"the report did not build run.json ({str(e)[:300]}): run it again with `report` once notes.json is written")
+    first_report(plan["results"])
 
 
 def write_pilot(g, plan, args, scenario, meter, wd):
@@ -2130,15 +2132,46 @@ def report(run_dir):
     return WR.write(run_dir) if hasattr(WR, "write") else WR.build(run_dir)
 
 
+def first_report(run_dir):
+    """The report right after the public files are copied: they stand without it, so a failure is only said."""
+    try:
+        report(run_dir)
+    except (SystemExit, Exception) as e:  # noqa: BLE001
+        say(f"the report did not build run.json ({str(e)[:300]}): run it again with `report` once notes.json is written")
+
+
+def work_folder(which, g):
+    """A run's work folder, given as itself or by the run's id (from the ledger)."""
+    if os.path.isdir(which):
+        return which
+    rows = [r for r in ledger(g or "") if r.get("run") == which]
+    if not rows:
+        raise SystemExit(f"no run {which} in the ledger and no such folder")
+    return rows[-1]["workdir"]
+
+
+def publish_again(which, g=None):
+    """A finished day's public files made again from its raw ones, which are only read, then its report: for a day the
+    secret scan held, once the public filter covers what it found. The scan is the day's own, so it needs the run's
+    credential files. Sends nothing."""
+    g = g or P.client_home()
+    wd = work_folder(which, g)
+    with open(os.path.join(wd, "manifest.json")) as f:
+        man = json.load(f)
+    route = man["route"]["id"]
+    credentials = run_credentials(g, route)
+    if not credentials or not all(os.path.isfile(c) for c in credentials):
+        raise SystemExit("publish: the secret scan needs the run's own credential files: set GROUNDTRUTH_CLIENT_HOME")
+    plan = {"run_id": man["id"], "results": os.path.join(results_folder(man["scenario"]), man["id"])}
+    built = [a["id"] for a in man["arms"] if os.path.isdir(os.path.join(wd, a["id"], "records"))]
+    if not publish(wd, plan, built, g, route):
+        raise SystemExit("publish: held by the secret scan, nothing copied into results/")
+    first_report(plan["results"])
+
+
 def gateway_down(which, g=None):
-    """After a crash: a run's scratch gateway down and its arms' Pi logins deleted, by the run's id (from the ledger)
-    or its work folder."""
-    wd = which
-    if not os.path.isdir(wd):
-        rows = [r for r in ledger(g or P.client_home() or "") if r.get("run") == which]
-        if not rows:
-            raise SystemExit(f"gateway-down: no run {which} in the ledger and no such folder")
-        wd = rows[-1]["workdir"]
+    """After a crash: a run's scratch gateway down and its arms' Pi logins deleted, by the run's id or work folder."""
+    wd = work_folder(which, g or P.client_home())
     for agent in glob.glob(os.path.join(wd, "*", "agent")):
         WA.remove_pi_login(os.path.dirname(agent))
     return P.gateway_down(os.path.join(wd, "KP", "gw"))
@@ -2156,8 +2189,8 @@ def pilot(args):
 
 def parser():
     """--scenario, --route, --model, --side-model, --arms, --start, --dry-run, --go, --ceiling-usd, --reserve,
-    --account-free, --pilot or --skip-pilot, --pin, --port, --workdir, --client-home; the commands report, validate,
-    gateway-down."""
+    --account-free, --pilot or --skip-pilot, --pin, --port, --workdir, --client-home; the commands report, publish,
+    validate, gateway-down."""
     ap = argparse.ArgumentParser(prog="workday.py", description="The working-day benchmark's runner.")
     ap.add_argument("--scenario", required=True, help="a file of plan/workday/, as <id>-<major>.<minor>")
     ap.add_argument("--route", required=True)
@@ -2188,11 +2221,13 @@ def parser():
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ("report", "validate", "gateway-down"):
+    if argv and argv[0] in ("report", "publish", "validate", "gateway-down"):
         if len(argv) != 2:
             raise SystemExit(f"usage: workday.py {argv[0]} <run>")
         if argv[0] == "report":
             return report(argv[1])
+        if argv[0] == "publish":
+            return publish_again(argv[1])
         if argv[0] == "validate":
             import workday_schema as WS
             return WS.main([argv[1]])
