@@ -520,7 +520,7 @@ python3 harness/workday.py --scenario working-day-1.0 --route openai-api --model
 Other commands: `report <run>` (build `run.json` again from the raw files, offline),
 `publish <run id or work folder>` (a finished day's public files made, scanned and copied again from its raw ones, then
 the report, offline: for a day the secret scan held; never a pilot), `validate <run or workday.json>`,
-`gateway-down <run id or work folder>` (after a crash: the scratch gateway down, the Pi login file of arm K deleted).
+`gateway-down <run id or work folder>` (after a crash: the scratch gateway down, every direct arm's `auth.json` deleted).
 
 **What the dry run prints**, having sent nothing to a model:
 

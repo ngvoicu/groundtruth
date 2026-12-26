@@ -731,7 +731,7 @@ def guard_arms(arms, not_run, route=None):
 
 
 def guard_credential(route, g):
-    """The route's key file exists and is private; it is read only by --go, into the children's environment."""
+    """The route's key file exists and is private; --go writes it only to private files of the run's folder."""
     if not g:
         return ("credential", False, "GROUNDTRUTH_CLIENT_HOME is not set")
     if route_kind(route) != "key":
@@ -748,7 +748,7 @@ def guard_credential(route, g):
         return ("credential", False, "<client-home>/keys.env is missing")
     if os.stat(path).st_mode & 0o077:
         return ("credential", False, "<client-home>/keys.env is readable by others")
-    return ("credential", True, "<client-home>/keys.env, private; never printed or written")
+    return ("credential", True, "<client-home>/keys.env, private; never printed; --go writes it only to private files of the run's folder")
 
 
 def ceiling_problem(ceiling_usd):

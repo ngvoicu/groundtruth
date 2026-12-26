@@ -71,7 +71,7 @@ K and KP have two answers fewer than A, for two different reasons:
 
 - **A real loss (r-end-1).** Asked what the OpenAPI texts say the API is not, A answers "not a quote calculator". K and
   KP answer that it is not an inference API or a proxy, which is not the key, so the rule counts both wrong. They
-  already answered so right after their compaction.
+  gave the same answer just after their compaction.
 - **A question without a reference (r-lunch-3).** It asks how many tests the first full test run skipped, at step b1-06.
   In K and KP that run was stopped at 120 seconds and printed no totals, and both answers say so. The record enters them
   as `declined`, its only outcome that is neither right nor wrong. A hit the same limit, ran the suite again in the same
