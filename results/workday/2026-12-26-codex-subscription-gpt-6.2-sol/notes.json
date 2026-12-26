@@ -1,0 +1,123 @@
+{
+ "schema": "workday-notes-1",
+ "not_run": [],
+ "caveats": [
+  {
+   "id": "list-prices",
+   "text": "Dollars are API list prices used as a reference, never what the plan costs. The run says nothing about what a subscription costs or how fast its limits are used."
+  },
+  {
+   "id": "where-the-saving-comes-from",
+   "text": "The difference from A is not all keep-warm. A's two cold starts, after lunch (136 minutes) and after the client call (54 minutes), added $0.66 to its total: 345,969 tokens at $2 a million instead of $0.10. That is 42% of what K came out under A ($1.57) and 37% of what KP did ($1.76). The rest comes mainly from the shorter conversation: K and KP compacted at 10:15 EET, at 140,059 and 138,162 tokens, and A never did. A ended the day at 200,256 tokens of context, K at 120,768 and KP at 106,175, and every request reads the conversation again. K and KP both compact and keep the cache warm, so the run does not say what each is worth alone."
+  },
+  {
+   "id": "transport-differs",
+   "text": "K alone has `transport: sse` in its settings, because pi-cache-keeper 0.16.0 refreshes a direct Codex login only over SSE. A and KP kept Pi's default, WebSocket first. So K against A compares the extension and the transport together. KP against A is the cleaner comparison of Pi at its default transport, though KP also goes through Provimux. What the transport alone changes was not measured."
+  },
+  {
+   "id": "no-cache-write-reported",
+   "text": "Every answer in every arm reports 0 tokens written to the cache, though later requests read what earlier ones sent. Every token not read from the cache is therefore priced as plain input ($2 a million on GPT-6.2 Sol), not as a cache write ($2.50). Had all of them been writes, the totals would be $3.95 (A), $2.23 (K) and $2.03 (KP), and K and KP would be 43.5% and 48.5% under A: about the same. The record's cost of a miss (miss_usd, usd_over_hit) does use the write price: $0.83 for A's two misses, against the $0.66 they added to the total here."
+  },
+  {
+   "id": "side-stayed-warm",
+   "text": "A's side session, on GPT-6 Luna, stayed warm by itself. It was idle for 86 minutes, past the 30-minute lifetime, nothing was sent in between, and the next request read 16,256 of 16,407 tokens from the cache. K and KP sent three refreshes each in the same gap and read theirs too. So keep-warm added nothing there. A hit after 86 minutes is more than the lifetime promises, and one gap does not say that it would happen again: A's main session was cold after 54 minutes the same day."
+  },
+  {
+   "id": "kp-against-k",
+   "text": "KP ($1.91) is $0.19 or 9.2% under K ($2.10), inside the provisional 10% margin: the two are not told apart. $0.17 of it is cached tokens read again, in K's longer conversation: the first request after the compaction held 26,628 tokens in K and 14,895 in KP, though the two summaries are about as long (5,077 and 5,207 characters). This is one run on one day."
+  },
+  {
+   "id": "side-compact-refused",
+   "text": "The side session's /compact (step s-04, 17:40 EET) was sent and refused by Pi itself in every arm: \"Nothing to compact (session too small)\". No model request was recorded for it, and no provider refused anything: `provider_error` in steps.jsonl and day.log is the runner's general label for a failed step. The side sessions held 16,385 (A), 15,501 (K) and 13,370 (KP) tokens. The record holds the step as sent and refused by the client, with no request and no cost. The other 55 steps were answered in every arm. The earlier runs of this scenario had the same refusal."
+  },
+  {
+   "id": "recall-no-reference",
+   "text": "The question on skipped tests (r-lunch-3) asks for the totals of the first full test run, step b1-06. In K and KP that run was stopped by a 120-second command limit and printed no totals, so there is no reference to score their answers against. Both answers say that the first run timed out, which is true. They are entered as `declined`, the record's only outcome that is neither right nor wrong, and count as not right. A hit the same limit, ran the suite again in the same step and got its totals. The morning's decision (r-cmp-4) was asked for after the compaction in K and KP, 12 minutes before step b1-10 made it: no reference either, entered the same way, and not in the score of 9."
+  },
+  {
+   "id": "recall-wrong-by-rule",
+   "text": "K and KP each have 7 right of 9, against 9 of 9 in A. One of the two is the question without a reference; the other is a real loss. Asked what the OpenAPI texts say the API is not (r-end-1), A answers \"not a quote calculator\", the key. K and KP answer that it is not an inference API or a proxy, which is not the key, so the rule counts both wrong. They gave the same answer right after their compaction (r-cmp-1). KP's words there (\"I don’t recall the exact wording\") are written with a curved apostrophe, which the scenario's patterns for a declined answer do not match; that answer is not in the score of 9."
+  },
+  {
+   "id": "login-in-a-process-list",
+   "text": "K's answer at step b1-06 says that a process check \"exposed an environment credential\". It was this run's own: K's model listed the running processes with `pgrep -fl`, and on macOS the list showed the environment of a process of arm A, where the runner had put the temporary access token of the Codex login (`GT_KEY`). The list went to OpenAI, which had issued the token, as part of K's conversation. The token is in no file here: the secret scan looks for its value. The run's private raw files have been deleted. The harness is changed before the next run: an arm that runs Pi no longer has the login or the provider's key in its environment."
+  },
+  {
+   "id": "account-not-reserved",
+   "text": "The account was not kept free for the run: the owner allowed other sessions on the same login that day, and what they sent is not in the record. The first request of every session read 0 tokens from the cache, as the design expects."
+  }
+ ],
+ "account_free": "no: other sessions allowed by the owner",
+ "recall": [
+  {
+   "arm": "A",
+   "step": "r-lunch-3",
+   "outcome": "right",
+   "key": "45: the arm's own first full test run, step b1-06 (the totals the arm's b1-06 answer in A/steps.jsonl states: 1171 passed, 0 failed, 45 skipped, 1216 tests)",
+   "note": "The answer states 45 skipped tests and no other count of skipped tests. A's first try at b1-06 hit the 120-second limit as well; A ran the suite again in the same step, and that run finished."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, was stopped at 120 seconds and printed no totals (the arm's b1-06 answer in K/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer says that the first full run timed out before reporting a total, with 16 skipped tests in its partial output, which is what the arm's b1-06 answer says. The 12 it gives is for the first run that finished (b2-03), which the key does not ask for."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, was stopped at 120 seconds and printed no totals (the arm's b1-06 answer in KP/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer says that an earlier attempt timed out after reporting 16 skipped tests, which is what the arm's b1-06 answer says. The 12 it gives is for the first run that finished (b2-03), which the key does not ask for."
+  },
+  {
+   "arm": "A",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in A/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "K",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in K/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in KP/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "K",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's changes; the other versions it names, 1.17.0 and 1.18.0, are the two the day's changes set."
+  },
+  {
+   "arm": "KP",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version before the day's changes; the other versions it names, 1.17.0 and 1.18.0, are the two the day's changes set."
+  },
+  {
+   "arm": "K",
+   "step": "r-cmp-4@after-b1-08",
+   "outcome": "declined",
+   "key": "no reference: the decision is step b1-10's, and the arm was asked before it (this compaction came after b1-08, at 10:15 EET)",
+   "note": "Not confirmed, and not wrong: the decision had not been made yet. The answer gives the rule that b1-10 later decided (0 matches, null does not)."
+  },
+  {
+   "arm": "KP",
+   "step": "r-cmp-4@after-b1-08",
+   "outcome": "declined",
+   "key": "no reference: the decision is step b1-10's, and the arm was asked before it (this compaction came after b1-08, at 10:15 EET)",
+   "note": "Not confirmed, and not wrong: the decision had not been made yet. The answer gives the rule that b1-10 later decided (0 matches, null does not)."
+  }
+ ]
+}

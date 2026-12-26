@@ -1,0 +1,12 @@
+{
+  "quietStartup": true,
+  "defaultThinkingLevel": "medium",
+  "packages": [
+    "npm:pi-cache-keeper@0.16.0",
+    "npm:pi-provimux@105.1.8"
+  ],
+  "cacheKeeper": {
+    "keepWarmMinutes": 240,
+    "compactAtTokens": 136000
+  }
+}

@@ -1,0 +1,43 @@
+{"t":"2026-12-26T14:10:00.555Z","ev":"agent_start"}
+{"t":"2026-12-26T14:10:00.558Z","ev":"headers","names":[],"session_id_eq":null,"x_client_request_id_eq":null,"thread_id_eq":null,"openai_beta":null,"account_hash":null}
+{"t":"2026-12-26T14:10:00.560Z","ev":"request","model":"gpt-6-luna","effort":"medium","prompt_cache_key_eq":true,"prompt_cache_retention":null,"previous_response_id":null,"input_items":2,"prompt_cache_options":null,"cache_ttl":null,"bytes":36471}
+{"t":"2026-12-26T14:10:01.558Z","ev":"created","model":"gpt-6-luna","provimux_account":null,"auth_kind":"oauth"}
+{"t": "2026-12-26T14:10:01.792Z", "ev": "answer", "type": "response.completed", "model": "gpt-6-luna", "usage": {"input_tokens": 8514, "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cache_write_tokens_details": {"ttl_30m_tokens": 0, "ttl_12h_tokens": 0}}, "output_tokens": 28, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 8542, "attribution": {"items": {"sha12:5fc482aa6c90": {"input_tokens": 2, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 28}, "sha12:ebc9319c00e7": {"input_tokens": 7994, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "content": [{"input_tokens": 7994, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}]}, "sha12:202c49bbc161": {"input_tokens": 25, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "content": [{"input_tokens": 25, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}]}}, "request_fields": {"tools": {"input_tokens": 493, "cached_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0}}}}, "prompt_cache_options": null, "response_id": "sha12:cbdd57833b97", "service_tier": "default", "provimux_account": null}
+{"t": "2026-12-26T14:10:01.798Z", "ev": "receipt", "provimux_account": "sha12:d39e0ee1c199"}
+{"t":"2026-12-26T14:10:01.820Z","ev":"headers","names":[],"session_id_eq":null,"x_client_request_id_eq":null,"thread_id_eq":null,"openai_beta":null,"account_hash":null}
+{"t":"2026-12-26T14:10:01.821Z","ev":"request","model":"gpt-6-luna","effort":"medium","prompt_cache_key_eq":true,"prompt_cache_retention":null,"previous_response_id":null,"input_items":4,"prompt_cache_options":null,"cache_ttl":null,"bytes":39784}
+{"t":"2026-12-26T14:10:02.357Z","ev":"created","model":"gpt-6-luna","provimux_account":null,"auth_kind":"oauth"}
+{"t": "2026-12-26T14:10:04.804Z", "ev": "answer", "type": "response.completed", "model": "gpt-6-luna", "usage": {"input_tokens": 9301, "input_tokens_details": {"cached_tokens": 8511, "cache_write_tokens": 0}, "output_tokens": 115, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 9416}, "prompt_cache_options": null, "response_id": "sha12:968bd8f65a7a", "service_tier": "default", "provimux_account": null}
+{"t": "2026-12-26T14:10:04.806Z", "ev": "receipt", "provimux_account": "sha12:d39e0ee1c199"}
+{"t":"2026-12-26T14:10:04.812Z","ev":"settled"}
+{"t":"2026-12-26T14:13:00.068Z","ev":"agent_start"}
+{"t":"2026-12-26T14:13:00.078Z","ev":"headers","names":[],"session_id_eq":null,"x_client_request_id_eq":null,"thread_id_eq":null,"openai_beta":null,"account_hash":null}
+{"t":"2026-12-26T14:13:00.081Z","ev":"request","model":"gpt-6-luna","effort":"medium","prompt_cache_key_eq":true,"prompt_cache_retention":null,"previous_response_id":null,"input_items":6,"prompt_cache_options":null,"cache_ttl":null,"bytes":40639}
+{"t":"2026-12-26T14:13:00.997Z","ev":"created","model":"gpt-6-luna","provimux_account":null,"auth_kind":"oauth"}
+{"t": "2026-12-26T14:13:02.691Z", "ev": "answer", "type": "response.completed", "model": "gpt-6-luna", "usage": {"input_tokens": 9436, "input_tokens_details": {"cached_tokens": 9298, "cache_write_tokens": 0}, "output_tokens": 85, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 9521}, "prompt_cache_options": null, "response_id": "sha12:138e31095cf8", "service_tier": "default", "provimux_account": null}
+{"t": "2026-12-26T14:13:02.692Z", "ev": "receipt", "provimux_account": "sha12:d39e0ee1c199"}
+{"t":"2026-12-26T14:13:02.767Z","ev":"headers","names":[],"session_id_eq":null,"x_client_request_id_eq":null,"thread_id_eq":null,"openai_beta":null,"account_hash":null}
+{"t":"2026-12-26T14:13:02.767Z","ev":"request","model":"gpt-6-luna","effort":"medium","prompt_cache_key_eq":true,"prompt_cache_retention":null,"previous_response_id":null,"input_items":10,"prompt_cache_options":null,"cache_ttl":null,"bytes":55225}
+{"t":"2026-12-26T14:13:03.290Z","ev":"created","model":"gpt-6-luna","provimux_account":null,"auth_kind":"oauth"}
+{"t": "2026-12-26T14:13:06.429Z", "ev": "answer", "type": "response.completed", "model": "gpt-6-luna", "usage": {"input_tokens": 13253, "input_tokens_details": {"cached_tokens": 9433, "cache_write_tokens": 0}, "output_tokens": 96, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 13349}, "prompt_cache_options": null, "response_id": "sha12:bb341d206f6f", "service_tier": "default", "provimux_account": null}
+{"t": "2026-12-26T14:13:06.430Z", "ev": "receipt", "provimux_account": "sha12:d39e0ee1c199"}
+{"t":"2026-12-26T14:13:06.437Z","ev":"settled"}
+{"t":"2026-12-26T14:15:00.074Z","ev":"agent_start"}
+{"t":"2026-12-26T14:15:00.080Z","ev":"headers","names":[],"session_id_eq":null,"x_client_request_id_eq":null,"thread_id_eq":null,"openai_beta":null,"account_hash":null}
+{"t":"2026-12-26T14:15:00.082Z","ev":"request","model":"gpt-6-luna","effort":"medium","prompt_cache_key_eq":true,"prompt_cache_retention":null,"previous_response_id":null,"input_items":12,"prompt_cache_options":null,"cache_ttl":null,"bytes":55929}
+{"t":"2026-12-26T14:15:00.737Z","ev":"created","model":"gpt-6-luna","provimux_account":null,"auth_kind":"oauth"}
+{"t": "2026-12-26T14:15:01.056Z", "ev": "answer", "type": "response.completed", "model": "gpt-6-luna", "usage": {"input_tokens": 13362, "input_tokens_details": {"cached_tokens": 13250, "cache_write_tokens": 0}, "output_tokens": 8, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 13370}, "prompt_cache_options": null, "response_id": "sha12:0a675629e188", "service_tier": "default", "provimux_account": null}
+{"t": "2026-12-26T14:15:01.057Z", "ev": "receipt", "provimux_account": "sha12:d39e0ee1c199"}
+{"t":"2026-12-26T14:15:01.061Z","ev":"settled"}
+{"t":"2026-12-26T15:41:00.142Z","ev":"agent_start"}
+{"t":"2026-12-26T15:41:00.148Z","ev":"headers","names":[],"session_id_eq":null,"x_client_request_id_eq":null,"thread_id_eq":null,"openai_beta":null,"account_hash":null}
+{"t":"2026-12-26T15:41:00.151Z","ev":"request","model":"gpt-6-luna","effort":"medium","prompt_cache_key_eq":true,"prompt_cache_retention":null,"previous_response_id":null,"input_items":14,"prompt_cache_options":null,"cache_ttl":null,"bytes":56277}
+{"t":"2026-12-26T15:41:00.728Z","ev":"created","model":"gpt-6-luna","provimux_account":null,"auth_kind":"oauth"}
+{"t": "2026-12-26T15:41:01.671Z", "ev": "answer", "type": "response.completed", "model": "gpt-6-luna", "usage": {"input_tokens": 13392, "input_tokens_details": {"cached_tokens": 13359, "cache_write_tokens": 0}, "output_tokens": 43, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 13435}, "prompt_cache_options": null, "response_id": "sha12:07a7be8b6f8a", "service_tier": "default", "provimux_account": null}
+{"t": "2026-12-26T15:41:01.672Z", "ev": "receipt", "provimux_account": "sha12:d39e0ee1c199"}
+{"t":"2026-12-26T15:41:01.716Z","ev":"headers","names":[],"session_id_eq":null,"x_client_request_id_eq":null,"thread_id_eq":null,"openai_beta":null,"account_hash":null}
+{"t":"2026-12-26T15:41:01.717Z","ev":"request","model":"gpt-6-luna","effort":"medium","prompt_cache_key_eq":true,"prompt_cache_retention":null,"previous_response_id":null,"input_items":16,"prompt_cache_options":null,"cache_ttl":null,"bytes":57066}
+{"t":"2026-12-26T15:41:02.420Z","ev":"created","model":"gpt-6-luna","provimux_account":null,"auth_kind":"oauth"}
+{"t": "2026-12-26T15:41:03.363Z", "ev": "answer", "type": "response.completed", "model": "gpt-6-luna", "usage": {"input_tokens": 13552, "input_tokens_details": {"cached_tokens": 13389, "cache_write_tokens": 0}, "output_tokens": 45, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 13597}, "prompt_cache_options": null, "response_id": "sha12:f93443af271d", "service_tier": "default", "provimux_account": null}
+{"t": "2026-12-26T15:41:03.364Z", "ev": "receipt", "provimux_account": "sha12:d39e0ee1c199"}
+{"t":"2026-12-26T15:41:03.369Z","ev":"settled"}
