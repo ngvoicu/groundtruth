@@ -1,10 +1,10 @@
 {
  "schema": "workday-1",
- "generated_at": "2026-12-26T17:29:37Z",
+ "generated_at": "2026-12-26T17:49:00Z",
  "built_from": {
   "repository": "https://github.com/ngvoicu/groundtruth",
-  "commit": "2ab9a36ea495de602e1c874eeb36143d892cc059",
-  "dirty": true
+  "commit": "dfc292cbf4d30ff8eac35fc8defc6118ab9cf9bd",
+  "dirty": false
  },
  "benchmark": {
   "id": "working-day",
