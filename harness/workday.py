@@ -1202,9 +1202,11 @@ def print_plan(args, scenario, plan, checks, out=print):
         if p["client"] == "own" and args.route in WA.OWN_CLIENT:
             client = WA.OWN_CLIENT[args.route]
             out("        " + own_words(client, args.route, scenario, plan["models"]))
-        elif WA.needs_pi_login(p, args.route):
-            out(f"        and {json.dumps(WA.PI_LOGIN_SETTINGS)}, with the plan's login as Pi's own in "
-                f"<work>/{a}/agent/auth.json (mode 600, no refresh token, deleted when the day ends)")
+        elif WA.is_direct(p):
+            if WA.keeps_codex_warm(p, args.route):
+                out(f"        and {json.dumps(WA.CODEX_KEEPER_SETTINGS)}")
+            out(f"        its credential in <work>/{a}/agent/auth.json only (mode 600, never a refresh token, deleted "
+                "when the day ends)")
     for a, why in plan["not_run"]:
         out(f"   {a:<4} not run: {why}")
     if isinstance(plan["pins"], str):
@@ -1637,8 +1639,7 @@ class Day:
                                           self.tools[client], self.s["thinking"], say=self.say, day=self.day,
                                           meter=self.meter_seen, clock=self.clock)
             return self.enlist(sess)
-        env = WA.arm_env(arm_dir, profile, os.path.dirname(self.tools["pi"]), self.credential, self.gateway,
-                         self.route)
+        env = WA.arm_env(arm_dir, profile, os.path.dirname(self.tools["pi"]), self.gateway)
         model = WA.pi_model(profile, self.route, self.models[role])
         kw = dict(say=self.say, day=self.day)
         if _accepts_kw(self.session_class, "on_unexpected_exit"):
@@ -1878,11 +1879,11 @@ def run_day(args):
         tools = WA.install_tools(wd, plan["pins"])
         WA.install_recorder(wd)
         src = WA.prepare_source(wd, scenario["work"])
+        credential = P.credential_env(args.route, g, login)
         for a in plan["arms"]:
             say(f"building arm {a}", log=log)
             records[a] = WA.build_arm(wd, a, profile_of(scenario, a), scenario, args.route, plan["pins"], tools, src, g,
-                                      login)
-        credential = P.credential_env(args.route, g, login)
+                                      login, credential)
         if plan["port"] is not None:
             gateway = WA.scratch_gateway(wd, args.route, credential, tools["provimux"], plan["port"], login).up()
             say(f"KP's scratch Provimux up on {plan['port']}", log=log)
@@ -1895,7 +1896,7 @@ def run_day(args):
         for a in plan["arms"]:
             prof, ad = profile_of(scenario, a), os.path.join(wd, a)
             envs.append(WA.own_env(ad, args.route, credential) if prof["client"] == "own" else
-                        WA.arm_env(ad, prof, os.path.dirname(tools["pi"]), credential, gateway, args.route))
+                        WA.arm_env(ad, prof, os.path.dirname(tools["pi"]), gateway))
         ok, words = guard_ports(plan["port"], envs)[1:]
         if not ok:
             raise SystemExit(f"--go: {words}")
@@ -1937,9 +1938,8 @@ def run_day(args):
             for a in plan["arms"]:
                 records[a].setdefault("stopped", day.stop_public)
     finally:
-        for a in plan["arms"]:      # first: no failure below may leave the login behind
-            if WA.needs_pi_login(profile_of(scenario, a), args.route):
-                WA.remove_pi_login(os.path.join(wd, a))
+        for a in plan["arms"]:      # first: no failure below may leave a credential behind
+            WA.remove_pi_login(os.path.join(wd, a))
         if gateway:
             say(P.gateway_down(os.path.join(wd, "KP", "gw")), log=log)
         if meter is not None:

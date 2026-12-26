@@ -569,10 +569,12 @@ def clone_work(run_dir, d, scenario, src, env):
     return work
 
 
-def build_arm(run_dir, arm_id, profile, scenario, route, pins, tools, src, client_home=None, login=None):
+def build_arm(run_dir, arm_id, profile, scenario, route, pins, tools, src, client_home=None, login=None,
+              credential=None):
     """The arm's folders, its clone at the scenario's commit with the scenario's `prepare` commands run, its
-    packages installed by `pi install npm:<name>@<exact>`, its settings file written once, and `login` (handoff.py's
-    Login) written last where Pi must hold it (needs_pi_login). Sends nothing to a model.
+    packages installed by `pi install npm:<name>@<exact>`, its settings file written once, and last, where Pi goes
+    straight to the provider (is_direct), its credential in Pi's own auth.json (write_pi_login). Sends nothing to a
+    model.
     Returns the arm's record: the settings as written, their sha256, and the versions as installed. Arm C (the
     vendor's own client) is build_own_arm's."""
     if profile["client"] == "own":
@@ -589,13 +591,8 @@ def build_arm(run_dir, arm_id, profile, scenario, route, pins, tools, src, clien
     settings_path = f"{agent}/settings.json"
     with open(settings_path, "w") as f:
         json.dump({"quietStartup": True, "defaultThinkingLevel": scenario["thinking"]}, f, indent=2)
-    provider = PI_ROUTES.get(route)
-    pi_login = needs_pi_login(profile, route)
-    if profile.get("through") != "provimux" and not pi_login:
-        if not provider:
-            raise SystemExit(f"arm {arm_id}: Pi has no key provider for route {route}")
-        with open(f"{agent}/models.json", "w") as f:
-            json.dump({"providers": {provider: {"apiKey": "$GT_KEY"}}}, f, indent=2)
+    if is_direct(profile) and route not in PI_ROUTES:
+        raise SystemExit(f"arm {arm_id}: Pi has no provider for route {route}")
     versions = {}
     by_name = {p.name: p for p in pins}
     for pkg in profile.get("packages") or []:
@@ -609,32 +606,36 @@ def build_arm(run_dir, arm_id, profile, scenario, route, pins, tools, src, clien
             raise SystemExit(f"arm {arm_id}: {pin.name} installed with another integrity than the registry's")
     installed = json.load(open(settings_path))
     settings = pi_settings(scenario, profile, installed)
-    if pi_login:
-        settings.update(PI_LOGIN_SETTINGS)
+    if keeps_codex_warm(profile, route):
+        settings.update(CODEX_KEEPER_SETTINGS)
     problems = loads_problems(profile, settings, pins) + agent_loads_problems(arm_id, agent)
     if problems:
         raise SystemExit("pins: refused, nothing sent: " + "; ".join(problems))
     with open(settings_path, "w") as f:
         json.dump(settings, f, indent=2)
     pi_version = run([tools["pi"], "--version"], env).strip()
-    if pi_login:
-        write_pi_login(d, login)
+    if is_direct(profile):
+        write_pi_login(d, route, credential, login)
     return {"arm": arm_id, "settings": settings, "settings_sha256": sha256_file(settings_path),
             "settings_path": settings_path, "versions": versions, "pi": pi_version,
             "client": {"name": "pi", "version": pi_version}}
 
 
-# --- arm K on the Codex plan: a login of Pi's own -------------------------------------------------------------------
+# --- a direct arm's credential: Pi's own auth.json --------------------------------------------------------------------
 
-# pi-cache-keeper refreshes a direct Codex login only when Pi holds it as its own ChatGPT login (a key named in
-# models.json reads as an override of the provider) and sends its requests over SSE (Pi's default is WebSocket first).
-PI_LOGIN_SETTINGS = {"transport": "sse"}
+# pi-cache-keeper refreshes a direct Codex login only when Pi sends its requests over SSE (Pi's default is WebSocket
+# first).
+CODEX_KEEPER_SETTINGS = {"transport": "sse"}
 
 
-def needs_pi_login(profile, route):
-    """Whether the arm's Pi must hold the plan's login itself: pi-cache-keeper straight on the Codex plan."""
-    return (route == "codex-subscription" and profile.get("through") != "provimux"
-            and "pi-cache-keeper" in (profile.get("packages") or []))
+def is_direct(profile):
+    """Whether the arm's Pi goes straight to the provider, and so holds the run's credential itself."""
+    return profile["client"] == "pi" and profile["through"] != "provimux"
+
+
+def keeps_codex_warm(profile, route):
+    """Whether the arm runs pi-cache-keeper straight on the Codex plan."""
+    return route == "codex-subscription" and is_direct(profile) and "pi-cache-keeper" in profile["packages"]
 
 
 def pi_login_path(arm_dir):
@@ -649,18 +650,30 @@ def write_private(path, data):
         f.write(data)
 
 
-def write_pi_login(arm_dir, login):
-    """The Codex plan's login as Pi's own ChatGPT login: the access token with no refresh token, so that only the
-    Codex CLI can ever refresh the login. remove_pi_login deletes it when the day ends."""
-    if login is None or not login.expires or not login.account:
-        raise SystemExit("Pi's Codex login: the plan's login names no account or no expiry: refused, nothing sent")
-    write_private(pi_login_path(arm_dir), json.dumps({"openai-codex": {
-        "type": "oauth", "access": login.access, "refresh": "", "expires": int(login.expires * 1000),
-        "accountId": login.account}}).encode())
+def pi_credential(route, credential, login):
+    """The run's credential as Pi stores one. On the Codex plan, a ChatGPT login, the only kind Pi's provider for it
+    takes: the access token with no refresh token, so that only the Codex CLI can ever refresh the login. On every
+    other route a key, the Claude plan's token included."""
+    if route == "codex-subscription":
+        if login is None or not login.expires or not login.account:
+            raise SystemExit("Pi's Codex login: the plan's login names no account or no expiry: refused, nothing sent")
+        return {"type": "oauth", "access": login.access, "refresh": "", "expires": int(login.expires * 1000),
+                "accountId": login.account}
+    key = (credential or {}).get("GT_KEY")
+    if not key:
+        raise SystemExit(f"Pi's key: none for route {route}: refused, nothing sent")
+    return {"type": "api_key", "key": key}
+
+
+def write_pi_login(arm_dir, route, credential, login):
+    """The run's credential into the arm's auth.json, and nowhere else: whatever the arm's model starts inherits Pi's
+    environment, and on macOS a process list can show it. remove_pi_login deletes the file when the day ends."""
+    stored = {PI_ROUTES[route]: pi_credential(route, credential, login)}
+    write_private(pi_login_path(arm_dir), json.dumps(stored).encode())
 
 
 def remove_pi_login(arm_dir):
-    """Deletes the arm's Pi login file, if there is one."""
+    """Deletes the arm's auth.json, if there is one."""
     try:
         os.remove(pi_login_path(arm_dir))
     except FileNotFoundError:
@@ -1603,19 +1616,12 @@ def pi_model(arm_profile, route, model):
     return f"{PI_ROUTES[route]}/{model}"
 
 
-def arm_env(arm_dir, profile, tools_bin, credential, gateway=None, route=None):
-    """The arm's environment: base_env, plus the key (GT_KEY, which its models.json names) on a direct arm, or the
-    scratch gateway's address and client key on an arm through Provimux. The key is in no file of the arm. An arm
-    whose Pi holds the plan's login (needs_pi_login) gets neither: its login is its auth.json's."""
+def arm_env(arm_dir, profile, tools_bin, gateway=None):
+    """The environment of an arm's Pi: base_env, plus the scratch gateway's address and client key on an arm through
+    Provimux. The run's credential is never in it: a direct arm has it in its auth.json (write_pi_login)."""
     env = base_env(arm_dir, tools_bin)
-    if profile.get("through") == "provimux":
-        env.pop("GT_KEY", None)
+    if not is_direct(profile):
         env.update(PROVIMUX_BASE_URL=gateway.base_url, PROVIMUX_API_KEY=gateway.key, PROVIMUX_FAST="false")
-    elif not needs_pi_login(profile, route):
-        key = (credential or {}).get("GT_KEY")
-        if key:
-            # Pi CLI resolves models.json {"apiKey": "$GT_KEY"} strictly from its direct child environment
-            env["GT_KEY"] = key
     return env
 
 

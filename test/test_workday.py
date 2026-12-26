@@ -397,15 +397,14 @@ class GuardIsolation(unittest.TestCase):
             self.assertIn('(allow file-write* (subpath "', argv[2])
         self.assertEqual(argv[-2:], ["pi", "--version"])
 
-    def test_a_direct_arm_holds_the_key_in_its_environment_only(self):
-        env = WA.arm_env("/tmp/run/A", {"through": "direct"}, "/tmp/run/tools/node_modules/.bin", {"GT_KEY": "k"})
-        self.assertEqual(env["GT_KEY"], "k")
-
+    def test_an_arm_s_environment_is_its_folders_and_the_scratch_gateway_s_where_it_goes_through_it(self):
         class Gw:
             base_url, key = "http://127.0.0.1:18500", "gt-x"
-        env = WA.arm_env("/tmp/run/KP", {"through": "provimux"}, "/tmp/b", {"GT_KEY": "k"}, Gw)
-        self.assertNotIn("GT_KEY", env)
-        self.assertEqual(env["PROVIMUX_BASE_URL"], "http://127.0.0.1:18500")
+        direct = WA.arm_env("/tmp/run/A", W.profile_of(DAY1, "A"), "/tmp/b", Gw)
+        self.assertEqual(direct, WA.base_env("/tmp/run/A", "/tmp/b"))
+        through = WA.arm_env("/tmp/run/KP", W.profile_of(DAY1, "KP"), "/tmp/b", Gw)
+        self.assertEqual(through, dict(WA.base_env("/tmp/run/KP", "/tmp/b"), PROVIMUX_BASE_URL="http://127.0.0.1:18500",
+                                       PROVIMUX_API_KEY="gt-x", PROVIMUX_FAST="false"))
 
 
 class GuardArms(unittest.TestCase):

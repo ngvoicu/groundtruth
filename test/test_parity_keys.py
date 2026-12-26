@@ -255,7 +255,8 @@ class TestOpenAIUsage(unittest.TestCase):
 
 
 class TestGtKeyBoundary(unittest.TestCase):
-    """GT_KEY stays strictly inside the explicit child env of direct Pi invocations (required by models.json)."""
+    """GT_KEY is only in the explicit child env of parity's direct Pi (its models.json names it), never in a working
+    day's arm."""
 
     def _allow_mac(self):
         here = os.path.dirname(os.path.abspath(__file__))
@@ -353,14 +354,10 @@ class TestGtKeyBoundary(unittest.TestCase):
             self.assertNotIn("GT_KEY", os.environ)
 
         with mock.patch.dict(os.environ, {"GT_KEY": "ambient-secret"}):
-            direct = WA.arm_env("/tmp/run/A", {"through": "direct"}, "/tmp/bin",
-                                {"GT_KEY": "route-secret", "EXTRA": "drop-me"})
-            self.assertEqual(direct["GT_KEY"], "route-secret")
-            self.assertNotIn("EXTRA", direct)
             gw_obj = SimpleNamespace(base_url="http://127.0.0.1:18555", key="gt-client")
-            proxied = WA.arm_env("/tmp/run/KP", {"through": "provimux"}, "/tmp/bin",
-                                 {"GT_KEY": "route-secret"}, gw_obj)
-            self.assertNotIn("GT_KEY", proxied)
+            for through in ("direct", "provimux"):
+                env = WA.arm_env("/tmp/run/X", {"client": "pi", "through": through}, "/tmp/bin", gw_obj)
+                self.assertNotIn("GT_KEY", env)
             own = WA.own_env("/tmp/run/C", "openai-api", {"GT_KEY": "route-secret"}, "/tmp/bin")
             self.assertNotIn("GT_KEY", own)
             self.assertEqual(own["CODEX_API_KEY"], "route-secret")

@@ -158,9 +158,8 @@ Arms that have no such setting (A, N, C) compact by their own rules.
 | Devin | not in season 1 | Pi has no provider for it, so only C and KP could run, and the Devin CLI reports no cached tokens on GPT models |
 
 **K on the Codex subscription has one setting more, `transport: sse`.** pi-cache-keeper refreshes a direct Codex login
-only over SSE, and only when Pi holds it as its own ChatGPT login, not as a key named in `models.json` (section 3.3,
-Secrets). A keeps Pi's default, WebSocket first, so on that route K and A differ by the extension and by the transport,
-and a result must say so.
+only over SSE. A keeps Pi's default, WebSocket first, so on that route K and A differ by the extension and by the
+transport, and a result must say so.
 
 An arm that cannot run on a route is listed as not run, with the reason, every time (section 1.8). On the OpenAI key
 C is attempted with one request at each run: OpenAI refused Codex on this organisation's keys on 2026-11-30 and
@@ -571,14 +570,18 @@ $12.74, $8.59, $7.39 and $8.91, to the cent; and the expected and ceiling figure
 - **Keep-warm refused.** After the first answered message of an arm with pi-cache-keeper the runner reads the
   extension's log: a refusal to keep the cache warm is a WARNING in `day.log` at once, and an alert on macOS. The day
   goes on.
-- **Secrets.** A key or token goes to a child's environment only and is never printed or written, but for a
-  subscription's login where a client reads it from a file of its own (mode 600, in the run's folder): arm C's Codex
-  CLI, the scratch gateway, and arm K's Pi on the Codex subscription (`K/agent/auth.json`, the access token with no
-  refresh token), which the runner deletes when the day ends, on an error or a SIGTERM too. The run's public files are
-  made in the work folder first (no home folder path, no e-mail address, no plan's quota field or figure) and pass
-  `harness/scan_secrets.py`, its secrets from the run's own credential files only, before anything is copied into
-  `results/`. A finding stops the copy and the publication, and is named in `<client-home>/workday/<run>/`, never in
-  the repository.
+- **Secrets.** A key or token is never printed, and never in the environment of an arm's Pi: every command the arm's
+  model runs would inherit it, and on macOS a process list can show it to another arm (on 2026-12-26 one did). It is
+  written only to files of the run's folder, mode 600:
+  - a direct arm's `<arm>/agent/auth.json`, where Pi keeps its own credentials: the Codex plan's as a login with no
+    refresh token, every other as a key. The runner deletes it when the day ends, on an error or a SIGTERM too;
+  - the scratch gateway's credential, removed with the gateway;
+  - arm C's Codex CLI login. On the other routes arm C's client still takes its credential from its environment.
+
+  The run's public files are made in the work folder first (no home folder path, no e-mail address, no plan's quota
+  field or figure) and pass `harness/scan_secrets.py`, its secrets from the run's own credential files only, before
+  anything is copied into `results/`. A finding stops the copy and the publication, and is named in
+  `<client-home>/workday/<run>/`, never in the repository.
 - **Two runs a day at most on this machine**, on different accounts, until a day with two shows no late step.
 
 ### 3.4 The dry run's price

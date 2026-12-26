@@ -8,6 +8,7 @@ network, or reads the owner's ~/.pi, ~/.claude or ~/.codex.
 """
 import argparse
 import contextlib
+import itertools
 import json
 import os
 import re
@@ -628,15 +629,18 @@ class WhatPiLoads(unittest.TestCase):
                 WA.npm_lock_integrity = lambda prefix, name: ("0.12.0", "sha512-y")
                 WA.sandboxed = lambda argv, run_dir: argv
                 with self.assertRaises(SystemExit) as e:
-                    WA.build_arm(wd, "K", k, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src")
+                    WA.build_arm(wd, "K", k, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src",
+                                 credential={"GT_KEY": "k"})
                 self.assertIn("./x.ts", str(e.exception))
                 _, k2 = with_arm_settings({})
-                rec = WA.build_arm(wd, "K", k2, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src")
+                rec = WA.build_arm(wd, "K", k2, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src",
+                                   credential={"GT_KEY": "k"})
                 self.assertEqual(rec["settings"]["packages"], ["npm:pi-cache-keeper@0.12.0"])
                 os.makedirs(os.path.join(wd, "K", "agent", "extensions"))
                 open(os.path.join(wd, "K", "agent", "extensions", "x.ts"), "w").close()
                 with self.assertRaises(SystemExit):
-                    WA.build_arm(wd, "K", k2, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src")
+                    WA.build_arm(wd, "K", k2, SMOKE, "openai-api", pins, {"pi": "/tmp/pi"}, "/tmp/src",
+                                   credential={"GT_KEY": "k"})
             finally:
                 WA.clone_work, WA.run, WA.npm_lock_integrity, WA.sandboxed = saved
 
@@ -938,7 +942,7 @@ class ReleaseAssetDownload(unittest.TestCase):
                 self.assertTrue(W.guard_account_day("openai-api", sched["date"], g, results=(results_root,))[1])
 
 
-# --- arm K on the Codex plan: Pi's own login, over SSE, gone when the day ends --------------------------------------
+# --- a direct arm's credential: in its Pi's auth.json only, gone when the day ends ------------------------------------
 
 CODEX_LOGIN = H.Login("codex-subscription", "codex", "made-up-access", expires=1798135140, account="made-up-account")
 K_PINS = [WA.Pin("@earendil-works/pi-coding-agent", "1.11.0", "npm", "sha512-x", ["A", "K", "KP"]),
@@ -966,66 +970,80 @@ def offline_builds():
         yield
 
 
-def build(wd, arm, route, login=CODEX_LOGIN):
+def build(wd, arm, route, login=CODEX_LOGIN, credential={"GT_KEY": "made-up-access"}):  # noqa: B006 - only read
     with offline_builds():
         return WA.build_arm(wd, arm, W.profile_of(DAY1, arm), DAY1, route, K_PINS, {"pi": "/tmp/pi"}, "/tmp/src",
-                            login=login)
+                            login=login, credential=credential)
 
 
-class PiCodexLogin(unittest.TestCase):
-    def test_arm_k_on_the_codex_plan_holds_the_login_and_asks_sse(self):
-        with tempfile.TemporaryDirectory() as wd:
-            agent = os.path.join(wd, "K", "agent")
-            os.makedirs(agent)
-            path = os.path.join(agent, "auth.json")
-            open(path, "w").write("{}")
-            os.chmod(path, 0o644)
-            rec = build(wd, "K", "codex-subscription")
-            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
-            with open(path) as f:
-                self.assertEqual(json.load(f), {"openai-codex": {
-                    "type": "oauth", "access": "made-up-access", "refresh": "", "expires": 1798135140000,
-                    "accountId": "made-up-account"}})
-            self.assertFalse(os.path.exists(os.path.join(agent, "models.json")))
-            with open(os.path.join(agent, "settings.json")) as f:
-                written = json.load(f)
-            self.assertEqual(written, rec["settings"])
-            self.assertEqual(written["transport"], "sse")
-            self.assertEqual(written["cacheKeeper"], W.profile_of(DAY1, "K")["settings"]["cacheKeeper"])
-            self.assertEqual(rec["settings_sha256"], WA.sha256_file(rec["settings_path"]))
-            self.assertNotIn("made-up", json.dumps(rec))
-            self.assertTrue(W.guard_levels(DAY1, ["A", "K", "KP"], K_PINS)[1])
-            env = WA.arm_env(os.path.join(wd, "K"), W.profile_of(DAY1, "K"), "/tmp/b", {"GT_KEY": "k"},
-                             route="codex-subscription")
-            self.assertNotIn("GT_KEY", env)
+def files_with(text, folder):
+    """The files under `folder` that hold `text`, by their path in it."""
+    paths = [os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs]
+    return [os.path.relpath(p, folder) for p in paths if text in open(p).read()]
 
-    def test_every_other_arm_and_route_is_as_before(self):
-        for arm, route, provider in (("A", "codex-subscription", "openai-codex"), ("KP", "codex-subscription", None),
-                                     ("A", "claude-subscription", "anthropic"),
-                                     ("K", "claude-subscription", "anthropic"),
-                                     ("KP", "claude-subscription", None), ("K", "openai-api", "openai")):
-            with self.subTest(arm=arm, route=route), tempfile.TemporaryDirectory() as wd:
-                rec = build(wd, arm, route)
-                agent = os.path.join(wd, arm, "agent")
-                self.assertFalse(os.path.exists(os.path.join(agent, "auth.json")))
-                self.assertNotIn("transport", rec["settings"])
-                models = os.path.join(agent, "models.json")
-                self.assertEqual(os.path.exists(models), provider is not None)
-                if provider:
-                    with open(models) as f:
-                        self.assertEqual(json.load(f), {"providers": {provider: {"apiKey": "$GT_KEY"}}})
-                    env = WA.arm_env(os.path.join(wd, arm), W.profile_of(DAY1, arm), "/tmp/b", {"GT_KEY": "k"},
-                                     route=route)
-                    self.assertEqual(env["GT_KEY"], "k")
 
-    def test_a_login_without_an_account_or_an_expiry_is_refused(self):
-        for login in (None, H.Login("codex-subscription", "codex", "made-up-access", expires=1798135140),
-                      H.Login("codex-subscription", "codex", "made-up-access", account="made-up-account")):
-            with self.subTest(login=login), tempfile.TemporaryDirectory() as wd:
-                with self.assertRaises(SystemExit) as e:
-                    build(wd, "K", "codex-subscription", login)
-                self.assertNotIn("made-up", str(e.exception))
-                self.assertFalse(os.path.exists(os.path.join(wd, "K", "agent", "auth.json")))
+class PiLogin(unittest.TestCase):
+    CODEX = {"openai-codex": {"type": "oauth", "access": "made-up-access", "refresh": "", "expires": 1798135140000,
+                              "accountId": "made-up-account"}}
+
+    def test_a_direct_arm_has_the_credential_in_its_private_auth_json_and_nowhere_else(self):
+        def key(provider):
+            return {provider: {"type": "api_key", "key": "made-up-access"}}
+
+        for route, stored in (("codex-subscription", self.CODEX), ("claude-subscription", key("anthropic")),
+                              ("openai-api", key("openai")), ("anthropic-api", key("anthropic")),
+                              ("openrouter", key("openrouter"))):
+            for arm in ("A", "K"):
+                with self.subTest(arm=arm, route=route), tempfile.TemporaryDirectory() as wd:
+                    path = os.path.join(wd, arm, "agent", "auth.json")
+                    os.makedirs(os.path.dirname(path))
+                    open(path, "w").write("{}")
+                    os.chmod(path, 0o644)
+                    rec = build(wd, arm, route)
+                    self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+                    with open(path) as f:
+                        self.assertEqual(json.load(f), stored)
+                    self.assertEqual(files_with("made-up-access", wd), [f"{arm}/agent/auth.json"])
+                    self.assertFalse(os.path.exists(os.path.join(wd, arm, "agent", "models.json")))
+                    self.assertNotIn("made-up", json.dumps(rec))
+                    with mock.patch.dict(os.environ, {"GT_KEY": "made-up-access"}):
+                        env = WA.arm_env(os.path.join(wd, arm), W.profile_of(DAY1, arm), "/tmp/b")
+                    self.assertNotIn("GT_KEY", env)
+                    self.assertNotIn("made-up", json.dumps(env))
+
+    def test_an_arm_through_provimux_holds_no_credential(self):
+        for route in ("codex-subscription", "claude-subscription", "openai-api"):
+            with self.subTest(route=route), tempfile.TemporaryDirectory() as wd:
+                build(wd, "KP", route)
+                self.assertEqual(files_with("made-up", wd), [])
+
+    def test_only_arm_k_on_the_codex_plan_asks_sse(self):
+        self.assertTrue(W.guard_levels(DAY1, ["A", "K", "KP"], K_PINS)[1])
+        for arm in ("A", "K", "KP"):
+            for route in ("codex-subscription", "claude-subscription", "openai-api"):
+                with self.subTest(arm=arm, route=route), tempfile.TemporaryDirectory() as wd:
+                    rec = build(wd, arm, route)
+                    with open(rec["settings_path"]) as f:
+                        self.assertEqual(json.load(f), rec["settings"])
+                    self.assertEqual(rec["settings_sha256"], WA.sha256_file(rec["settings_path"]))
+                    self.assertEqual(rec["settings"].get("transport"),
+                                     "sse" if (arm, route) == ("K", "codex-subscription") else None)
+                    self.assertEqual(rec["settings"].get("cacheKeeper"),
+                                     W.profile_of(DAY1, arm)["settings"].get("cacheKeeper"))
+
+    def test_a_login_without_an_account_or_an_expiry_or_a_route_without_its_key_is_refused(self):
+        key = {"GT_KEY": "made-up-access"}
+        for route, login, credential in (
+                ("codex-subscription", None, key),
+                ("codex-subscription", H.Login("codex-subscription", "codex", "x", expires=1798135140), key),
+                ("codex-subscription", H.Login("codex-subscription", "codex", "x", account="made-up-account"), key),
+                ("openai-api", None, None), ("claude-subscription", None, {})):
+            for arm in ("A", "K"):
+                with self.subTest(arm=arm, route=route, login=login), tempfile.TemporaryDirectory() as wd:
+                    with self.assertRaises(SystemExit) as e:
+                        build(wd, arm, route, login, credential)
+                    self.assertNotIn("made-up", str(e.exception))
+                    self.assertFalse(os.path.exists(os.path.join(wd, arm, "agent", "auth.json")))
 
     def test_the_login_is_never_published_and_the_scan_refuses_its_file(self):
         with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as dest:
@@ -1036,26 +1054,30 @@ class PiCodexLogin(unittest.TestCase):
 
     def test_gateway_down_after_a_crash_deletes_the_login(self):
         with tempfile.TemporaryDirectory() as wd:
-            build(wd, "K", "codex-subscription")
+            for arm in ("A", "K"):
+                build(wd, arm, "codex-subscription")
             open(os.path.join(wd, "day.log"), "w").close()
             with mock.patch.object(W.P, "gateway_down", return_value="down") as down:
                 self.assertEqual(W.gateway_down(wd), "down")
             down.assert_called_once()
-            self.assertFalse(os.path.exists(os.path.join(wd, "K", "agent", "auth.json")))
+            self.assertEqual(files_with("made-up", wd), [])
 
-    def test_run_day_deletes_the_login_however_the_day_ends(self):
-        for how, raised in (("over", None), ("error", RuntimeError), ("SIGTERM", SystemExit), ("build", SystemExit)):
-            with self.subTest(how=how), tempfile.TemporaryDirectory() as g, tempfile.TemporaryDirectory() as parent:
+    def test_run_day_deletes_every_arm_s_credential_however_the_day_ends(self):
+        for route, (how, raised) in itertools.product(
+                ("codex-subscription", "openai-api"),
+                (("over", None), ("error", RuntimeError), ("SIGTERM", SystemExit), ("build", SystemExit))):
+            with self.subTest(route=route, how=how), tempfile.TemporaryDirectory() as g, \
+                    tempfile.TemporaryDirectory() as parent:
+                WA.write_private(os.path.join(g, "keys.env"), b"OPENAI_API_KEY=made-up-access\n")
                 sched = W.schedule(DAY1, "10:00", now=at(9, 0))
-                run_id = f"{sched['date']}-codex-subscription-gpt-6-luna"
+                run_id = f"{sched['date']}-{route}-gpt-6-luna"
                 wd, results = os.path.join(parent, run_id), os.path.join(parent, "results", run_id)
-                login_file = os.path.join(wd, "K", "agent", "auth.json")
                 arms = ["K", "A"]
                 plan = {"now": at(9, 0), "arms": arms, "not_run": [], "schedule": sched,
                         "models": {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "pins": K_PINS,
                         "prices": snap([LUNA]), "prices_error": None, "estimate": None, "run_id": run_id,
                         "results": results, "workdir": wd, "port": None, "client_home": g, "pilot": False}
-                args = argparse.Namespace(scenario="working-day-1.0", route="codex-subscription", model="gpt-6-luna",
+                args = argparse.Namespace(scenario="working-day-1.0", route=route, model="gpt-6-luna",
                                           side_model=None, arms="K,A", start="10:00", go=True, dry_run=False,
                                           pilot=False, skip_pilot=True, ceiling_usd=None, reserve=90.0,
                                           account_free="a test", pin=None, port=None, workdir=parent, client_home=g,
@@ -1069,7 +1091,7 @@ class PiCodexLogin(unittest.TestCase):
                         pass
 
                     def run(self, *a):
-                        held.append(os.path.isfile(login_file))
+                        held.extend(files_with("made-up-access", wd))
                         if how == "error":
                             raise RuntimeError("a made-up failure")
                         if how == "SIGTERM":
@@ -1079,7 +1101,7 @@ class PiCodexLogin(unittest.TestCase):
 
                 def build_arm(run_dir, arm_id, *a):
                     if how == "build" and arm_id == "A":
-                        held.append(os.path.isfile(login_file))
+                        held.extend(files_with("made-up-access", wd))
                         raise SystemExit("arm A: a made-up failure")
                     return real_build(run_dir, arm_id, *a)
 
@@ -1099,10 +1121,10 @@ class PiCodexLogin(unittest.TestCase):
                         patched.enter_context(mock.patch.object(where, name, stand_in))
                     with self.assertRaises(raised) if raised else contextlib.nullcontext():
                         W.run_day(args)
-                self.assertEqual(held, [True], "the login must be there while the arms run")
-                self.assertFalse(os.path.exists(login_file))
-                left = [os.path.join(d, f) for d, _, fs in os.walk(parent) for f in fs]
-                self.assertEqual([p for p in left if "made-up-access" in open(p).read()], [])
+                built = ["K"] if how == "build" else ["A", "K"]
+                self.assertEqual(sorted(held), [f"{a}/agent/auth.json" for a in built],
+                                 "the credential must be there while the arms run")
+                self.assertEqual(files_with("made-up-access", parent), [])
 
 
 # --- pi-cache-keeper's refusal, seen after the first step -------------------------------------------------------------

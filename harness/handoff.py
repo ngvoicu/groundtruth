@@ -10,7 +10,8 @@ token. Just before a window the client's own status command runs there (`refresh
 goes to the arms that are not the own client:
 
 - Pi straight to the provider (`pi_env`): the token as the provider's key, in the child's environment only
-  (models.json names the variable, never the value). Codex: Pi's openai-codex provider; Claude: Pi's anthropic
+  (models.json names the variable, never the value); a working day's arm has it in Pi's auth.json instead
+  (harness/workday_arms.py, `write_pi_login`). Codex: Pi's openai-codex provider; Claude: Pi's anthropic
   provider, which knows a login token (sk-ant-oat) from a key and adds Claude Code's identity itself. Devin: no Pi
   provider (no `pi` arm).
 - The scratch gateway (`gateway_credential`): one Provimux credential file in its auth folder, mode 600, built from an
@@ -207,7 +208,7 @@ def refresh(route, g, root, status_run=None):
 
 
 def pi_env(login):
-    """Pi direct's credential: the access token, for the child's environment only."""
+    """Pi direct's credential: the access token, as the run's GT_KEY."""
     if login.client == "devin":
         raise SystemExit("hand-off: Pi has no Devin provider (no `pi` arm on the devin route)")
     if login.client == "muse":
