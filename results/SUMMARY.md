@@ -306,6 +306,10 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   models. Qwen3.8 Max (unmarked) and DeepSeek V4 Flash Vision: no cache seen in two controls. Cohere reported prompts it
   had never seen as cached. 33 runs in `observed.json`; Qwen's four marked runs and `~deepseek/deepseek-flash-latest`
   (Cohere) are excluded. See the folder's README.
+- `own-clients-2026-12-27/`: GPT-6.3 Astra on the Codex login through the Codex CLI 0.180.0, one run by day with
+  `harness/probe.py`, 4 samples per age and 6 at 30 and 40 minutes. Warm in every check through 30 minutes (6 of 6 at 30),
+  2 of 6 at 40, then mixed through 2 hours; the day rule ended it before the last two 2-hour checks. Prompts of ~19,440
+  tokens, below the proof's size. One run in `observed.json`. See the folder's README.
 
 ## The limits rows of observed.json (2026-11-17)
 

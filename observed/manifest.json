@@ -3861,6 +3861,16 @@
    "options": {},
    "continues": "openrouter-2026-12-23/qwen--qwen3.8-max-0902",
    "note": "nothing asked about caching; no cache seen in two controls on 23 December, each a session of its own, so no timed check was made; OpenRouter's default route, answered by Alibaba (2 replies)"
+  },
+  {
+   "id": "own-clients-2026-12-27/CX-ASTRA",
+   "file": "results/own-clients-2026-12-27/CX-ASTRA.jsonl",
+   "route": "codex-subscription",
+   "client": "codex-cli",
+   "client_version": "0.180.0",
+   "model": "gpt-6.3-astra",
+   "base_model": "openai/gpt-6.3-astra",
+   "note": "45 of 58 timed checks warm: every check warm through 30 minutes (6 of 6 at 30), 2 of 6 at 40 minutes, then mixed through 2 hours (1 of 2). The day rule (nothing sent from 20:30 local time) ended the run before the last two of the four 2-hour checks."
   }
  ],
  "excluded": [
