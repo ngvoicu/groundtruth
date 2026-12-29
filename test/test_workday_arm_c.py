@@ -14,12 +14,15 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(REPO, "harness"))
 sys.path.insert(0, HERE)
+import clients as CL  # noqa: E402
 import day as D  # noqa: E402
+import handoff as H  # noqa: E402
 import ports as PT  # noqa: E402
 import workday as W  # noqa: E402
 import workday_arms as WA  # noqa: E402
@@ -62,7 +65,7 @@ class Meter:
 class ClaudeCode(unittest.TestCase):
     def session(self, root, name="main", env=None, meter=None):
         d = arm_dir(root)
-        e = WA.own_env(d, "claude-subscription", {"GT_KEY": "standin-plan-token"}, STANDIN)
+        e = WA.own_env(d, "claude-subscription", STANDIN)
         e.update(env or {})
         return WA.ClaudeCodeSession("C", name, "claude-opus-5-5", e, d, root, os.path.join(STANDIN, "claude"),
                                     "medium", say=lambda *a: None, meter=meter, probe=NO_PROBE), d
@@ -121,7 +124,7 @@ class ClaudeCode(unittest.TestCase):
         self.assertNotIn("rate_limit", events)
         self.assertNotIn("utilization", events)
 
-    def test_its_environment_holds_the_token_and_its_own_folders_only(self):
+    def test_its_environment_holds_its_own_folders_and_no_credential(self):
         with tempfile.TemporaryDirectory() as root:
             os.environ["ANTHROPIC_BASE_URL"] = f"http://127.0.0.1:{PT.FORBIDDEN_PORTS[0]}"
             try:
@@ -131,10 +134,9 @@ class ClaudeCode(unittest.TestCase):
             s.step("message", "x")
             s.close()
             call = rows(os.path.join(d, "state", "calls.jsonl"))[0]
-        self.assertIn("CLAUDE_CODE_OAUTH_TOKEN", call["env"])
         self.assertIn("CLAUDE_CONFIG_DIR", call["env"])
         self.assertIn("DISABLE_AUTOUPDATER", call["env"])
-        for bad in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "PI_CODING_AGENT_DIR"):
+        for bad in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "PI_CODING_AGENT_DIR"):
             self.assertNotIn(bad, call["env"])
         self.assertEqual(call["home"], os.path.join(d, "home"))
 
@@ -151,7 +153,7 @@ class ClaudeCode(unittest.TestCase):
 class Codex(unittest.TestCase):
     def session(self, root, route="codex-subscription", env=None, meter=None, name="main"):
         d = arm_dir(root)
-        e = WA.own_env(d, route, {"GT_KEY": "standin-key"}, STANDIN)
+        e = WA.own_env(d, route, STANDIN)
         e.update(env or {})
         return WA.CodexSession("C", name, "gpt-6.2-sol", e, d, root, os.path.join(STANDIN, "codex"), "medium",
                                say=lambda *a: None, meter=meter, probe=NO_PROBE), d
@@ -267,7 +269,7 @@ class Codex(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(d, "state", "calls.jsonl")))
         self.assertEqual(str(e.exception), "codex exec has no compact command")
 
-    def test_on_the_key_the_key_is_in_its_environment_and_on_the_plan_it_is_not(self):
+    def test_its_environment_names_its_folder_and_no_key_on_the_key_and_on_the_plan(self):
         with tempfile.TemporaryDirectory() as root:
             s, d = self.session(root, route="openai-api")
             s.step("message", "x")
@@ -278,10 +280,9 @@ class Codex(unittest.TestCase):
             s.step("message", "x")
             s.close()
             plan_env = rows(os.path.join(d, "state", "calls.jsonl"))[0]["env"]
-        self.assertIn("CODEX_API_KEY", key_env)
-        self.assertNotIn("CODEX_API_KEY", plan_env)
         for env in (key_env, plan_env):
             self.assertIn("CODEX_HOME", env)
+            self.assertNotIn("CODEX_API_KEY", env)
             self.assertNotIn("OPENAI_API_KEY", env)
 
     def test_openai_s_refusal_on_the_key_is_kept_in_its_own_words(self):
@@ -848,13 +849,14 @@ class Arms(unittest.TestCase):
 
 
 class Environments(unittest.TestCase):
-    def test_each_route_s_credential_by_its_client_s_own_variable_only(self):
-        cases = {"claude-subscription": "CLAUDE_CODE_OAUTH_TOKEN", "anthropic-api": "ANTHROPIC_API_KEY",
-                 "openai-api": "CODEX_API_KEY", "codex-subscription": None}
-        secret = {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "CODEX_API_KEY", "OPENAI_API_KEY", "GT_KEY"}
-        for route, var in cases.items():
-            env = WA.own_env("/tmp/run/C", route, {"GT_KEY": "v"}, "/tmp/run/tools/node_modules/.bin")
-            self.assertEqual({k for k in env if k in secret}, {var} - {None}, route)
+    def test_no_route_s_environment_holds_a_credential(self):
+        ambient = dict.fromkeys(("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "CODEX_API_KEY", "OPENAI_API_KEY",
+                                 "GT_KEY"), "ambient-secret")
+        for route in WA.OWN_CLIENT:
+            with mock.patch.dict(os.environ, ambient):
+                env = WA.own_env("/tmp/run/C", route, "/tmp/run/tools/node_modules/.bin")
+            self.assertEqual([k for k in env if CL.SECRET_NAME.search(k)], [], route)
+            self.assertNotIn("ambient-secret", env.values(), route)
             self.assertEqual(env["HOME"], "/tmp/run/C/home")
             self.assertEqual(env["TMPDIR"], "/tmp/run/C/tmp")
             state = env.get("CLAUDE_CONFIG_DIR") or env.get("CODEX_HOME")
@@ -876,6 +878,111 @@ class Environments(unittest.TestCase):
         self.assertEqual(s["model_reasoning_effort"], "medium")
         import tomllib
         self.assertEqual(tomllib.loads(text), s)
+
+
+class OwnCredential(unittest.TestCase):
+    """The run's credential is in one private file of arm C's state folder, where its client reads it, and is gone when
+    the day ends."""
+
+    KEY = "made-up-credential"
+    STORED = {"openai-api": ("auth.json", {"OPENAI_API_KEY": KEY}),
+              "anthropic-api": (".claude.json", {"primaryApiKey": KEY}),
+              "claude-subscription": (".credentials.json", {"claudeAiOauth": {
+                  "accessToken": KEY, "refreshToken": None, "expiresAt": None, "scopes": ["user:inference"],
+                  "subscriptionType": None}})}
+
+    def build(self, wd, route, credential, g=None):
+        tools = {"claude": "/tmp/claude", "codex": "/tmp/codex"}
+        with mock.patch.object(WA, "clone_work"), mock.patch.object(WA, "run", return_value="1.2.3") as run:
+            rec = WA.build_arm(wd, "C", W.profile_of(DAY1, "C"), DAY1, route, [], tools, "/tmp/src", g,
+                               credential=credential)
+        for call in run.call_args_list:
+            self.assertNotIn(self.KEY, json.dumps(call.args[1]))
+        return rec
+
+    def held(self, wd):
+        return [os.path.relpath(os.path.join(d, f), wd) for d, _, fs in os.walk(wd) for f in fs
+                if self.KEY in open(os.path.join(d, f)).read()]
+
+    def test_it_is_in_the_one_file_its_client_reads_mode_600(self):
+        for route, (name, stored) in self.STORED.items():
+            with self.subTest(route=route), tempfile.TemporaryDirectory() as wd, \
+                    tempfile.TemporaryDirectory() as dest:
+                rec = self.build(wd, route, {"GT_KEY": self.KEY})
+                path = os.path.join(wd, "C", "state", name)
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+                with open(path) as f:
+                    self.assertEqual(json.load(f), stored)
+                self.assertEqual(self.held(wd), [f"C/state/{name}"])
+                self.assertNotIn(self.KEY, json.dumps(rec))
+                WA.copy_public(os.path.join(wd, "C"), dest)
+                self.assertEqual(self.held(dest), [])
+                self.assertNotIn(name, os.listdir(dest))
+
+    def test_a_route_without_its_credential_is_refused(self):
+        for route in self.STORED:
+            for credential in (None, {}):
+                with self.subTest(route=route), tempfile.TemporaryDirectory() as wd, \
+                        self.assertRaisesRegex(SystemExit, "no credential"):
+                    self.build(wd, route, credential)
+
+    def test_it_is_deleted_with_the_copies_claude_code_keeps(self):
+        for route in self.STORED:
+            with self.subTest(route=route), tempfile.TemporaryDirectory() as wd:
+                self.build(wd, route, {"GT_KEY": self.KEY})
+                state = os.path.join(wd, "C", "state")
+                if route == "anthropic-api":       # as Claude Code 2.1.358 leaves them
+                    os.makedirs(os.path.join(state, "backups"))
+                    for copy in (".claude.json.tmp.1", "backups/.claude.json.backup.1798569016696"):
+                        shutil.copy(os.path.join(state, ".claude.json"), os.path.join(state, copy))
+                    self.assertEqual(len(self.held(wd)), 3)
+                    os.makedirs(os.path.join(state, ".claude.json.lock"))       # its lock is a folder
+                self.assertEqual(WA.remove_credential(os.path.join(wd, "C")), [])
+                self.assertEqual(self.held(wd), [])
+                self.assertFalse([f for f in os.listdir(state) if f.startswith(".claude.json")])
+                self.assertTrue(os.path.exists(os.path.join(state, WA.OWN_SETTINGS_FILE[WA.OWN_CLIENT[route]])))
+                self.assertEqual(WA.remove_credential(os.path.join(wd, "C")), [])      # again: nothing to delete
+
+    def test_a_link_among_them_is_deleted_never_what_it_names(self):
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as elsewhere:
+            self.build(wd, "anthropic-api", {"GT_KEY": self.KEY})
+            open(os.path.join(elsewhere, "kept"), "w").close()
+            link = os.path.join(wd, "C", "state", ".claude.json.lock")
+            os.symlink(elsewhere, link)
+            self.assertEqual(WA.remove_credential(os.path.join(wd, "C")), [])
+            self.assertFalse(os.path.lexists(link))
+            self.assertEqual(os.listdir(elsewhere), ["kept"])
+
+    def test_what_cannot_be_deleted_is_named_and_the_rest_still_goes(self):
+        with tempfile.TemporaryDirectory() as wd:
+            self.build(wd, "anthropic-api", {"GT_KEY": self.KEY})
+            state, backups = os.path.join(wd, "C", "state"), os.path.join(wd, "C", "state", "backups")
+            os.makedirs(backups)
+            shutil.copy(os.path.join(state, ".claude.json"), os.path.join(backups, ".claude.json.backup.1"))
+            os.chmod(state, 0o500)              # nothing can be deleted from it, but from its backups it can
+            try:
+                left = WA.remove_credential(os.path.join(wd, "C"))
+            finally:
+                os.chmod(state, 0o700)
+            self.assertEqual(left, ["C/state/.claude.json (Permission denied)"])
+            self.assertEqual(self.held(wd), ["C/state/.claude.json"])
+
+    def test_the_codex_plan_s_login_stays_to_be_copied_back(self):
+        with tempfile.TemporaryDirectory() as wd, tempfile.TemporaryDirectory() as g:
+            os.makedirs(os.path.join(g, "codex-cli"))
+            H.write_private(os.path.join(g, "codex-cli", "auth.json"),
+                            json.dumps({"OPENAI_API_KEY": None, "tokens": {"access_token": self.KEY}}).encode())
+            self.build(wd, "codex-subscription", {"GT_KEY": self.KEY}, g)
+            WA.remove_credential(os.path.join(wd, "C"))
+            self.assertEqual(self.held(wd), ["C/state/auth.json"])
+
+    def test_its_words_never_show_the_credential_its_environment_no_longer_names(self):
+        with tempfile.TemporaryDirectory() as root:
+            d = arm_dir(root)
+            s = WA.CodexSession("C", "main", "m", WA.own_env(d, "openai-api"), d, root, "/tmp/codex", "medium",
+                                say=lambda *a: None, probe=NO_PROBE, credential={"GT_KEY": self.KEY})
+            s.close()
+            self.assertEqual(s.redact(f"401 for {self.KEY}"), "401 for <secret>")
 
 
 class CodexLogin(unittest.TestCase):
@@ -1033,7 +1140,7 @@ class DryRuns(unittest.TestCase):
                                                   "--reserve", "80", "--account-free", "the chief, test"), g)
         self.assertIn("C    The vendor's own client", text)
         self.assertIn("claude -p --output-format stream-json", text)
-        self.assertIn("CLAUDE_CODE_OAUTH_TOKEN", text)
+        self.assertIn("the plan's setup token in <work>/C/state/.credentials.json only (mode 600", text)
         self.assertEqual(checks["arms"], (True, "C, K, KP"))
         self.assertFalse(checks["credential"][0])          # no token file in this client home
         self.assertTrue(checks["meter"][0])

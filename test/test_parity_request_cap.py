@@ -406,7 +406,7 @@ class GoAndDryRun(unittest.TestCase):
         made = {}
 
         def fake_pi(arm, route, model, effort, scratch, cred, gateway=None, extension=None, extra=None,
-                    max_calls=None):
+                    max_calls=None, login=None):
             made[arm] = {"max_calls": max_calls}
             return drivers[arm]
         said = []
@@ -450,6 +450,17 @@ class GoAndDryRun(unittest.TestCase):
                 code, made, raw, said = self.go(pi_pair(), self.args(rounds=1, max_requests=cap), {"pi": CountingPi()})
                 self.assertEqual(code, 0, said)
                 self.assertEqual(made["pi"]["max_calls"], calls)
+
+    def test_pi_s_credential_goes_first_whatever_fails_as_the_window_ends(self):
+        for owner, name in ((W.Watcher, "stop"), (W.Meter, "close")):
+            with self.subTest(fails=f"{owner.__name__}.{name}"):
+                shutil.rmtree(os.path.join(self.g, "parity"), ignore_errors=True)
+                pi = CountingPi()
+                pi.close = mock.Mock()
+                with mock.patch.object(owner, name, side_effect=RuntimeError("a made-up failure")), \
+                        self.assertRaisesRegex(RuntimeError, "made-up"):
+                    self.go(pi_pair(), self.args(rounds=1), {"pi": pi})
+                pi.close.assert_called_once()
 
     def test_go_refuses_an_arm_the_cap_cannot_hold(self):
         for route, model, arms, arm in (("openai-api", "gpt-6.2-sol", ["pi", "gw"], "gw"),

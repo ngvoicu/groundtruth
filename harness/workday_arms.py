@@ -20,6 +20,7 @@ the client's own records into <session>-recorder.jsonl in the recorder's shape, 
 reads Pi's. A plan's meter, wherever a client or a recorder shows it, goes to the run's private records only
 (`meter_sink`), never into a file that is published (`public_line`).
 """
+import glob
 import hashlib
 import inspect
 import json
@@ -41,6 +42,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clients as CL  # noqa: E402
+import handoff as H  # noqa: E402
 import parity as P  # noqa: E402
 import ports as PT  # noqa: E402
 import scan_secrets as SS  # noqa: E402
@@ -69,9 +71,6 @@ def install_recorder(run_dir):
     for helper in RECORDER_HELPERS:
         shutil.copy2(helper, os.path.join(run_dir, os.path.basename(helper)))
     return dest
-# Pi's provider per route: a key, or a subscription's login token (harness/handoff.py's pi_env), as parity's PiDriver
-PI_ROUTES = {"openai-api": "openai", "anthropic-api": "anthropic", "openrouter": "openrouter",
-             "codex-subscription": "openai-codex", "claude-subscription": "anthropic"}
 BUILT_ARMS = ("A", "N", "K", "KP", "C")
 # Arm C: the vendor's own client per route, and the npm package it is installed from (section 1.2). OpenRouter has
 # none. On the OpenAI key the Codex CLI is attempted at every run (OpenAI refused it on 2026-11-30 and 2026-12-01).
@@ -573,12 +572,12 @@ def build_arm(run_dir, arm_id, profile, scenario, route, pins, tools, src, clien
               credential=None):
     """The arm's folders, its clone at the scenario's commit with the scenario's `prepare` commands run, its
     packages installed by `pi install npm:<name>@<exact>`, its settings file written once, and last, where Pi goes
-    straight to the provider (is_direct), its credential in Pi's own auth.json (write_pi_login). Sends nothing to a
-    model.
+    straight to the provider (is_direct), its credential in Pi's own auth.json (harness/handoff.py, write_pi_auth). Sends
+    nothing to a model.
     Returns the arm's record: the settings as written, their sha256, and the versions as installed. Arm C (the
     vendor's own client) is build_own_arm's."""
     if profile["client"] == "own":
-        return build_own_arm(run_dir, arm_id, profile, scenario, route, tools, src, client_home)
+        return build_own_arm(run_dir, arm_id, profile, scenario, route, tools, src, client_home, credential)
     if profile["client"] != "pi" or (arm_id.split(".")[0] not in BUILT_ARMS and not profile.get("variant_of")):
         raise SystemExit(f"arm {arm_id}: its driver is not built")
     d = os.path.join(run_dir, arm_id)
@@ -591,7 +590,7 @@ def build_arm(run_dir, arm_id, profile, scenario, route, pins, tools, src, clien
     settings_path = f"{agent}/settings.json"
     with open(settings_path, "w") as f:
         json.dump({"quietStartup": True, "defaultThinkingLevel": scenario["thinking"]}, f, indent=2)
-    if is_direct(profile) and route not in PI_ROUTES:
+    if is_direct(profile) and route not in H.PI_PROVIDER:
         raise SystemExit(f"arm {arm_id}: Pi has no provider for route {route}")
     versions = {}
     by_name = {p.name: p for p in pins}
@@ -615,13 +614,13 @@ def build_arm(run_dir, arm_id, profile, scenario, route, pins, tools, src, clien
         json.dump(settings, f, indent=2)
     pi_version = run([tools["pi"], "--version"], env).strip()
     if is_direct(profile):
-        write_pi_login(d, route, credential, login)
+        H.write_pi_auth(agent, route, credential, login)
     return {"arm": arm_id, "settings": settings, "settings_sha256": sha256_file(settings_path),
             "settings_path": settings_path, "versions": versions, "pi": pi_version,
             "client": {"name": "pi", "version": pi_version}}
 
 
-# --- a direct arm's credential: Pi's own auth.json --------------------------------------------------------------------
+# --- an arm that goes straight to the provider ------------------------------------------------------------------------
 
 # pi-cache-keeper refreshes a direct Codex login only when Pi sends its requests over SSE (Pi's default is WebSocket
 # first).
@@ -636,48 +635,6 @@ def is_direct(profile):
 def keeps_codex_warm(profile, route):
     """Whether the arm runs pi-cache-keeper straight on the Codex plan."""
     return route == "codex-subscription" and is_direct(profile) and "pi-cache-keeper" in profile["packages"]
-
-
-def pi_login_path(arm_dir):
-    return os.path.join(arm_dir, "agent", "auth.json")
-
-
-def write_private(path, data):
-    """`data` (bytes) as the whole of `path`, mode 600, never through a link."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    with os.fdopen(fd, "wb") as f:
-        os.fchmod(f.fileno(), 0o600)
-        f.write(data)
-
-
-def pi_credential(route, credential, login):
-    """The run's credential as Pi stores one. On the Codex plan, a ChatGPT login, the only kind Pi's provider for it
-    takes: the access token with no refresh token, so that only the Codex CLI can ever refresh the login. On every
-    other route a key, the Claude plan's token included."""
-    if route == "codex-subscription":
-        if login is None or not login.expires or not login.account:
-            raise SystemExit("Pi's Codex login: the plan's login names no account or no expiry: refused, nothing sent")
-        return {"type": "oauth", "access": login.access, "refresh": "", "expires": int(login.expires * 1000),
-                "accountId": login.account}
-    key = (credential or {}).get("GT_KEY")
-    if not key:
-        raise SystemExit(f"Pi's key: none for route {route}: refused, nothing sent")
-    return {"type": "api_key", "key": key}
-
-
-def write_pi_login(arm_dir, route, credential, login):
-    """The run's credential into the arm's auth.json, and nowhere else: whatever the arm's model starts inherits Pi's
-    environment, and on macOS a process list can show it. remove_pi_login deletes the file when the day ends."""
-    stored = {PI_ROUTES[route]: pi_credential(route, credential, login)}
-    write_private(pi_login_path(arm_dir), json.dumps(stored).encode())
-
-
-def remove_pi_login(arm_dir):
-    """Deletes the arm's auth.json, if there is one."""
-    try:
-        os.remove(pi_login_path(arm_dir))
-    except FileNotFoundError:
-        pass
 
 
 # --- arm C: the vendor's own client ---------------------------------------------------------------------------------
@@ -703,6 +660,69 @@ def own_state(arm_dir):
     return os.path.join(arm_dir, "state")
 
 
+# Where arm C's client reads the run's credential in its state folder, by route: the file and what it holds. (On the
+# Codex plan the login is the Codex CLI's own file: codex_login_in.) Looked at on 2026-12-29 on loopback, with made-up
+# credentials: Codex CLI 0.180.0 and Claude Code 2.1.358 send the requests they send with CODEX_API_KEY,
+# ANTHROPIC_API_KEY and CLAUDE_CODE_OAUTH_TOKEN, to the same addresses. No provider was asked. Claude Code reads its
+# two files because it runs behind the Keychain barrier (own_sandboxed). Its apiKeyHelper setting is not used: it sends
+# the key in a second header too. A version that stops reading its file fails its first step as not logged in, and the
+# arm is one that never started (REFUSED_CREDENTIAL).
+OWN_LOGIN = {
+    "openai-api": ("auth.json", lambda key: {"OPENAI_API_KEY": key}),
+    "anthropic-api": (".claude.json", lambda key: {"primaryApiKey": key}),
+    "claude-subscription": (".credentials.json", lambda token: {"claudeAiOauth": {
+        "accessToken": token, "refreshToken": None, "expiresAt": None, "scopes": ["user:inference"],
+        "subscriptionType": None}}),
+}
+
+
+def write_own_login(arm_dir, route, credential):
+    """The run's credential ({"GT_KEY": value}) into the file arm C's client reads it from (OWN_LOGIN), mode 600."""
+    key = (credential or {}).get("GT_KEY")
+    if not key:
+        raise SystemExit(f"arm C: no credential for route {route}: refused, nothing sent")
+    name, content = OWN_LOGIN[route]
+    H.write_private(os.path.join(own_state(arm_dir), name), json.dumps(content(key)).encode())
+
+
+def holds_codex_plan(path):
+    """Whether `path` is the Codex plan's login (tokens), not a key."""
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        return isinstance(data, dict) and bool(data.get("tokens"))
+    except (OSError, ValueError):
+        return False
+
+
+def remove_credential(arm_dir):
+    """Deletes the run's credential from an arm's folder: Pi's auth.json, or the file arm C's client read it from,
+    with the backups Claude Code makes of its .claude.json. The Codex plan's login stays: login_back reads it.
+    Never raises for what it cannot delete: it goes on, and returns each such path with its error."""
+    state = own_state(arm_dir)
+    held = [H.pi_auth_path(os.path.join(arm_dir, "agent")), os.path.join(state, ".credentials.json")]
+    left = []
+    for folder in (state, os.path.join(state, "backups")):
+        if os.path.islink(folder):
+            left.append(f"{os.path.relpath(folder, os.path.dirname(arm_dir))} (symlink)")
+            continue
+        held += glob.glob(os.path.join(glob.escape(folder), ".claude.json*"))
+    codex = os.path.join(state, "auth.json")
+    if not holds_codex_plan(codex):
+        held.append(codex)
+    for path in held:
+        try:
+            if os.path.isdir(path) and not os.path.islink(path):    # Claude Code's lock, .claude.json.lock
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            left.append(f"{os.path.relpath(path, os.path.dirname(arm_dir))} ({e.strerror or type(e).__name__})")
+    return left
+
+
 def codex_login_in(state, client_home):
     """The Codex plan's login copied from <client-home>/codex-cli/auth.json (mode 600, never a link) into the arm's
     state folder, mode 600. Returns its sha256, to know at the end whether the client refreshed it (login_back)."""
@@ -713,7 +733,7 @@ def codex_login_in(state, client_home):
         raise SystemExit("arm C: <client-home>/codex-cli/auth.json is readable by others: refused")
     dest = os.path.join(state, "auth.json")
     with open(src, "rb") as f:
-        write_private(dest, f.read())
+        H.write_private(dest, f.read())
     return sha256_file(dest)
 
 
@@ -729,15 +749,16 @@ def login_back(arm_dir, client_home, copied_sha256):
     dest = os.path.join(client_home, "codex-cli", "auth.json")
     tmp = dest + ".workday-new"
     with open(mine, "rb") as f:
-        write_private(tmp, f.read())
+        H.write_private(tmp, f.read())
     os.replace(tmp, dest)
     return "the login was refreshed during the day: the refreshed file replaced <client-home>/codex-cli/auth.json"
 
 
-def build_own_arm(run_dir, arm_id, profile, scenario, route, tools, src, client_home=None):
+def build_own_arm(run_dir, arm_id, profile, scenario, route, tools, src, client_home=None, credential=None):
     """Arm C made real: its folders (home, tmp, records, the client's own state folder), its clone, its settings file
-    written once, and on the Codex plan the login copied into its state folder. Nothing of ~/.claude or ~/.codex is
-    read or written: the state folder is the arm's. Sends nothing to a model."""
+    written once, and last its credential in its state folder: on the Codex plan the login copied there, on every
+    other route the run's credential (write_own_login). Nothing of ~/.claude or ~/.codex is read or written: the state
+    folder is the arm's. Sends nothing to a model."""
     if route not in OWN_CLIENT:
         raise SystemExit(f"arm {arm_id}: the route {route} has no vendor's own client")
     client = OWN_CLIENT[route]
@@ -752,36 +773,30 @@ def build_own_arm(run_dir, arm_id, profile, scenario, route, tools, src, client_
     path = os.path.join(own_state(d), OWN_SETTINGS_FILE[client])
     with open(path, "w") as f:
         f.write(text)
+    env = own_env(d, route, os.path.dirname(tools[client]))
+    said = run(sandboxed([tools[client], "--version"], run_dir), env).strip()
+    m = re.search(r"\d+\.\d+\.\d+", said)
     login = None
     if route == "codex-subscription":
         login = codex_login_in(own_state(d), client_home)
-    env = own_env(d, route, {}, os.path.dirname(tools[client]))
-    said = run(sandboxed([tools[client], "--version"], run_dir), env).strip()
-    m = re.search(r"\d+\.\d+\.\d+", said)
+    else:
+        write_own_login(d, route, credential)
     return {"arm": arm_id, "settings": settings, "settings_sha256": sha256_file(path), "settings_path": path,
             "versions": {}, "client": {"name": CLIENT_ID[client], "version": m.group(0) if m else None},
             "login_sha256": login}
 
 
-def own_env(arm_dir, route, credential, tools_bin=None):
-    """Arm C's environment from nothing (base_env), with the client's state folder and the route's credential in the
-    environment only: Claude Code's CLAUDE_CONFIG_DIR, and the plan's token (CLAUDE_CODE_OAUTH_TOKEN, which it reads
-    and never stores) or the key (ANTHROPIC_API_KEY); the Codex CLI's CODEX_HOME, and on the key CODEX_API_KEY (`codex
-    exec` reads it; on the plan the login is the state folder's auth.json). No autoupdate, so the pin holds.
-    `credential` is the run's {"GT_KEY": value}."""
+def own_env(arm_dir, route, tools_bin=None):
+    """Arm C's environment from nothing (base_env), with the client's state folder: Claude Code's CLAUDE_CONFIG_DIR, the
+    Codex CLI's CODEX_HOME. The run's credential is never in it: the client reads it from its state folder
+    (OWN_LOGIN). No autoupdate, so the pin holds."""
     env = base_env(arm_dir, tools_bin)
     for k in ("PI_CODING_AGENT_DIR", "PI_SKIP_VERSION_CHECK"):
         env.pop(k, None)
-    client = OWN_CLIENT[route]
-    key = (credential or {}).get("GT_KEY")
-    if client == "claude":
+    if OWN_CLIENT[route] == "claude":
         env.update(CLAUDE_CONFIG_DIR=own_state(arm_dir), DISABLE_AUTOUPDATER="1", CLAUDE_CODE_MAX_RETRIES="0")
-        if key:
-            env["CLAUDE_CODE_OAUTH_TOKEN" if route == "claude-subscription" else "ANTHROPIC_API_KEY"] = key
     else:
         env.update(CODEX_HOME=own_state(arm_dir))
-        if key and route == "openai-api":
-            env["CODEX_API_KEY"] = key
     return env
 
 
@@ -1156,7 +1171,7 @@ class OwnSession(Session):
     client = None
 
     def __init__(self, arm, name, model, env, arm_dir, run_dir, binary, thinking, say=print, day=None, popen=None,
-                 meter=None, probe=None, clock=time.time):
+                 meter=None, probe=None, clock=time.time, credential=None):
         self.arm, self.name, self.model, self.env = arm, name, model, dict(env)
         self.arm_dir, self.run_dir, self.binary, self.thinking = arm_dir, run_dir, binary, thinking
         self.say, self.day, self.popen, self.meter = say, day, popen or subprocess.Popen, meter
@@ -1175,9 +1190,10 @@ class OwnSession(Session):
         self.proc = None
         self.plock = threading.Lock()
         self.aborted = False
-        red = CL.Redactor(self.env, [run_dir, arm_dir, os.path.expanduser("~")])
-        # the client's words as they are (an error code stays readable), less any secret of its environment, any
-        # folder of the run or the home folder, any token's shape and any e-mail address
+        red = CL.Redactor({**self.env, **(credential or {})}, [run_dir, arm_dir, os.path.expanduser("~")])
+        # the client's words as they are (an error code stays readable), less the run's credential ({"GT_KEY": value}),
+        # any secret of its environment, any folder of the run or the home folder, any token's shape and any e-mail
+        # address
         self.redact = lambda text: CL.EMAIL.sub("<e-mail>", CL.TOKEN_SHAPE.sub("<token>", red.scrub(text or "")))
 
     # the process ----------------------------------------------------------------------------------------------------
@@ -1500,7 +1516,6 @@ class CodexSession(OwnSession):
         return head + ["--json", "--dangerously-bypass-approvals-and-sandbox", "-m", self.model, "-"]
 
     def rollout(self):
-        import glob
         if not self.handle or not re.fullmatch(r"[0-9A-Za-z-]{8,64}", str(self.handle)):
             return None
         found = sorted(glob.glob(os.path.join(own_state(self.arm_dir), "sessions", "*", "*", "*",
@@ -1613,12 +1628,12 @@ def pi_model(arm_profile, route, model):
     """The model as Pi names it: provimux/<model> through Provimux, else <provider>/<model>."""
     if arm_profile.get("through") == "provimux":
         return f"provimux/{model}"
-    return f"{PI_ROUTES[route]}/{model}"
+    return f"{H.PI_PROVIDER[route]}/{model}"
 
 
 def arm_env(arm_dir, profile, tools_bin, gateway=None):
     """The environment of an arm's Pi: base_env, plus the scratch gateway's address and client key on an arm through
-    Provimux. The run's credential is never in it: a direct arm has it in its auth.json (write_pi_login)."""
+    Provimux. The run's credential is never in it: a direct arm has it in Pi's auth.json."""
     env = base_env(arm_dir, tools_bin)
     if not is_direct(profile):
         env.update(PROVIMUX_BASE_URL=gateway.base_url, PROVIMUX_API_KEY=gateway.key, PROVIMUX_FAST="false")

@@ -66,7 +66,7 @@ On a login every arm uses the own client's login: its access token only, handed 
 harness/handoff.py (Codex, Claude, Devin), so that only the own client ever refreshes it.
 
 `gateway-down --scratch <window>` after a crash: the gateway's process, its credential, client key and configuration,
-and the window's own login lock when the process that took it is gone.
+the credential of Pi's direct arm, and the window's own login lock when the process that took it is gone.
 
 The window's raw file (`<G>/parity/<window>/raw.jsonl`) and its console say equal / not equal, counts and hashes,
 never a token, a key, a session id or a line of any configuration.
@@ -335,8 +335,8 @@ def not_built(route, arm):
 
 
 def credential_env(route, g, login=None):
-    """Pi direct's credential, for the child's environment only: the login's access token (harness/handoff.py), or
-    the route's key from <G>/keys.env (mode 600). Never printed."""
+    """The route's credential as the run's GT_KEY: the login's access token (harness/handoff.py), or the route's key
+    from <G>/keys.env (mode 600). Never printed, never in a child's environment."""
     if route in LOGIN_CLIENT:
         import handoff as H
         return H.pi_env(login or H.read_login(route, g))
@@ -525,7 +525,7 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 drivers[arm] = PiDriver(arm, pair["route"], pair["model"], pi_effort(pair), scratch,
                                         token if arm == "pi" else {}, gateway, args.extension, extra,
                                         # a request cap: one provider call a Pi turn, the one the cap counted
-                                        max_calls=1 if max_requests else None)
+                                        max_calls=1 if max_requests else None, login=login)
         raw = open(os.path.join(scratch, "raw.jsonl"), "a", buffering=1)
         os.chmod(raw.name, 0o600)
         raw_lock = threading.Lock()
@@ -574,6 +574,8 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
         say(f"window: {result}")
         return 0 if result == "done" else 1
     finally:
+        for d in drivers.values():      # first: no failure below may leave Pi's credential behind
+            d.close()
         if watcher:
             watcher.stop()
         if w is not None:   # the period's ledger, also after a crash: the meter read again, and the window's charge
@@ -584,8 +586,6 @@ def go(pair, args, say=print, clock=None, status_run=None, watch_s=WATCH_S, read
                 except Exception:  # noqa: BLE001 - no reading after: the window is charged the larger of the two
                     after = (None, None)
             meter.close(clock.time(), w.primed_any, small=bool(args.small), smoke=smoke, after=after)
-        for d in drivers.values():
-            d.close()
         if gateway:
             if w is not None and upstream is None:   # a crash before the record: it is still taken from the log
                 try:

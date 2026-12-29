@@ -220,7 +220,7 @@ class ClaudeCompactionUsage(unittest.TestCase):
             os.makedirs(os.path.join(arm_dir, "work"), exist_ok=True)
             sess = WA.ClaudeCodeSession(
                 "C", "main", "claude-sonnet-5-5",
-                WA.own_env(arm_dir, "anthropic-api", {"GT_KEY": "sk-ant-test-not-real"}),
+                WA.own_env(arm_dir, "anthropic-api"),
                 arm_dir, d, "/usr/bin/true", "medium",
                 say=lambda *a: None,
                 popen=lambda argv, **kw: FakeProc(events),
@@ -292,7 +292,7 @@ class RetryAndProcessGroup(unittest.TestCase):
     def test_own_env_disables_claude_code_retries(self):
         with tempfile.TemporaryDirectory() as d:
             for route in ("anthropic-api", "claude-subscription"):
-                env = WA.own_env(d, route, {"GT_KEY": "k"})
+                env = WA.own_env(d, route)
                 self.assertEqual(env.get("CLAUDE_CODE_MAX_RETRIES"), "0")
 
     def test_own_session_uses_start_new_session_and_kills_process_group(self):

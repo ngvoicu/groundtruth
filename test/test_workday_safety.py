@@ -972,8 +972,8 @@ def offline_builds():
 
 def build(wd, arm, route, login=CODEX_LOGIN, credential={"GT_KEY": "made-up-access"}):  # noqa: B006 - only read
     with offline_builds():
-        return WA.build_arm(wd, arm, W.profile_of(DAY1, arm), DAY1, route, K_PINS, {"pi": "/tmp/pi"}, "/tmp/src",
-                            login=login, credential=credential)
+        return WA.build_arm(wd, arm, W.profile_of(DAY1, arm), DAY1, route, K_PINS,
+                            {"pi": "/tmp/pi", "claude": "/tmp/claude"}, "/tmp/src", login=login, credential=credential)
 
 
 def files_with(text, folder):
@@ -1062,23 +1062,47 @@ class PiLogin(unittest.TestCase):
             down.assert_called_once()
             self.assertEqual(files_with("made-up", wd), [])
 
+    def test_gateway_down_goes_past_claude_code_s_lock_folder_and_what_it_cannot_delete(self):
+        for stuck in (False, True):
+            with self.subTest(stuck=stuck), tempfile.TemporaryDirectory() as wd:
+                for arm in ("C", "K", "A"):
+                    build(wd, arm, "anthropic-api")
+                state = os.path.join(wd, "C", "state")
+                os.makedirs(os.path.join(state, ".claude.json.lock"))
+                self.assertEqual(len(files_with("made-up", wd)), 3)
+                if stuck:
+                    os.chmod(state, 0o500)
+                try:
+                    with mock.patch.object(W.P, "gateway_down", return_value="down") as down, \
+                            self.assertRaisesRegex(SystemExit, r"^down; CREDENTIALS NOT DELETED.*C/state/\.claude\.json \(") \
+                            if stuck else contextlib.nullcontext():
+                        W.gateway_down(wd)
+                finally:
+                    os.chmod(state, 0o700)
+                down.assert_called_once()
+                self.assertEqual(files_with("made-up", wd), ["C/state/.claude.json"] if stuck else [])
+
     def test_run_day_deletes_every_arm_s_credential_however_the_day_ends(self):
         for route, (how, raised) in itertools.product(
-                ("codex-subscription", "openai-api"),
-                (("over", None), ("error", RuntimeError), ("SIGTERM", SystemExit), ("build", SystemExit))):
+                ("codex-subscription", "openai-api", "anthropic-api"),
+                (("over", None), ("error", RuntimeError), ("SIGTERM", SystemExit), ("build", SystemExit),
+                 ("stuck", SystemExit))):
+            if how == "stuck" and route != "anthropic-api":
+                continue
             with self.subTest(route=route, how=how), tempfile.TemporaryDirectory() as g, \
                     tempfile.TemporaryDirectory() as parent:
-                WA.write_private(os.path.join(g, "keys.env"), b"OPENAI_API_KEY=made-up-access\n")
+                H.write_private(os.path.join(g, "keys.env"), b"OPENAI_API_KEY=made-up-access\nANTHROPIC_API_KEY=made-up-access\n")
                 sched = W.schedule(DAY1, "10:00", now=at(9, 0))
                 run_id = f"{sched['date']}-{route}-gpt-6-luna"
                 wd, results = os.path.join(parent, run_id), os.path.join(parent, "results", run_id)
-                arms = ["K", "A"]
+                arms = ["K", "A"] if route == "codex-subscription" else ["C", "K", "A"]
+                state = os.path.join(wd, "C", "state")
                 plan = {"now": at(9, 0), "arms": arms, "not_run": [], "schedule": sched,
                         "models": {"main": "gpt-6-luna", "side": "gpt-6-luna"}, "pins": K_PINS,
                         "prices": snap([LUNA]), "prices_error": None, "estimate": None, "run_id": run_id,
                         "results": results, "workdir": wd, "port": None, "client_home": g, "pilot": False}
                 args = argparse.Namespace(scenario="working-day-1.0", route=route, model="gpt-6-luna",
-                                          side_model=None, arms="K,A", start="10:00", go=True, dry_run=False,
+                                          side_model=None, arms=",".join(arms), start="10:00", go=True, dry_run=False,
                                           pilot=False, skip_pilot=True, ceiling_usd=None, reserve=90.0,
                                           account_free="a test", pin=None, port=None, workdir=parent, client_home=g,
                                           site_data=None)
@@ -1092,6 +1116,10 @@ class PiLogin(unittest.TestCase):
 
                     def run(self, *a):
                         held.extend(files_with("made-up-access", wd))
+                        if route == "anthropic-api":
+                            os.makedirs(os.path.join(state, ".claude.json.lock"))       # as Claude Code leaves it
+                        if how == "stuck":
+                            os.chmod(state, 0o500)
                         if how == "error":
                             raise RuntimeError("a made-up failure")
                         if how == "SIGTERM":
@@ -1111,7 +1139,8 @@ class PiLogin(unittest.TestCase):
                     (H, "refresh", mock.Mock()), (H, "read_login", lambda *a: CODEX_LOGIN),
                     (H, "check_fresh", mock.Mock()),
                     (W, "make_meter", lambda *a, **k: mock.Mock(**{"start.return_value": None})),
-                    (WA, "install_tools", lambda *a: {"pi": "/tmp/pi"}), (WA, "install_recorder", mock.Mock()),
+                    (WA, "install_tools", lambda *a: {"pi": "/tmp/pi", "codex": "/tmp/codex",
+                                                                   "claude": "/tmp/claude"}), (WA, "install_recorder", mock.Mock()),
                     (WA, "prepare_source", lambda *a: "/tmp/src"), (WA, "build_arm", build_arm),
                     (W, "guard_day_rule", lambda *a: ("day rule", True, "ok")), (W, "claim", mock.Mock()),
                     (W, "scan_or_hold", lambda *a: (True, None)), (W, "noise_of", lambda *a: []),
@@ -1119,12 +1148,23 @@ class PiLogin(unittest.TestCase):
                 with offline_builds(), contextlib.ExitStack() as patched:
                     for where, name, stand_in in stand_ins:
                         patched.enter_context(mock.patch.object(where, name, stand_in))
-                    with self.assertRaises(raised) if raised else contextlib.nullcontext():
+                    with self.assertRaises(raised) if raised else contextlib.nullcontext() as stopped:
                         W.run_day(args)
-                built = ["K"] if how == "build" else ["A", "K"]
-                self.assertEqual(sorted(held), [f"{a}/agent/auth.json" for a in built],
+                    reported = W.report.call_count
+                own = "C/state/" + (".claude.json" if route == "anthropic-api" else "auth.json")
+                built = [a for a in arms if how != "build" or a != "A"]
+                self.assertEqual(sorted(held), sorted(own if a == "C" else f"{a}/agent/auth.json" for a in built),
                                  "the credential must be there while the arms run")
-                self.assertEqual(files_with("made-up-access", parent), [])
+                if how == "stuck":      # the one that cannot go stops nothing after it: named, and the day an error
+                    os.chmod(state, 0o700)
+                    self.assertEqual(files_with("made-up-access", wd), [own])
+                    self.assertRegex(str(stopped.exception), "^CREDENTIALS NOT DELETED")
+                    self.assertIn(f"{own} (Permission denied)", str(stopped.exception))
+                    with open(os.path.join(wd, "day.log")) as f:
+                        self.assertIn("CREDENTIALS NOT DELETED", f.read())
+                    self.assertTrue(reported)
+                else:
+                    self.assertEqual(files_with("made-up-access", parent), [])
 
 
 # --- pi-cache-keeper's refusal, seen after the first step -------------------------------------------------------------

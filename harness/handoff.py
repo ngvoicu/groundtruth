@@ -9,11 +9,9 @@ CLAUDE_CODE_OAUTH_TOKEN (harness/clients.py), the other arms as their Claude sub
 token. Just before a window the client's own status command runs there (`refresh`), then the **access token only**
 goes to the arms that are not the own client:
 
-- Pi straight to the provider (`pi_env`): the token as the provider's key, in the child's environment only
-  (models.json names the variable, never the value); a working day's arm has it in Pi's auth.json instead
-  (harness/workday_arms.py, `write_pi_login`). Codex: Pi's openai-codex provider; Claude: Pi's anthropic
-  provider, which knows a login token (sk-ant-oat) from a key and adds Claude Code's identity itself. Devin: no Pi
-  provider (no `pi` arm).
+- Pi straight to the provider (`write_pi_auth`): the token in Pi's own auth.json, mode 600, in the arm's agent folder.
+  Codex: Pi's openai-codex provider, as a login; Claude: Pi's anthropic provider, which knows a login token
+  (sk-ant-oat) from a key and adds Claude Code's identity itself. Devin: no Pi provider (no `pi` arm).
 - The scratch gateway (`gateway_credential`): one Provimux credential file in its auth folder, mode 600, built from an
   allow-list of fields with the refresh token empty. Devin's login has no refresh token at all: its session token is
   the credential, as Provimux's own `-devin-login` stores it.
@@ -27,9 +25,9 @@ which mints the Muse Code key the subscription applies to and writes it to one f
 credential built from it with no device token (so it cannot mint another key), and there is no `pi` arm (Pi has no
 Meta provider of its own here).
 
-So only the own client can ever refresh (rotate) the login. The token is never printed, logged or written anywhere
-but the child's environment and that one file, which `parity.py`'s gateway_down removes with the gateway (also
-after a crash: `parity.py gateway-down --scratch <window>`). A token that expires before the window would end is
+So only the own client can ever refresh (rotate) the login. The token is never printed or logged, and written only to
+those two files: Pi's goes when its driver closes, the gateway's with the gateway (`parity.py gateway-down --scratch
+<window>` removes both after a crash). A token that expires before the window would end is
 refused before anything is sent (`check_fresh`): the own client refreshes it on its next use, not the hand-off.
 """
 import base64
@@ -49,6 +47,9 @@ LOGIN_FILES = {
     # a folder: Provimux names its login file by the account (meta-<email>-<hash>.json); exactly one must be there
     "meta-subscription": ("muse", os.path.join("muse-code", "meta-login")),
 }
+# Pi's own provider for each route it can reach straight.
+PI_PROVIDER = {"openai-api": "openai", "anthropic-api": "anthropic", "openrouter": "openrouter",
+               "codex-subscription": "openai-codex", "claude-subscription": "anthropic"}
 META_BASE_URL = "https://api.meta.ai/v1"
 MARGIN_S = 900          # a token must outlive the window's planned end by this much
 REFRESH_FIELDS = ("refresh_token", "refreshToken", "refresh")
@@ -214,6 +215,49 @@ def pi_env(login):
     if login.client == "muse":
         raise SystemExit("hand-off: no `pi` arm on the Muse subscription (Pi reaches Meta through the scratch gateway)")
     return {"GT_KEY": login.access}
+
+
+def write_private(path, data):
+    """`data` (bytes) as the whole of `path`, mode 600, never through a link."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "wb") as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(data)
+
+
+def pi_credential(route, credential, login):
+    """The run's credential as Pi stores one. On the Codex plan, a ChatGPT login, the only kind Pi's provider for it
+    takes: the access token with no refresh token, so that only the Codex CLI can ever refresh the login. On every
+    other route a key, the Claude plan's token included."""
+    if route == "codex-subscription":
+        if login is None or not login.expires or not login.account:
+            raise SystemExit("Pi's Codex login: the plan's login names no account or no expiry: refused, nothing sent")
+        return {"type": "oauth", "access": login.access, "refresh": "", "expires": int(login.expires * 1000),
+                "accountId": login.account}
+    key = (credential or {}).get("GT_KEY")
+    if not key:
+        raise SystemExit(f"Pi's key: none for route {route}: refused, nothing sent")
+    return {"type": "api_key", "key": key}
+
+
+def pi_auth_path(agent):
+    return os.path.join(agent, "auth.json")
+
+
+def write_pi_auth(agent, route, credential, login):
+    """The run's credential into the auth.json of the Pi agent folder `agent`, and nowhere else: whatever the arm's
+    model starts inherits Pi's environment, and on macOS a process list can show it. Whoever writes it removes it
+    (remove_pi_auth) when the arm is done."""
+    stored = {PI_PROVIDER[route]: pi_credential(route, credential, login)}
+    write_private(pi_auth_path(agent), json.dumps(stored).encode())
+
+
+def remove_pi_auth(agent):
+    """Deletes the agent folder's auth.json, if there is one."""
+    try:
+        os.remove(pi_auth_path(agent))
+    except FileNotFoundError:
+        pass
 
 
 def own_env(login):

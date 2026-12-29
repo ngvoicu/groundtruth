@@ -520,7 +520,7 @@ python3 harness/workday.py --scenario working-day-1.0 --route openai-api --model
 Other commands: `report <run>` (build `run.json` again from the raw files, offline),
 `publish <run id or work folder>` (a finished day's public files made, scanned and copied again from its raw ones, then
 the report, offline: for a day the secret scan held; never a pilot), `validate <run or workday.json>`,
-`gateway-down <run id or work folder>` (after a crash: the scratch gateway down, every direct arm's `auth.json` deleted).
+`gateway-down <run id or work folder>` (after a crash: the scratch gateway down, the arms' credentials deleted, but the Codex plan's login of arm C).
 
 **What the dry run prints**, having sent nothing to a model:
 
@@ -570,13 +570,20 @@ $12.74, $8.59, $7.39 and $8.91, to the cent; and the expected and ceiling figure
 - **Keep-warm refused.** After the first answered message of an arm with pi-cache-keeper the runner reads the
   extension's log: a refusal to keep the cache warm is a WARNING in `day.log` at once, and an alert on macOS. The day
   goes on.
-- **Secrets.** A key or token is never printed, and never in the environment of an arm's Pi: every command the arm's
-  model runs would inherit it, and on macOS a process list can show it to another arm (on 2026-12-26 one did). It is
-  written only to files of the run's folder, mode 600:
+- **Secrets.** A key or token is never printed, and never in the environment of an arm's client: every command the
+  arm's model runs would inherit it, and on macOS a process list can show it to another arm (on 2026-12-26 one did). It
+  is written only to files of the run's folder, mode 600:
   - a direct arm's `<arm>/agent/auth.json`, where Pi keeps its own credentials: the Codex plan's as a login with no
     refresh token, every other as a key. The runner deletes it when the day ends, on an error or a SIGTERM too;
   - the scratch gateway's credential, removed with the gateway;
-  - arm C's Codex CLI login. On the other routes arm C's client still takes its credential from its environment.
+  - a file of arm C's state folder, where its client reads it: `auth.json` (the Codex CLI, the plan's login or the
+    key), `.credentials.json` (Claude Code, the plan's token) or `.claude.json` (Claude Code, the key). The runner
+    deletes it when the day ends, except the Codex plan's login. On 2026-12-29, on loopback and with made-up
+    credentials, Codex CLI 0.180.0 and Claude Code 2.1.358 sent the same requests as with the credential in their
+    environment; no provider was asked. A version that does not read its file fails its first step as not logged in.
+
+    A credential the runner cannot delete stops nothing: every other is deleted, and the run names it in `day.log` and
+    exits with an error.
 
   The run's public files are made in the work folder first (no home folder path, no e-mail address, no plan's quota
   field or figure) and pass `harness/scan_secrets.py`, its secrets from the run's own credential files only, before

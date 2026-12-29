@@ -16,12 +16,12 @@ Warm, as in probe.py and agent_gateway.py: the cache read covers the arm's basel
 
 Pi runs with PI_CODING_AGENT_DIR, HOME and TMPDIR in --scratch, cache warming off, no skills, prompt templates or
 context files, only the recorder extension (harness/codex_cache_ab_recorder.ts; d adds pi-provimux), under
-sandbox-exec with no file write under the home folder outside --scratch. Pi's arms b, c and e present the Codex CLI
-login's access token as the openai-codex provider's key (models.json "$GT_CODEX_TOKEN"); the scratch Provimux gets the
-same access token without its refresh token, so nothing but Codex CLI can ever refresh (rotate) that login.
+sandbox-exec with no file write under the home folder outside --scratch. Pi's arms b, c, e and f present the Codex CLI
+login's access token as Pi's own login (the agent folder's auth.json, mode 600, there only while Pi runs); they and the
+scratch Provimux get it without its refresh token, so nothing but Codex CLI can ever refresh (rotate) that login.
 
-The token is read from the login file into the child's environment only; it is never printed, logged or written
-outside --scratch (the scratch gateway's credential file, removed by `gateway-down`).
+The token is never printed, logged, in a child's environment or written outside --scratch (`gateway-down` removes the
+scratch gateway's credential file, and what a killed run left in a Pi arm's folder).
 
     python3 harness/codex_cache_ab.py setup --scratch S
     python3 harness/codex_cache_ab.py gateway-up --scratch S --port 18517
@@ -39,7 +39,6 @@ from 08:00 to 20:00 Bucharest time, sends nothing with less than 5 s left before
 timeout at the time left.
 """
 import argparse
-import base64
 import datetime as dt
 import glob
 import hashlib
@@ -61,6 +60,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clients as C  # noqa: E402
 import day as DAY  # noqa: E402
+import handoff as H  # noqa: E402
 import ports  # noqa: E402
 import probe as P  # noqa: E402
 from agent_gateway import LIMIT_WORDS, answered_by_model, sandbox_profile  # noqa: E402
@@ -91,16 +91,8 @@ def client_home():
 
 
 def codex_login():
-    """The Codex CLI login's access token, account id and id token (never printed)."""
-    with open(os.path.join(client_home(), "codex-cli", "auth.json")) as f:
-        t = json.load(f)["tokens"]
-    return t["access_token"], t.get("account_id"), t.get("id_token")
-
-
-def jwt_claims(tok):
-    p = tok.split(".")[1]
-    p += "=" * (-len(p) % 4)
-    return json.loads(base64.urlsafe_b64decode(p))
+    """The Codex CLI login as it is now (harness/handoff.py): its access token, never its refresh token."""
+    return H.read_login("codex-subscription", client_home())
 
 
 def h12(s):
@@ -158,11 +150,9 @@ def setup(a):
         with open(os.path.join(ad, "settings.json"), "w") as f:
             json.dump(settings, f)
         if arm in "bcef":
-            prov = {"apiKey": "$GT_CODEX_TOKEN"}
-            if a.dry_base_url:
-                prov["baseUrl"] = a.dry_base_url
+            providers = {"openai-codex": {"baseUrl": a.dry_base_url}} if a.dry_base_url else {}
             with open(os.path.join(ad, "models.json"), "w") as f:
-                json.dump({"providers": {"openai-codex": prov}}, f)
+                json.dump({"providers": providers}, f)
     print("setup: done")
 
 
@@ -202,25 +192,7 @@ def gateway_up(a):
     with open(conf, "w") as f:
         f.write(cfg)
     os.chmod(conf, 0o600)
-    tok, acct, idt = codex_login()
-    claims = jwt_claims(tok)
-    auth = claims.get("https://api.openai.com/auth") or {}
-    email = ""
-    if idt:
-        try:
-            email = jwt_claims(idt).get("email") or ""
-        except Exception:  # noqa: BLE001
-            email = ""
-    cred = {"type": "codex", "access_token": tok, "refresh_token": "", "id_token": "",
-            "account_id": acct or auth.get("chatgpt_account_id") or "", "email": email,
-            "expired": dt.datetime.fromtimestamp(claims["exp"], dt.timezone.utc).isoformat(),
-            "last_refresh": dt.datetime.now(dt.timezone.utc).isoformat()}
-    if auth.get("chatgpt_plan_type"):
-        cred["plan_type"] = auth["chatgpt_plan_type"]
-    cp = os.path.join(pmx, "auths", "codex-gt.json")
-    fd = os.open(cp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(cred, f)
+    H.write_private(os.path.join(pmx, "auths", "codex-gt.json"), json.dumps(H.gateway_record(codex_login())).encode())
     env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
     env.update(HOME=os.path.join(s, "home"), TMPDIR=os.path.join(s, "tmp"), WRITABLE_PATH=os.path.join(pmx, "writable"))
     version = subprocess.run(["provimux", "-v"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
@@ -255,6 +227,8 @@ def gateway_up(a):
 
 def gateway_down(a):
     s = os.path.abspath(a.scratch)
+    for arm in "bcef":      # left only by a run that was killed
+        H.remove_pi_auth(pi_agent_dir(s, arm))
     pmx = os.path.join(s, "pmx")
     pidf = os.path.join(pmx, "pid")
     if os.path.exists(pidf):
@@ -312,8 +286,7 @@ class Arms:
         self.codex = None
         self.codex_tmp = None
         self.codex_sessions = {}
-        tok, acct, _ = codex_login()
-        self.login_hash = h12(acct or jwt_claims(tok)["https://api.openai.com/auth"]["chatgpt_account_id"])
+        self.login_hash = h12(codex_login().account)
 
     # Codex CLI ------------------------------------------------------------------------------------------------------
     def codex_session(self):
@@ -358,9 +331,10 @@ class Arms:
     def run_pi(self, arm, role, sample, text):
         self.n += 1
         recf = os.path.join(self.s, "records", f"{sample}-{self.n:03d}-{role}.jsonl")  # one file per invocation
+        agent, login = pi_agent_dir(self.s, arm), None
         env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
         env.update(HOME=os.path.join(self.s, "home"), TMPDIR=os.path.join(self.s, "tmp"),
-                   PI_CODING_AGENT_DIR=pi_agent_dir(self.s, arm), PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1",
+                   PI_CODING_AGENT_DIR=agent, PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1",
                    GT_RECORD=recf)
         exts = []
         check_saved_arms(self.s, arm)   # the saved folder as it is now, at each invocation
@@ -371,7 +345,7 @@ class Arms:
             exts += ["-e", self.a.extension]
             model = f"provimux/{MODEL}"
         else:
-            env["GT_CODEX_TOKEN"] = codex_login()[0]
+            login = codex_login()
             model = f"openai-codex/{MODEL}"
         if arm == "e":
             env["GT_ADD_THREAD_ID"] = "1"
@@ -382,6 +356,8 @@ class Arms:
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sample, "--model", model,
                 "--thinking", EFFORT, text]
         argv = ports.sandboxed(argv, sandbox_profile(self.s), f"codex_cache_ab arm {arm}: Pi")
+        if login:
+            H.write_pi_auth(agent, login.route, None, login)
         t0 = time.time()
         try:
             p = subprocess.run(argv, env=env, cwd=os.path.join(self.s, "work"), capture_output=True, text=True,
@@ -389,6 +365,8 @@ class Arms:
             code, err = p.returncode, p.stderr
         except subprocess.TimeoutExpired:
             code, err = "timeout", ""
+        finally:
+            H.remove_pi_auth(agent)
         recs = read_records(recf)
         reqs = [r for r in recs if r["ev"] == "request"]
         hdrs = [r for r in recs if r["ev"] == "headers"]
@@ -404,7 +382,8 @@ class Arms:
                "model_ok": bool(last) and bool(last.get("model")) and answered_by_model(last.get("model"), MODEL),
                "status": [r.get("status") for r in resps]}
         if code != 0:
-            out["stderr"] = C.Redactor(env, [self.s, os.path.expanduser("~")])(err or "")[-400:]
+            secrets = {**env, "GT_KEY": login.access} if login else env
+            out["stderr"] = C.Redactor(secrets, [self.s, os.path.expanduser("~")])(err or "")[-400:]
         # what the request carried: equal to the session id or not, never a value
         out["keys"] = {"prompt_cache_key_eq": [r.get("prompt_cache_key_eq") for r in reqs],
                        "session_id_eq": [h.get("session_id_eq") for h in hdrs],

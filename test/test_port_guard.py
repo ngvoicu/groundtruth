@@ -45,6 +45,7 @@ import pool  # noqa: E402
 import ports  # noqa: E402
 import test_ports  # noqa: E402  (its NoDefault: imported as a module, so that its tests run once)
 import mac_rule  # noqa: E402
+from test_codex_cache_ab_login import LOGIN as CODEX_LOGIN  # noqa: E402
 
 FORBIDDEN = test_ports.FORBIDDEN
 
@@ -662,7 +663,7 @@ class OnlyOnTheMac(unittest.TestCase):
                     codex_cache_ab.setup(argparse.Namespace(scratch=s, dry_base_url=None))
                 arms = codex_cache_ab.Arms.__new__(codex_cache_ab.Arms)
                 arms.a, arms.s, arms.n = argparse.Namespace(port=18530, extension="/nowhere"), s, 0
-                with mock.patch.object(codex_cache_ab, "codex_login", return_value=("tok", "acct", None)):
+                with mock.patch.object(codex_cache_ab, "codex_login", return_value=CODEX_LOGIN):
                     self.refused(lambda: arms.run_pi("b", "baseline", "x", "text"))   # codex_cache_ab's Pi arms
                 self.refused(lambda: codex_cache_ab.gateway_up(argparse.Namespace(port=18530, scratch=s)))
                 argv = ["ab", "run", "--scratch", s, "--outfile", os.path.join(home, "raw.jsonl"), "--arms", "abcdef"]
@@ -671,7 +672,7 @@ class OnlyOnTheMac(unittest.TestCase):
                 # parity: the scratch gateway, Pi's arms, the session arm, the vendors' clients, --go and limits --go
                 self.refused(lambda: parity.Gateway(os.path.join(home, "g"), 18530).up())
                 self.assertFalse(os.path.exists(os.path.join(home, "g", "pmx")))   # nothing written first
-                pd = parity.PiDriver("pi", "openrouter", "m", "low", os.path.join(home, "p"), {"K": "v"})
+                pd = parity.PiDriver("pi", "openrouter", "m", "low", os.path.join(home, "p"), {"GT_KEY": "v"})
                 with mock.patch.object(pd, "timeout_s", return_value=60, create=True):
                     self.refused(lambda: pd._run("sid", "baseline", "text"))
                 import parity_session
@@ -826,7 +827,7 @@ class ALegalPortInEveryArm(unittest.TestCase):
                 seen[env["PI_CODING_AGENT_DIR"][-1]] = (argv, env)
                 return subprocess.CompletedProcess(argv, 0, "", "")
 
-            with mock.patch.object(codex_cache_ab, "codex_login", return_value=("tok", "acct", None)), \
+            with mock.patch.object(codex_cache_ab, "codex_login", return_value=CODEX_LOGIN), \
                     mock.patch.object(codex_cache_ab.subprocess, "run", side_effect=run):
                 for arm in "bcdef":
                     arms.run_pi(arm, "baseline", f"s{arm}", "x")

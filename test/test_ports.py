@@ -471,7 +471,7 @@ class CodexRunTrustsNothingSaved(unittest.TestCase):
         for arm in "bcef":
             if base is not None:
                 with open(os.path.join(s, f"agent-{arm}", "models.json"), "w") as f:
-                    json.dump({"providers": {"openai-codex": {"apiKey": "$GT_CODEX_TOKEN", "baseUrl": base}}}, f)
+                    json.dump({"providers": {"openai-codex": {"baseUrl": base}}}, f)
             if settings_extra:
                 path = os.path.join(s, f"agent-{arm}", "settings.json")
                 with open(path) as f:

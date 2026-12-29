@@ -1160,15 +1160,16 @@ def own_words(client, route, scenario, models):
     """Arm C as it would run, in one paragraph: the client, its folders, its command and its credential, by name."""
     settings, _ = WA.own_settings(client, scenario)
     if client == "claude":
-        cred = ("the plan's setup token as CLAUDE_CODE_OAUTH_TOKEN" if route == "claude-subscription"
-                else "the key as ANTHROPIC_API_KEY")
+        cred = "the plan's setup token" if route == "claude-subscription" else "the key"
         return (f"Claude Code: its own CLAUDE_CONFIG_DIR <work>/C/state (settings.json {{}}), HOME and TMPDIR; "
                 f"`claude -p --output-format stream-json --verbose --model <{models['main']} | {models['side']}> "
                 f"--effort {scenario['thinking']} --permission-mode bypassPermissions` with --session-id, then --resume, "
-                f"per session; {cred}, in its environment only; sandbox-exec with the Keychain barrier")
+                f"per session; {cred} in <work>/C/state/{WA.OWN_LOGIN[route][0]} only (mode 600, deleted when the day "
+                "ends); sandbox-exec with the Keychain barrier")
     cred = ("the plan's login copied into <work>/C/state/auth.json (mode 600), copied back if Codex refreshes it"
-            if route == "codex-subscription" else "the key as CODEX_API_KEY, in its environment only (attempted: "
-                                                  "OpenAI refused Codex on this organisation's keys before)")
+            if route == "codex-subscription" else "the key in <work>/C/state/auth.json only (mode 600, deleted when "
+                                                  "the day ends; attempted: OpenAI refused Codex on this "
+                                                  "organisation's keys before)")
     return (f"the Codex CLI: its own CODEX_HOME <work>/C/state (config.toml {json.dumps(settings)}), HOME and "
             f"TMPDIR; `codex exec --json --dangerously-bypass-approvals-and-sandbox -m <{models['main']} | "
             f"{models['side']}> -`, then `codex exec resume <thread>`, per session; {cred}; sandbox-exec; no compact "
@@ -1634,10 +1635,10 @@ class Day:
         arm_dir = os.path.join(self.workdir, arm)
         if profile["client"] == "own":
             client = WA.OWN_CLIENT[self.route]
-            env = WA.own_env(arm_dir, self.route, self.credential, os.path.dirname(self.tools[client]))
+            env = WA.own_env(arm_dir, self.route, os.path.dirname(self.tools[client]))
             sess = self.own_session_class(arm, name, self.models[role], env, arm_dir, self.workdir,
                                           self.tools[client], self.s["thinking"], say=self.say, day=self.day,
-                                          meter=self.meter_seen, clock=self.clock)
+                                          meter=self.meter_seen, clock=self.clock, credential=self.credential)
             return self.enlist(sess)
         env = WA.arm_env(arm_dir, profile, os.path.dirname(self.tools["pi"]), self.gateway)
         model = WA.pi_model(profile, self.route, self.models[role])
@@ -1895,7 +1896,7 @@ def run_day(args):
         envs = []
         for a in plan["arms"]:
             prof, ad = profile_of(scenario, a), os.path.join(wd, a)
-            envs.append(WA.own_env(ad, args.route, credential) if prof["client"] == "own" else
+            envs.append(WA.own_env(ad, args.route) if prof["client"] == "own" else
                         WA.arm_env(ad, prof, os.path.dirname(tools["pi"]), gateway))
         ok, words = guard_ports(plan["port"], envs)[1:]
         if not ok:
@@ -1938,8 +1939,10 @@ def run_day(args):
             for a in plan["arms"]:
                 records[a].setdefault("stopped", day.stop_public)
     finally:
-        for a in plan["arms"]:      # first: no failure below may leave a credential behind
-            WA.remove_pi_login(os.path.join(wd, a))
+        # first: no failure below may leave a credential behind
+        left = [path for a in plan["arms"] for path in WA.remove_credential(os.path.join(wd, a))]
+        if left:
+            say(credentials_left(left, plan["run_id"]), log=log)
         if gateway:
             say(P.gateway_down(os.path.join(wd, "KP", "gw")), log=log)
         if meter is not None:
@@ -1966,9 +1969,16 @@ def run_day(args):
     if pilot_mode:
         say("the pilot is over: its rate is in <client-home>/workday/pilots.jsonl (private); its raw files stay in "
             "the work folder", log=log)
-        return
-    say(f"the day is over: raw files in {os.path.relpath(plan['results'], ROOT)}", log=log)
-    first_report(plan["results"])
+    else:
+        say(f"the day is over: raw files in {os.path.relpath(plan['results'], ROOT)}", log=log)
+        first_report(plan["results"])
+    if left:
+        raise SystemExit(credentials_left(left, plan["run_id"]))
+
+
+def credentials_left(left, run):
+    return (f"CREDENTIALS NOT DELETED in the work folder: {'; '.join(left)}. Delete them by hand, or try again: "
+            f"workday.py gateway-down {run}")
 
 
 def write_pilot(g, plan, args, scenario, meter, wd):
@@ -2173,11 +2183,14 @@ def publish_again(which, g=None):
 
 
 def gateway_down(which, g=None):
-    """After a crash: a run's scratch gateway down and its arms' Pi logins deleted, by the run's id or work folder."""
+    """After a crash: a run's scratch gateway down and its arms' credentials deleted, by the run's id or work folder."""
     wd = work_folder(which, g or P.client_home())
-    for agent in glob.glob(os.path.join(wd, "*", "agent")):
-        WA.remove_pi_login(os.path.dirname(agent))
-    return P.gateway_down(os.path.join(wd, "KP", "gw"))
+    left = [path for records in sorted(glob.glob(os.path.join(wd, "*", "records")))
+            for path in WA.remove_credential(os.path.dirname(records))]
+    said = P.gateway_down(os.path.join(wd, "KP", "gw"))
+    if left:
+        raise SystemExit(f"{said}; {credentials_left(left, which)}")
+    return said
 
 
 def pilot(args):

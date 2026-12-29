@@ -41,6 +41,38 @@ def write_rows(root, path, rows):
         f.write("".join(json.dumps(r) + "\n" for r in rows))
 
 
+def published():
+    """observed.json, as committed."""
+    with open(os.path.join(ROOT, bo.OUT)) as f:
+        return json.load(f)
+
+
+def typescript_runs(data):
+    """The published runs of the TypeScript probe: {id: (the entry, its raw file)}."""
+    out = {}
+    for e in data["cache"]:
+        if e["source"].endswith(".json") and not e.get("parity_arm"):
+            with open(os.path.join(ROOT, e["source"])) as f:
+                out[e["id"]] = (e, json.load(f))
+    return out
+
+
+def ended_at_a_cold_control(raw):
+    """Whether a raw file of the TypeScript probe is of a run that ended at its control, which missed."""
+    return raw["status"] == "no-observable-cache" and not raw["checks"] and not raw["control"]["warm"]
+
+
+def primed_at(raw):
+    """The median size a raw file of the TypeScript probe records for its samples' primings, None when it records
+    none (only the Google C2 ladders do)."""
+    sizes = sorted(c["prime"]["promptTokens"] for c in raw["checks"] if "prime" in c)
+    return sizes[len(sizes) // 2] if sizes else None
+
+
+# Two Google C2 ladders, and that median.
+C2_PROMPT_TOKENS = {"google-api-2026-12-20/gemini-4-hydrogen": 22680, "google-api-2026-12-21/gemini-helium": 22699}
+
+
 @contextlib.contextmanager
 def at_root(root):
     old, bo.ROOT = bo.ROOT, root
@@ -73,14 +105,29 @@ class F1TheSizeHasTwoBounds(unittest.TestCase):
             self.assertEqual(got, [code] if code else [], size)
 
     def test_the_published_file(self):
-        with open(os.path.join(ROOT, bo.OUT)) as f:
-            cache = {e["id"]: e for e in json.load(f)["cache"]}
+        cache = {e["id"]: e for e in published()["cache"]}
         for rid in ("own-clients-2026-11-24/DV1", "own-clients-2026-11-24/DV2", "own-clients-2026-11-24/DV3"):
             self.assertIn("size_above_realistic", codes(cache[rid]["proof"]), rid)
         for model in ("haiku", "opus", "sonnet"):
             p = cache[f"parity-2026-12-02-devin/{model}-gw"]["proof"]
             self.assertEqual((p["met"], p["clients_missing"]), (False, ["devin-cli"]), model)
-        self.assertEqual(sum(e["proof"]["met"] for e in cache.values()), 26)
+
+    def test_every_published_proof_judges_the_size_its_run_records(self):
+        met = 0
+        for e in published()["cache"]:
+            size, target = e["prompt_tokens"], bo.PROOF_TOKENS.get(e["route"], bo.PROOF_TOKENS_DEFAULT)
+            judged = [c for c in codes(e["proof"]) if c in ("size_below_realistic", "size_above_realistic")]
+            expected = ([] if size is None or abs(size - target) <= target * 0.03 else
+                        ["size_below_realistic" if size < target else "size_above_realistic"])
+            self.assertEqual(judged, expected, e["id"])
+            if e["proof"]["met"]:
+                met += 1
+                self.assertIsNotNone(size, e["id"])
+                self.assertEqual((e["proof"]["reasons"], e["proof"]["clients_missing"]), ([], []), e["id"])
+                self.assertTrue(e["counts"] and not e.get("stale"), e["id"])
+            else:
+                self.assertTrue(e["proof"]["reasons"], e["id"])
+        self.assertTrue(met)
 
 
 class F2TheSizeARunRecords(unittest.TestCase):
@@ -113,27 +160,20 @@ class F2TheSizeARunRecords(unittest.TestCase):
         self.assertIn("size_not_recorded: the run records no prompt size", got["proof"]["reasons"])
 
     def test_the_published_file_says_so_on_every_run_that_records_a_size(self):
-        with open(os.path.join(ROOT, bo.OUT)) as f:
-            cache = json.load(f)["cache"]
-        typescript = [e for e in cache if e["source"].endswith(".json") and not e.get("parity_arm")]
-        c2_expected = {
-            "google-api-2026-12-20/gemini-4-hydrogen": 22680,
-            "google-api-2026-12-21/gemini-helium": 22699,
-        }
-        self.assertEqual(len(typescript), 229)
-        # the 0.3.7 Google C2 ladders record their priming medians; the 227 other runs do not
-        older = [e for e in typescript if e["id"] not in c2_expected]
-        self.assertEqual(len(older), 227)
-        for e in older:
-            # 23 ended at their cold control and primed no sample: they say so instead (test_proof_round3.py)
-            if "stopped_at_cold_control" not in codes(e["proof"]):
-                self.assertIn("size_not_established", codes(e["proof"]), e["id"])
-            self.assertNotIn("size_not_recorded", codes(e["proof"]), e["id"])
-        self.assertEqual(sum("stopped_at_cold_control" in codes(e["proof"]) for e in older), 23)
-        c2 = {e["id"]: e for e in typescript if e["id"] in c2_expected}
-        self.assertEqual({k: v["prompt_tokens"] for k, v in c2.items()}, c2_expected)
-        for rid, e in c2.items():
-            self.assertIn("size_below_realistic", codes(e["proof"]), rid)
+        runs = typescript_runs(published())
+        # none is lost on the way: each run the manifest gives such a file is there
+        self.assertEqual(set(runs), {r["id"] for r in MANIFEST["runs"] if r["file"].endswith(".json") and "arm" not in r})
+        for rid, (e, raw) in runs.items():
+            self.assertEqual(e["prompt_tokens"], primed_at(raw), rid)
+            # a run that ended at its cold control primed no sample: it says so instead (test_proof_round3.py)
+            said = [c for c in codes(e["proof"]) if c in ("size_not_established", "size_not_recorded",
+                                                          "stopped_at_cold_control")]
+            expected = ([] if primed_at(raw) else ["stopped_at_cold_control"] if ended_at_a_cold_control(raw) else
+                        ["size_not_established"])
+            self.assertEqual(said, expected, rid)
+        self.assertEqual({rid: runs[rid][0]["prompt_tokens"] for rid in C2_PROMPT_TOKENS}, C2_PROMPT_TOKENS)
+        for rid in C2_PROMPT_TOKENS:
+            self.assertIn("size_below_realistic", codes(runs[rid][0]["proof"]), rid)
 
 
 class F3NewWindowsArePublished(unittest.TestCase):
@@ -275,56 +315,58 @@ class F6TheReplacementStands(unittest.TestCase):
         self.assertEqual(got["audit/old-luna"]["replaced_by"], "own-clients-2026-11-24/CX6")
         self.assertIn("stale", codes(got["audit/old-luna"]["proof"]))
 
-    def test_a_stale_run_whose_newer_runs_all_fail_to_stand_is_not_replaced(self):
-        with open(os.path.join(ROOT, bo.OUT)) as f:
-            cache = {e["id"]: e for e in json.load(f)["cache"]}
-        retired = {e["id"]: e["replaced_by"] for e in cache.values() if e.get("replaced_by")}
-        self.assertEqual(retired, {
-            "gpt6-2026-11-11/G2": "parity-2026-12-02-codex/luna-gw",
-            "devin-harness-2026-11-08/D1c": "own-clients-2026-11-24/DV3",
-            "devin-harness-2026-11-08/D1p": "parity-2026-12-02-devin/haiku-gw",
-            "harness-2026-11-07/H7": "own-clients-2026-11-24/DV1",
-            "harness-2026-11-07/H8": "parity-2026-12-02-devin/opus-gw",
-            "devin-harness-2026-11-08/D2c": "own-clients-2026-11-24/DV2",
-            "devin-harness-2026-11-08/D2p": "parity-2026-12-02-devin/sonnet-gw",
-            "devin-harness-2026-11-08/D6c": "own-clients-2026-11-24/DV13",
-            "devin-harness-2026-11-08/D13c": "own-clients-2026-11-24/DV10",
-            # the windows of 2026-12-03 (Pi through Provimux 8.1.8-pmx.3 and pmx.4) replace the older gateway runs
-            "agent-gateway-2026-11-27/S1": "parity-2026-12-03-codex-sol-gw/sol-gw",
-            "agent-gateway-2026-11-27/S2": "parity-2026-12-03-codex-sol-gw/sol-gw",
-            "ember-2026-11-10/E1": "parity-2026-12-03-muse/ember-gw",
-            "harness-2026-11-07/H6": "parity-2026-12-03-muse/wonder-gw",
-            # OpenRouter's models measured again on 2026-12-23
-            **{f"openrouter-2026-11-18/{model}": f"openrouter-2026-12-23/{model}" for model in (
-                "alias-deepseek--deepseek-pro-latest", "baidu--ernie-light-dt-1.0-intl",
-                "deepseek--deepseek-v4.1-flash-1017", "elorian--glimpse",
-                "ibm-granite--granite-4.2-8b", "inclusionai--ling-3.1-flash", "meta--muse-ember",
-                "meta--muse-spark-open", "minimax--minimax-m3.1-flash", "nvidia--nemotron-3.5-super-vl",
-                "openai--gpt-6.2-astra", "openai--gpt-6.2-sol", "particle-ai--particle-1", "qwen--qwen3.8-flash",
-                "qwen--qwen3.8-omni-flash", "qwen--qwen4-max", "reflection--beam-1.0-501b-a23b", "tencent--hy4-flash",
-                "thinkingmachines--inkling-2-small", "xiaomi--mimo-v2.6-flash", "xiaomi--mimo-v2.6-pro",
-                "z-ai--glm-5.3-prime")},
-            **{f"openrouter-2026-11-18/{model}": f"openrouter-2026-12-23/{model}-2" for model in (
-                "deepseek--deepseek-v4-flash-vision-exp", "qwen--qwen3.8-max-0902")},  # a second control each
-            "openrouter-direct/R6": "openrouter-2026-12-23/x-ai--grok-4.7",
-            "openrouter-direct/R8": "openrouter-2026-12-23/deepseek--deepseek-v4-pro",
-            "openrouter-direct/R9": "openrouter-2026-12-23/z-ai--glm-5.3",
-            "openrouter-direct/R10": "openrouter-2026-12-23/meta--muse-wonder",
-            "openrouter-direct/R11": "openrouter-2026-12-23/mistralai--mistral-large-4-0"})
-        for rid, by in retired.items():
-            # the replacement counts, is current, and meets the proof's standing (no not_standing reason); the
-            # published `stands` is main's, which a denser replaced run may still hold (H8, D1p, D2p)
-            self.assertTrue(cache[by]["counts"] and not cache[by].get("stale"), (rid, by))
-            self.assertNotIn("not_standing", codes(cache[by]["proof"]), (rid, by))
+    @staticmethod
+    def item(e):
+        """What makes two runs one published item, said here again so as not to trust the builder's own key: the
+        route, client, model, the options asked and those the proxy added."""
+        return json.dumps([e["route"], e["client"], e["model"], e["options"] or {}, e.get("added_by_proxy") or {}],
+                          sort_keys=True)
+
+    def test_a_stale_run_is_replaced_by_the_newest_current_run_that_stands_or_by_none(self):
+        # the file as committed, and as the builder makes it now
+        for name, runs in (("published", published()["cache"]), ("built", bo.build_cache(copy.deepcopy(MANIFEST)))):
+            items = {}
+            for e in runs:
+                items.setdefault(self.item(e), []).append(e)
+            replaced = 0
+            for e in runs:
+                newer = [o for o in items[self.item(e)]
+                         if o["counts"] and not o.get("stale") and o["date"] > e["date"]] if e.get("stale") else []
+                # the proof's own standing (no not_standing reason): the published `stands` is computed with no run
+                # set aside, and a denser replaced run may still hold it (H8, D1p, D2p)
+                standing = {o["id"]: o["date"] for o in newer if "not_standing" not in codes(o["proof"])}
+                by = e.get("replaced_by")
+                self.assertEqual(by is not None, bool(standing), (name, e["id"], by))
+                self.assertEqual("stale" in codes(e["proof"]), by is not None, (name, e["id"]))
+                if by:
+                    self.assertIn(by, standing, (name, e["id"]))
+                    self.assertEqual(standing[by], max(standing.values()), (name, e["id"]))
+                    replaced += 1
+            self.assertTrue(replaced, name)
+
+    def test_a_run_of_another_setting_replaces_nothing(self):
+        # Fable for 1 hour through Provimux: the proxy added the hour to F1, and the later window asked it itself
+        for runs in (published()["cache"], bo.build_cache(copy.deepcopy(MANIFEST))):
+            by_id = {e["id"]: e for e in runs}
+            old, new = by_id["agent-gateway-2026-11-27/F1"], by_id["parity-2026-12-05-claude/fable-1h-gw"]
+            self.assertEqual([old[k] for k in ("route", "client", "model", "options")],
+                             [new[k] for k in ("route", "client", "model", "options")])
+            self.assertEqual((old["added_by_proxy"], new.get("added_by_proxy")), ({"ttl": "1h"}, None))
+            self.assertTrue(old["stale"] and new["counts"] and not new.get("stale") and old["date"] < new["date"])
+            self.assertNotEqual(old.get("replaced_by"), new["id"])
+            for e in runs:
+                if e.get("replaced_by"):
+                    self.assertEqual(self.item(e), self.item(by_id[e["replaced_by"]]), e["id"])
 
 
 class F7LimitsCarryNoProof(unittest.TestCase):
     """The limits proof is a piece of its own: no limits row of the published file carries one."""
 
     def test_the_published_limits(self):
-        with open(os.path.join(ROOT, bo.OUT)) as f:
-            limits = json.load(f)["limits"]
-        self.assertEqual(len(limits), 42)
+        limits = published()["limits"]
+        self.assertTrue(limits)
+        self.assertEqual(sorted((r["route"], r["client"], r["model"]) for r in limits),
+                         sorted((r["route"], r["client"], r["model"]) for r in MANIFEST["limits"]))
         self.assertFalse([r for r in limits if "proof" in r or "met" in r])
 
 

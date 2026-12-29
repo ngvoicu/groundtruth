@@ -18,81 +18,47 @@ import test_proof_fixes as F  # noqa: E402  (its helpers and the build_observed 
 bo, ROOT, RUNS, MANIFEST = F.bo, F.ROOT, F.RUNS, F.MANIFEST
 codes, read_rows, write_rows, at_root = F.codes, F.read_rows, F.write_rows, F.at_root
 
-# the 23 runs of the TypeScript probe that ended at a cold control (status no-observable-cache, no check)
-STOPPED = ["cpa-8.0.53/D3", "cpa-8.0.53/D6", "cpa-8.0.53/O1", "cpa-8.0.53/O5", "logins-long-2026-11-17/CL4",
-           "openrouter-2026-11-18/perceptron--perceptron-mk1.5", "openrouter-2026-11-18/perceptron--perceptron-mk1.5-8k",
-           "openrouter-2026-11-18/scaledown--summarize", "openrouter-2026-11-18/scaledown--summarize-8k",
-           "openrouter-2026-12-21/alias-google--gemini-helium-latest",
-           "openrouter-2026-12-21/amazon--ergo-1.0-tee",
-           "openrouter-2026-12-21/deepseek--deepseek-v4.1-flash-1214-tee",
-           "openrouter-2026-12-21/juice--juice-1",
-           "openrouter-2026-12-21/mistralai--mistral-5-nano",
-           "openrouter-2026-12-21/nex-agi--nex-ic",
-           "openrouter-2026-12-21/qwen--qwen4-35b-a3b-tee",
-           "openrouter-2026-12-21/stepfun--step-5",
-           "openrouter-2026-12-21/thinkingmachines--inkling-2-mini-tee",
-           "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp",
-           "openrouter-2026-12-23/deepseek--deepseek-v4-flash-vision-exp-2",
-           "openrouter-2026-12-23/google--gemini-3.8-flash-8k",
-           "openrouter-2026-12-23/qwen--qwen3.8-max-0902", "openrouter-2026-12-23/qwen--qwen3.8-max-0902-2"]
-
-
-def published():
-    with open(os.path.join(ROOT, bo.OUT)) as f:
-        return json.load(f)
+published = F.published
 
 
 class R1ARunStoppedAtItsColdControl(unittest.TestCase):
-    def test_the_nine_say_they_stopped_not_that_a_size_is_missing(self):
-        cache = {e["id"]: e for e in published()["cache"]}
-        for rid in STOPPED:
-            e = cache[rid]
-            with open(os.path.join(ROOT, e["source"])) as f:
-                raw = json.load(f)
-            self.assertEqual((raw["status"], raw["checks"], bool(raw["control"]["warm"])),
-                             ("no-observable-cache", [], False), rid)
+    def test_they_say_they_stopped_not_that_a_size_is_missing(self):
+        data = published()
+        cache = {e["id"]: e for e in data["cache"]}
+        stopped = {rid: e for rid, (e, raw) in F.typescript_runs(data).items() if F.ended_at_a_cold_control(raw)}
+        for rid, e in stopped.items():
             self.assertIn("stopped_at_cold_control", codes(e["proof"]), rid)
             self.assertFalse([c for c in codes(e["proof"]) if c.startswith("size_")], rid)
             self.assertFalse(e["proof"]["met"], rid)
         # CL4 continues LC4: the checks it publishes are LC4's, which carries its own size reason
-        cl4 = next(r for r in cache["logins-long-2026-11-17/CL4"]["proof"]["reasons"]
+        cl4 = next(r for r in stopped["logins-long-2026-11-17/CL4"]["proof"]["reasons"]
                    if r.startswith("stopped_at_cold_control"))
         self.assertIn("logins-2026-11-17/LC4, which it continues", cl4)
         self.assertIn("size_not_established", codes(cache["logins-2026-11-17/LC4"]["proof"]))
 
     def test_the_words_say_the_control_missed_the_threshold_not_that_it_read_nothing(self):
         """D3's control read 448 of its 3,032 tokens from the cache, below the warm threshold: "read nothing" was
-        wrong. Every run that stopped at its cold control (the 23 and A1) says its control did not meet the warm
+        wrong. Every run that stopped at its cold control, and no other, says its control did not meet the warm
         threshold."""
-        cache = {e["id"]: e for e in published()["cache"]}
+        data = published()
+        cache = {e["id"]: e for e in data["cache"]}
+        typescript = F.typescript_runs(data)
         with open(os.path.join(ROOT, cache["cpa-8.0.53/D3"]["source"])) as f:
             control = json.load(f)["control"]
         self.assertEqual((control["check"]["cachedTokens"], control["check"]["promptTokens"], control["warm"]),
                          (448, 3032, False))
+        ended = {rid for rid, (_, raw) in typescript.items() if F.ended_at_a_cold_control(raw)}
+        # a harness run (A1): its control missed, and it has no check
+        ended |= {e["id"] for e in cache.values() if e["id"] not in typescript and not e["checks"]
+                  and e["control"]["total"] and not e["control"]["warm"]}
+        self.assertLessEqual({"cpa-8.0.53/D3", "agent-gateway-2026-11-27/A1"}, ended)
         stopped = [e for e in cache.values() if "stopped_at_cold_control" in codes(e["proof"])]
-        self.assertEqual(sorted(e["id"] for e in stopped), sorted(STOPPED + ["agent-gateway-2026-11-27/A1"]))
+        self.assertEqual({e["id"] for e in stopped}, ended)
         for e in stopped:
             reason = next(r for r in e["proof"]["reasons"] if r.startswith("stopped_at_cold_control"))
             self.assertTrue(reason.startswith("stopped_at_cold_control: its control did not meet the warm threshold, "
                                               "so it ended there and primed no sample"), reason)
             self.assertNotIn("read nothing", reason)
-
-    def test_every_other_typescript_run_still_lacks_its_samples_size(self):
-        typescript = [e for e in published()["cache"] if e["source"].endswith(".json") and not e.get("parity_arm")]
-        c2_expected = {
-            "google-api-2026-12-20/gemini-4-hydrogen": 22680,
-            "google-api-2026-12-21/gemini-helium": 22699,
-        }
-        self.assertEqual(len(typescript), 229)
-        # the 0.3.7 Google C2 ladders record their priming medians; the 227 other runs still lack theirs
-        older = [e for e in typescript if e["id"] not in c2_expected]
-        self.assertEqual(len(older), 227)
-        stopped = sorted(e["id"] for e in older if "stopped_at_cold_control" in codes(e["proof"]))
-        self.assertEqual(stopped, sorted(STOPPED))
-        for e in older:
-            if e["id"] not in STOPPED:
-                self.assertIn("size_not_established", codes(e["proof"]), e["id"])
-        self.assertEqual({e["id"]: e["prompt_tokens"] for e in typescript if e["id"] in c2_expected}, c2_expected)
 
     def test_a_run_that_stopped_keeps_a_size_it_did_record(self):
         # agent-gateway-2026-11-27/A1: a harness run whose control missed, primed at 2,880 tokens: the stop is said,

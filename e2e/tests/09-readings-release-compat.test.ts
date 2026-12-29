@@ -18,17 +18,20 @@
  * models' readings through the bridge, and asks providers.dev (`cache-keeper-readings.json`) only for a direct Pi
  * route's.
  *
- * Each previous release is paired with the other candidate to check the partial upgrade boundary.
+ * Each package's newest release, and an older one, is paired with the other candidate to check the partial upgrade
+ * boundary, in both load orders. Keeper's own tests that need a pi-provimux checkout beside it are run on the two
+ * candidates' trees side by side, where none may be skipped.
  * Skipped where the sibling git repositories are not (inside the E2E container).
  *
  *     node --test tests/09-readings-release-compat.test.ts
  */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	codexList,
 	DIRECT_ROUTE,
@@ -39,7 +42,7 @@ import {
 	tiersDataset,
 } from "../src/fixtures/readings-tiers.ts";
 import { createMinimalSiteFixture, SITE_API } from "../src/fixtures/site-proc.ts";
-import { commitOf, extractPackage, findPackageRepo, type PackageTree } from "../src/harness/git-trees.ts";
+import { commitOf, extractAt, extractPackage, findPackageRepo, type PackageTree } from "../src/harness/git-trees.ts";
 import { loadExtensionFactory, loadExtensionModule } from "../src/harness/pack.ts";
 import {
 	type BootedPiSession,
@@ -102,6 +105,11 @@ const PAIR = {
 	gatewayRef: process.env.CANDIDATE_GATEWAY_REF ?? "main",
 	keeperRef: process.env.CANDIDATE_KEEPER_REF ?? "main",
 } as const;
+
+/** A gateway release from before the bridge's version 5: it stays detached, and reads nothing from its gateway. */
+const GATEWAY_BEFORE_V5 = "v105.1.7";
+/** A keeper release from before it: it stays detached, and knows nothing of the gateway's models. */
+const KEEPER_BEFORE_V5 = "v0.14.0";
 
 /**
  * What the keeper must make of each case, by the source its lifetime rests on: a published lifetime is kept warm
@@ -254,9 +262,10 @@ async function bootPair(
 		await waitUntil(() => TIER_CASES.every((c) => booted.modelRuntime.getModel("provimux", c.slug) !== undefined), {
 			label: "every gateway model registered",
 		});
-		if (gateway === trees().gateway)
+		const readsItsGateway = gateway.ref !== GATEWAY_BEFORE_V5;
+		if (readsItsGateway)
 			await waitUntil(() => net.seen.some((s) => s.leg === "mirror"), { label: "the gateway's readings asked" });
-		if (gateway === trees().gateway && gatewayReadings === "serving") {
+		if (readsItsGateway && gatewayReadings === "serving") {
 			await waitUntil(() => observer.getBridge()?.getReadingsCatalog()?.snapshot != null, {
 				label: "the bridge holding the readings",
 			});
@@ -600,25 +609,45 @@ describe(`RRC-06 (B) ${PAIR.label}: pi-provimux ${PAIR.gatewayRef} + pi-cache-ke
 	});
 });
 
-for (const released of ["gateway", "keeper"] as const) {
+for (const [released, tag] of [
+	["gateway", GATEWAY_BEFORE_V5],
+	["keeper", KEEPER_BEFORE_V5],
+	// The newest releases, which people install beside a candidate.
+	["gateway", "v105.3.2"],
+	["keeper", "v0.18.0"],
+] as const) {
 	for (const keeperFirst of [true, false]) {
-		test(`partial upgrade with released ${released}, keeper first ${keeperFirst}`, { skip }, async () => {
+		test(`partial upgrade with released ${released} ${tag}, keeper first ${keeperFirst}`, { skip }, async () => {
 			const pair = { ...trees() };
 			const repo = released === "gateway" ? gatewayRepo : keeperRepo;
-			const tag = released === "gateway" ? "v105.1.7" : "v0.14.0";
 			pair[released] = extractPackage(repo.dir!, tag, path.join(scratch, tag, String(keeperFirst)));
+			assert.equal(`v${pair[released].version}`, tag);
 			const session = await bootPair(tiersDataset(), "serving", {}, pair, keeperFirst);
 			try {
 				const { booted, observer, net } = session;
 				assert.deepEqual(booted.loadErrors, []);
 				assert.deepEqual(booted.extensionErrors, []);
 				const mismatch = booted.notifications.filter((n) => /bridge mismatch/i.test(n.message));
-				if (released === "gateway") {
+				if (tag === GATEWAY_BEFORE_V5) {
 					assert.equal(observer.getBridge(), undefined);
 					assert.equal(mismatch.length, 1, JSON.stringify(booted.notifications));
 				} else {
 					assert.equal(observer.getBridge().version, 5);
-					assert.equal(mismatch.length, 0);
+					assert.equal(mismatch.length, 0, JSON.stringify(booted.notifications));
+				}
+				// The running keeper's own word: attached, it knows a gateway model's published lifetime and window.
+				await booted.session.setModel(booted.modelRuntime.getModel("provimux", "atlas-measured")!);
+				const before = booted.notifications.length;
+				await booted.session.prompt("/cache-keeper");
+				const status = booted.notifications
+					.slice(before)
+					.map((n) => n.message)
+					.join("\n");
+				if (tag === GATEWAY_BEFORE_V5 || tag === KEEPER_BEFORE_V5) {
+					assert.match(status, /^cache: lifetime unknown/m);
+				} else {
+					assert.match(status, /lifetime 5 min, published by providers\.dev: measured by providers\.dev/);
+					assert.match(status, /of 400k tokens on provimux\/atlas-measured/);
 				}
 				assert.deepEqual(net.unanswered, []);
 			} finally {
@@ -627,3 +656,52 @@ for (const released of ["gateway", "keeper"] as const) {
 		});
 	}
 }
+
+describe("pi-cache-keeper's own tests that need a pi-provimux checkout beside it", () => {
+	/**
+	 * Runs them from the candidate keeper's whole tree, unpacked into `workspace`, on this suite's Pi, with every connect
+	 * but to this machine refused. Returns the files run and the runner's counts.
+	 */
+	function runSiblingTests(workspace: string) {
+		const keeper = unpackTree(workspace, "pi-cache-keeper", keeperRepo.dir!, PAIR.keeperRef);
+		const files = fs
+			.readdirSync(path.join(keeper, "tests"))
+			.filter((file) => file.endsWith(".test.ts"))
+			.map((file) => path.join("tests", file))
+			.filter((file) => /["`]\.\.\/\.\.\/pi-provimux\//.test(fs.readFileSync(path.join(keeper, file), "utf8")));
+		const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+		const preload = pathToFileURL(resolvePreloadPath()).href;
+		const run = spawnSync(process.execPath, ["--import", preload, "--test", "--test-reporter=tap", ...files], {
+			cwd: keeper,
+			env,
+			encoding: "utf8",
+		});
+		const count = (name: string) => Number(run.stdout.match(new RegExp(`^# ${name} (\\d+)$`, "m"))?.[1]);
+		const failed = run.stdout.match(/^ *not ok .*$/gm) ?? [];
+		return { files, failed, passed: count("pass"), skipped: count("skipped"), tests: count("tests") };
+	}
+
+	/** A package's whole tree at `ref`, tests included, in `workspace`, with this suite's node_modules as its own. */
+	function unpackTree(workspace: string, name: string, repo: string, ref: string): string {
+		const dir = path.join(workspace, name);
+		extractAt(repo, commitOf(repo, ref), dir);
+		fs.symlinkSync(fileURLToPath(new URL("../node_modules", import.meta.url)), path.join(dir, "node_modules"));
+		return dir;
+	}
+
+	test("side by side, none is skipped and all pass", { skip }, () => {
+		const workspace = path.join(scratch, "side-by-side");
+		unpackTree(workspace, "pi-provimux", gatewayRepo.dir!, PAIR.gatewayRef);
+		const run = runSiblingTests(workspace);
+		assert.ok(run.files.includes("tests/readings-by-source.test.ts"), run.files.join(", "));
+		assert.deepEqual(run.failed, []);
+		assert.equal(run.skipped, 0);
+		assert.ok(run.passed > 0 && run.passed === run.tests, JSON.stringify(run));
+	});
+
+	test("alone, they are skipped: the count above would show it", { skip }, () => {
+		const run = runSiblingTests(path.join(scratch, "alone"));
+		assert.deepEqual(run.failed, []);
+		assert.ok(run.skipped > 0, JSON.stringify(run));
+	});
+});

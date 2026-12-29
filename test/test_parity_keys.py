@@ -255,8 +255,8 @@ class TestOpenAIUsage(unittest.TestCase):
 
 
 class TestGtKeyBoundary(unittest.TestCase):
-    """GT_KEY is only in the explicit child env of parity's direct Pi (its models.json names it), never in a working
-    day's arm."""
+    """The run's credential is in no child's environment: Pi straight to the provider has it in its agent folder's
+    auth.json, mode 600, until its driver closes."""
 
     def _allow_mac(self):
         here = os.path.dirname(os.path.abspath(__file__))
@@ -265,36 +265,68 @@ class TestGtKeyBoundary(unittest.TestCase):
         import mac_rule
         mac_rule.allow_in(self)
 
-    def test_pi_driver_scopes_gt_key_to_direct_arm_only(self):
+    SECRET = "made-up-route-secret"
+
+    def turn(self, driver, **result):
+        """The environment and the auth.json Pi would have for one turn of `driver`, and the turn's result."""
         import json
         from types import SimpleNamespace
         from unittest import mock
-        with tempfile.TemporaryDirectory() as s, mock.patch.dict(os.environ, {"GT_KEY": "ambient-secret"}):
+        seen = {}
+
+        def pi(argv, env=None, **kw):
+            path = os.path.join(env["PI_CODING_AGENT_DIR"], "auth.json")
+            if os.path.exists(path):
+                with open(path) as f:
+                    seen.update(auth=json.load(f), mode=os.stat(path).st_mode & 0o777)
+            seen["env"] = env
+            return SimpleNamespace(**{"returncode": 0, "stderr": "", **result})
+        with mock.patch.object(W.subprocess, "run", side_effect=pi):
+            return seen, driver._run("s1", "baseline", "hi")
+
+    def test_pi_direct_has_the_credential_in_its_private_auth_json_only(self):
+        from unittest import mock
+        import handoff as H
+        login = H.Login("codex-subscription", "codex", self.SECRET, expires=1798135140, account="made-up-account")
+        key = {"type": "api_key", "key": self.SECRET}
+        plan = {"type": "oauth", "access": self.SECRET, "refresh": "", "expires": 1798135140000,
+                "accountId": "made-up-account"}
+        self._allow_mac()
+        for route, stored in (("openai-api", {"openai": key}), ("anthropic-api", {"anthropic": key}),
+                              ("openrouter", {"openrouter": key}), ("claude-subscription", {"anthropic": key}),
+                              ("codex-subscription", {"openai-codex": plan})):
+            with self.subTest(route=route), tempfile.TemporaryDirectory() as s, \
+                    mock.patch.dict(os.environ, {"GT_KEY": "ambient-secret"}):
+                driver = W.PiDriver("pi", route, "m", "low", s, {"GT_KEY": self.SECRET}, login=login,
+                                    env_extra={"GT_KEY": "extra-secret"})
+                seen, out = self.turn(driver, returncode=1, stderr=f"refused: {self.SECRET}")
+                self.assertEqual((seen["auth"], seen["mode"]), (stored, 0o600))
+                self.assertNotIn("GT_KEY", seen["env"])
+                self.assertFalse([v for v in seen["env"].values() if "secret" in v])
+                self.assertFalse(os.path.exists(os.path.join(s, "agent-pi", "models.json")))
+                self.assertIn("refused", out["stderr_excerpt"])
+                self.assertNotIn(self.SECRET, out["stderr_excerpt"])
+                driver.close()
+                self.assertEqual(os.listdir(os.path.join(s, "agent-pi")), ["settings.json"])
+                driver.close()                                                  # again: no error
+
+    def test_the_gateway_arm_holds_no_credential_of_the_route(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as s:
             self._allow_mac()
             gw = SimpleNamespace(base_url="http://127.0.0.1:18555", key="gt-client")
-            gw_driver = W.PiDriver("gw", "openai-api", "gpt-6.2-sol", "low", s, {"GT_KEY": "route-secret"},
-                                   gateway=gw, extension="/nowhere/ext", env_extra={"GT_KEY": "extra-secret"})
-            self.assertEqual(gw_driver.cred, {})
-            pi_driver = W.PiDriver("pi", "openai-api", "gpt-6.2-sol", "low", s,
-                                   {"GT_KEY": "route-secret", "UNRELATED": "drop-me"})
-            self.assertEqual(pi_driver.cred, {"GT_KEY": "route-secret"})
-            with open(os.path.join(s, "agent-pi", "models.json")) as f:
-                self.assertEqual(json.load(f), {"providers": {"openai": {"apiKey": "$GT_KEY"}}})
-            seen = {}
+            driver = W.PiDriver("gw", "openai-api", "gpt-6.2-sol", "low", s, {"GT_KEY": self.SECRET}, gateway=gw,
+                                extension="/nowhere/ext", env_extra={"GT_KEY": "extra-secret"})
+            seen, _ = self.turn(driver)
+            self.assertNotIn("auth", seen)
+            self.assertNotIn("GT_KEY", seen["env"])
+            self.assertEqual(seen["env"]["PROVIMUX_API_KEY"], "gt-client")
 
-            def fake_run(argv, env=None, **kw):
-                arm = "gw" if "agent-gw" in env["PI_CODING_AGENT_DIR"] else "pi"
-                seen[arm] = env
-                return SimpleNamespace(returncode=0, stderr="")
-
-            with mock.patch.object(W.subprocess, "run", side_effect=fake_run):
-                gw_driver._run("s1", "baseline", "hi")
-                pi_driver._run("s2", "baseline", "hi")
-            self.assertNotIn("GT_KEY", seen["gw"])
-            self.assertEqual(seen["gw"]["PROVIMUX_API_KEY"], "gt-client")
-            self.assertEqual(seen["pi"]["GT_KEY"], "route-secret")
-            self.assertNotIn("UNRELATED", seen["pi"])
-            self.assertEqual(os.environ["GT_KEY"], "ambient-secret")
+    def test_gateway_down_after_a_crash_deletes_pi_direct_s_credential(self):
+        with tempfile.TemporaryDirectory() as s:
+            W.PiDriver("pi", "openai-api", "m", "low", s, {"GT_KEY": self.SECRET})
+            W.gateway_down(s)
+            self.assertEqual(os.listdir(os.path.join(s, "agent-pi")), ["settings.json"])
 
     def test_gateway_and_helper_envs_drop_ambient_gt_key(self):
         from unittest import mock
@@ -358,9 +390,7 @@ class TestGtKeyBoundary(unittest.TestCase):
             for through in ("direct", "provimux"):
                 env = WA.arm_env("/tmp/run/X", {"client": "pi", "through": through}, "/tmp/bin", gw_obj)
                 self.assertNotIn("GT_KEY", env)
-            own = WA.own_env("/tmp/run/C", "openai-api", {"GT_KEY": "route-secret"}, "/tmp/bin")
-            self.assertNotIn("GT_KEY", own)
-            self.assertEqual(own["CODEX_API_KEY"], "route-secret")
+            self.assertNotIn("GT_KEY", WA.own_env("/tmp/run/C", "openai-api", "/tmp/bin"))
             with tempfile.TemporaryDirectory() as g:
                 scan_env = {}
 

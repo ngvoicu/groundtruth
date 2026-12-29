@@ -199,15 +199,15 @@ Every arm of a pair uses the same account, through the same login or key.
 
 - **A login**: the own client's login in its state folder (`$G/codex-cli`, `$G/claude-code`, `$G/devin-cli`). Just
   before a window the client's own status command runs there (it refreshes the token), then the **access token only**
-  is handed to Pi (`pi`: as the provider's key, in the child's environment) and to the scratch gateway (a credential
-  file with an empty refresh token, mode 600). Only the own client can ever refresh the login. Claude's is the
+  is handed to Pi (`pi`: in its agent folder's `auth.json`, never in its environment) and to the scratch gateway (a
+  credential file), both with an empty refresh token, mode 600. Only the own client can ever refresh the login. Claude's is the
   owner's `claude setup-token` token in `$G/claude-code/oauth-token` (5.4): Claude Code gets it as
   `CLAUDE_CODE_OAUTH_TOKEN`, Pi and the gateway get the same token, and there is no refresh token anywhere. The token is never
-  printed or logged, and its copies are removed when the gateway goes down. Proven for Codex (AB1 to AB3); for Claude and
+  printed or logged, and its copies are removed when the window ends (after a crash, by `gateway-down`). Proven for Codex (AB1 to AB3); for Claude and
   Devin it is *(open)* until the first smoke run, and the fallback is a one-time login of the scratch gateway by the
   owner (section 5.4).
-- **A key**: from `$G/keys.env` into the child's environment and into the scratch gateway's configuration (mode 600,
-  removed after).
+- **A key**: from `$G/keys.env` into Pi's `auth.json` and into the scratch gateway's configuration (mode 600, removed
+  after).
 - A sample counts only when one account of the intended kind answered its priming and its check
   (`X-Provimux-Account` through the gateway; the login the token belongs to elsewhere). An answer from a key on a
   login's arm ends the window.

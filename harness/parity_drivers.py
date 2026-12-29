@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import handoff as H  # noqa: E402
 import ports  # noqa: E402
 from parity_gateway import sandbox_profile  # noqa: E402
 from parity_plan import CHECK, LOGIN_CLIENT, REQUEST_TIMEOUT_S, ROOT, h12  # noqa: E402
@@ -230,22 +231,17 @@ class PiDriver(Driver):
     the route; `gw`: pi-provimux to the scratch gateway. As harness/codex_cache_ab.py's arms b and d.
 
     `max_calls` (--max-requests: 1): the provider requests one `pi -p` may make. The recorder ends Pi before a further
-    one is sent (GT_MAX_CALLS, exit PI_BLOCKED_EXIT), and the turn stops the window."""
+    one is sent (GT_MAX_CALLS, exit PI_BLOCKED_EXIT), and the turn stops the window.
 
-    PROVIDER = {"codex-subscription": "openai-codex", "claude-subscription": "anthropic", "anthropic-api": "anthropic",
-                "openai-api": "openai", "openrouter": "openrouter"}
+    `pi` has the run's credential (`credential_env`, and on the Codex plan its `login`) in its agent folder's auth.json
+    from here to close(), never in Pi's environment (harness/handoff.py, write_pi_auth)."""
 
     def __init__(self, arm, route, model, effort, scratch, credential_env, gateway=None, extension=None, env_extra=None,
-                 max_calls=None):
+                 max_calls=None, login=None):
         self.arm, self.route, self.model, self.effort = arm, route, model, effort
         self.client = "pi" if arm == "pi" else "pi+cliproxyapi"
         self.s = scratch
-        if arm == "pi" and credential_env:
-            var = next(iter(credential_env))
-            # single variable referenced by models.json ("$<var>"), injected only into the direct Pi subprocess env
-            self.cred = {var: credential_env[var]}
-        else:
-            self.cred = {}
+        self.cred = dict(credential_env) if arm == "pi" else {}     # what stderr must not show
         self.gateway = gateway
         self.extension = extension
         self.env_extra = dict(env_extra or {})
@@ -264,9 +260,7 @@ class PiDriver(Driver):
                        "retry": {"enabled": False, "provider": {"maxRetries": 0}},
                        **({"defaultThinkingLevel": effort} if effort is not None else {})}, f)
         if arm == "pi":
-            var = next(iter(credential_env))
-            with open(os.path.join(self.agent, "models.json"), "w") as f:
-                json.dump({"providers": {self.PROVIDER[route]: {"apiKey": "$" + var}}}, f)
+            H.write_pi_auth(self.agent, route, credential_env, login)
 
     recorder = "parity_recorder.ts"
     sandbox_rules = ""
@@ -281,9 +275,9 @@ class PiDriver(Driver):
         env = {k: os.environ[k] for k in ("PATH", "USER", "LANG", "TERM") if k in os.environ}
         env.update(HOME=os.path.join(self.s, "home"), TMPDIR=os.path.join(self.s, "tmp"), PI_CODING_AGENT_DIR=self.agent,
                    PI_SKIP_VERSION_CHECK="1", PI_OFFLINE="1", GT_RECORD=recf, **self.env_extra)
+        env.pop("GT_KEY", None)
         exts = []
         if self.arm == "gw":
-            env.pop("GT_KEY", None)
             env.update(PROVIMUX_BASE_URL=self.gateway.base_url, PROVIMUX_API_KEY=self.gateway.key, PROVIMUX_FAST="false")
             # pi-provimux 105.0.12 and later register no model offline without a saved list (none in a fresh agent
             # folder): this arm reads the scratch gateway's /v1/models at start, as the session arm does
@@ -291,8 +285,7 @@ class PiDriver(Driver):
             exts += ["-e", self.extension]
             model = f"provimux/{gateway_model(self.route, self.model)}"
         else:
-            env.update(self.cred)
-            model = f"{self.PROVIDER[self.route]}/{self.model}"
+            model = f"{H.PI_PROVIDER[self.route]}/{self.model}"
         exts += ["-e", os.path.join(HERE, self.recorder)]
         argv = ["pi", "-p", "--no-extensions", *exts, "--no-skills", "--no-prompt-templates", "--no-context-files",
                 "--session-dir", os.path.join(self.s, "sessions"), "--session-id", sid, "--model", model,
@@ -352,12 +345,13 @@ class PiDriver(Driver):
                "account": gw_account,
                "auth_kinds": sorted({r.get("auth_kind") for r in resps if r.get("auth_kind")})}
         redact_paths = [self.s, os.path.expanduser("~")]
-        stderr = C.Redactor(env, redact_paths)(err or "")
+        secrets = {**env, **self.cred}
+        stderr = C.Redactor(secrets, redact_paths)(err or "")
         out["limit_sign"] = (any(r.get("status") in (402, 429) for r in resps)
                              or (code != 0 and bool(LIMIT_WORDS.search(stderr))))
         if not out["ok"]:
             out["exit_code"] = code
-            out["stderr_excerpt"] = sanitize_stderr_excerpt(err or "", env=env, paths=redact_paths)
+            out["stderr_excerpt"] = sanitize_stderr_excerpt(err or "", env=secrets, paths=redact_paths)
         if self.arm == "gw" and "apikey" in out["auth_kinds"] and self.route in LOGIN_CLIENT:
             out["stop"] = "an API key answered through the scratch gateway on a login's arm"
         if stopped:
@@ -380,6 +374,9 @@ class PiDriver(Driver):
     def check(self, sid, primed, timeout=None):
         # `pi -p` with the same --session-id continues the session file: the check is the second turn
         return self._run(sid, "check", CHECK, timeout=timeout)
+
+    def close(self):
+        H.remove_pi_auth(self.agent)
 
 
 def _driver_call(method, *args, timeout=None):

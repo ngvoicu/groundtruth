@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import handoff as H  # noqa: E402
 import ports  # noqa: E402  (8317 and 8787: sandbox rules, redirects refused)
 from parity_hours import night_key  # noqa: E402
 from parity_plan import ROOT, WATCH_S, h12, now_iso  # noqa: E402
@@ -374,10 +375,12 @@ def _private_write(path, text):
 
 
 def gateway_down(scratch, release_lock=False):
-    """The process (its group, by the pid file), then the credential, the client key and the configuration. The
-    request log is never deleted: it stays, private, in the window's scratch folder under <G> (only the public
-    projection of harness/parity_upstream.py is ever published). With release_lock (the `gateway-down` command, after
-    a crash): the window's own login lock too, when the process that took it is gone."""
+    """The direct Pi arm's credential, when a crash left it, then the process (its group, by the pid file), its
+    credential, the client key and the configuration. The request log is never deleted: it stays, private, in the window's scratch
+    folder under <G> (only the public projection of harness/parity_upstream.py is ever published). With release_lock
+    (the `gateway-down` command, after a crash): the window's own login lock too, when the process that took it is
+    gone."""
+    H.remove_pi_auth(os.path.join(scratch, "agent-pi"))
     pmx = os.path.join(os.path.abspath(scratch), "pmx")
     pidf = os.path.join(pmx, "pid")
     if os.path.exists(pidf):
