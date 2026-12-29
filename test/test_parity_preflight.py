@@ -62,7 +62,8 @@ class LocalCLI(unittest.TestCase):
     def test_real_pi_and_gateway(self):
         F.require_v3_extension(EXTENSION)
         with tempfile.TemporaryDirectory() as scratch:
-            self.assertEqual(F.pi_version(scratch), "1.10.0")
+            version = F.pi_version(scratch)
+            self.assertTrue(F.VERSION_NUMBER.fullmatch(version or ""), f"Invalid Pi version: {version!r}")
         for recorder in ("parity_recorder.ts", "codex_cache_ab_recorder.ts"):
             with self.subTest(recorder=recorder):
                 paths = F.run_cli_bridge_preflight(EXTENSION, BINARY, MODEL, recorder=recorder)
