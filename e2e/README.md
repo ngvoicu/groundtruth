@@ -133,6 +133,16 @@ To compare both source checkouts and all three manifests without writing, run `n
 
 To run the full cross-repo contract check from `e2e/`, run `node scripts/check-contracts.mjs` (pass `--require-siblings` in paired CI so absent sibling checkouts fail instead of skipping, and `--workspace <dir>` when siblings live outside the parent directory). It prints the exact commit SHA exercised for each checkout, runs `sync-readings-shared.mjs --check`, checks all five `examples.json` copies against `harness/reading-examples.pin.json` byte-for-byte, and runs a `tsc --noEmit` directional assignability probe across `provimux:bridge:v5` (`Host.ProvimuxBridgeV5`, `ConfirmedTurnOutcomeEvent`, `KeeperTurnOutcome`, Keeper `discover` -> Host, and Host `ready` -> Keeper).
 
+### In CI
+
+`.github/workflows/cross-repo-contracts.yml` checks out `main` of all five repositories side by side, every day at 06:15 UTC and by hand (`gh workflow run cross-repo-contracts.yml`), and runs, with no credential and no provider request:
+
+1. `check-contracts.mjs --require-siblings`;
+2. suites `08`, `09` and `10`, where a skipped test fails the job;
+3. the site's `npm run data`, then its `npm run check:clients` with `--header-only`: the API v3 files it builds, and its built `examples.json` against each client's copy.
+
+The third does not compare the values `pi-provimux` and `pi-cache-keeper` show with the site's. That needs a gateway (`--provimux <binary>`), and such a run also fails while Provimux's catalog lacks a model the site lists, or while the site names an older Provimux release than the one given. Run it by hand from the site before a release.
+
 ## Typecheck, Lint & `scan_secrets.py` Rules
 
 ```bash

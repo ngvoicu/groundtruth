@@ -1,0 +1,98 @@
+# The contracts this repository shares with the site, Provimux, pi-provimux and pi-cache-keeper, checked on the main
+# branch of all five: every day and by hand. All five are public: no secret, no provider request, nothing published.
+name: cross-repo-contracts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-repo-contracts
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Side by side, under the names the checks look for.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: groundtruth
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ngvoicu/providers.dev
+          path: site
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ngvoicu/provimux
+          path: provimux
+          persist-credentials: false
+      # The whole history of the two packages: suite 09 unpacks their released tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ngvoicu/pi-provimux
+          path: pi-provimux
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ngvoicu/pi-cache-keeper
+          path: pi-cache-keeper
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # The two packages' own dependencies are not installed: the checks read their sources with e2e's Pi and TypeScript.
+      - name: Install e2e's dependencies (it keeps no lockfile; package.json pins Pi)
+        working-directory: groundtruth/e2e
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install the site's dependencies
+        working-directory: site
+        run: npm ci --no-audit --no-fund
+
+      - name: Shared readings, examples.json and the bridge
+        run: node groundtruth/e2e/scripts/check-contracts.mjs --require-siblings --workspace "$GITHUB_WORKSPACE"
+
+      # A suite that does not find a checkout skips its tests, and Node exits 0: a skipped test fails the step.
+      - name: e2e suites 08, 09 and 10, none skipped
+        working-directory: groundtruth/e2e
+        env:
+          PI_PROVIMUX_REPO: ${{ github.workspace }}/pi-provimux
+          PI_CACHE_KEEPER_REPO: ${{ github.workspace }}/pi-cache-keeper
+        run: |
+          node --test --test-concurrency=1 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/e2e.tap" \
+            tests/08-readings-manifest.test.ts \
+            tests/09-readings-release-compat.test.ts \
+            tests/10-cross-repo-contracts.test.ts
+          skipped="$(sed -n 's/^# skipped //p' "$RUNNER_TEMP/e2e.tap" | tail -n 1)"
+          if [ "$skipped" != 0 ]; then
+            echo "::error::skipped tests: ${skipped:-no count}"
+            exit 1
+          fi
+
+      # --header-only: the API v3 files the site builds, and its built examples.json against each client's copy. It does
+      # not compare the two Pi packages' values: that needs a gateway (--provimux <binary>), and the run then also fails
+      # while Provimux's catalog lacks a model the site lists, or the site names an older Provimux release than main's.
+      # Both happen without a broken contract, so the full comparison stays a check run by hand (the site's README).
+      - name: Build the site's API v3 files
+        working-directory: site
+        run: npm run data
+      - name: The site's client check, without a gateway
+        working-directory: site
+        run: >-
+          npm run check:clients -- --header-only --published data/published/v3
+          --pi-provimux "$GITHUB_WORKSPACE/pi-provimux"
+          --pi-cache-keeper "$GITHUB_WORKSPACE/pi-cache-keeper"
+          --provimux-repo "$GITHUB_WORKSPACE/provimux"
