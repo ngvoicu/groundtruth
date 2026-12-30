@@ -1,7 +1,9 @@
-"""The seven findings of the proof-field review (T-1336), each through the normal build path (build_cache,
-build_limits, read_run, parity_backfill as build() calls them), and G7's planner. Nothing is sent.
+"""What a published run's proof must hold, each through the normal build path (build_cache, build_limits, read_run,
+parity_backfill as build() calls them): the size's two bounds, the versions it names, a run stopped at its cold control,
+and the planner's count of the samples. The cases come from two reviews of the proof field; "the review" in a test is
+the one that found it. A limits row carries no proof (test/test_proof.py, LimitsCarryNoProof). Nothing is sent.
 
-    python3 -m unittest discover -s test -p "test_proof_fixes.py"
+    python3 -m unittest discover -s test -p "test_proof_invariants.py"
 """
 import contextlib
 import copy
@@ -87,7 +89,7 @@ def build(*ids, **override):
     return {e["id"]: e for e in bo.build_cache({"runs": [dict(RUNS[i], **override) for i in ids]})}
 
 
-class F1TheSizeHasTwoBounds(unittest.TestCase):
+class TheSizeHasTwoBounds(unittest.TestCase):
     def test_devin_s_own_client_ladders_primed_at_30k_are_above_the_bar(self):
         got = build("own-clients-2026-11-24/DV1")["own-clients-2026-11-24/DV1"]
         self.assertGreater(got["prompt_tokens"], 24000 * 1.03)
@@ -130,7 +132,7 @@ class F1TheSizeHasTwoBounds(unittest.TestCase):
         self.assertTrue(met)
 
 
-class F2TheSizeARunRecords(unittest.TestCase):
+class TheSizeARunRecords(unittest.TestCase):
     def test_a_typescript_run_s_recorded_sizes_and_what_is_missing(self):
         got = build("direct-2026-11-17/an-fable-1h")["direct-2026-11-17/an-fable-1h"]
         reasons = [r for r in got["proof"]["reasons"] if r.startswith("size_")]
@@ -165,7 +167,7 @@ class F2TheSizeARunRecords(unittest.TestCase):
         self.assertEqual(set(runs), {r["id"] for r in MANIFEST["runs"] if r["file"].endswith(".json") and "arm" not in r})
         for rid, (e, raw) in runs.items():
             self.assertEqual(e["prompt_tokens"], primed_at(raw), rid)
-            # a run that ended at its cold control primed no sample: it says so instead (test_proof_round3.py)
+            # a run that ended at its cold control primed no sample: it says so instead (ARunStoppedAtItsColdControl)
             said = [c for c in codes(e["proof"]) if c in ("size_not_established", "size_not_recorded",
                                                           "stopped_at_cold_control")]
             expected = ([] if primed_at(raw) else ["stopped_at_cold_control"] if ended_at_a_cold_control(raw) else
@@ -176,7 +178,7 @@ class F2TheSizeARunRecords(unittest.TestCase):
             self.assertIn("size_below_realistic", codes(runs[rid][0]["proof"]), rid)
 
 
-class F3NewWindowsArePublished(unittest.TestCase):
+class NewWindowsArePublished(unittest.TestCase):
     """harness/parity.py writes `gateway`, `versions`, then `start`."""
 
     VERSIONS = {"pi": "1.7.0", "pi_provimux": "105.0.13", "provimux": "8.1.8-pmx.4", "pi_cache_keeper": "0.12.1"}
@@ -237,7 +239,7 @@ class F3NewWindowsArePublished(unittest.TestCase):
             self.assertIn("'unknown', not a version number", pi["tools_missing"]["pi"])
 
 
-class F4TheMuseDay(unittest.TestCase):
+class TheMuseDay(unittest.TestCase):
     def backfill(self, root, versions, where):
         os.makedirs(os.path.join(root, "observed"), exist_ok=True)
         with open(os.path.join(root, bo.PARITY_BACKFILL), "w") as f:
@@ -292,7 +294,7 @@ class F4TheMuseDay(unittest.TestCase):
         self.assertIn("T1107-codex-subscription-gpt-6.2-sol", sol["from"]["pi"])
 
 
-class F6TheReplacementStands(unittest.TestCase):
+class TheReplacementStands(unittest.TestCase):
     def test_a_stale_copy_of_the_codex_luna_window_is_replaced_by_cx6(self):
         manrow = RUNS["parity-2026-12-02-codex/luna-own"]
         old = "results/parity-audit/old-luna.jsonl"
@@ -359,7 +361,7 @@ class F6TheReplacementStands(unittest.TestCase):
                     self.assertEqual(self.item(e), self.item(by_id[e["replaced_by"]]), e["id"])
 
 
-class F7LimitsCarryNoProof(unittest.TestCase):
+class LimitsCarryNoProof(unittest.TestCase):
     """The limits proof is a piece of its own: no limits row of the published file carries one."""
 
     def test_the_published_limits(self):
@@ -370,7 +372,7 @@ class F7LimitsCarryNoProof(unittest.TestCase):
         self.assertFalse([r for r in limits if "proof" in r or "met" in r])
 
 
-class G7ThePlannerCountsWhatTheProbeSchedules(unittest.TestCase):
+class ThePlannerCountsWhatTheProbeSchedules(unittest.TestCase):
     def test_dv1_and_s3(self):
         import night
         import night_plan as NP
@@ -386,6 +388,128 @@ class G7ThePlannerCountsWhatTheProbeSchedules(unittest.TestCase):
             # and the simulated loop primes that many samples (each priming one request, besides the controls)
             times, _ = NP.profile(run, 4.0)
             self.assertGreaterEqual(len(times), 2 * samples, name)
+
+
+class ARunStoppedAtItsColdControl(unittest.TestCase):
+    def test_they_say_they_stopped_not_that_a_size_is_missing(self):
+        data = published()
+        cache = {e["id"]: e for e in data["cache"]}
+        stopped = {rid: e for rid, (e, raw) in typescript_runs(data).items() if ended_at_a_cold_control(raw)}
+        for rid, e in stopped.items():
+            self.assertIn("stopped_at_cold_control", codes(e["proof"]), rid)
+            self.assertFalse([c for c in codes(e["proof"]) if c.startswith("size_")], rid)
+            self.assertFalse(e["proof"]["met"], rid)
+        # CL4 continues LC4: the checks it publishes are LC4's, which carries its own size reason
+        cl4 = next(r for r in stopped["logins-long-2026-11-17/CL4"]["proof"]["reasons"]
+                   if r.startswith("stopped_at_cold_control"))
+        self.assertIn("logins-2026-11-17/LC4, which it continues", cl4)
+        self.assertIn("size_not_established", codes(cache["logins-2026-11-17/LC4"]["proof"]))
+
+    def test_the_words_say_the_control_missed_the_threshold_not_that_it_read_nothing(self):
+        """D3's control read 448 of its 3,032 tokens from the cache, below the warm threshold: "read nothing" was
+        wrong. Every run that stopped at its cold control, and no other, says its control did not meet the warm
+        threshold."""
+        data = published()
+        cache = {e["id"]: e for e in data["cache"]}
+        typescript = typescript_runs(data)
+        with open(os.path.join(ROOT, cache["cpa-8.0.53/D3"]["source"])) as f:
+            control = json.load(f)["control"]
+        self.assertEqual((control["check"]["cachedTokens"], control["check"]["promptTokens"], control["warm"]),
+                         (448, 3032, False))
+        ended = {rid for rid, (_, raw) in typescript.items() if ended_at_a_cold_control(raw)}
+        # a harness run (A1): its control missed, and it has no check
+        ended |= {e["id"] for e in cache.values() if e["id"] not in typescript and not e["checks"]
+                  and e["control"]["total"] and not e["control"]["warm"]}
+        self.assertLessEqual({"cpa-8.0.53/D3", "agent-gateway-2026-11-27/A1"}, ended)
+        stopped = [e for e in cache.values() if "stopped_at_cold_control" in codes(e["proof"])]
+        self.assertEqual({e["id"] for e in stopped}, ended)
+        for e in stopped:
+            reason = next(r for r in e["proof"]["reasons"] if r.startswith("stopped_at_cold_control"))
+            self.assertTrue(reason.startswith("stopped_at_cold_control: its control did not meet the warm threshold, "
+                                              "so it ended there and primed no sample"), reason)
+            self.assertNotIn("read nothing", reason)
+
+    def test_a_run_that_stopped_keeps_a_size_it_did_record(self):
+        # agent-gateway-2026-11-27/A1: a harness run whose control missed, primed at 2,880 tokens: the stop is said,
+        # and its size is still judged (below the bar)
+        a1 = next(e for e in published()["cache"] if e["id"] == "agent-gateway-2026-11-27/A1")
+        self.assertEqual((a1["control"], a1["checks"], a1["prompt_tokens"]), ({"warm": 0, "total": 1}, [], 2880))
+        self.assertIn("stopped_at_cold_control", codes(a1["proof"]))
+        self.assertIn("size_below_realistic", codes(a1["proof"]))
+
+    def typescript(self, control_warm, checks):
+        with tempfile.TemporaryDirectory() as root, at_root(root):
+            os.makedirs(os.path.join(root, "results"))
+            with open(os.path.join(root, "results", "n.json"), "w") as f:
+                json.dump({"probeVersion": "0.3.4", "startedAt": "2026-11-17T10:00:00Z",
+                           "status": "completed" if checks else "no-observable-cache",
+                           "control": {"warm": control_warm, "prime": {"promptTokens": 3000}}, "request": {},
+                           "checks": [{"targetAgeMs": a * 1000, "actualAgeMs": a * 1000, "warm": True,
+                                       "promptTokens": 3010} for a in checks]}, f)
+            return bo.build_cache({"runs": [{"id": "n", "file": "results/n.json", "route": "openai-api",
+                                             "client": "direct", "model": "m"}]})[0]["proof"]
+
+    def test_through_the_build(self):
+        stopped = self.typescript(False, [])
+        self.assertIn("stopped_at_cold_control", codes(stopped))
+        self.assertFalse([c for c in codes(stopped) if c.startswith("size_")])
+        ran = self.typescript(True, [150, 150, 300, 300])
+        self.assertNotIn("stopped_at_cold_control", codes(ran))
+        self.assertIn("size_not_established", codes(ran))
+
+
+class AnOwnArmsClientVersion(unittest.TestCase):
+    def test_the_real_version_forms_are_accepted(self):
+        run = {"id": "x", "client_version": None}
+        for version in ("0.173.0", "2.1.332", "1.4.25-R9361.1", "8.1.8-pmx.4"):
+            got = bo.tools_of({**run, "client_version": version}, "muse-code", {"date": "2026-12-03"})
+            self.assertEqual(got["client"], version)
+        for bad in ("Muse Code 1.4.25 (1.4.25-R9361.1)", "1.4.25 (1.4.25-R9361.1)", "unknown", "", "1", "v1.4.25",
+                    "2.1.330 (Claude Code)"):
+            with self.assertRaisesRegex(SystemExit, "the number alone"):
+                bo.tools_of({**run, "client_version": bad}, "muse-code", {"date": "2026-12-03"})
+        with self.assertRaisesRegex(SystemExit, "only for an own client"):
+            bo.tools_of({**run, "client_version": "1.7.0"}, "pi", {"date": "2026-12-03"})
+
+    def muse_window(self, root):
+        """The review's fixture: the Codex Luna window of 2026-12-02 as a complete Muse window of 2026-12-03 (arms own,
+        gw, session), its versions in the backfill as for the Muse day."""
+        base = RUNS["parity-2026-12-02-codex/luna-own"]
+        rows = [json.loads(x.replace("2026-12-02", "2026-12-03").replace("gpt-6-luna", "muse-wonder-1.0"))
+                for x in open(os.path.join(ROOT, base["file"])) if x.strip()]
+        for row in rows:
+            if row.get("kind") == "start":
+                row.update(route="meta-subscription", model="muse-wonder-1.0", arms=["own", "gw", "session"])
+                del row["drivers"]["pi"]
+                row["drivers"]["own"]["client"] = "muse-code"
+                row["drivers"]["session"]["extensions"]["pi-provimux"] = "105.0.13"
+            if row.get("kind") == "end":
+                row["observable"].pop("pi", None)
+                row["comparisons"] = {k: v for k, v in row["comparisons"].items() if not k.startswith("pi|")}
+                total = sum(x.get("kind") == "sample" and x.get("arm") != "pi" for x in rows)
+                row["samples"], row["outcomes"] = total, {"counted": total}
+            if row.get("arm") == "own" and "client" in row:
+                row["client"] = "muse-code"
+        rows = [r for r in rows if r.get("arm") != "pi"]
+        path = "results/muse-fixture/m1.jsonl"
+        write_rows(root, path, rows)
+        versions = {"muse_code": "1.4.25-R9361.1", "pi": "1.7.0", "provimux": "8.1.8-pmx.4", "pi_provimux": "105.0.13",
+                    "pi_cache_keeper": "0.12.1"}
+        os.makedirs(os.path.join(root, "observed"), exist_ok=True)
+        with open(os.path.join(root, bo.PARITY_BACKFILL), "w") as f:
+            json.dump({"windows": {path: {"versions": versions, "from": {k: "fixture record" for k in versions}}}}, f)
+        return {"id": "fixture-muse-own", "file": path, "route": "meta-subscription", "model": "muse-wonder-1.0",
+                "client": "muse-code", "arm": "own"}
+
+    def test_the_review_s_muse_window_builds_with_its_version_in_the_manifest(self):
+        with tempfile.TemporaryDirectory() as root, at_root(root):
+            item = self.muse_window(root)
+            self.assertEqual(bo.build_cache({"runs": [item]})[0]["tools"]["client"], "1.4.25-R9361.1")
+            got = bo.build_cache({"runs": [dict(item, client_version="1.4.25-R9361.1")]})[0]
+            self.assertEqual(got["tools"]["client"], "1.4.25-R9361.1")
+            # a manifest version that is not the one the window records is refused, not published over it
+            with self.assertRaisesRegex(SystemExit, "differs from the 1.4.25-R9361.1 the run records"):
+                bo.build_cache({"runs": [dict(item, client_version="1.4.26-R9400.1")]})
 
 
 if __name__ == "__main__":

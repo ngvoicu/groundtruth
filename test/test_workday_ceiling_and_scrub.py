@@ -11,7 +11,7 @@ test is a case the two reviews found, and each failed on the runner before these
 
 Nothing here sends a model request, touches the network, or reads the owner's ~/.pi, ~/.claude or ~/.codex.
 
-    python3 -m unittest discover -s test -p "test_workday_simpler.py"
+    python3 -m unittest discover -s test -p "test_workday_ceiling_and_scrub.py"
 """
 import argparse
 import io

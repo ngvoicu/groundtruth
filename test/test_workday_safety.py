@@ -545,7 +545,8 @@ class ProviderFailure(unittest.TestCase):
             raw = rows(os.path.join(wd, "A", "records", "steps.jsonl"))
         sent = [r for r in raw if r.get("kind") == "msg"]
         self.assertTrue(len(sent) > 2 and all(r["ok"] is False for r in sent))
-        # in public its category and status only (the provider's words are kept privately, see test_workday_simpler)
+        # in public its category and status only (the provider's words are kept privately, see
+        # test_workday_ceiling_and_scrub)
         self.assertTrue(all(r["error"] == "rate_limited (HTTP 429)" and r["answer"] == "" for r in sent))
         man = {"id": "A", "profile": "A", "label": "A", "variant_of": None, "status": "started", "reason": None,
                "evidence": None, "client": {"name": "pi", "version": "1"}, "packages": [], "through": "direct",

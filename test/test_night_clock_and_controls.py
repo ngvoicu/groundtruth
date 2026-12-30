@@ -23,7 +23,7 @@ sys.path.insert(0, HERE)
 import clients as C  # noqa: E402
 import night  # noqa: E402
 import probe  # noqa: E402
-from test_night_fixes import DEVIN_RATE  # noqa: E402
+from night_fakes import DEVIN_RATE, FailingCheckClient  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("bo_last", os.path.join(ROOT, "scripts", "build_observed.py"))
 B = importlib.util.module_from_spec(spec)
@@ -128,7 +128,6 @@ class Failing(unittest.TestCase):
         self.assertEqual((reason, len(refused)), ("quota", 3))
 
     def test_an_answered_request_ends_the_row(self):
-        from test_night_fixes import FailingCheckClient
         from test_probe import FakeClock, go
         clock = FakeClock()
         # Four failed checks (s4..s7 are the samples), then answered requests: never 5 in a row.

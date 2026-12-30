@@ -26,22 +26,12 @@ import model_ids as M  # noqa: E402
 import night  # noqa: E402
 import night_plan as NP  # noqa: E402
 import probe  # noqa: E402
-import test_second_review as R2  # noqa: E402
+from night_fakes import DEVIN_RATE, FailingCheckClient, Owner, fx, write  # noqa: E402
 from test_probe import FakeClient, FakeClock, go as loop, checks  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-FIXTURES = os.path.join(HERE, "fixtures", "clients")
-# What Devin printed tonight (results/own-clients-2026-11-23/logs/DV1.log, 11:14:17 UTC), on its stderr.
-DEVIN_RATE = ("Error: Agent error: Reached request rate limit. Please switch to a different model or contact support. "
-              "Your limit will reset in 2 seconds (at 11:15 UTC).: {\n  \"cognition.ai/errorKind\": \"unavailable\",\n"
-              "  \"cognition.ai/retryable\": true\n}")
 AT_111417 = 1795000000 - 1795000000 % 86400 + 11 * 3600 + 14 * 60 + 17  # 11:14:17 UTC of some day
 SHARED = 18000
-
-
-def fx(client, case):
-    with open(os.path.join(FIXTURES, client, case + ".json")) as f:
-        return json.load(f)
 
 
 def scratch(test):
@@ -52,39 +42,12 @@ def scratch(test):
 
 # --- A. no same-session retry of a check; a priming again only in a new session ------------------------------------
 
-class FailingCheckClient(FakeClient):
-    """FakeClient whose checks of the sessions in `fail` (handle -> an exception to raise) fail after being sent (the
-    request counted), and whose primings whose prompt holds a key of `refuse` (-> an exception, how many times) fail."""
-
-    def __init__(self, clock, ttl, fail=None, refuse=None, **kw):
-        super().__init__(clock, ttl, **kw)
-        self.failing, self.refuse, self.prompts = dict(fail or {}), dict(refuse or {}), []
-
-    def start(self, prompt):
-        self.prompts.append(prompt)
-        for key, (exc, times) in list(self.refuse.items()):
-            if key in prompt and times:
-                self.refuse[key] = (exc, times - 1)
-                self.requests += 1
-                self.clock.t += self.took
-                raise exc
-        return super().start(prompt)
-
-    def resume(self, handle, prompt):
-        if handle in self.failing:
-            self.requests += 1
-            self.resumes.append(handle)
-            self.clock.t += self.took
-            raise self.failing[handle]
-        return super().resume(handle, prompt)
-
-
 def devin_rate(n=2):
     return C.Refused("rate-limited", f"Reached request rate limit. Your limit will reset in {n} seconds (at 11:15 UTC)",
                      reset={"in": float(n), "at": None})
 
 
-class StopOnFirstRefusal(R2.Owner):
+class StopOnFirstRefusal(Owner):
     def test_strict_cli_stops_on_the_first_failed_baseline_for_each_login(self):
         base = self.client_home()
         for client in ("devin", "codex", "claude"):
@@ -304,7 +267,7 @@ class Schedule(unittest.TestCase):
         # models document Anthropic's default 5 minutes, which Devin serves (harness/documented_ages.py, 2026-12-01);
         # DV4-DV7 (GPT) neither: Devin documents no lifetime for its GPT models (the chief, 2026-11-29); 4 samples an
         # age and 6 at the edge since 2026-12-02 (the plan's G1), 3 an age before (16 * 89 + 3 * 101 + 3 * 6). The
-        # planner counts the edge's samples as the probe schedules them since 2026-12-02 (T-1338): DV1-DV3 (the
+        # planner counts the edge's samples as the probe schedules them since 2026-12-02: DV1-DV3 (the
         # documented 5 minutes and 7.5 after it) take 8 requests more each; the GPT runs have no edge
         self.assertEqual(p["requests"], 16 * 117 + 3 * 141 + 3 * 8)
 
@@ -329,7 +292,7 @@ class Schedule(unittest.TestCase):
         times, end = NP.profile(run, 4.0)
         # 123 and the second control's two (the plan's first control is cold): 4 samples an age, 6 at 5 and 7.5 minutes
         # (the edge: the documented 5 minutes and the age after it; 3 an age until 2026-12-02, 89 requests), 60
-        # samples as the probe schedules them (until T-1338 the planner counted 4 at the edge too: 117); no 65
+        # samples as the probe schedules them (until then the planner counted 4 at the edge too: 117); no 65
         # minutes since 2026-12-01 (Devin's Anthropic models document 5 minutes, harness/documented_ages.py)
         self.assertEqual(len(times), 125)
         self.assertTrue(3 * 3600 < end < 3.5 * 3600)
@@ -571,21 +534,21 @@ class Lstart(unittest.TestCase):
 DATE = "2099-06-20"
 
 
-class Rerun(R2.Owner):
+class Rerun(Owner):
     def ready(self):
         base = self.client_home()
         p = mock.patch.object(night, "process_started", lambda pid: "T")
         p.start()
         self.addCleanup(p.stop)
         night.make_night_dir(DATE)
-        R2.write(night.everyday_path(DATE), json.dumps({"files": {}, "keychain": []}))
+        write(night.everyday_path(DATE), json.dumps({"files": {}, "keychain": []}))
         folder = os.path.join(self.repo, night.folders(DATE)["smoke"])
         for step in night.PARTS["smoke"]:
             rows = [{"event": "start", "isolation": night.ISOLATION}, {"event": "baseline"},
                     {"event": "prime", "age": "control"},
                     {"event": "check", "age": "control", "late": False, "warm": True, "usage": {"calls": 1}},
                     {"event": "done"}]
-            R2.write(os.path.join(folder, step["id"] + ".jsonl"), "".join(json.dumps(r) + "\n" for r in rows))
+            write(os.path.join(folder, step["id"] + ".jsonl"), "".join(json.dumps(r) + "\n" for r in rows))
         night.smoke_reviewed(DATE, out=lambda *_: None)
         return base
 
@@ -629,7 +592,7 @@ class Rerun(R2.Owner):
 
     def test_a_run_with_results_on_that_date_is_refused(self):
         self.ready()
-        R2.write(os.path.join(self.repo, night.folders(DATE)["own"], "DV1.jsonl"), "{}\n")
+        write(os.path.join(self.repo, night.folders(DATE)["own"], "DV1.jsonl"), "{}\n")
         popen = self.popen()
         with self.assertRaisesRegex(SystemExit, "DV1 have results for"):
             night.go_clients(["DV1,DV2"], DATE, popen=popen, out=lambda *_: None)

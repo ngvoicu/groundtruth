@@ -2,13 +2,13 @@
 
 1. No gate. Parity and Team vs Solo apart in time: a window starts from 08:00 to 20:00 local, is planned to end by
    20:30, sends nothing after 20:30 and never extends past it. The watcher stays as the backstop
-   (test/test_parity_review.py).
+   (test/test_parity_window_guards.py).
 2. The meter: each request's ledger row on disk before it is sent, counting what the client reports (a baseline of 2
    model calls is 2; a kill mid-baseline leaves its row); the meter read before and after each window, and a window
    the provider's reset fell inside charged its projected cost in the new period.
 3. The upstream record: the gateway's log is never deleted; complete means every priming and every check has its row
    (an idle session's keep-warm rows are recorded and decide nothing); a retry is one row, its final status and its
-   number of attempts (test/test_parity_review.py: the 502-then-200 retry in pinned Provimux's order).
+   number of attempts (test/test_parity_window_guards.py: the 502-then-200 retry in pinned Provimux's order).
 
 No network but 127.0.0.1, no model, no provider.
 """
@@ -36,7 +36,7 @@ import parity as W  # noqa: E402
 from standin_tools import pi_extension  # noqa: E402
 import mac_rule  # noqa: E402
 from test_parity import PLAN, Base, LosingClient, StandInClient, StandInProvider, VirtualClock  # noqa: E402
-from test_parity_review import http_log  # noqa: E402
+from parity_fakes import http_log  # noqa: E402
 
 # The owner dropped the measuring budgets on 2026-11-30 (OWNER_LIMITS is empty for the Codex and Claude plans). The
 # budget machinery stays for a budget given again; these tests run it with the budgets as they were.

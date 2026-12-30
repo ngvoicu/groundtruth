@@ -1,4 +1,4 @@
-"""Unit tests for WDB-07 cost, retry, process-group, claim-lock, SIGTERM, and same-day parity hardening."""
+"""Unit tests for the working day's cost, retry, process-group, claim-lock, SIGTERM, and same-day parity hardening."""
 import argparse
 import fcntl
 import io

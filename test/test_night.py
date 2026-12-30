@@ -1,6 +1,6 @@
 """harness/night.py: the run plan of the first night (the own clients' cache runs only), its dry run, the everyday
 state's snapshot and report. Nothing is run or sent. The launcher, status, stop and the smoke review are tested in
-test_second_review.py with the review's findings.
+test_night_launcher_and_stop.py.
 
     python3 -m unittest discover -s test -p "test_*.py"
 """
