@@ -127,7 +127,7 @@ node --test --test-concurrency=1 tests/08-readings-manifest.test.ts tests/09-rea
 Two rules, kept apart:
 
 - **The `main` mirror** (`07` #8, `08`): every shared `readings/*.ts` is byte-identical in both packages and listed with its SHA-256 in `src/fixtures/readings-shared.sha256`, the same file as `pi-provimux/test/readings-shared.sha256` and `pi-cache-keeper/tests/readings-shared.sha256`; only `identity.ts` (each package's) and `fallback.ts` (`pi-provimux`'s gateway readings client) are left out. A change to a shared file updates the file in both packages and the three manifests together.
-- **The candidate pair** (`09`): the two refs under test, unpacked from git, must hold the manifest and work together end to end. The partial upgrade cases pair each candidate with the other package’s newest release, which must work with it, and with an older one, whose incompatible bridge must stay detached. After a release, name its tag there.
+- **The candidate pair** (`09`): the two refs under test, unpacked from git, must hold the manifest and work together end to end. The partial upgrade cases pair each candidate with the other package’s newest release, which must work with it, and with an older one, whose incompatible bridge must stay detached. After a release, name its tag there: a test fails while the checkout has a higher `vX.Y.Z` tag than the one named, or no tags at all.
 
 To compare both source checkouts and all three manifests without writing, run `node scripts/sync-readings-shared.mjs --check` from `e2e/` (pass `--manifest <file>` to verify against an alternate manifest). `--check` compares against the committed manifest so unexpected extra `.ts` files in either `readings/` directory fail with their exact path. Use `--from ppmx` or `--from pck` to copy the shared files from that package to the other and regenerate the manifests. Both modes accept `--ppmx <dir>` and `--pck <dir>` for alternate checkout roots. This developer tool is independent of extension builds and installs.
 
@@ -135,13 +135,17 @@ To run the full cross-repo contract check from `e2e/`, run `node scripts/check-c
 
 ### In CI
 
-`.github/workflows/cross-repo-contracts.yml` checks out `main` of all five repositories side by side, every day at 06:15 UTC and by hand (`gh workflow run cross-repo-contracts.yml`), and runs, with no credential and no provider request:
+`.github/workflows/cross-repo-contracts.yml` checks out `main` of all five repositories side by side, every day at 06:15 UTC and by hand (`gh workflow run cross-repo-contracts.yml`), installs `e2e/`'s dependencies from its lockfile (`npm ci`), and runs, with no credential and no provider request:
 
 1. `check-contracts.mjs --require-siblings`;
 2. suites `08`, `09` and `10`, where a skipped test fails the job;
-3. the site's `npm run data`, then its `npm run check:clients` with `--header-only`: the API v3 files it builds, and its built `examples.json` against each client's copy.
+3. the site's `npm run data`, which builds its API v3 files;
+4. Provimux's `cmd/provimux-entry-hosts -check`: its table of API hosts (`entry_hosts_gen.go`) against the `api_key_hosts` of the `meta.json` just built, through a manifest made for that file (the one Provimux commits pins the dataset the table was last reviewed on);
+5. the site's `npm run check:clients` with `--header-only`: the API v3 files, and the built `examples.json` against each client's copy.
 
-The third does not compare the values `pi-provimux` and `pi-cache-keeper` show with the site's. That needs a gateway (`--provimux <binary>`), and such a run also fails while Provimux's catalog lacks a model the site lists, or while the site names an older Provimux release than the one given. Run it by hand from the site before a release.
+A failed daily run opens one issue, "cross-repo-contracts: daily run failed", and the next daily run that succeeds closes it. A run by hand does neither.
+
+The last check does not compare the values `pi-provimux` and `pi-cache-keeper` show with the site's. That needs a gateway (`--provimux <binary>`), and such a run also fails while Provimux's catalog lacks a model the site lists, or while the site names an older Provimux release than the one given. Run it by hand from the site before a release.
 
 ## Typecheck, Lint & `scan_secrets.py` Rules
 

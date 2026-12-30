@@ -45,6 +45,13 @@ export const commitOf = (repo: string, ref: string): string =>
 		.toString()
 		.trim();
 
+/** The highest `vX.Y.Z` tag; undefined in a clone that fetched no tags. */
+export const newestRelease = (repo: string): string | undefined =>
+	git(repo, ["tag", "--list", "--sort=-version:refname", "v*"])
+		.toString()
+		.split("\n")
+		.find((tag) => /^v\d+\.\d+\.\d+$/.test(tag));
+
 /** A file's bytes at `ref`. */
 export const showAt = (repo: string, ref: string, file: string): Buffer => git(repo, ["show", `${ref}:${file}`]);
 

@@ -1,5 +1,6 @@
 # The contracts this repository shares with the site, Provimux, pi-provimux and pi-cache-keeper, checked on the main
-# branch of all five: every day and by hand. All five are public: no secret, no provider request, nothing published.
+# branch of all five: every day and by hand. All five are public: no secret, no provider request, nothing published. An
+# issue says when the daily run fails.
 name: cross-repo-contracts
 
 on:
@@ -51,11 +52,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: provimux/go.mod
+          cache: false
 
       # The two packages' own dependencies are not installed: the checks read their sources with e2e's Pi and TypeScript.
-      - name: Install e2e's dependencies (it keeps no lockfile; package.json pins Pi)
+      - name: Install e2e's dependencies
         working-directory: groundtruth/e2e
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Install the site's dependencies
         working-directory: site
         run: npm ci --no-audit --no-fund
@@ -89,6 +94,15 @@ jobs:
       - name: Build the site's API v3 files
         working-directory: site
         run: npm run data
+      # Provimux's manifest pins the one dataset its table was last reviewed on, so with it every later build is refused.
+      # This manifest names the meta.json just built: what is compared is the table with the site's api_key_hosts.
+      - name: Provimux's table of entry hosts, against the site's API v3 files
+        working-directory: provimux
+        run: |
+          meta="$GITHUB_WORKSPACE/site/data/published/v3/meta.json"
+          sha256="$(sha256sum "$meta" | cut -d ' ' -f 1)"
+          jq --arg sha256 "$sha256" '{dataset_version, sha256: $sha256}' "$meta" > "$RUNNER_TEMP/entry-hosts.json"
+          go run ./cmd/provimux-entry-hosts -meta "$meta" -manifest "$RUNNER_TEMP/entry-hosts.json" -check
       - name: The site's client check, without a gateway
         working-directory: site
         run: >-
@@ -96,3 +110,41 @@ jobs:
           --pi-provimux "$GITHUB_WORKSPACE/pi-provimux"
           --pi-cache-keeper "$GITHUB_WORKSPACE/pi-cache-keeper"
           --provimux-repo "$GITHUB_WORKSPACE/provimux"
+
+  # One issue says that the daily run fails: the first failed run opens it, the next daily run that succeeds closes it, as
+  # for providers.dev's Publish. A job of its own, so that the job that runs the five repositories' code never holds a
+  # token that writes, and so that a run past its time limit is reported too: GitHub cancels that job, not the run. A run
+  # that was itself cancelled (one started by hand replaces it) says nothing about the contracts, and reports nothing.
+  alert:
+    needs: contracts
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # The repository is public: an issue of the same title by anyone but this workflow's token is not the alert.
+      - name: Open or close the alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.contracts.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          TITLE: "cross-repo-contracts: daily run failed"
+        run: |
+          issues="repos/$GITHUB_REPOSITORY/issues"
+          # Not piped: a listing that fails stops the step here, and is not read as "no alert is open".
+          alerts="$(gh api --paginate "$issues?state=open&per_page=100" --jq '.[]
+            | select(.title == env.TITLE and .user.login == "github-actions[bot]" and (.pull_request | not)) | .number')"
+          alert="${alerts%%$'\n'*}"
+          if [ "$RESULT" != success ]; then
+            if [ -n "$alert" ]; then
+              echo "Issue #$alert is open already."
+              exit 0
+            fi
+            gh api "$issues" --silent -f title="$TITLE" -f body="The daily check of the contracts shared by the five repositories failed ($RESULT): $RUN_URL
+
+          Later failed runs add nothing here. The next daily run that succeeds closes this issue."
+          elif [ -n "$alert" ]; then
+            gh api "$issues/$alert/comments" --silent -f body="The daily run succeeded again: $RUN_URL"
+            gh api --method PATCH "$issues/$alert" --silent -f state=closed -f state_reason=completed
+          fi

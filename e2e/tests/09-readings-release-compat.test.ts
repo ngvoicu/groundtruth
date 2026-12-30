@@ -42,7 +42,14 @@ import {
 	tiersDataset,
 } from "../src/fixtures/readings-tiers.ts";
 import { createMinimalSiteFixture, SITE_API } from "../src/fixtures/site-proc.ts";
-import { commitOf, extractAt, extractPackage, findPackageRepo, type PackageTree } from "../src/harness/git-trees.ts";
+import {
+	commitOf,
+	extractAt,
+	extractPackage,
+	findPackageRepo,
+	newestRelease,
+	type PackageTree,
+} from "../src/harness/git-trees.ts";
 import { loadExtensionFactory, loadExtensionModule, resolveKeeperModule } from "../src/harness/pack.ts";
 import {
 	type BootedPiSession,
@@ -110,6 +117,9 @@ const PAIR = {
 const GATEWAY_BEFORE_V5 = "v105.1.7";
 /** A keeper release from before it: it stays detached, and knows nothing of the gateway's models. */
 const KEEPER_BEFORE_V5 = "v0.14.0";
+/** The newest releases, which people install beside a candidate: after a release, name its tag here. */
+const NEWEST_GATEWAY = "v105.3.2";
+const NEWEST_KEEPER = "v0.18.0";
 
 /**
  * What the keeper must make of each case, by the source its lifetime rests on: a published lifetime is kept warm
@@ -609,12 +619,21 @@ describe(`RRC-06 (B) ${PAIR.label}: pi-provimux ${PAIR.gatewayRef} + pi-cache-ke
 	});
 });
 
+for (const [name, repo, named] of [
+	["pi-provimux", gatewayRepo, NEWEST_GATEWAY],
+	["pi-cache-keeper", keeperRepo, NEWEST_KEEPER],
+] as const) {
+	test(`the ${name} release paired below is the newest one`, { skip }, () => {
+		const newest = newestRelease(repo.dir!);
+		assert.equal(named, newest, `the highest vX.Y.Z tag of ${repo.dir} is ${newest ?? "missing: fetch its tags"}`);
+	});
+}
+
 for (const [released, tag] of [
 	["gateway", GATEWAY_BEFORE_V5],
 	["keeper", KEEPER_BEFORE_V5],
-	// The newest releases, which people install beside a candidate.
-	["gateway", "v105.3.2"],
-	["keeper", "v0.18.0"],
+	["gateway", NEWEST_GATEWAY],
+	["keeper", NEWEST_KEEPER],
 ] as const) {
 	for (const keeperFirst of [true, false]) {
 		test(`partial upgrade with released ${released} ${tag}, keeper first ${keeperFirst}`, { skip }, async () => {
