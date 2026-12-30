@@ -19,6 +19,7 @@ FORBIDDEN_PORTS, and the checks of the real two refuse before any socket.
 import argparse
 import contextlib
 import http.server
+import importlib
 import io
 import json
 import os
@@ -384,17 +385,19 @@ class OneOpener(unittest.TestCase):
         """Blocker 3: results/openrouter-2026-11-18's key_usage.py and status.py's model list (and its plan.py,
         upstream.py, results/cpa-8.0.53/openrouter-guard.py) sent with urllib's default opener."""
         folder = os.path.join(ROOT, "results", "openrouter-2026-11-18")
-        sys.path.insert(0, folder)
-        try:
-            import importlib
+        # status.py puts its folder on sys.path itself, and imports the ledger.py beside it: the harness has a module of
+        # that name, so neither may outlive this test, nor may the harness's stand in for the folder's here.
+        with mock.patch.object(sys, "path", [folder, *sys.path]), mock.patch.dict(sys.modules):
+            sys.modules.pop("ledger", None)
             status = importlib.import_module("status")
-            self.assertTrue(status.__file__.startswith(folder))
+            for module in (status, status.L):
+                self.assertTrue(module.__file__.startswith(folder), module.__file__)
             with mock.patch.object(ports, "open_url", return_value=io.BytesIO(b'{"data": [{"id": "m"}]}')) as o:
                 self.assertEqual(list(status.offered_now()), ["m"])
             self.assertEqual(o.call_args.args[0].full_url, "https://openrouter.ai/api/v1/models")
-        finally:
-            sys.path.remove(folder)
-            sys.modules.pop("status", None)
+        self.assertNotIn(folder, sys.path)
+        self.assertNotIn("status", sys.modules)
+        self.assertIsNot(sys.modules.get("ledger"), status.L)
 
     # -- the rule, for every file to come ----------------------------------------------------------------------------
     FOLDERS = ("harness", "scripts", "results")
