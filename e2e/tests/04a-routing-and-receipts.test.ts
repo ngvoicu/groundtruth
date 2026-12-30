@@ -16,7 +16,7 @@ import {
 } from "../src/fixtures/provimux-proc.ts";
 import { startSiteProcess } from "../src/fixtures/site-proc.ts";
 import { startTlsFake } from "../src/fixtures/tls-fake.ts";
-import { loadExtensionModule } from "../src/harness/pack.ts";
+import { loadExtensionModule, resolveKeeperModule } from "../src/harness/pack.ts";
 import {
 	bootPiSession,
 	createBridgeObserver,
@@ -559,8 +559,12 @@ test("[PSE-08] 3. missing correlation (HTTP & WS), SSE EOF after provimux.answer
 		await booted.session.setModel(model);
 
 		// Also inspect Keeper's RouteReader + PeriodClock directly to prove unattributed_ordinary clears prior attribution without advancing clock
-		const { mod: routeReaderMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "route-reader.ts"));
-		const { mod: cacheClockMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "cache-clock.ts"));
+		const { mod: routeReaderMod } = await loadExtensionModule<any>(
+			resolveKeeperModule(ext.keeper.dir, "route-reader.ts"),
+		);
+		const { mod: cacheClockMod } = await loadExtensionModule<any>(
+			resolveKeeperModule(ext.keeper.dir, "cache-clock.ts"),
+		);
 
 		// 3a. Normal attributed turn establishes proven answer + attribution
 		fake.enqueueAnthropicResponse({

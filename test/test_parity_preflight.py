@@ -42,6 +42,38 @@ class Preflight(unittest.TestCase):
                     with self.assertRaisesRegex(SystemExit, "pi-provimux"):
                         run(pair, args)
 
+    def test_keeper_bridge_contract_prefers_src_with_root_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            keeper = Path(tmp, "pi-cache-keeper")
+            T.write_pi_extension(keeper, "pi-cache-keeper")
+            root_contract = keeper / "bridge-contract.ts"
+            contract_src = root_contract.read_text(encoding="utf-8")
+
+            # Legacy root layout passes.
+            self.assertTrue(F.has_bridge_v5_client(keeper))
+            self.assertEqual(F.require_session_keeper(keeper), T.STANDIN_EXTENSIONS["pi-cache-keeper"])
+
+            # Missing both src/ and root contracts fails closed.
+            root_contract.unlink()
+            self.assertFalse(F.has_bridge_v5_client(keeper))
+            with self.assertRaisesRegex(SystemExit, "cache-keeper"):
+                F.require_session_keeper(keeper)
+
+            # Flat src/ layout passes when root bridge-contract.ts is absent.
+            src_contract = keeper / "src" / "bridge-contract.ts"
+            src_contract.parent.mkdir(parents=True, exist_ok=True)
+            src_contract.write_text(contract_src, encoding="utf-8")
+            self.assertTrue(F.has_bridge_v5_client(keeper))
+            self.assertEqual(F.require_session_keeper(keeper), T.STANDIN_EXTENSIONS["pi-cache-keeper"])
+
+            # When both exist, src/ takes precedence over root.
+            stale = contract_src.replace("v5", "v4").replace("= 5", "= 4")
+            root_contract.write_text(stale, encoding="utf-8")
+            self.assertTrue(F.has_bridge_v5_client(keeper))
+            src_contract.write_text(stale, encoding="utf-8")
+            root_contract.write_text(contract_src, encoding="utf-8")
+            self.assertFalse(F.has_bridge_v5_client(keeper))
+
     def test_no_header_or_duplicate_can_substitute_for_one_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "record")

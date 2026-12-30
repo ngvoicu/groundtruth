@@ -8,7 +8,7 @@ import { WebSocketServer } from "ws";
 import { buildDefaultClaudePool, startProvimuxProcess } from "../src/fixtures/provimux-proc.ts";
 import { startSiteProcess } from "../src/fixtures/site-proc.ts";
 import { startTlsFake } from "../src/fixtures/tls-fake.ts";
-import { loadExtensionModule } from "../src/harness/pack.ts";
+import { loadExtensionModule, resolveKeeperModule } from "../src/harness/pack.ts";
 import {
 	bootPiSession,
 	createBridgeObserver,
@@ -88,7 +88,7 @@ test("[PSE-10] 1a. same-process concurrent isolated folders (distinct keys & dis
 		sandbox.onCleanup(() => pmx2.stop());
 
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
-		const { mod: pkRuntimeMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "runtime.ts"));
+		const { mod: pkRuntimeMod } = await loadExtensionModule<any>(resolveKeeperModule(ext.keeper.dir, "runtime.ts"));
 
 		const dirA = sandbox.makeSubdir("folder-a");
 		const dirB = sandbox.makeSubdir("folder-b");
@@ -285,7 +285,7 @@ test("[PSE-10] 1b. dirA session.reload() during in-flight fetch preserves siblin
 		sandbox.onCleanup(() => pmx.stop());
 
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
-		const { mod: pkRuntimeMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "runtime.ts"));
+		const { mod: pkRuntimeMod } = await loadExtensionModule<any>(resolveKeeperModule(ext.keeper.dir, "runtime.ts"));
 
 		const dirA = sandbox.makeSubdir("folder-a");
 		const dirB = sandbox.makeSubdir("folder-b");

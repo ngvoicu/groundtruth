@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { buildDefaultClaudePool, parseSseStream, startProvimuxProcess } from "../src/fixtures/provimux-proc.ts";
 import { startSiteProcess } from "../src/fixtures/site-proc.ts";
 import { startTlsFake } from "../src/fixtures/tls-fake.ts";
-import { loadExtensionModule } from "../src/harness/pack.ts";
+import { loadExtensionModule, resolveKeeperModule } from "../src/harness/pack.ts";
 import {
 	bootPiSession,
 	createBridgeObserver,
@@ -112,8 +111,10 @@ test("[PSE-09] 1. keeper-pin 200/412/400, post-restart 412 (0 fallback calls), p
 		sandbox.onCleanup(() => pmx.stop());
 
 		const ext = await unpackAndLoadExtensions(sandbox.makeSubdir("ext"));
-		const { mod: wireMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "keeper-pin-wire.ts"));
-		const { mod: eligMod } = await loadExtensionModule<any>(path.join(ext.keeper.dir, "keeper-pin-eligibility.ts"));
+		const { mod: wireMod } = await loadExtensionModule<any>(resolveKeeperModule(ext.keeper.dir, "keeper-pin-wire.ts"));
+		const { mod: eligMod } = await loadExtensionModule<any>(
+			resolveKeeperModule(ext.keeper.dir, "keeper-pin-eligibility.ts"),
+		);
 		const agentDir = sandbox.makeSubdir("agent");
 		writeProvimuxConfig(agentDir, { baseUrl: pmx.baseUrl, apiKey: clientKey });
 		writePiSettings(agentDir, {

@@ -270,6 +270,18 @@ export function getPiJitiAliases(): Record<string, string> {
 	return { ...aliases };
 }
 
+/**
+ * Resolve a `pi-cache-keeper` module path, preferring `src/<file>` and falling back to `<file>`
+ * for legacy root-layout checkouts and releases.
+ */
+export function resolveKeeperModule(keeperDir: string, file: string): string {
+	const srcCandidate = path.join(keeperDir, "src", file);
+	if (fs.existsSync(srcCandidate)) return srcCandidate;
+	const rootCandidate = path.join(keeperDir, file);
+	if (fs.existsSync(rootCandidate)) return rootCandidate;
+	throw new Error(`Keeper module not found: expected ${srcCandidate} (or ${rootCandidate})`);
+}
+
 export function resolveExtensionEntry(extDirOrEntry: string): string {
 	const resolved = path.resolve(extDirOrEntry);
 	if (!fs.existsSync(resolved)) {

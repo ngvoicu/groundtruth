@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { resolveKeeperModule } from "../src/harness/pack.ts";
 import { formatReadingsManifest } from "../src/harness/readings-manifest.ts";
 
 const scriptPath = fileURLToPath(new URL("../scripts/check-contracts.mjs", import.meta.url));
@@ -76,7 +77,7 @@ export type ProvimuxBridgeMessage =
 	| { readonly kind: "ready"; readonly version: 5; readonly bridge: ProvimuxBridgeV5 };
 `;
 
-function createWorkspace(): {
+function createWorkspace(opts: { keeperContractLayout?: "src" | "root" | "none" } = {}): {
 	dir: string;
 	manifest: string;
 	shas: Record<string, string>;
@@ -110,7 +111,9 @@ function createWorkspace(): {
 	writeFile(path.join(ppmx, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
 	writeFile(path.join(ppmx, "extensions/bridge-contract.ts"), HOST_CONTRACT);
 	writeFile(path.join(pck, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
-	writeFile(path.join(pck, "bridge-contract.ts"), KEEPER_CONTRACT);
+	const layout = opts.keeperContractLayout ?? "src";
+	if (layout === "src") writeFile(path.join(pck, "src/bridge-contract.ts"), KEEPER_CONTRACT);
+	else if (layout === "root") writeFile(path.join(pck, "bridge-contract.ts"), KEEPER_CONTRACT);
 
 	const shas = {
 		site: initGitRepo(site),
@@ -185,6 +188,36 @@ describe("check-contracts.mjs", () => {
 		assert.match(res.stdout, /Summary: 6 passed, 1 failed, 0 skipped/);
 	});
 
+	test("passes with legacy root bridge-contract.ts fallback when src/bridge-contract.ts is absent", { skip }, () => {
+		const ws = createWorkspace({ keeperContractLayout: "root" });
+		const res = runContracts(["--workspace", ws.dir, "--require-siblings", "--readings-manifest", ws.manifest]);
+		assert.equal(res.status, 0, res.stdout + res.stderr);
+		assert.match(res.stdout, /PASS bridge:v5:/);
+		assert.match(res.stdout, /Summary: 7 passed, 0 failed, 0 skipped/);
+	});
+
+	test("prefers src/bridge-contract.ts over legacy root bridge-contract.ts when both exist", { skip }, () => {
+		const ws = createWorkspace({ keeperContractLayout: "src" });
+		writeFile(
+			path.join(ws.dirs.pck, "bridge-contract.ts"),
+			KEEPER_CONTRACT.replace('readonly kind: "attributed";', 'readonly kind: "legacy-broken";'),
+		);
+		const res = runContracts(["--workspace", ws.dir, "--require-siblings", "--readings-manifest", ws.manifest]);
+		assert.equal(res.status, 0, res.stdout + res.stderr);
+		assert.match(res.stdout, /PASS bridge:v5:/);
+		assert.match(res.stdout, /Summary: 7 passed, 0 failed, 0 skipped/);
+	});
+
+	test("fails closed when both src/bridge-contract.ts and root bridge-contract.ts are missing", { skip }, () => {
+		const ws = createWorkspace({ keeperContractLayout: "none" });
+		const res = runContracts(["--workspace", ws.dir, "--require-siblings", "--readings-manifest", ws.manifest]);
+		assert.notEqual(res.status, 0);
+		assert.match(res.stdout, /FAIL bridge:v5: missing contract file\(s\):/);
+		const expectedDetail = `${path.join(ws.dirs.pck, "src", "bridge-contract.ts")} (or ${path.join(ws.dirs.pck, "bridge-contract.ts")})`;
+		assert.ok(res.stdout.includes(expectedDetail), `expected ${expectedDetail} in:\n${res.stdout}`);
+		assert.match(res.stdout, /Summary: 6 passed, 1 failed, 0 skipped/);
+	});
+
 	test("fails on a stray .ts file inside readings/ naming its exact path", { skip }, () => {
 		const ws = createWorkspace();
 		const stray = path.join(ws.dirs.ppmx, "extensions/readings/stray.ts");
@@ -194,5 +227,25 @@ describe("check-contracts.mjs", () => {
 		assert.match(res.stdout, /FAIL readings-shared:/);
 		assert.ok(res.stdout.includes(stray), `expected ${stray} in:\n${res.stdout}`);
 		assert.match(res.stdout, /Summary: 6 passed, 1 failed, 0 skipped/);
+	});
+});
+
+describe("resolveKeeperModule", () => {
+	test("prefers src/<file>, falls back to root <file>, and fails closed when absent", () => {
+		const keeperDir = path.join(scratch, `keeper-layout-${++built}`);
+		writeFile(path.join(keeperDir, "src/dispatch.ts"), "export const layout = 'src';\n");
+		writeFile(path.join(keeperDir, "dispatch.ts"), "export const layout = 'root';\n");
+		writeFile(path.join(keeperDir, "legacy-only.ts"), "export const layout = 'legacy';\n");
+
+		assert.equal(resolveKeeperModule(keeperDir, "dispatch.ts"), path.join(keeperDir, "src", "dispatch.ts"));
+		assert.equal(resolveKeeperModule(keeperDir, "legacy-only.ts"), path.join(keeperDir, "legacy-only.ts"));
+
+		assert.throws(
+			() => resolveKeeperModule(keeperDir, "missing.ts"),
+			(err: unknown) =>
+				err instanceof Error &&
+				err.message.includes(path.join(keeperDir, "src", "missing.ts")) &&
+				err.message.includes(path.join(keeperDir, "missing.ts")),
+		);
 	});
 });

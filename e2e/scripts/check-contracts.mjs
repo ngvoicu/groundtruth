@@ -201,8 +201,17 @@ for (const name of ["site", "provimux", "pi-provimux", "pi-cache-keeper"]) {
 // 3. TypeScript directional assignability probe for provimux:bridge:v5
 if (ppmx.dir && pck.dir) {
 	const hostContract = path.join(ppmx.dir, "extensions", "bridge-contract.ts");
-	const keeperContract = path.join(pck.dir, "bridge-contract.ts");
-	const missingFiles = [hostContract, keeperContract].filter((file) => !fs.existsSync(file));
+	const keeperSrcContract = path.join(pck.dir, "src", "bridge-contract.ts");
+	const keeperRootContract = path.join(pck.dir, "bridge-contract.ts");
+	const keeperContractRel = fs.existsSync(keeperSrcContract)
+		? "src/bridge-contract.ts"
+		: fs.existsSync(keeperRootContract)
+			? "bridge-contract.ts"
+			: null;
+	const missingFiles = [
+		...(fs.existsSync(hostContract) ? [] : [hostContract]),
+		...(keeperContractRel ? [] : [`${keeperSrcContract} (or ${keeperRootContract})`]),
+	];
 	if (missingFiles.length > 0) {
 		fail("bridge:v5", `missing contract file(s): ${missingFiles.join(", ")}`);
 	} else if (!fs.existsSync(TSC_BIN)) {
@@ -214,7 +223,7 @@ if (ppmx.dir && pck.dir) {
 			fs.symlinkSync(ppmx.dir, path.join(tmpDir, "ppmx"), "dir");
 			fs.symlinkSync(pck.dir, path.join(tmpDir, "pck"), "dir");
 			const probeSource = `import type * as Host from "./ppmx/extensions/bridge-contract.ts";
-import type * as Keeper from "./pck/bridge-contract.ts";
+import type * as Keeper from "./pck/${keeperContractRel}";
 
 type Assert<T extends true> = T;
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

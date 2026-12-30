@@ -81,7 +81,11 @@ def has_bridge_v5_host(folder):
 
 
 def has_bridge_v5_client(folder):
-    return _bridge(_source(Path(folder) / "bridge-contract.ts"))
+    root = Path(folder)
+    contract = root / "src" / "bridge-contract.ts"
+    if not contract.exists():
+        contract = root / "bridge-contract.ts"
+    return _bridge(_source(contract))
 
 
 def has_recorder_bridge_v5(here):

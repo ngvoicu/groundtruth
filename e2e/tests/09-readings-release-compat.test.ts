@@ -43,7 +43,7 @@ import {
 } from "../src/fixtures/readings-tiers.ts";
 import { createMinimalSiteFixture, SITE_API } from "../src/fixtures/site-proc.ts";
 import { commitOf, extractAt, extractPackage, findPackageRepo, type PackageTree } from "../src/harness/git-trees.ts";
-import { loadExtensionFactory, loadExtensionModule } from "../src/harness/pack.ts";
+import { loadExtensionFactory, loadExtensionModule, resolveKeeperModule } from "../src/harness/pack.ts";
 import {
 	type BootedPiSession,
 	type BridgeObserver,
@@ -428,7 +428,7 @@ describe(`RRC-06 (B) ${PAIR.label}: pi-provimux ${PAIR.gatewayRef} + pi-cache-ke
 
 			// The keeper's gate: its own modules, fed with the bridge's catalog and route rows, as it reads them.
 			const keeperDir = trees().keeper.dir;
-			const load = async (file: string) => (await loadExtensionModule<any>(path.join(keeperDir, file))).mod;
+			const load = async (file: string) => (await loadExtensionModule<any>(resolveKeeperModule(keeperDir, file))).mod;
 			const [dispatch, bridgeClient, shown] = await Promise.all([
 				load("dispatch.ts"),
 				load("bridge-client.ts"),
