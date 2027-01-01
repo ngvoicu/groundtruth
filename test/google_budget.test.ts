@@ -187,6 +187,20 @@ test("runProbe with FileBudgetGuard: retains conservative worst-case reserve on 
   }
 });
 
+test("FileBudgetGuard reserves on the tariff's last day, and nothing from the day after", (t) => {
+  const pinned = process.env.GT_TEST_UTC_DAY;
+  t.after(() => { process.env.GT_TEST_UTC_DAY = pinned; });
+  const budget = fixtureBudget();
+  const call = { model: "gemini-4-neon", promptTokens: 1, maxOutputTokens: 1 };
+  process.env.GT_TEST_UTC_DAY = "2027-01-11";
+  budget.reserve({ ...call, sampleId: "last day" });
+  const before = readFileSync(budget.budgetFile, "utf8");
+  process.env.GT_TEST_UTC_DAY = "2027-01-12";
+  assert.throws(() => budget.preflight(call), /hold through 2027-01-11/);
+  assert.throws(() => budget.reserve({ ...call, sampleId: "day after" }), /hold through 2027-01-11/);
+  assert.equal(readFileSync(budget.budgetFile, "utf8"), before);
+});
+
 test("CLI enforces cumulative --max-spend-usd across invocations via shared --budget-file", () => {
   const dir = mkdtempSync(join(tmpdir(), "gt-ts-cli-budget-"));
   try {

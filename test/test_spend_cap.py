@@ -21,11 +21,15 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "harness"))
 import spend_cap as SC  # noqa: E402
+
+# A UTC day the price table covers, for every ledger that reserves: the real clock passes SC.TARIFF_LAST_DAY.
+PRICED_DAY = dt.date(2026, 12, 20)
 
 
 class PricingAndMath(unittest.TestCase):
@@ -119,7 +123,8 @@ class GeminiHelium(unittest.TestCase):
 
     def test_preflight_reserve_and_settle_on_a_scratch_ledger(self):
         with tempfile.TemporaryDirectory() as d:
-            ledger = SC.SpendLedger(os.path.join(d, "parity", "google-api-budget.jsonl"), max_spend_usd=50.0)
+            ledger = SC.SpendLedger(os.path.join(d, "parity", "google-api-budget.jsonl"), max_spend_usd=50.0,
+                                    today=PRICED_DAY)
             self.assertEqual(ledger.check_allowed("gemini-helium", SC.MAX_INPUT_TOKENS, SC.MAX_OUTPUT_TOKENS),
                              2.064384)
             self.assertFalse(os.path.exists(ledger.path))  # a check writes nothing
@@ -132,7 +137,7 @@ class GeminiHelium(unittest.TestCase):
             self.assertEqual((st["open_reservations"], st["settled_count"]), (0, 1))
             self.assertAlmostEqual(st["committed_usd"], (2054 * 1.50 + 21959 * 0.075 + 38 * 7.50) / 1_000_000,
                                    places=10)
-            tight = SC.SpendLedger(ledger.path, max_spend_usd=2.0)
+            tight = SC.SpendLedger(ledger.path, max_spend_usd=2.0, today=PRICED_DAY)
             with self.assertRaises(SC.BudgetCapExceeded):
                 tight.check_allowed("gemini-helium", SC.MAX_INPUT_TOKENS, SC.MAX_OUTPUT_TOKENS)
 
@@ -175,6 +180,20 @@ class TheTariffsLastDay(unittest.TestCase):
             usage = {"promptTokenCount": 22700, "thoughtsTokenCount": 16, "totalTokenCount": 22716}
             self.assertEqual(after.settle(held.id, usage=usage)["reason"], "metered")
 
+    def test_a_ledger_given_no_day_reads_the_utc_clock(self):
+        class Clock(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls.at.astimezone(tz)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(dt, "datetime", Clock):
+            ledger = SC.SpendLedger(os.path.join(d, "budget.jsonl"))
+            Clock.at = Clock.fromisoformat("2027-01-12T01:59:59+02:00")  # still the 11th in UTC
+            ledger.reserve("gemini-4-neon", 1, 1)
+            Clock.at = Clock.fromisoformat("2027-01-11T19:00:00-05:00")  # already the 12th in UTC
+            with self.assertRaisesRegex(SC.UnpricedModelError, "hold through 2027-01-11"):
+                ledger.reserve("gemini-4-neon", 1, 1)
+
 
 class LedgerAtomicityAndFailSafe(unittest.TestCase):
     def setUp(self):
@@ -183,7 +202,7 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
         self.budget = os.path.join(self.tmp, "budget.jsonl")
 
     def test_reserve_refusal_leaves_ledger_unchanged(self):
-        led = SC.SpendLedger(self.budget, max_spend_usd=0.15)
+        led = SC.SpendLedger(self.budget, max_spend_usd=0.15, today=PRICED_DAY)
         # 1st neon request: worst-case reserve at 24000+500 = $0.0795 <= $0.15
         r1 = led.reserve("gemini-4-neon", 24_000, 500)
         self.assertAlmostEqual(r1.reserve_usd, 0.0795, places=8)
@@ -214,7 +233,7 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
         led.settle(r2.id, usage=None, complete=False)
 
     def test_fail_safe_retains_worst_case_on_missing_or_cutoff_usage(self):
-        led = SC.SpendLedger(self.budget, max_spend_usd=50.0)
+        led = SC.SpendLedger(self.budget, max_spend_usd=50.0, today=PRICED_DAY)
         # Case A: missing usage (e.g. HTTP 500 / timeout)
         r_miss = led.reserve("gemini-4-carbon", 24_000, 500)
         s_miss = led.settle(r_miss.id, usage=None, complete=False, status=500)
@@ -245,12 +264,12 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
     def test_corrupted_ledger_fails_closed(self):
         with open(self.budget, "w") as f:
             f.write('{"kind":"reserve","id":"x","reserve_usd":1.0}\n{bad json\n')
-        led = SC.SpendLedger(self.budget, max_spend_usd=50.0)
+        led = SC.SpendLedger(self.budget, max_spend_usd=50.0, today=PRICED_DAY)
         with self.assertRaises(SC.BudgetLedgerError):
             led.reserve("gemini-4-neon", 24_000, 500)
 
     def test_strict_transition_and_amount_validation_before_admission(self):
-        led = SC.SpendLedger(self.budget, 0.11)
+        led = SC.SpendLedger(self.budget, 0.11, today=PRICED_DAY)
         rid = led.reserve("gemini-4-carbon", 24000, 500).id
         led.settle(rid, usage={"promptTokenCount": 1000, "candidatesTokenCount": 1, "totalTokenCount": 1001})
         path = Path(self.budget)
@@ -276,7 +295,7 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
                 self.assertEqual(path.read_text(), corruption)
 
     def test_cannot_weaken_or_change_a_reservation(self):
-        led = SC.SpendLedger(self.budget, 0.105)
+        led = SC.SpendLedger(self.budget, 0.105, today=PRICED_DAY)
         with self.assertRaises(SC.BudgetCapExceeded):
             led.reserve("gemini-4-carbon", 24000, 500, max_spend_usd=50)
         with self.assertRaises(ValueError):
@@ -293,7 +312,7 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
         self.assertEqual(led.status()["committed_usd"], 0.117)
 
     def test_normalized_counts_cannot_refund_or_hide_overruns(self):
-        ledger = SC.SpendLedger(self.budget, 0.00000015)
+        ledger = SC.SpendLedger(self.budget, 0.00000015, today=PRICED_DAY)
         for _ in range(2):
             r = ledger.reserve("gemini-4-hydrogen", 0, 0)
             row = ledger.settle(r.id, usage={"input": 1, "cache_read": 1, "output": 0})
@@ -303,7 +322,7 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
             ledger.reserve("gemini-4-hydrogen", 1, 0)
 
     def test_raw_usage_validation_and_interactions_settlement(self):
-        ledger = SC.SpendLedger(self.budget)
+        ledger = SC.SpendLedger(self.budget, today=PRICED_DAY)
         good = {"total_input_tokens": 24013, "total_cached_tokens": 21959,
                 "total_output_tokens": 1, "total_thought_tokens": 37, "total_tokens": 24051}
         for overrides in ({"total_input_tokens": 0}, {"total_output_tokens": None}, {"total_tokens": 24050},
@@ -316,7 +335,7 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
 
     def test_an_answer_that_was_all_thinking_settles_metered(self):
         # GGU-06's first Neon priming: maxOutputTokens 16 spent on thinking (finishReason MAX_TOKENS, no answer text).
-        ledger = SC.SpendLedger(self.budget)
+        ledger = SC.SpendLedger(self.budget, today=PRICED_DAY)
         gc = {"promptTokenCount": 22700, "thoughtsTokenCount": 16, "totalTokenCount": 22716}
         ia = {"total_input_tokens": 22700, "total_thought_tokens": 16, "total_tokens": 22716}
         for usage in (gc, dict(gc, candidatesTokenCount=0), ia, dict(ia, total_output_tokens=0)):
@@ -344,7 +363,7 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
 
     def test_concurrent_threads_never_exceed_cap(self):
         # Cap = $0.35, carbon worst-case = $0.1060 -> at most 3 of 10 concurrent reservations succeed
-        led = SC.SpendLedger(self.budget, max_spend_usd=0.35)
+        led = SC.SpendLedger(self.budget, max_spend_usd=0.35, today=PRICED_DAY)
         barrier = threading.Barrier(10)
         outcomes = []
         lock = threading.Lock()
@@ -372,10 +391,10 @@ class LedgerAtomicityAndFailSafe(unittest.TestCase):
         # 6 processes race simultaneously against $0.35 cap; each carbon request is $0.1060 -> strictly 3 win
         go_flag = os.path.join(self.tmp, "go")
         script = (
-            "import os, sys, time\n"
+            "import datetime, os, sys, time\n"
             f"sys.path.insert(0, {os.path.join(ROOT, 'harness')!r})\n"
             "import spend_cap as SC\n"
-            f"led = SC.SpendLedger({self.budget!r}, max_spend_usd=0.35)\n"
+            f"led = SC.SpendLedger({self.budget!r}, max_spend_usd=0.35, today=datetime.date.fromisoformat('{PRICED_DAY}'))\n"
             f"while not os.path.exists({go_flag!r}): time.sleep(0.005)\n"
             "try:\n"
             "    led.reserve('gemini-4-carbon', 24000, 500)\n"

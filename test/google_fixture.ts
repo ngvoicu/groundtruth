@@ -5,6 +5,11 @@ import { join } from "node:path";
 import { after } from "node:test";
 import { campaignBudget } from "../src/spendcap.ts";
 
+// harness/spend_cap.py reserves nothing once its clock passes TARIFF_LAST_DAY. The processes these tests start read this
+// UTC day instead: one the price table covers, unless a test names another.
+process.env.PYTHONPATH = join(import.meta.dirname, "fixtures", "utc-day");
+process.env.GT_TEST_UTC_DAY = "2026-12-20";
+
 const root = mkdtempSync(join(tmpdir(), "gt-google-fixtures-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
