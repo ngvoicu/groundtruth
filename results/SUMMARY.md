@@ -310,6 +310,13 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   `harness/probe.py`, 4 samples per age and 6 at 30 and 40 minutes. Warm in every check through 30 minutes (6 of 6 at 30),
   2 of 6 at 40, then mixed through 2 hours; the day rule ended it before the last two 2-hour checks. Prompts of ~19,440
   tokens, below the proof's size. One run in `observed.json`. See the folder's README.
+- `google-ai-ultra-2027-01-01/`: Gemini Helium (`gemini-helium`) on Google AI Ultra via Pi `1.12.0` direct (`arm: "pi"`,
+  `reasoning: "low"`, target `24,000` tokens, `3` rounds at `10` ages from `150 s` to `7200 s`, no gateway arm). Control
+  at `30.0 s` warm (`21,684 / 23,805`); `3/3` warm at every age from `150 s` through `1200 s`, `2/3` at `1800 s` and
+  `3600 s`, and `0/3` at `4500 s` and `7200 s` (`all_warm_through_s = 1200`, `first_miss_s = 1800`,
+  `proof.met = false`). All `30` checks count. Replacing an oversized initial control prime (`25,204` tokens) brought
+  the window to `64` requests against `63` estimated; a smoke and a 10-minute ladder earlier the same day were separate.
+  One run in `observed.json`.
 
 ## The limits rows of observed.json (2026-11-17)
 

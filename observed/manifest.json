@@ -3871,6 +3871,18 @@
    "model": "gpt-6.3-astra",
    "base_model": "openai/gpt-6.3-astra",
    "note": "45 of 58 timed checks warm: every check warm through 30 minutes (6 of 6 at 30), 2 of 6 at 40 minutes, then mixed through 2 hours (1 of 2). The day rule (nothing sent from 20:30 local time) ended the run before the last two of the four 2-hour checks."
+  },
+  {
+   "id": "google-ai-ultra-2027-01-01/gemini-helium-pi",
+   "file": "results/google-ai-ultra-2027-01-01/gemini-helium-pi.json",
+   "arm": "pi",
+   "route": "google-ai-ultra",
+   "client": "pi",
+   "model": "gemini-helium",
+   "options": {
+    "reasoning": "low"
+   },
+   "note": "On 1 Jan 2027 Pi direct on Google AI Ultra recorded 3/3 warm at every age from 150s through 1200s, 2/3 at 1800s and 3600s, and 0/3 at 4500s and 7200s. Measured through 1200s, without gateway proof. All 30 checks count. Replacing an oversized control prime brought the run to 64 requests against 63 estimated. A separate smoke and a 10-minute ladder ran earlier the same day."
   }
  ],
  "excluded": [
