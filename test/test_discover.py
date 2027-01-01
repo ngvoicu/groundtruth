@@ -5,10 +5,12 @@ fake `gh` for GitHub (test/discover_fakes.py). Nothing is sent anywhere else.
     python3 -m unittest discover -s test -p "test_*.py"
 """
 import contextlib
+import datetime as dt
 import io
 import json
 import os
 import plistlib
+import re
 import socket
 import subprocess
 import sys
@@ -304,8 +306,48 @@ class Schema(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertIn("field 'account' is not in the schema", r.stdout)
 
+    def dated(self, day, devin):
+        """A good file whose lists are all of `day`, but Devin's."""
+        doc = self.good()
+        for provider, part in doc["providers"].items():
+            part["date"] = devin if provider == "devin" else day
+        return doc
+
+    def test_a_list_is_too_old_from_its_third_day(self):
+        def errors(devin):
+            return S.too_old(self.dated("2027-01-01", devin), 2, dt.date(2027, 1, 1))
+        self.assertEqual(errors("2026-12-30"), [])
+        old = errors("2026-12-29")
+        self.assertEqual(len(old), 1)  # the one old provider, though the others are of today
+        self.assertIn("providers.devin.date: 2026-12-29 is 3 days old, more than 2", old[0])
+        self.assertEqual(errors("2026-12-32"), ["providers.devin.date: 2026-12-32 is no day of the calendar"])
+
+    def test_the_command_checks_the_age_only_when_asked(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        today, long_ago = now.date().isoformat(), (now - dt.timedelta(10)).date().isoformat()
+        undated = self.dated(today, today)
+        del undated["providers"]["devin"]["date"]
+        with tempfile.TemporaryDirectory() as t:
+            path = os.path.join(t, "listed.json")
+
+            def codes():
+                cmd = [sys.executable, os.path.join(ROOT, "harness", "listed_schema.py"), path]
+                return [subprocess.run(cmd + more, capture_output=True).returncode for more in ([], ["--max-age-days", "2"])]
+            self.assertEqual(codes(), [0, 1])  # absent
+            for doc, expected in ((self.dated(today, today), [0, 0]), (self.dated(today, long_ago), [0, 1]),
+                                  (undated, [1, 1])):
+                dump(doc, path)
+                self.assertEqual(codes(), expected, doc["providers"]["devin"].get("date"))
+
+    def test_only_the_daily_run_checks_the_age(self):
+        ci, daily = (read(os.path.join(ROOT, ".github", "workflows", name)) for name in ("ci.yml", "cross-repo-contracts.yml"))
+        self.assertNotIn("--max-age-days", ci)
+        self.assertIn("run: python3 harness/listed_schema.py listed.json --max-age-days 2\n", daily)
+        triggers = daily.split("\non:\n")[1].split("\n\n")[0]
+        self.assertEqual(re.findall(r"^  (\w+):", triggers, re.M), ["workflow_dispatch", "schedule"])
+
     def test_ci_and_the_commit_hook_run_it(self):
-        self.assertIn("python3 harness/listed_schema.py listed.json",
+        self.assertIn("python3 harness/listed_schema.py listed.json\n",
                       read(os.path.join(ROOT, ".github", "workflows", "ci.yml")))
         self.assertIn('(cd "$tmp" && python3 harness/listed_schema.py listed.json)',
                       read(os.path.join(ROOT, "scripts", "pre-commit")))

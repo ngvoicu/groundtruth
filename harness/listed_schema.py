@@ -2,6 +2,7 @@
 """The schema of listed.json (schema 1): what discovery (harness/discover.py) writes and providers.dev reads.
 
     python3 harness/listed_schema.py listed.json      # exit 0 when the file is valid or absent, 1 with the reasons
+    python3 harness/listed_schema.py listed.json --max-age-days 2    # 1 also when it is absent or a provider's date is older
 
 providers.dev's own schema is `ListedFile` in its `src/core/schema.ts` (API 1.5.x); this one is the same, never looser,
 and stricter where it costs nothing:
@@ -20,8 +21,11 @@ What discovery writes is narrower than what the schema accepts: only a described
 more beside its id), and no `context_window` under `openai-codex` (docs/discovery.md). The schema refuses neither,
 as providers.dev does not: a hand edit of the file may state them.
 
-CI runs it on the committed file; the pre-commit hook on the staged one; discover.py before it writes.
+CI runs it on the committed file; the pre-commit hook on the staged one; discover.py before it writes. Only the daily
+cross-repo-contracts run gives --max-age-days: a commit is not wrong because its list has aged since.
 """
+import argparse
+import datetime as dt
 import json
 import os
 import re
@@ -224,11 +228,31 @@ def validate(doc):
     return errors
 
 
+def too_old(doc, max_age_days, today):
+    """A reason for every provider of a valid document whose date is more than max_age_days before today."""
+    errors = []
+    for provider, part in doc["providers"].items():
+        try:
+            days = (today - dt.date.fromisoformat(part["date"])).days
+        except ValueError:
+            errors.append(f"providers.{provider}.date: {part['date']} is no day of the calendar")
+            continue
+        if days > max_age_days:
+            errors.append(f"providers.{provider}.date: {part['date']} is {days} days old, more than {max_age_days}: "
+                          "discovery has not published a complete list since (docs/discovery.md)")
+    return errors
+
+
 def main(argv):
-    if len(argv) != 2:
-        sys.exit(__doc__)
-    path = argv[1]
+    ap = argparse.ArgumentParser(description="Checks listed.json against its schema.")
+    ap.add_argument("path")
+    ap.add_argument("--max-age-days", type=int, help="also refuse an absent file, and a provider's date older than this (UTC)")
+    args = ap.parse_args(argv[1:])
+    path = args.path
     if not os.path.exists(path):
+        if args.max_age_days is not None:
+            print(f"{path}: absent: it has no date to check")
+            return 1
         print(f"{path}: absent (no discovery yet): nothing to check")
         return 0
     try:
@@ -239,6 +263,8 @@ def main(argv):
         print(f"{path}: not JSON ({type(err).__name__})")
         return 1
     errors = validate(doc)
+    if not errors and args.max_age_days is not None:
+        errors = too_old(doc, args.max_age_days, dt.datetime.now(dt.timezone.utc).date())
     if size_problem(text):
         errors.insert(0, size_problem(text))
     for line in errors[:50]:

@@ -141,11 +141,12 @@ To run the full cross-repo contract check from `e2e/`, run `node scripts/check-c
 2. suites `08`, `09` and `10`, where a skipped test fails the job;
 3. the site's `npm run data`, which builds its API v3 files;
 4. Provimux's `cmd/provimux-entry-hosts -check`: its table of API hosts (`entry_hosts_gen.go`) against the `api_key_hosts` of the `meta.json` just built, through a manifest made for that file (the one Provimux commits pins the dataset the table was last reviewed on);
-5. the site's `npm run check:clients` with `--header-only`: the API v3 files, and the built `examples.json` against each client's copy.
+5. the site's `npm run check:clients` with `--header-only`: the API v3 files, and the built `examples.json` against each client's copy;
+6. `harness/listed_schema.py listed.json --max-age-days 2`, also when a step before it failed: no provider's list in `listed.json` is older than 2 days (`docs/discovery.md`). `ci` does not check the age.
 
 A failed daily run opens one issue, "cross-repo-contracts: daily run failed", and the next daily run that succeeds closes it. A run by hand does neither.
 
-The last check does not compare the values `pi-provimux` and `pi-cache-keeper` show with the site's. That needs a gateway (`--provimux <binary>`), and such a run also fails while Provimux's catalog lacks a model the site lists, or while the site names an older Provimux release than the one given. Run it by hand from the site before a release.
+The site's client check does not compare the values `pi-provimux` and `pi-cache-keeper` show with the site's. That needs a gateway (`--provimux <binary>`), and such a run also fails while Provimux's catalog lacks a model the site lists, or while the site names an older Provimux release than the one given. Run it by hand from the site before a release.
 
 ## Typecheck, Lint & `scan_secrets.py` Rules
 

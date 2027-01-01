@@ -71,6 +71,13 @@ folder; discovery keeps everything there and runs **no git command**: it has no 
 
 CI checks the committed file (`python3 harness/listed_schema.py listed.json`), and so does the commit hook.
 
+**Its age on GitHub** is checked by the daily `cross-repo-contracts` run only (06:15 UTC, and by hand), with
+`--max-age-days 2`: one missed evening passes, a provider whose date is 3 days old or more fails the run, and the daily
+run's failure opens an issue. It needs nothing from this Mac, so it also reports a discovery that no longer runs or is
+refused its management key. `ci` never checks the age: a push or a pull request does not fail while the list waits for
+the owner. A provider left in the file after its login was removed on purpose keeps its old date and fails the run until
+its part is removed by hand.
+
 ## Only a described model, and no Codex window
 
 **Only a described model.** A model is published only when the gateway describes it: an entry of a login's list

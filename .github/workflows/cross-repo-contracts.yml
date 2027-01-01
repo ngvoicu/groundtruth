@@ -1,6 +1,6 @@
 # The contracts this repository shares with the site, Provimux, pi-provimux and pi-cache-keeper, checked on the main
 # branch of all five: every day and by hand. All five are public: no secret, no provider request, nothing published. An
-# issue says when the daily run fails.
+# issue says when the daily run fails. The same run says when discovery has stopped publishing listed.json.
 name: cross-repo-contracts
 
 on:
@@ -110,6 +110,14 @@ jobs:
           --pi-provimux "$GITHUB_WORKSPACE/pi-provimux"
           --pi-cache-keeper "$GITHUB_WORKSPACE/pi-cache-keeper"
           --provimux-repo "$GITHUB_WORKSPACE/provimux"
+
+      # Discovery runs on the owner's Mac at 22:30, so nothing on GitHub fails when it stops. One missed evening passes
+      # at 06:15 UTC, two fail. Here and not in ci.yml: a push or a pull request does not fail because the list aged.
+      # Last, and run after a failed step too: neither hides the other.
+      - name: listed.json, no provider's list older than 2 days
+        if: ${{ !cancelled() }}
+        working-directory: groundtruth
+        run: python3 harness/listed_schema.py listed.json --max-age-days 2
 
   # One issue says that the daily run fails: the first failed run opens it, the next daily run that succeeds closes it, as
   # for providers.dev's Publish. A job of its own, so that the job that runs the five repositories' code never holds a
