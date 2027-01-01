@@ -233,6 +233,14 @@ class Run1(unittest.TestCase):
             self.assertAlmostEqual(arm["points"][-1]["usd"], arm["totals"]["usd"], places=5)
             self.assertAlmostEqual(arm["steps"][-1]["running_usd"], arm["totals"]["usd"], places=5)
 
+    def test_points_count_only_requests_completed_by_then(self):
+        # N summarized over lunch, K refreshed both sessions during the client call.
+        for a, arm in self.arms.items():
+            for point in arm["points"]:
+                with self.subTest(arm=a, point=point["point"]):
+                    spent = sum(r["usd"] for r in self.rows[a] if r["done"] <= point["at"])
+                    self.assertAlmostEqual(point["usd"], spent, delta=0.000001)
+
     def test_the_extra_questions_are_in_the_total_and_apart(self):
         self.assertEqual(self.arms["A"]["totals"]["after_compaction_recall_usd"], 0)
         for a in ("N", "K", "KP"):
@@ -765,6 +773,19 @@ class ARunKeepsItsCalibration(unittest.TestCase):
 
 
 class StepShapes(unittest.TestCase):
+    def test_a_refresh_can_finish_during_work_or_after_it(self):
+        scenario = {"points": [{"id": "before", "after_step": "a"}, {"id": "after", "after_step": "b"},
+                               {"id": "missed", "after_step": "c"}]}
+        steps = [{"step": "a", "sent": WR.iso(1), "_raw": {"t_done": 10}, "context_tokens": 1000},
+                 {"step": "b", "sent": WR.iso(20), "_raw": {"t_done": 22}, "context_tokens": 1200},
+                 {"step": "c", "sent": None, "context_tokens": None}]
+        rows = [{"kind": "work", "at": 1, "done": 10, "usd": 1.0},
+                {"kind": "keep-warm", "at": 5, "done": 6, "usd": 0.1},
+                {"kind": "keep-warm", "at": 9, "done": 11, "usd": 0.2},
+                {"kind": "work", "at": 20, "done": 22, "usd": 1.0}]
+        points = WR.points_of(scenario, steps, rows)
+        self.assertEqual([p["usd"] for p in points], [1.1, 2.3, None])
+
     def test_the_runners_iso_shape_reads_as_run_1s(self):
         iso = {"id": "b1-01", "session": "main", "kind": "message", "scheduled": "2026-12-01T09:00:00.000Z",
                "sent": "2026-12-01T09:00:00.500Z", "first_answer": "2026-12-01T09:00:03.000Z",

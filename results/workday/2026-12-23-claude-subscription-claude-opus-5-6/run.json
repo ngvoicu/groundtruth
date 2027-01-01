@@ -249,37 +249,37 @@
     {
      "point": "end-work-1",
      "at": "2026-12-23T07:39:18.754Z",
-     "usd": 2.896103,
+     "usd": 2.709251,
      "context_tokens": 234186
     },
     {
      "point": "after-coffee",
      "at": "2026-12-23T08:00:09.529Z",
-     "usd": 3.279701,
+     "usd": 2.998172,
      "context_tokens": 234531
     },
     {
      "point": "after-stand-up",
      "at": "2026-12-23T08:30:37.935Z",
-     "usd": 3.49386,
+     "usd": 3.446363,
      "context_tokens": 237912
     },
     {
      "point": "end-work-2",
      "at": "2026-12-23T09:40:13.956Z",
-     "usd": 5.797679,
+     "usd": 5.686755,
      "context_tokens": 278782
     },
     {
      "point": "after-bathroom",
      "at": "2026-12-23T09:52:08.538Z",
-     "usd": 5.988698,
+     "usd": 5.932728,
      "context_tokens": 280063
     },
     {
      "point": "end-work-3",
      "at": "2026-12-23T10:14:09.469Z",
-     "usd": 6.869294,
+     "usd": 6.526628,
      "context_tokens": 286063
     },
     {
@@ -297,7 +297,7 @@
     {
      "point": "after-teammate",
      "at": "2026-12-23T13:05:09.274Z",
-     "usd": 9.368543,
+     "usd": 9.310412,
      "context_tokens": 290892
     },
     {
@@ -309,25 +309,25 @@
     {
      "point": "end-work-5",
      "at": "2026-12-23T13:36:08.515Z",
-     "usd": 10.62672,
+     "usd": 10.264455,
      "context_tokens": 302020
     },
     {
      "point": "after-client-call",
      "at": "2026-12-23T14:30:18.405Z",
-     "usd": 12.36974,
+     "usd": 12.247133,
      "context_tokens": 307373
     },
     {
      "point": "side-2",
      "at": "2026-12-23T14:41:06.662Z",
-     "usd": 12.504004,
+     "usd": 12.4427,
      "context_tokens": 26259
     },
     {
      "point": "end-work-6",
      "at": "2026-12-23T15:08:40.718Z",
-     "usd": 13.354117,
+     "usd": 13.228076,
      "context_tokens": 315432
     },
     {
@@ -2755,37 +2755,37 @@
     {
      "point": "end-work-1",
      "at": "2026-12-23T07:39:14.109Z",
-     "usd": 2.800165,
+     "usd": 2.764194,
      "context_tokens": 45294
     },
     {
      "point": "after-coffee",
      "at": "2026-12-23T08:00:08.527Z",
-     "usd": 2.879972,
+     "usd": 2.825119,
      "context_tokens": 45627
     },
     {
      "point": "after-stand-up",
      "at": "2026-12-23T08:30:35.164Z",
-     "usd": 3.073821,
+     "usd": 3.061475,
      "context_tokens": 62188
     },
     {
      "point": "end-work-2",
      "at": "2026-12-23T09:40:11.633Z",
-     "usd": 4.188267,
+     "usd": 4.144786,
      "context_tokens": 109756
     },
     {
      "point": "after-bathroom",
      "at": "2026-12-23T09:52:08.142Z",
-     "usd": 4.279434,
+     "usd": 4.25715,
      "context_tokens": 111718
     },
     {
      "point": "end-work-3",
      "at": "2026-12-23T10:14:09.902Z",
-     "usd": 5.104242,
+     "usd": 4.554201,
      "context_tokens": 120071
     },
     {
@@ -2803,7 +2803,7 @@
     {
      "point": "after-teammate",
      "at": "2026-12-23T13:05:27.832Z",
-     "usd": 6.32091,
+     "usd": 6.295145,
      "context_tokens": 129135
     },
     {
@@ -2815,37 +2815,37 @@
     {
      "point": "end-work-5",
      "at": "2026-12-23T13:36:06.666Z",
-     "usd": 7.209512,
+     "usd": 7.074604,
      "context_tokens": 49172
     },
     {
      "point": "after-client-call",
      "at": "2026-12-23T14:30:18.373Z",
-     "usd": 7.348275,
+     "usd": 7.320595,
      "context_tokens": 58767
     },
     {
      "point": "side-2",
      "at": "2026-12-23T14:41:04.236Z",
-     "usd": 7.37169,
+     "usd": 7.360094,
      "context_tokens": 23768
     },
     {
      "point": "end-work-6",
      "at": "2026-12-23T15:08:39.538Z",
-     "usd": 7.870537,
+     "usd": 7.832141,
      "context_tokens": 84569
     },
     {
      "point": "end-recall",
      "at": "2026-12-23T15:20:11.802Z",
-     "usd": 7.975881,
+     "usd": 7.973518,
      "context_tokens": 85316
     },
     {
      "point": "end",
      "at": "2026-12-23T15:40:06.977Z",
-     "usd": 8.1836,
+     "usd": 8.183601,
      "context_tokens": 90228
     }
    ],
@@ -6499,7 +6499,7 @@
     {
      "point": "end-work-3",
      "at": "2026-12-23T10:14:08.572Z",
-     "usd": 5.429058,
+     "usd": 5.380917,
      "context_tokens": 120924
     },
     {
@@ -6529,7 +6529,7 @@
     {
      "point": "end-work-5",
      "at": "2026-12-23T13:36:06.683Z",
-     "usd": 6.970376,
+     "usd": 6.968183,
      "context_tokens": 51533
     },
     {

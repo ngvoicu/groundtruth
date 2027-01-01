@@ -668,6 +668,10 @@ the Provimux checks, the margin in force, what did not run and the caveats. No p
 Every key is always present: `null` is "not known", `[]` is "none". That is providers.dev's rule for everything it
 publishes, kept here so the file passes through unchanged.
 
+At each named point, `usd` counts requests from both sessions whose answers had finished by `at`. A step's
+`running_usd` includes its `idle_usd` up to the next step. A refresh or summary during a break therefore counts
+in the preceding step's running total and appears only at points reached after the request finishes.
+
 **`workday.json`** holds the scenarios whole, the margin per major, an index row per run, the standing differences
 and every run's record. A recall answer is cut at 1,000 characters there. providers.dev refuses a file over 8 MiB;
 a run's record is about 110 kB, so the file is split by season before it holds 60 runs.

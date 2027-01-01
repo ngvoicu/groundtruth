@@ -266,7 +266,7 @@ def _arm_record(run_dir, man_arm, scenario, prices, notes):
     if "requests.jsonl" not in [os.path.basename(f) for f in files]:
         files = sorted(files + [f"{a}/requests.jsonl"])
     base.update({"status": status, "reason": reason, "sessions": sessions, "totals": totals,
-                 "points": points_of(scenario, steps),
+                 "points": points_of(scenario, steps, rows),
                  "steps": [{k: v for k, v in s.items() if not k.startswith("_")} for s in steps],
                  "breaks": brks, "events": events_of(rows), "misses": misses, "recall": recall, "files": files})
     return base, rows

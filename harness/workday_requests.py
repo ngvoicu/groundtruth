@@ -464,9 +464,8 @@ def step_row(s):
 
 
 def steps_of(arm_dir, scenario, rows, sessions=("main", "side")):
-    """Each step with its own requests' dollars, what the arm sent after it settled and before the next step, and
-    the running total. A request belongs to the last step sent before it; once that step has settled, it belongs
-    to the idle time after it."""
+    """Group requests by the last step sent. Its running total includes idle costs up to the next step.
+    Refreshes and compactions count as idle even when they finish while the step is still running."""
     raw = [step_row(s) for s in read_jsonl(os.path.join(arm_dir, "steps.jsonl")) if s.get("id")]
     refusals = _refusals(arm_dir, sessions)
     by_scn = {s["id"]: s for s in scenario["steps"]}
@@ -527,16 +526,21 @@ def steps_of(arm_dir, scenario, rows, sessions=("main", "side")):
     return out
 
 
-def points_of(scenario, steps):
+def points_of(scenario, steps, rows):
+    """A point counts requests completed in either session by its time. The step's running total can include
+    refreshes and compactions from the break that follows."""
     by = {s["step"]: s for s in steps}
+    completed = [(ts_of(r["done"]), usd_of(r)) for r in rows if r["done"] is not None]
     out = []
     for p in scenario["points"]:
         s = by.get(p["after_step"])
-        done = None
+        done = usd = None
         if s and s["sent"]:
             raw = s["_raw"]
             done = iso(raw.get("t_done") or raw.get("t_sent"))
-        out.append({"point": p["id"], "at": done, "usd": s["running_usd"] if s and s["status"] != "skipped" else None,
+            cutoff = ts_of(done)
+            usd = round(math.fsum(cost for t, cost in completed if t <= cutoff), 6)
+        out.append({"point": p["id"], "at": done, "usd": usd,
                     "context_tokens": s["context_tokens"] if s else None})
     return out
 
