@@ -518,8 +518,9 @@ def check_google_window(start, rows):
         status = result["upstream"]
         if status["complete"] is not True or status.get("why") or status.get("not_split"):
             raise ValueError("incomplete gateway evidence")
-    elif (start["route"] != "google-ai-ultra" or ages != [150, 300, 450, 600] or rows[None] or rows["upstream"]
-          or result["upstream"] is not None or any(k in start for k in ("cost_mode", "c3_window", "c2_sha256"))):
+    elif (start["route"] != "google-ai-ultra" or tuple(ages) not in parity.ULTRA_LADDERS.values() or rows[None]
+          or rows["upstream"] or result["upstream"] is not None
+          or any(k in start for k in ("cost_mode", "c3_window", "c2_sha256"))):
         raise ValueError("invalid C4 direct window")
     if (type(end["stopped"]) is not bool or result["result"] != ("stopped" if end["stopped"] else "done")
             or end["samples"] != len(rows["sample"]) or end["outcomes"] != Counter(s["outcome"] for s in rows["sample"])

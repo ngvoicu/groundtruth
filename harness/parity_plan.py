@@ -13,6 +13,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import documented_ages as DA  # noqa: E402  (the owner's rule of 2026-11-29: each documented lifetime and the next age)
+import google_c2 as C2  # noqa: E402
 from parity_hours import DAY_END, _hm, allowed_hours, day_end, local  # noqa: E402
 
 PLAN = os.path.join(ROOT, "plan", "parity.json")
@@ -29,6 +30,13 @@ MAX_OPEN_SESSIONS = 24                  # long-session processes open at once in
 MAX_CHECK_WORKERS = 12                  # bounded concurrency for due checks (prevents serial head-of-line blocking)
 CONTROL_AGE_S = 30
 ROUNDS = 12
+# The age ladders of a Google AI Ultra window, the only ones the reader publishes
+# (observed_readers.check_google_window). In its 3 rounds: 27, 63 and 87 requests.
+ULTRA_LADDERS = {
+    "quick": (150, 300, 450, 600),
+    "extended": (150, 300, 450, 600, 900, 1200, 1800, 3600, 4500, 7200),
+    "standard": tuple(ms // 1000 for ms in C2.STANDARD_MS),
+}
 REQUEST_TIMEOUT_S = 600                 # one client invocation at most; capped by the time left in the day
 MIN_LEFT_S = 5                          # less than this before the day's end: nothing more is sent
 # The planned end of a window (planned_span_s): its last check, not the lateness bound of a check (age x 1.1 + 90 s,

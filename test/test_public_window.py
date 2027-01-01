@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "scripts"), str(HERE)]
 import build_observed as B
 import export_public_window as E
+import parity
 from test_google_c2 import MODEL, stock
 
 PRIVATE = "NeverPublishThis"
@@ -29,10 +30,12 @@ def first(rows, **fields):
     return next(r for r in rows if all(r.get(k) == v for k, v in fields.items()))
 
 
-def fixture(c3, stopped=False):
+def fixture(c3, stopped=False, ladder_s=None):
+    """A C3 window, or a C4 one: the quick ladder with its misses, or the ages `ladder_s`, warm throughout."""
     model = MODEL if c3 else "gemini-4-carbon"
     clients = B.C3.CLIENTS if c3 else {"pi": "pi"}
-    ages, rounds = ([600, 900], 12) if c3 else ([150, 300, 450, 600], 3)
+    ages, rounds = ([600, 900], 12) if c3 else (list(ladder_s or parity.ULTRA_LADDERS["quick"]), 3)
+    warm_from = {} if c3 or ladder_s else {300: 1, 450: 1, 600: 2}     # the first round whose check is warm
     ladder = json.dumps(stock()).encode()
     versions = {"pi": "1.10.0"}
     start = dict(kind="start", tag=PRIVATE, tool="parity", t=stamp(0), model=model, arms=list(clients),
@@ -82,7 +85,7 @@ def fixture(c3, stopped=False):
                 if stopped and rnd == rounds - 1 and age == ages[-1]:
                     s.update(outcome="not checked", not_counted_because=[PRIVATE])
                 else:
-                    cached = 22000 if c3 or rnd >= {150: 0, 300: 1, 450: 1, 600: 2}[age] else 0
+                    cached = 22000 if rnd >= warm_from.get(age, 0) else 0
                     request(arm, suffix, "check", t + age, cached=cached)
                     s.update(outcome="counted", warm=bool(cached), check_cache_read=cached,
                              real_age_s=age, priming_tokens=24000, not_counted_because=[])
@@ -92,7 +95,7 @@ def fixture(c3, stopped=False):
                         logs_without_a_sample=0, missing=[], every_prime_and_check_has_its_row=True))
     raw.extend(samples)
     reason = PRIVATE if stopped else "done"
-    raw.append(dict(kind="end", t=stamp(3000), stopped=stopped, samples=len(samples), rounds_planned=rounds,
+    raw.append(dict(kind="end", t=stamp(3000 + ages[-1]), stopped=stopped, samples=len(samples), rounds_planned=rounds,
                     observable=dict.fromkeys(clients, True), efforts_sent={a: {"low": n} for a, n in calls.items()},
                     outcomes=Counter(s["outcome"] for s in samples), comparisons=[PRIVATE], reason=reason))
     raw.append(dict(kind="result", result="stopped" if stopped else "done", reason=reason,
@@ -284,8 +287,37 @@ class PublicWindow(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "setup"):
                 E.public_window(self.private)
 
+    def test_every_ultra_ladder_is_one_setting_and_the_newest_stands(self):
+        runs = []
+        for day, (name, ages) in enumerate(parity.ULTRA_LADDERS.items(), 16):
+            self.write(*fixture(False, ladder_s=ages))
+            output = self.root / f"{name}.json"
+            E.export(self.private, output)
+            output.write_text(output.read_text().replace("2026-12-16T", f"2026-12-{day}T"))
+            runs.append(dict(id=name, route="google-ai-ultra", model="gemini-4-carbon", file=output.name, arm="pi"))
+            entries = self.build(runs)
+            self.assertEqual([c["age_s"] for c in entries[name]["checks"]], list(ages))
+            self.assertEqual({k: entries[name][k] for k in ("counts", "all_warm_through_s", "first_miss_s",
+                                                            "thin_ages_s", "unchecked_between_s", "not_counted")},
+                             dict(counts=True, all_warm_through_s=ages[-1], first_miss_s=None, thin_ages_s=[],
+                                  unchecked_between_s=None, not_counted=0))
+            self.assertEqual([n for n, e in entries.items() if e["stands"]], [name])
+        self.assertEqual(len({e["setting_id"] for e in entries.values()}), 1)
+
+    def test_c4_refuses_other_ages_and_rounds(self):
+        extended = parity.ULTRA_LADDERS["extended"]
+        for ages in ([150, 300, 1800], [150, 300, 450, 600, 700], extended[:-1], extended[::-1]):
+            self.write(*fixture(False, ladder_s=ages))
+            with self.subTest(ages=ages), self.assertRaisesRegex(ValueError, "invalid C4 direct window"):
+                E.public_window(self.private)
+        raw, turns, ladder = fixture(False, ladder_s=extended)
+        for rounds in (2, 12):
+            first(raw, kind="start")["rounds"] = first(raw, kind="end")["rounds_planned"] = rounds
+            self.write(raw, turns, ladder)
+            with self.subTest(rounds=rounds), self.assertRaisesRegex(ValueError, "invalid Google campaign design"):
+                E.public_window(self.private)
+
     def test_c4_judge_retains_and_validates_excluded_counters(self):
-        import parity
         raw, turns, ladder = fixture(False)
         s = first(raw, kind="sample")
         pr = first(raw, sample=s["sample"], role="prime")
