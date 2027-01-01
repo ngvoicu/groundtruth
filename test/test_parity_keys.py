@@ -69,10 +69,27 @@ class TestKeyGateway(unittest.TestCase):
         self.assertIn(43200, pair["documented_s"])
         self.assertEqual(pair["ages_s"], [42300, 43200, 43500])          # 11h45, 12h, 12h05
 
+    def test_gpt_6_3_astra_on_openai_api(self):
+        plan = W.load_plan()
+        short = W.pair_plan(plan, "openai-api", "gpt-6.3-astra", arms=["pi", "gw"])
+        self.assertIsNone(short["lifetime"])
+        self.assertEqual(short["effort"], "low")
+        self.assertEqual(short["arms"], ["pi", "gw"])
+        self.assertEqual(short["reference"], "pi")
+        self.assertEqual(short["ages_s"], [300, 1800, 1950])
+        self.assertEqual(short["documented_s"], [1800])
+        long_ = W.pair_plan(plan, "openai-api", "gpt-6.3-astra", "12h", arms=["pi", "gw"])
+        self.assertEqual(long_["lifetime"], "12h")
+        self.assertEqual(long_["effort"], "low")
+        self.assertEqual(long_["arms"], ["pi", "gw"])
+        self.assertEqual(long_["reference"], "pi")
+        self.assertEqual(long_["ages_s"], [42300, 43200, 43500])
+        self.assertEqual(long_["documented_s"], [43200])
+
     def test_11_rounds_fit_from_0800_and_12_do_not(self):
         t0 = W.local(1796162400).replace(year=2026, month=12, day=1, hour=8, minute=0, second=0,
                                           microsecond=0).timestamp()
-        for m in ("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"):
+        for m in ("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra", "gpt-6.1-terra"):
             pair = W.pair_plan(W.load_plan(), "openai-api", m, "12h")
             self.assertEqual(W.rounds_that_fit(pair["ages_s"], t0, W.day_end(t0)), 11)
             self.assertEqual(W.local(t0 + W.planned_span_s(pair["ages_s"], 11)).strftime("%H:%M:%S"), "20:29:30")

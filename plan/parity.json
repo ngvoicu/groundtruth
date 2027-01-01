@@ -101,6 +101,7 @@
    "models": {
     "gpt-6.2-sol": {"effort": "low"},
     "gpt-6.2-astra": {"effort": "low"},
+    "gpt-6.3-astra": {"effort": "low"},
     "gpt-6.1-terra": {"effort": "low"},
     "gpt-6-luna": {"effort": "low"}
    },
