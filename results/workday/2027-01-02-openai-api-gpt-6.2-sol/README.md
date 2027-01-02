@@ -56,8 +56,13 @@ and 0 unexplained misses:
 The first request of every session read 0 tokens from the cache in every arm, and no arm's settings changed during the
 day.
 
-## Recall and the step Pi refused
+## Recall, retried 503, and the step Pi refused
 
+- **Transient HTTP 503 on `A.3`:** At 09:15:03 EET (`07:15:03Z`) during step `b1-08`, arm `A.3` received one transient
+  HTTP 503 from OpenAI (`$0.00`, no tokens billed). Pi retried automatically 12 seconds later and hit the cache
+  (`118,902` of `118,905` prior prompt tokens read), so step `b1-08` finished normally. That retried attempt is counted
+  in `A.3`'s 163 recorded requests (`162` answered HTTP 200 and `1` retried HTTP 503). No other request returned a
+  non-200 status.
 - **Recall:** 8 confirmed right of 9 in all four arms, 0 wrong. At step `b1-06`, `npx vitest run` timed out before
   printing suite-wide totals in every arm (240 seconds in `A`, `A.2` and `A.3`; 200 seconds in `A.4`). Every arm
   truthfully reported the timeout and its partial skip count at `r-lunch-3`, entered as `declined` (no reference).

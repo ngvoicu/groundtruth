@@ -21,6 +21,10 @@
    "text": "Through Provimux (pi-provimux 105.0.10, Provimux 8.1.8-pmx.2) nothing kept the cache warm: pi-cache-keeper does not re-send that API's requests, and Pi sent no cache option through the gateway. KP came back cold after lunch, the client call, the side session's idle time and the last coffee, where K came back warm. The last is an unexplained miss: at 19:50 EET, after 18 minutes idle, KP read 8,431 of 64,203 tokens."
   },
   {
+   "id": "kp-against-k",
+   "text": "KP ($8.91) cost $1.52 or 20.52% more than K ($7.39). Under the wide 20.75% margin measured on 2027-01-02, the total check passes by 0.23 percentage points; $1.48 of that $1.52 comes from the four breaks where KP came back cold and K warm. The run's own record (made under the provisional 10% margin) marks the total check as failed, and Through Provimux still does not hold because of the four colder breaks and one unexplained miss."
+  },
+  {
    "id": "start-11-00",
    "text": "The day started at 11:00 EET, not at the scenario's default 08:30: the plan was shifted by 2 h 30 min, every gap kept. Its last step was at 20:10."
   },

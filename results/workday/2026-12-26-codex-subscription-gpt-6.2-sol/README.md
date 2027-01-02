@@ -61,7 +61,8 @@ lifetime promises, and one gap does not say that it would happen again.
 Pi's default, WebSocket first. K against A therefore compares the extension and the transport together. KP against A is
 the cleaner comparison of Pi at its default transport, though KP also goes through Provimux.
 
-**KP against K: not told apart.** KP came out $0.19 or 9.2% under K, inside the measured 20.75% margin. Most of it is
+**KP against K: not told apart.** KP came out $0.19 or 9.2% under K, inside the measured 20.75% margin (the provisional
+margin was 10% when the run was made). Most of it is
 K's longer conversation after the compaction. The three checks of the arm through Provimux hold: its total is within the
 margin, no break ended cold in KP and warm in K, and KP has no unexplained miss.
 

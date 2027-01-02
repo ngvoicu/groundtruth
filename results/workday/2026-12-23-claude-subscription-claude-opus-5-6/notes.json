@@ -24,7 +24,7 @@
   },
   {
    "id": "kp-against-k",
-   "text": "KP ($7.91) is $0.27 or 3.3% under K ($8.18), inside the measured 20.75% margin: the two are not told apart. The parts differ more than the totals. K spent $1.62 on refreshes and KP $0.05; KP spent $4.26 on cache writes and K $3.05, though KP wrote fewer tokens (543,219 against 621,389), because of the price of the hour. This is one run on one day."
+   "text": "KP ($7.91) is $0.27 or 3.3% under K ($8.18), inside the measured 20.75% margin (the provisional margin was 10% when the run was made): the two are not told apart. The parts differ more than the totals. K spent $1.62 on refreshes and KP $0.05; KP spent $4.26 on cache writes and K $3.05, though KP wrote fewer tokens (543,219 against 621,389), because of the price of the hour. This is one run on one day."
   },
   {
    "id": "side-compact-refused",

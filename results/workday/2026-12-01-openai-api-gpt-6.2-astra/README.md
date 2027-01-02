@@ -15,6 +15,11 @@ Codex on the organisation's keys. GPT-6.2 Sol ran the side session.
 `run.json` is the record (`python3 harness/workday_report.py` builds it from the files below); its caveats are in
 `notes.json`. The day was first published in pi-cache-keeper's `docs/live-tests.md` ("A measured working day").
 
+**KP against K.** KP ($8.91) cost $1.52 or 20.52% more than K ($7.39). Under the wide 20.75% margin measured on
+2027-01-02, the total check passes by 0.23 percentage points; $1.48 of that $1.52 comes from the four breaks where KP
+came back cold and K warm. The run's own record (made under the provisional 10% margin) marks the total check as failed,
+and Through Provimux still does not hold because of the four colder breaks and one unexplained miss.
+
 **What is here, and from where.**
 - `<arm>/steps.jsonl`, `<arm>/settings.json`, the extension's log (`cache-keeper.jsonl`, `cached-compaction.jsonl`)
   and `K/models.json`: byte for byte as published with pi-cache-keeper's record of the day

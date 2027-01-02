@@ -5029,7 +5029,7 @@
   },
   {
    "id": "kp-against-k",
-   "text": "KP ($1.91) is $0.19 or 9.2% under K ($2.10), inside the measured 20.75% margin: the two are not told apart. $0.17 of it is cached tokens read again, in K's longer conversation: the first request after the compaction held 26,628 tokens in K and 14,895 in KP, though the two summaries are about as long (5,077 and 5,207 characters). This is one run on one day."
+   "text": "KP ($1.91) is $0.19 or 9.2% under K ($2.10), inside the measured 20.75% margin (the provisional margin was 10% when the run was made): the two are not told apart. $0.17 of it is cached tokens read again, in K's longer conversation: the first request after the compaction held 26,628 tokens in K and 14,895 in KP, though the two summaries are about as long (5,077 and 5,207 characters). This is one run on one day."
   },
   {
    "id": "side-compact-refused",

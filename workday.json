@@ -1,9 +1,9 @@
 {
  "schema": "workday-1",
- "generated_at": "2027-01-02T16:16:57Z",
+ "generated_at": "2027-01-02T16:18:44Z",
  "built_from": {
   "repository": "https://github.com/ngvoicu/groundtruth",
-  "commit": "dbc963f95283f3c0f56e3bea1b0acba3da4629a2",
+  "commit": "d037c8fa3a3d1507e37f0ad97e385fad6734de1f",
   "dirty": true
  },
  "benchmark": {
@@ -933,7 +933,7 @@
     }
    ],
    "through_provimux_holds": null,
-   "caveats": 3,
+   "caveats": 4,
    "not_run": 0
   },
   {
@@ -1163,7 +1163,7 @@
     }
    ],
    "through_provimux_holds": false,
-   "caveats": 9,
+   "caveats": 10,
    "not_run": 1
   }
  ],
@@ -7065,7 +7065,11 @@
    "caveats": [
     {
      "id": "calibration-four-identical-arms",
-     "text": "All four arms (A, A.2, A.3 and A.4) ran the same setup — Pi 1.11.0 alone, GPT-6.2 Sol on the main session and GPT-6 Luna on the side session, on the OpenAI API key — side by side on one clock to measure run-to-run spread on Scenario 1.0. No arm ran pi-cache-keeper or Provimux. The four totals are $4.03 (A), $3.72 (A.2), $3.75 (A.3) and $3.62 (A.4) — $15.11 in all, mean $3.78, range 10.8% of the mean. Across 4 arms (3 degrees of freedom, t = 3.182) the relative sample standard deviation is 4.611%, giving a calibrated margin of 20.75% (t * sqrt(2) * s). The difference between the dearest arm (A, 168 requests, 202,362 tokens of main-session context at the end) and the cheapest (A.4, 160 requests, 187,338 tokens) comes from the model's own choices in how much it reads and writes; all four arms missed the exact same three breaks (lunch, client call and side-session idle) and hit the other five."
+     "text": "All four arms (A, A.2, A.3 and A.4) ran the same setup — Pi 1.11.0 alone, GPT-6.2 Sol on the main session and GPT-6 Luna on the side session, on the OpenAI API key — side by side on one clock to measure how much identical runs differ on Scenario 1.0. No arm ran pi-cache-keeper or Provimux. The four totals are $4.03 (A), $3.72 (A.2), $3.75 (A.3) and $3.62 (A.4) — $15.11 in all, with a 4.61% spread across the four runs, setting the 20.75% margin for Scenario 1.x. The gap between the dearest arm (A, 168 requests, 202,362 tokens of main-session context at the end) and the cheapest (A.4, 160 requests, 187,338 tokens) comes from the model's own choices in how much it reads and writes; all four arms missed the exact same three breaks (lunch, client call and side-session idle) and hit the other five."
+    },
+    {
+     "id": "a3-retried-503",
+     "text": "At 09:15:03 EET during step b1-08, arm A.3 received one transient HTTP 503 from OpenAI ($0.00, no tokens billed). Pi retried automatically 12 seconds later and hit the cache (118,902 of 118,905 prior prompt tokens read), so step b1-08 finished normally. That attempt is included in A.3's 163 recorded requests (162 answered HTTP 200 and 1 retried HTTP 503)."
     },
     {
      "id": "side-compact-refused",
@@ -12113,7 +12117,7 @@
     },
     {
      "id": "kp-against-k",
-     "text": "KP ($1.91) is $0.19 or 9.2% under K ($2.10), inside the measured 20.75% margin: the two are not told apart. $0.17 of it is cached tokens read again, in K's longer conversation: the first request after the compaction held 26,628 tokens in K and 14,895 in KP, though the two summaries are about as long (5,077 and 5,207 characters). This is one run on one day."
+     "text": "KP ($1.91) is $0.19 or 9.2% under K ($2.10), inside the measured 20.75% margin (the provisional margin was 10% when the run was made): the two are not told apart. $0.17 of it is cached tokens read again, in K's longer conversation: the first request after the compaction held 26,628 tokens in K and 14,895 in KP, though the two summaries are about as long (5,077 and 5,207 characters). This is one run on one day."
     },
     {
      "id": "side-compact-refused",
@@ -20333,7 +20337,7 @@
     },
     {
      "id": "kp-against-k",
-     "text": "KP ($7.91) is $0.27 or 3.3% under K ($8.18), inside the measured 20.75% margin: the two are not told apart. The parts differ more than the totals. K spent $1.62 on refreshes and KP $0.05; KP spent $4.26 on cache writes and K $3.05, though KP wrote fewer tokens (543,219 against 621,389), because of the price of the hour. This is one run on one day."
+     "text": "KP ($7.91) is $0.27 or 3.3% under K ($8.18), inside the measured 20.75% margin (the provisional margin was 10% when the run was made): the two are not told apart. The parts differ more than the totals. K spent $1.62 on refreshes and KP $0.05; KP spent $4.26 on cache writes and K $3.05, though KP wrote fewer tokens (543,219 against 621,389), because of the price of the hour. This is one run on one day."
     },
     {
      "id": "side-compact-refused",
@@ -30975,6 +30979,10 @@
     {
      "id": "no-keep-warm-through-provimux",
      "text": "Through Provimux (pi-provimux 105.0.10, Provimux 8.1.8-pmx.2) nothing kept the cache warm: pi-cache-keeper does not re-send that API's requests, and Pi sent no cache option through the gateway. KP came back cold after lunch, the client call, the side session's idle time and the last coffee, where K came back warm. The last is an unexplained miss: at 19:50 EET, after 18 minutes idle, KP read 8,431 of 64,203 tokens."
+    },
+    {
+     "id": "kp-against-k",
+     "text": "KP ($8.91) cost $1.52 or 20.52% more than K ($7.39). Under the wide 20.75% margin measured on 2027-01-02, the total check passes by 0.23 percentage points; $1.48 of that $1.52 comes from the four breaks where KP came back cold and K warm. The run's own record (made under the provisional 10% margin) marks the total check as failed, and Through Provimux still does not hold because of the four colder breaks and one unexplained miss."
     },
     {
      "id": "start-11-00",
