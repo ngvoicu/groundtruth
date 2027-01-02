@@ -69,7 +69,7 @@ CLIENTS = {
 }
 # Routes the harness can measure before anything is published on them: observed.json names such a route (in `routes`
 # and `route_kinds`) from its first row on, so the file does not change before its first measurement is published.
-# google-api and google-ai-ultra: the runs of the google-gemini4-ultra spec, whose publication waits.
+# google-api and google-ai-ultra: added this way for the runs of the google-gemini4-ultra spec.
 NAMED_FROM_FIRST_ROW = ("google-api", "google-ai-ultra")
 # Own-client limits rows: refused until harness/client_limits.py is trusted (the first night measures none).
 OWN_CLIENT_LIMITS = False

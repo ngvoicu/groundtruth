@@ -316,7 +316,12 @@ real OpenRouter model ids through an `openai-compatibility` entry. Files in `cpa
   `3600 s`, and `0/3` at `4500 s` and `7200 s` (`all_warm_through_s = 1200`, `first_miss_s = 1800`,
   `proof.met = false`). All `30` checks count. Replacing an oversized initial control prime (`25,204` tokens) brought
   the window to `64` requests against `63` estimated; a smoke and a 10-minute ladder earlier the same day were separate.
-  One run in `observed.json`.
+  Then Gemini 4 Neon (`gemini-4-neon`) and Gemini 4 Hydrogen (`gemini-4-hydrogen`), at `14` ages from `150 s` to
+  `7200 s`, at night and back to back, under a one-time exception to our own limits on models a day, requests a day and
+  hours (the first refusal still stops a window, with no retries). All `42` checks of each count, `88` requests each.
+  Neon: `3/3` at every age through `5400 s`, `1/3` at `7200 s` (`all_warm_through_s = 5400`). Hydrogen: `3/3` through
+  `3000 s`, then mixed, not simply cold: `2/3` at `3600 s`, `3/3` at `4500 s`, `1/3` at `5400 s`, `2/3` at `7200 s`
+  (`all_warm_through_s = 3000`). A 2-request test before each was separate. Three runs in `observed.json`.
 
 ## The limits rows of observed.json (2026-11-17)
 
