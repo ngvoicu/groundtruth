@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does a re-serialised conversation miss OpenAI's prompt cache after an idle gap?
 
-Direct HTTP to https://api.openai.com/v1/responses with the owner's OpenAI key (<G>/keys.env, OPENAI_API_KEY, as
+Direct HTTP to https://api.openai.com/v1/responses with the owner's OpenAI key (<client-home>/keys.env, OPENAI_API_KEY, as
 harness/parity.py's credential_env; never printed or written). The day rule is harness/day.py's.
 
 The prompt: unique first line (per arm and round) + fixed instructions + 6 function tools, then a conversation of

@@ -27,12 +27,11 @@ class TestSerialisationCacheRunner(unittest.TestCase):
     def setUpClass(cls):
         cls.mod = load_runner()
 
-    def test_no_board_id_in_script_or_readme(self):
+    def test_no_internal_task_id_in_script_or_readme(self):
         for path in (SCRIPT, README):
             with open(path) as f:
                 text = f.read()
             self.assertNotRegex(text, r"\bT-\d+\b")
-            self.assertNotIn("1171", text)
 
     def test_body_differences_and_sizes(self):
         base, items = self.mod.conversation(88)

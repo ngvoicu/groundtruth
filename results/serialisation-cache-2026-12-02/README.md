@@ -4,7 +4,7 @@
 `insufficient_quota` / `credit_balance_exhausted` ("You have no credits remaining"). Nothing was billed ($0), and no
 cache result exists yet.
 
-- `run.py`: direct HTTP to `https://api.openai.com/v1/responses` (key from `<G>/keys.env`, day rule `harness/day.py`,
+- `run.py`: direct HTTP to `https://api.openai.com/v1/responses` (key from `<client-home>/keys.env`, day rule `harness/day.py`,
   per-model flock so a doubled launch sends nothing, `$2.90` budget stop in `spent.json` with in-flight reservation).
   Synthetic prompt of about 40.7k tokens (`--lines 88`): unique first line + instructions + 6 tools, a user message,
   20 × (assistant message with `"logprobs": []`, `read` `function_call` with spaced JSON arguments, its output), and a
