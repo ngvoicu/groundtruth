@@ -1,0 +1,198 @@
+{
+ "schema": "workday-manifest-1",
+ "id": "2027-01-02-openai-api-gpt-6.2-sol",
+ "kind": "calibration",
+ "written_by": "harness/workday.py at a2353fe",
+ "scenario": {
+  "id": "working-day",
+  "version": "1.0",
+  "sha256": "ab230a990ab680968dd0082379139495a1668e5f0b10621c4be10198d6848f8b"
+ },
+ "date": "2027-01-02",
+ "clock": {
+  "timezone": "Europe/Bucharest",
+  "start": "08:30"
+ },
+ "route": {
+  "id": "openai-api",
+  "kind": "key",
+  "provider": "openai",
+  "plan": null
+ },
+ "models": {
+  "main": "gpt-6.2-sol",
+  "side": "gpt-6-luna"
+ },
+ "thinking": "medium",
+ "pins": [
+  {
+   "name": "@earendil-works/pi-coding-agent",
+   "version": "1.11.0",
+   "kind": "npm",
+   "integrity": "sha512-fbrXgetaUwe5gn6rU4KUe5kzqZOzuupjmerbTNCa+0KPtkdJpVUkQEMC1WF93T1zT6qC+oOk961uUFKv24WbPA==",
+   "used_by": [
+    "A",
+    "A.2",
+    "A.3",
+    "A.4"
+   ]
+  }
+ ],
+ "noise": {
+  "margin_pct": 10.0,
+  "basis": "provisional",
+  "calibration_runs": [],
+  "spread_pct": null,
+  "arms": null
+ },
+ "arms": [
+  {
+   "id": "A",
+   "profile": "A",
+   "label": "Pi alone",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.11.0"
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium"
+   },
+   "settings_sha256": "7ef67500aa0c539f3026857d03c1e3fb0e9d1e9019d73567e15fcb4a7f4f72b3",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "gpt-6-luna",
+     "entry": "openai/gpt-6-luna",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": null
+  },
+  {
+   "id": "A.2",
+   "profile": "A",
+   "label": "Pi alone",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.11.0"
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium"
+   },
+   "settings_sha256": "7ef67500aa0c539f3026857d03c1e3fb0e9d1e9019d73567e15fcb4a7f4f72b3",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "gpt-6-luna",
+     "entry": "openai/gpt-6-luna",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": null
+  },
+  {
+   "id": "A.3",
+   "profile": "A",
+   "label": "Pi alone",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.11.0"
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium"
+   },
+   "settings_sha256": "7ef67500aa0c539f3026857d03c1e3fb0e9d1e9019d73567e15fcb4a7f4f72b3",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "gpt-6-luna",
+     "entry": "openai/gpt-6-luna",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": null
+  },
+  {
+   "id": "A.4",
+   "profile": "A",
+   "label": "Pi alone",
+   "variant_of": null,
+   "status": "started",
+   "reason": null,
+   "evidence": null,
+   "stopped": null,
+   "client": {
+    "name": "pi",
+    "version": "1.11.0"
+   },
+   "packages": [],
+   "through": "direct",
+   "settings": {
+    "quietStartup": true,
+    "defaultThinkingLevel": "medium"
+   },
+   "settings_sha256": "7ef67500aa0c539f3026857d03c1e3fb0e9d1e9019d73567e15fcb4a7f4f72b3",
+   "settings_changed": [],
+   "sessions": [
+    {
+     "session": "main",
+     "model": "gpt-6.2-sol",
+     "entry": "openai/gpt-6.2-sol",
+     "window_tokens": null
+    },
+    {
+     "session": "side",
+     "model": "gpt-6-luna",
+     "entry": "openai/gpt-6-luna",
+     "window_tokens": null
+    }
+   ],
+   "extension_log": null
+  }
+ ]
+}

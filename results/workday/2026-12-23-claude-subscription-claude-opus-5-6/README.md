@@ -62,7 +62,7 @@ number as 23. At 5 minutes they covered 1 hour 45 minutes of the break. It did n
 either, because the context held 120,000 tokens, under its `minContextTokens` of 140,000. This is K's only miss of the
 day. No arm had a miss that its idle time does not explain.
 
-**KP against K: not told apart.** KP came out $0.27 or 3.3% under K, inside the provisional 10% margin. KP spent less on
+**KP against K: not told apart.** KP came out $0.27 or 3.3% under K, inside the measured 20.75% margin. KP spent less on
 refreshes and had no miss; it paid more for its cache writes, though it wrote fewer tokens. The comparison is of two
 lifetimes as well as two routes. The three checks of the arm through Provimux hold: its total is within the margin, no
 break ended cold in KP and warm in K, and KP has no unexplained miss.

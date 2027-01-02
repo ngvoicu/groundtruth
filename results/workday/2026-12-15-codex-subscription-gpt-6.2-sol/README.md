@@ -32,7 +32,8 @@ output. The $0.60 between them is tokens, not price:
 
 K's conversation was longer from the first step, where its model read more of the README: 60,529 tokens of context after
 b1-01, 38,307 in KP. The gap stayed between about 18,000 and 24,000 tokens until the client call. With a hit on that one
-request K would have cost about $2.96, and KP 8.9% less: inside the provisional 10% margin.
+request K would have cost about $2.96, and KP 8.9% less. Even the raw 18.1% gap is inside the measured 20.75% margin
+(the provisional margin was 10% when the run was made), so the two are not told apart.
 
 **This run does not support promising an 18% saving through Provimux, nor any reduction in what a subscription costs or
 in how fast its limits are used.** It is one day, and the plan is not billed by these prices.

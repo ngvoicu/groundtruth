@@ -1,0 +1,492 @@
+{
+ "source": "https://providers.dev/api/v3/readings/openai",
+ "dataset_version": "fcd491b9faf5d564",
+ "generated_at": "2027-01-02T05:57:15Z",
+ "read_at": "2027-01-02T06:15:07Z",
+ "reader": null,
+ "entries": [
+  {
+   "ref": "openai/gpt-6.2-sol",
+   "billing": "per_use",
+   "price_from": null,
+   "rates": [
+    {
+     "meter": "input",
+     "lifetime_s": null,
+     "usd_per_million": 2
+    },
+    {
+     "meter": "cache_read",
+     "lifetime_s": null,
+     "usd_per_million": 0.1
+    },
+    {
+     "meter": "output",
+     "lifetime_s": null,
+     "usd_per_million": 10
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 1800,
+     "usd_per_million": 2.5
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 43200,
+     "usd_per_million": 5
+    }
+   ],
+   "tiers": [
+    {
+     "input_tokens_above": 272000,
+     "rates": [
+      {
+       "meter": "input",
+       "lifetime_s": null,
+       "usd_per_million": 4
+      },
+      {
+       "meter": "cache_read",
+       "lifetime_s": null,
+       "usd_per_million": 0.2
+      },
+      {
+       "meter": "output",
+       "lifetime_s": null,
+       "usd_per_million": 15
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 1800,
+       "usd_per_million": 5
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 43200,
+       "usd_per_million": 10
+      }
+     ]
+    }
+   ],
+   "next_change": null,
+   "introductory": null,
+   "service_tiers": [
+    {
+     "value": "priority",
+     "rates": [
+      {
+       "meter": "input",
+       "lifetime_s": null,
+       "usd_per_million": 4
+      },
+      {
+       "meter": "cache_read",
+       "lifetime_s": null,
+       "usd_per_million": 0.2
+      },
+      {
+       "meter": "output",
+       "lifetime_s": null,
+       "usd_per_million": 20
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 1800,
+       "usd_per_million": 5
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 43200,
+       "usd_per_million": 10
+      }
+     ],
+     "tiers": [
+      {
+       "input_tokens_above": 272000,
+       "rates": [
+        {
+         "meter": "input",
+         "lifetime_s": null,
+         "usd_per_million": 8
+        },
+        {
+         "meter": "cache_read",
+         "lifetime_s": null,
+         "usd_per_million": 0.4
+        },
+        {
+         "meter": "output",
+         "lifetime_s": null,
+         "usd_per_million": 30
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 1800,
+         "usd_per_million": 10
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 43200,
+         "usd_per_million": 20
+        }
+       ]
+      }
+     ],
+     "next_change": null
+    },
+    {
+     "value": "ultrafast",
+     "rates": [
+      {
+       "meter": "input",
+       "lifetime_s": null,
+       "usd_per_million": 6
+      },
+      {
+       "meter": "cache_read",
+       "lifetime_s": null,
+       "usd_per_million": 0.3
+      },
+      {
+       "meter": "output",
+       "lifetime_s": null,
+       "usd_per_million": 30
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 1800,
+       "usd_per_million": 7.5
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 43200,
+       "usd_per_million": 15
+      }
+     ],
+     "tiers": [
+      {
+       "input_tokens_above": 272000,
+       "rates": [
+        {
+         "meter": "input",
+         "lifetime_s": null,
+         "usd_per_million": 12
+        },
+        {
+         "meter": "cache_read",
+         "lifetime_s": null,
+         "usd_per_million": 0.6
+        },
+        {
+         "meter": "output",
+         "lifetime_s": null,
+         "usd_per_million": 45
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 1800,
+         "usd_per_million": 15
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 43200,
+         "usd_per_million": 30
+        }
+       ]
+      }
+     ],
+     "next_change": {
+      "at": "2027-03-01T00:00:00Z",
+      "rates": [
+       {
+        "meter": "input",
+        "lifetime_s": null,
+        "usd_per_million": 12
+       },
+       {
+        "meter": "cache_read",
+        "lifetime_s": null,
+        "usd_per_million": 0.6
+       },
+       {
+        "meter": "output",
+        "lifetime_s": null,
+        "usd_per_million": 60
+       },
+       {
+        "meter": "cache_write",
+        "lifetime_s": 1800,
+        "usd_per_million": 15
+       },
+       {
+        "meter": "cache_write",
+        "lifetime_s": 43200,
+        "usd_per_million": 30
+       }
+      ],
+      "tiers": [
+       {
+        "input_tokens_above": 272000,
+        "rates": [
+         {
+          "meter": "input",
+          "lifetime_s": null,
+          "usd_per_million": 24
+         },
+         {
+          "meter": "cache_read",
+          "lifetime_s": null,
+          "usd_per_million": 1.2
+         },
+         {
+          "meter": "output",
+          "lifetime_s": null,
+          "usd_per_million": 90
+         },
+         {
+          "meter": "cache_write",
+          "lifetime_s": 1800,
+          "usd_per_million": 30
+         },
+         {
+          "meter": "cache_write",
+          "lifetime_s": 43200,
+          "usd_per_million": 60
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "retention": {
+    "options": [
+     {
+      "value": "30m",
+      "retention_s": 1800,
+      "profile": "short"
+     },
+     {
+      "value": "12h",
+      "retention_s": 43200,
+      "profile": "long"
+     }
+    ],
+    "default": "30m"
+   },
+   "cache_short_s": 1800,
+   "cache_long_s": 43200
+  },
+  {
+   "ref": "openai/gpt-6-luna",
+   "billing": "per_use",
+   "price_from": null,
+   "rates": [
+    {
+     "meter": "input",
+     "lifetime_s": null,
+     "usd_per_million": 0.1
+    },
+    {
+     "meter": "cache_read",
+     "lifetime_s": null,
+     "usd_per_million": 0.01
+    },
+    {
+     "meter": "output",
+     "lifetime_s": null,
+     "usd_per_million": 0.5
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 1800,
+     "usd_per_million": 0.125
+    },
+    {
+     "meter": "cache_write",
+     "lifetime_s": 43200,
+     "usd_per_million": 0.25
+    }
+   ],
+   "tiers": [
+    {
+     "input_tokens_above": 272000,
+     "rates": [
+      {
+       "meter": "input",
+       "lifetime_s": null,
+       "usd_per_million": 0.2
+      },
+      {
+       "meter": "cache_read",
+       "lifetime_s": null,
+       "usd_per_million": 0.02
+      },
+      {
+       "meter": "output",
+       "lifetime_s": null,
+       "usd_per_million": 0.75
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 1800,
+       "usd_per_million": 0.25
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 43200,
+       "usd_per_million": 0.5
+      }
+     ]
+    }
+   ],
+   "next_change": null,
+   "introductory": null,
+   "service_tiers": [
+    {
+     "value": "flex",
+     "rates": [
+      {
+       "meter": "input",
+       "lifetime_s": null,
+       "usd_per_million": 0.05
+      },
+      {
+       "meter": "cache_read",
+       "lifetime_s": null,
+       "usd_per_million": 0.005
+      },
+      {
+       "meter": "output",
+       "lifetime_s": null,
+       "usd_per_million": 0.25
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 1800,
+       "usd_per_million": 0.0625
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 43200,
+       "usd_per_million": 0.125
+      }
+     ],
+     "tiers": [
+      {
+       "input_tokens_above": 272000,
+       "rates": [
+        {
+         "meter": "input",
+         "lifetime_s": null,
+         "usd_per_million": 0.1
+        },
+        {
+         "meter": "cache_read",
+         "lifetime_s": null,
+         "usd_per_million": 0.01
+        },
+        {
+         "meter": "output",
+         "lifetime_s": null,
+         "usd_per_million": 0.375
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 1800,
+         "usd_per_million": 0.125
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 43200,
+         "usd_per_million": 0.25
+        }
+       ]
+      }
+     ],
+     "next_change": null
+    },
+    {
+     "value": "priority",
+     "rates": [
+      {
+       "meter": "input",
+       "lifetime_s": null,
+       "usd_per_million": 0.2
+      },
+      {
+       "meter": "cache_read",
+       "lifetime_s": null,
+       "usd_per_million": 0.02
+      },
+      {
+       "meter": "output",
+       "lifetime_s": null,
+       "usd_per_million": 1
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 1800,
+       "usd_per_million": 0.25
+      },
+      {
+       "meter": "cache_write",
+       "lifetime_s": 43200,
+       "usd_per_million": 0.5
+      }
+     ],
+     "tiers": [
+      {
+       "input_tokens_above": 272000,
+       "rates": [
+        {
+         "meter": "input",
+         "lifetime_s": null,
+         "usd_per_million": 0.4
+        },
+        {
+         "meter": "cache_read",
+         "lifetime_s": null,
+         "usd_per_million": 0.04
+        },
+        {
+         "meter": "output",
+         "lifetime_s": null,
+         "usd_per_million": 1.5
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 1800,
+         "usd_per_million": 0.5
+        },
+        {
+         "meter": "cache_write",
+         "lifetime_s": 43200,
+         "usd_per_million": 1
+        }
+       ]
+      }
+     ],
+     "next_change": null
+    }
+   ],
+   "retention": {
+    "options": [
+     {
+      "value": "30m",
+      "retention_s": 1800,
+      "profile": "short"
+     },
+     {
+      "value": "12h",
+      "retention_s": 43200,
+      "profile": "long"
+     }
+    ],
+    "default": "30m"
+   },
+   "cache_short_s": 1800,
+   "cache_long_s": 43200
+  }
+ ]
+}

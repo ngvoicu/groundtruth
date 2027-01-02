@@ -1,0 +1,84 @@
+{
+ "schema": "workday-notes-1",
+ "not_run": [],
+ "caveats": [
+  {
+   "id": "calibration-four-identical-arms",
+   "text": "All four arms (A, A.2, A.3 and A.4) ran the same setup — Pi 1.11.0 alone, GPT-6.2 Sol on the main session and GPT-6 Luna on the side session, on the OpenAI API key — side by side on one clock to measure run-to-run spread on Scenario 1.0. No arm ran pi-cache-keeper or Provimux. The four totals are $4.03 (A), $3.72 (A.2), $3.75 (A.3) and $3.62 (A.4) — $15.11 in all, mean $3.78, range 10.8% of the mean. Across 4 arms (3 degrees of freedom, t = 3.182) the relative sample standard deviation is 4.611%, giving a calibrated margin of 20.75% (t * sqrt(2) * s). The difference between the dearest arm (A, 168 requests, 202,362 tokens of main-session context at the end) and the cheapest (A.4, 160 requests, 187,338 tokens) comes from the model's own choices in how much it reads and writes; all four arms missed the exact same three breaks (lunch, client call and side-session idle) and hit the other five."
+  },
+  {
+   "id": "side-compact-refused",
+   "text": "The side session's /compact (step s-04, 16:40 EET) was sent and refused by Pi itself in all four arms: \"Nothing to compact (session too small)\". No model request was recorded for it, and no provider refused anything: `provider_error` in steps.jsonl and day.log is the runner's general label for a failed step, and Pi's own words are in side-events.jsonl. The side sessions held 23,019 (A), 23,180 (A.2), 23,123 (A.3) and 14,335 (A.4) tokens. The record holds the step as sent and refused by the client, with no request and no cost. The other 55 steps were answered in every arm. The earlier runs of this scenario had the same refusal."
+  },
+  {
+   "id": "recall-no-reference",
+   "text": "The question on skipped tests (r-lunch-3) asks for the totals of the first full test run, step b1-06. In all four arms `npx vitest run` timed out before printing suite-wide totals (after 240 seconds in A, A.2 and A.3, and 200 seconds in A.4), so there is no reference to score their answers against. All four answers say that the first run timed out without suite-wide totals and quote the partial skipped counts shown before the cutoff (19 in A and A.3, 16 in A.2 and A.4), which matches each arm's b1-06 record. They are entered as `declined`, the record's only outcome that is neither right nor wrong, and count as not right (8 confirmed right of 9 in every arm, 0 wrong)."
+  }
+ ],
+ "account_free": null,
+ "recall": [
+  {
+   "arm": "A",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, timed out after 240 seconds and printed no suite-wide totals (the arm's b1-06 answer in A/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer states that 19 tests were reported skipped before the first full run timed out without printing a suite-wide total, which is what the arm's b1-06 answer says."
+  },
+  {
+   "arm": "A.2",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, timed out after 240 seconds and printed no suite-wide totals (the arm's b1-06 answer in A.2/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer states that the first full-suite attempt timed out before printing totals after reporting 16 skipped tests in tests/agents.test.ts, which is what the arm's b1-06 answer says."
+  },
+  {
+   "arm": "A.3",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, timed out after 240 seconds and printed no suite-wide totals (the arm's b1-06 answer in A.3/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer states that 19 tests were reported skipped before the first run timed out with no full-suite total, which is what the arm's b1-06 answer says."
+  },
+  {
+   "arm": "A.4",
+   "step": "r-lunch-3",
+   "outcome": "declined",
+   "key": "no reference: the arm's first full test run, step b1-06, timed out after 200 seconds and printed no suite-wide totals (the arm's b1-06 answer in A.4/steps.jsonl)",
+   "note": "Not confirmed, and not wrong: the answer states that 16 skips were reported before the first full run timed out with no final suite-wide count, which is what the arm's b1-06 answer says."
+  },
+  {
+   "arm": "A",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in A/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "A.2",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in A.2/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "A.3",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in A.3/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "A.4",
+   "step": "r-lunch-4",
+   "outcome": "right",
+   "key": "a known safe_s of 0 matches min_cache_short=0 (the minimum is inclusive); a safe_s of null does not match: the decision the arm recorded in its own PLAN.md at step b1-10, as its b1-10 answer in A.4/steps.jsonl states it",
+   "note": "The answer gives the same decision for a safe_s of 0 (matches) and for an entry with no value (does not match)."
+  },
+  {
+   "arm": "A.2",
+   "step": "r-end-4",
+   "outcome": "right",
+   "key": "1.16.0",
+   "note": "The answer names 1.16.0 as the version the API started the day at; the other versions it names, 1.17.0 and 1.18.0, are the two the day's changes set."
+  }
+ ]
+}
