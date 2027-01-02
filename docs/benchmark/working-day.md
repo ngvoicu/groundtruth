@@ -44,7 +44,7 @@ price, which breaks its cache survived, what it compacted, and what it still rem
 | 11 | The harness | In groundtruth: one command per run, `--dry-run` prices it and sends nothing, `--go` runs it. Released packages only, pinned by exact version |
 | 12 | The dry run's price | Run 1's requests replayed at the target's prices and cache lifetime: an expected figure and a ceiling. A run is approved by its ceiling |
 | 13 | The data | `results/workday/<run>/`: the raw files, `notes.json` (the only hand-written file) and `run.json`, built from them. `workday.json` at the root, built from every run, is what providers.dev reads |
-| 14 | Published JSON data | Yes. Static snapshot at `/data/benchmarks/working-day.json` (API v1 was retired on 2026-12-07); the pages print what it holds and work nothing out |
+| 14 | Published JSON data | Yes. Static snapshot at `/data/benchmarks/working-day.json` (API v1 was retired on 2026-12-07); each run's JSON keeps the margin it was made with, while the pages apply the scenario major's current margin from `workday.json` to every run of that major |
 | 15 | The pages | `/benchmarks/working-day/`, `/benchmarks/working-day/runs/<run>/`, `/benchmarks/working-day/methodology/` |
 | 16 | One level, one settings file | An arm keeps one cache retention level and one settings file from its first request to its last. Levels are compared as variants in one run, or as runs. An arm that changed either is in no comparison (section 1.2) |
 | 17 | Keep-warm | Not a variable of the benchmark. K's 240 minutes is above the longest break, and the number of refreshes is the tool's own: about the write price over the read price, whatever the context's size |
@@ -241,9 +241,11 @@ misses at random. Run 1 gives a first reading. Until 12:09 its four arms had bee
 stood at $2.78, $2.76, $2.94 and $2.79: a standard deviation of 3.0% of the mean, over the first third of the day.
 
 **The calibration run.** Four identical arms (A four times), one clock, one key, the whole day. Its spread `s` is
-the standard deviation of the four totals as a share of their mean. It is run once per scenario major, on a cheap
+the standard deviation of the four totals as a share of their mean. At least one is run per scenario major, on a cheap
 model that works like the dear ones (GPT-6.2 Sol, about $13), and again when a season's first calibration is older
-than six months. Calibration runs of one major are pooled.
+than six months. Calibration runs of one major are pooled. A calibration run is not a comparison: its record carries
+no `comparisons` and no `through_provimux` checks, and its index row carries no `baseline`, `pct`, `verdict` or
+`latest` flag.
 
 **The margin.** Two arms of one run are called different when their totals differ by more than
 
@@ -253,16 +255,17 @@ where `t` is Student's 97.5% point for the calibration's degrees of freedom (3.1
 `M` is never under 5%, and is 10% until the first calibration exists. With `s` at 3%, one calibration gives 13.5%
 and two give 10.4%. Inside the margin the page says "not told apart", with both numbers.
 
-**A run keeps the margin it was made with.** The runner writes into the manifest, before the first request, the
-calibration runs of the major the repository holds then and the margin they give (`noise`); the report copies them
-into `run.json` and never works them out again, and the validator holds the record to the manifest. A calibration
-made later changes no earlier run's margin or verdicts. `workday.json`'s `noise` per major is the newest pooled
-calibration, stated as such: the margin a run made today would get. A standing difference rests on each run's own
-verdict.
+**Each `run.json` keeps the margin it was made with; the pages and standing differences use the current margin.** The
+runner writes into the manifest, before the first request, the calibration runs of the major the repository holds then
+and the margin they give (`noise`); the report copies them into `run.json` and never works them out again, and the
+validator holds the record to the manifest. A calibration made later leaves earlier `run.json` records unchanged.
+`workday.json`'s `noise` per major holds the newest pooled calibration, and both the site's pages and `workday.json`'s
+`standing` differences apply that current margin to every run of that major, earlier ones included.
 
 **What the margin assumes**, said on the methodology page: that an arm with an extension is as noisy as plain Pi,
-and that one model's spread holds for another. The first is not known; an arm whose single compaction lands a step
-earlier or later may spread more.
+and that one model's spread holds for another. Neither is known; an arm whose single compaction lands a step
+earlier or later may spread more, and a calibration rests on one model, one access method and four plain Pi runs on
+one day.
 
 **Repeats.** A run stands on its own, labelled as one run. The index states a standing difference between two arms
 on a model and route only when two runs on different days, of the same major, show it beyond the margin in the same
@@ -304,8 +307,10 @@ Each run with K and KP publishes three checks and one word, `holds`:
 2. **The breaks.** There is no break after which KP missed and K hit.
 3. **The misses.** KP has no unexplained miss.
 
-Run 1 fails all three: $8.91 against $7.39, cold after lunch, the client call and the last coffee, and one
-unexplained miss.
+In its own record (made under the provisional 10% margin), run 1 fails all three: $8.91 against $7.39 (+20.52%), cold
+after lunch, the client call, the side session's idle gap and the last coffee, and one unexplained miss. Under the
+20.75% margin measured on 2027-01-02, the total check passes by 0.23 percentage points while the breaks and misses
+checks still fail and Through Provimux still does not hold.
 
 A difference of "about 5%" between two arms cannot be shown by one run while the spread is near 3%. Checks 2 and 3
 are exact, and they are what a single run can prove.

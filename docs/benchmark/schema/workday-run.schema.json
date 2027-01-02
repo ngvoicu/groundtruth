@@ -229,6 +229,7 @@
   },
   "comparisons": {
    "type": "array",
+   "description": "Each arm compared against the baseline (and each variant against its parent). Always empty on a calibration run.",
    "items": {
     "type": "object",
     "additionalProperties": false,
@@ -277,6 +278,7 @@
     "object",
     "null"
    ],
+   "description": "The three checks of the arm through Provimux against the direct arm. Always null on a calibration run.",
    "additionalProperties": false,
    "required": [
     "arm",
@@ -359,7 +361,7 @@
      "description": "A calibration run's own result: the standard deviation of its identical arms' totals, as a share of their mean."
     }
    },
-   "description": "The margin in force for this run and the calibration runs it rests on: the manifest's, as the runner wrote it when the run was made, never worked out again. A later calibration changes no earlier run's margin or verdicts; workday.json's `noise` per major is the newest."
+   "description": "The margin in force when this run was made and the calibration runs it rested on: the manifest's, as the runner wrote it, never worked out again. A later calibration leaves earlier run.json records unchanged; workday.json's `noise` per major holds the current margin, which the site's pages and standing differences apply to every run of that major."
   },
   "account_free": {
    "type": [

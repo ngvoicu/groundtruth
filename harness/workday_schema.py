@@ -468,6 +468,11 @@ def check_record(run, rows, root=ROOT, scenario=None):
         c["id"] == "no-comparison" for c in run["caveats"])
     if run["counts"] != counts_want:
         out.append(f"counts is {run['counts']}, worked out {counts_want}")
+    if run["kind"] == "calibration":
+        if run["comparisons"]:
+            out.append("calibration: a calibration run carries no comparisons")
+        if run["through_provimux"] is not None:
+            out.append("calibration: a calibration run carries no through_provimux checks")
     for c in run["comparisons"]:
         arm, against = by_arm.get(c["arm"]), by_arm.get(c["against"])
         if arm is None or against is None:
@@ -627,6 +632,14 @@ def check_published(doc):
             continue
         if r["kind"] == "pilot":
             out.append(f"index {x['run']}: a pilot")
+        if r["kind"] == "calibration":
+            if x["baseline"] is not None or x["baseline_usd"] is not None:
+                out.append(f"index {x['run']}: calibration carries a baseline")
+            if x["through_provimux_holds"] is not None:
+                out.append(f"index {x['run']}: calibration carries through_provimux_holds")
+            for a in x["arms"]:
+                if a["pct"] is not None or a["verdict"] is not None:
+                    out.append(f"index {x['run']}: calibration arm {a['id']} carries pct or verdict")
         if x["counts"] != r["counts"]:
             out.append(f"index {x['run']}: counts is not the run's")
         if x["latest"]:
@@ -645,8 +658,11 @@ def check_published(doc):
         key = (x["scenario"].split(".")[0], x["route"], x["model"])
         if key not in latest:
             out.append(f"index {x['run']}: no latest for {key}")
+    from workday_report import verdict
+    noise_by_major = {n["scenario_major"]: n["margin_pct"] for n in doc["noise"]}
     for s in doc["standing"]:
         days = set()
+        margin_pct = noise_by_major.get(s["scenario_major"])
         for rid in s["runs"]:
             r = runs.get(rid)
             if r is None or not r["counts"]:
@@ -654,7 +670,8 @@ def check_published(doc):
                 continue
             days.add(r["date"])
             c = next((c for c in r["comparisons"] if c["arm"] == s["arm"] and c["against"] == s["against"]), None)
-            if c is None or c["verdict"] != s["verdict"]:
+            want = verdict(c["pct"], margin_pct) if c is not None and margin_pct is not None else (c["verdict"] if c is not None else None)
+            if c is None or want != s["verdict"]:
                 out.append(f"standing {s['arm']} against {s['against']}: run {rid} does not show it")
         if len(days) < 2:
             out.append(f"standing {s['arm']} against {s['against']}: not two runs on different days")

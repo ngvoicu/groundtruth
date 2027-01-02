@@ -771,6 +771,16 @@ class ARunKeepsItsCalibration(unittest.TestCase):
         self.assertEqual(len(problems), 3, problems)
         self.assertIn("what the run was made with", problems[0])
 
+    def test_calibration_report_writes_no_comparisons_or_provimux_checks(self):
+        cal_dir = os.path.join(ROOT, "results", "workday", "2027-01-02-openai-api-gpt-6.2-sol")
+        record, raw_rows = WR.build(cal_dir, ROOT)
+        rows = {a: [WR.public_row(r) for r in rs] for a, rs in raw_rows.items()}
+        self.assertEqual(record["kind"], "calibration")
+        self.assertEqual(record["comparisons"], [])
+        self.assertIsNone(record["through_provimux"])
+        self.assertEqual(record["noise"]["spread_pct"], 4.611)
+        self.assertEqual(WS.check_record(record, rows), [])
+
 
 class StepShapes(unittest.TestCase):
     def test_a_refresh_can_finish_during_work_or_after_it(self):

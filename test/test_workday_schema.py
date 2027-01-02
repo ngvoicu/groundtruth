@@ -276,29 +276,50 @@ class TheMain(unittest.TestCase):
     def test_absent_workday_json_is_valid(self):
         self.assertEqual(WS.validate(os.path.join(HERE, "no-such-workday.json")), [])
 
-    def test_check_published_refuses_latest_on_calibration_and_allows_calibration_only_cell(self):
-        doc = WS.read_json(os.path.join(ROOT, "workday.json"))
-        cal_run = copy.deepcopy(doc["runs"][0])
-        cal_run["id"] = "2099-01-02-openai-api-gpt-6.2-testcal"
-        cal_run["date"] = "2099-01-02"
-        cal_run["kind"] = "calibration"
-        cal_run["counts"] = True
-        cal_run["route"] = {"id": "openai-api", "kind": "key", "provider": "openai", "plan": None}
-        cal_run["models"] = {"main": "gpt-6.2-testcal", "side": "gpt-6-luna"}
-        cal_run["comparisons"] = []
-        cal_run["through_provimux"] = None
-        cal_run["raw"]["folder"] = f"results/workday/{cal_run['id']}/"
-        cal_row = copy.deepcopy(doc["index"][0])
-        cal_row.update({"run": cal_run["id"], "date": cal_run["date"], "kind": "calibration",
-                        "route": "openai-api", "route_kind": "key", "provider": "openai",
-                        "model": "gpt-6.2-testcal", "counts": True, "latest": False,
-                        "through_provimux_holds": None})
-        doc["runs"].insert(0, cal_run)
-        doc["index"].insert(0, cal_row)
+    def test_calibration_record_and_published_rules(self):
+        import importlib.util
+        import workday_report as WR
+        cal_dir = os.path.join(ROOT, "results", "workday", "2027-01-02-openai-api-gpt-6.2-sol")
+        cal, raw_rows = WR.build(cal_dir, ROOT)
+        rows = {a: [WR.public_row(r) for r in rs] for a, rs in raw_rows.items()}
+        self.assertEqual(cal["comparisons"], [])
+        self.assertIsNone(cal["through_provimux"])
+        self.assertEqual(WS.check_record(cal, rows), [])
+
+        # check_record refuses comparisons or through_provimux on a calibration run
+        bad_comp = copy.deepcopy(cal)
+        bad_comp["comparisons"] = [{"arm": "A.2", "against": "A", "usd": -0.30, "pct": -7.55,
+                                    "verdict": "not_told_apart", "margin_pct": 10.0}]
+        self.assertTrue(any("calibration" in p and "comparisons" in p for p in WS.check_record(bad_comp, rows)))
+        bad_tp = copy.deepcopy(cal)
+        bad_tp["through_provimux"] = {"arm": "A.2", "against": "A", "usd": -0.30, "pct": -7.55,
+                                      "within_margin": True, "colder_breaks": [], "unexplained_misses": 0, "holds": True}
+        self.assertTrue(any("calibration" in p and "through_provimux" in p for p in WS.check_record(bad_tp, rows)))
+
+        # Build published workday.json via build_workday.py with the real calibration run
+        spec = importlib.util.spec_from_file_location("build_workday", os.path.join(ROOT, "scripts", "build_workday.py"))
+        bw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bw)
+        doc = bw.build(ROOT)
+        doc["generated_at"] = "2027-01-02T18:00:00Z"
+        doc["built_from"] = {"repository": bw.REPOSITORY, "commit": "0" * 40, "dirty": False}
+        # Replace stored calibration run with freshly built one from WR.build above
+        doc["runs"] = [cal if r["id"] == cal["id"] else r for r in doc["runs"]]
+        cal_idx = next(i for i, x in enumerate(doc["index"]) if x["run"] == cal["id"])
         self.assertEqual(WS.check_published(doc), [])
-        doc["index"][0]["latest"] = True
-        problems = WS.check_published(doc)
-        self.assertTrue(any("latest, and is a calibration" in p for p in problems), problems)
+
+        for mut, expected in (
+            (lambda d: d["index"][cal_idx].__setitem__("latest", True), "latest, and is a calibration"),
+            (lambda d: d["index"][cal_idx].__setitem__("baseline", "A"), "calibration carries a baseline"),
+            (lambda d: d["index"][cal_idx].__setitem__("baseline_usd", 4.03), "calibration carries a baseline"),
+            (lambda d: d["index"][cal_idx].__setitem__("through_provimux_holds", True), "calibration carries through_provimux_holds"),
+            (lambda d: d["index"][cal_idx]["arms"][1].__setitem__("pct", -7.55), "carries pct or verdict"),
+            (lambda d: d["index"][cal_idx]["arms"][1].__setitem__("verdict", "not_told_apart"), "carries pct or verdict"),
+        ):
+            bad = copy.deepcopy(doc)
+            mut(bad)
+            problems = WS.check_published(bad)
+            self.assertTrue(any(expected in p for p in problems), (expected, problems))
 
 
 if __name__ == "__main__":

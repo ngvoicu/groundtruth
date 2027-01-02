@@ -5881,32 +5881,7 @@
    ]
   }
  ],
- "comparisons": [
-  {
-   "arm": "A.2",
-   "against": "A",
-   "usd": -0.303921,
-   "pct": -7.55,
-   "verdict": "not_told_apart",
-   "margin_pct": 10.0
-  },
-  {
-   "arm": "A.3",
-   "against": "A",
-   "usd": -0.277076,
-   "pct": -6.88,
-   "verdict": "not_told_apart",
-   "margin_pct": 10.0
-  },
-  {
-   "arm": "A.4",
-   "against": "A",
-   "usd": -0.407916,
-   "pct": -10.13,
-   "verdict": "less",
-   "margin_pct": 10.0
-  }
- ],
+ "comparisons": [],
  "through_provimux": null,
  "noise": {
   "margin_pct": 10.0,

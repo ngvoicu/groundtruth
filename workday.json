@@ -1,10 +1,10 @@
 {
  "schema": "workday-1",
- "generated_at": "2027-01-02T15:58:55Z",
+ "generated_at": "2027-01-02T16:16:57Z",
  "built_from": {
   "repository": "https://github.com/ngvoicu/groundtruth",
-  "commit": "12c949bcb939fb3bc65bd9cdffce0f6e18da8ace",
-  "dirty": false
+  "commit": "dbc963f95283f3c0f56e3bea1b0acba3da4629a2",
+  "dirty": true
  },
  "benchmark": {
   "id": "working-day",
@@ -884,8 +884,8 @@
    "model": "gpt-6.2-sol",
    "counts": true,
    "latest": false,
-   "baseline": "A",
-   "baseline_usd": 4.025436,
+   "baseline": null,
+   "baseline_usd": null,
    "arms": [
     {
      "id": "A",
@@ -903,8 +903,8 @@
      "label": "Pi alone",
      "status": "ran",
      "usd": 3.721515,
-     "pct": -7.55,
-     "verdict": "not_told_apart",
+     "pct": null,
+     "verdict": null,
      "misses_at_breaks": 3,
      "recall_right": 8,
      "recall_asked": 9
@@ -914,8 +914,8 @@
      "label": "Pi alone",
      "status": "ran",
      "usd": 3.74836,
-     "pct": -6.88,
-     "verdict": "not_told_apart",
+     "pct": null,
+     "verdict": null,
      "misses_at_breaks": 3,
      "recall_right": 8,
      "recall_asked": 9
@@ -925,8 +925,8 @@
      "label": "Pi alone",
      "status": "ran",
      "usd": 3.61752,
-     "pct": -10.13,
-     "verdict": "less",
+     "pct": null,
+     "verdict": null,
      "misses_at_breaks": 3,
      "recall_right": 8,
      "recall_asked": 9
@@ -7052,32 +7052,7 @@
      ]
     }
    ],
-   "comparisons": [
-    {
-     "arm": "A.2",
-     "against": "A",
-     "usd": -0.303921,
-     "pct": -7.55,
-     "verdict": "not_told_apart",
-     "margin_pct": 10.0
-    },
-    {
-     "arm": "A.3",
-     "against": "A",
-     "usd": -0.277076,
-     "pct": -6.88,
-     "verdict": "not_told_apart",
-     "margin_pct": 10.0
-    },
-    {
-     "arm": "A.4",
-     "against": "A",
-     "usd": -0.407916,
-     "pct": -10.13,
-     "verdict": "less",
-     "margin_pct": 10.0
-    }
-   ],
+   "comparisons": [],
    "through_provimux": null,
    "noise": {
     "margin_pct": 10.0,

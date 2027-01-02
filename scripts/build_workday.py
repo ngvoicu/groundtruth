@@ -49,8 +49,9 @@ def published(scenario_id):
 def index_row(run, latest=False, profiles=None):
     """A run's row of the index: what the index page prints, and nothing a page would have to work out."""
     profiles = profiles or {}
-    base = next((a for a in run["arms"] if profiles.get(a["profile"], {}).get("baseline")), None)
-    comps = {c["arm"]: c for c in run["comparisons"] if base is not None and c["against"] == base["id"]}
+    calibration = run["kind"] == "calibration"
+    base = None if calibration else next((a for a in run["arms"] if profiles.get(a["profile"], {}).get("baseline")), None)
+    comps = {} if calibration else {c["arm"]: c for c in run["comparisons"] if base is not None and c["against"] == base["id"]}
     arms = []
     for a in run["arms"]:
         t, c = a["totals"], comps.get(a["id"])
@@ -60,7 +61,7 @@ def index_row(run, latest=False, profiles=None):
                      "misses_at_breaks": t["misses_at_breaks"] if t else None,
                      "recall_right": a["recall"]["right"] if a["recall"] else None,
                      "recall_asked": a["recall"]["asked"] if a["recall"] else None})
-    tp = run["through_provimux"]
+    tp = None if calibration else run["through_provimux"]
     return {"run": run["id"], "date": run["date"], "kind": run["kind"], "scenario": run["scenario"]["version"],
             "route": run["route"]["id"], "route_kind": run["route"]["kind"], "provider": run["route"]["provider"],
             "model": run["models"]["main"], "counts": run["counts"], "latest": latest,
@@ -72,19 +73,23 @@ def index_row(run, latest=False, profiles=None):
 
 def standing(runs, margins=None):
     """The differences that hold in two runs or more of one scenario major, route and model: the same verdict,
-    beyond the margin, on two days or more, and no run that counts showing the opposite."""
+    beyond the margin in force, on two days or more, and no run that counts showing the opposite."""
     groups = {}
     for r in runs:
         if not r["counts"] or r["kind"] != "benchmark":
             continue
+        mj = major(r["scenario"]["version"])
         for c in r["comparisons"]:
-            key = (major(r["scenario"]["version"]), r["route"]["id"], r["models"]["main"], c["arm"], c["against"])
+            key = (mj, r["route"]["id"], r["models"]["main"], c["arm"], c["against"])
             groups.setdefault(key, []).append((r, c))
     out = []
     for (mj, route, model, arm, against), items in sorted(groups.items()):
+        margin_pct = margins.get(mj) if margins is not None else None
+        verdicts = [(r, c, WR.verdict(c["pct"], margin_pct) if margin_pct is not None else c["verdict"])
+                    for r, c in items]
         for word, other in (("less", "more"), ("more", "less")):
-            same = [(r, c) for r, c in items if c["verdict"] == word]
-            if len({r["date"] for r, _ in same}) < 2 or any(c["verdict"] == other for _, c in items):
+            same = [(r, c) for r, c, v in verdicts if v == word]
+            if len({r["date"] for r, _ in same}) < 2 or any(v == other for _, _, v in verdicts):
                 continue
             pcts = [c["pct"] for _, c in same]
             out.append({"scenario_major": mj, "route": route, "model": model, "arm": arm, "against": against,
@@ -143,8 +148,10 @@ def build(root):
         key = (major(r["scenario"]["version"]), r["route"]["id"], r["models"]["main"])
         profiles = {a["id"]: a for a in known[(r["scenario"]["id"], r["scenario"]["version"])]["arms"]}
         index.append(index_row(r, latest.get(key) == r["id"], profiles))
+    noise_rows = noise(scenarios, runs)
+    margins = {n["scenario_major"]: n["margin_pct"] for n in noise_rows}
     return {"schema": "workday-1", "generated_at": None, "built_from": None, "benchmark": BENCHMARK,
-            "scenarios": scenarios, "noise": noise(scenarios, runs), "index": index, "standing": standing(runs),
+            "scenarios": scenarios, "noise": noise_rows, "index": index, "standing": standing(runs, margins),
             "runs": runs}
 
 

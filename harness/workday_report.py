@@ -327,7 +327,9 @@ def build(run_dir, root=None):
     own_spread = None
     if man["kind"] == "calibration":
         _, _, _, own_spread, _ = margin([{"id": man["id"], "arms": arms}])
-    comps, tp = compare(arms, m, profiles)
+        comps, tp = [], None
+    else:
+        comps, tp = compare(arms, m, profiles)
     all_rows = [r for rs in rows.values() for r in rs]
     base = next((a for a in arms if profiles.get(a["profile"], {}).get("baseline")), None)
     counts = man["kind"] != "pilot" and base is not None and base["status"] == "ran" and not any(

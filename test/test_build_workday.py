@@ -97,6 +97,7 @@ class Build(unittest.TestCase):
     def test_the_opposite_direction_cancels_it(self):
         second = another(RUN1, "2026-12-09")
         third = another(RUN1, "2026-12-16")
+        third["comparisons"][1]["pct"] = 41.95
         third["comparisons"][1]["verdict"] = "more"
         doc = BW.build(self.root([RUN1, second, third]))
         self.assertNotIn(("K", "A"), {(s["arm"], s["against"]) for s in doc["standing"]})
@@ -116,37 +117,63 @@ class Build(unittest.TestCase):
         doc = BW.build(self.root([RUN1, r]))
         self.assertEqual([x["id"] for x in doc["runs"]], [RUN1_ID])
 
-    def test_a_calibration_is_never_latest(self):
-        def make_calibration(date, model, totals):
-            cal = another(RUN1, date)
-            cal["id"] = f"{date}-openai-api-{model}"
-            cal["raw"]["folder"] = f"results/workday/{cal['id']}/"
-            cal["kind"] = "calibration"
-            cal["counts"] = True
-            cal["models"] = {"main": model, "side": "gpt-6-luna"}
-            cal["comparisons"] = []
-            cal["through_provimux"] = None
-            base_arm = cal["arms"][0]
-            cal["arms"] = []
-            for idx, usd in enumerate(totals):
-                arm = copy.deepcopy(base_arm)
-                arm["id"] = "A" if idx == 0 else f"A.{idx + 1}"
-                arm["totals"]["usd"] = usd
-                cal["arms"].append(arm)
-            return cal
+    def test_a_calibration_is_never_latest_and_carries_no_comparison(self):
+        cal_dir = os.path.join(ROOT, "results", "workday", "2027-01-02-openai-api-gpt-6.2-sol")
+        cal, _ = BW.WR.build(cal_dir, ROOT)
+        self.assertEqual(cal["comparisons"], [])
+        self.assertIsNone(cal["through_provimux"])
+        # Same (major, route, model) benchmark run earlier than the calibration stays latest
+        same_cell_bench = another(RUN1, "2026-12-20")
+        same_cell_bench["id"] = "2026-12-20-openai-api-gpt-6.2-sol"
+        same_cell_bench["models"] = {"main": "gpt-6.2-sol", "side": "gpt-6-luna"}
+        same_cell_bench["raw"]["folder"] = f"results/workday/{same_cell_bench['id']}/"
+        # Calibration-only cell (no benchmark for gpt-6.2-sol)
+        doc_only = BW.build(self.root([RUN1, cal]))
+        row_only = next(x for x in doc_only["index"] if x["run"] == cal["id"])
+        self.assertFalse(row_only["latest"])
+        self.assertIsNone(row_only["baseline"])
+        self.assertIsNone(row_only["baseline_usd"])
+        self.assertIsNone(row_only["through_provimux_holds"])
+        self.assertTrue(all(a["pct"] is None and a["verdict"] is None for a in row_only["arms"]))
+        self.assertEqual(doc_only["noise"][0]["basis"], "calibration")
+        doc_only["generated_at"] = "2027-01-02T18:00:00Z"
+        doc_only["built_from"] = {"repository": BW.REPOSITORY, "commit": "0" * 40, "dirty": False}
+        self.assertEqual(WS.check_published(doc_only), [])
+        # Same cell: benchmark keeps latest even though calibration is newer
+        doc_same = BW.build(self.root([same_cell_bench, cal]))
+        by_run = {x["run"]: x for x in doc_same["index"]}
+        self.assertTrue(by_run[same_cell_bench["id"]]["latest"])
+        self.assertFalse(by_run[cal["id"]]["latest"])
+        doc_same["generated_at"] = "2027-01-02T18:00:00Z"
+        doc_same["built_from"] = {"repository": BW.REPOSITORY, "commit": "0" * 40, "dirty": False}
+        self.assertEqual(WS.check_published(doc_same), [])
 
-        # Both a newer calibration on the same (major, route, model) as RUN1 and a calibration-only model
-        same_cell = make_calibration("2027-01-02", RUN1["models"]["main"], [3.60, 3.65, 3.70, 3.75])
-        cal_only = make_calibration("2027-01-03", "gpt-6.2-sol", [3.62, 3.68, 3.71, 3.66])
-        doc = BW.build(self.root([RUN1, same_cell, cal_only]))
-        by_run = {x["run"]: x for x in doc["index"]}
-        self.assertTrue(by_run[RUN1_ID]["latest"])
-        self.assertFalse(by_run[same_cell["id"]]["latest"])
-        self.assertFalse(by_run[cal_only["id"]]["latest"])
-        self.assertEqual(doc["noise"][0]["basis"], "calibration")
-        doc["generated_at"] = "2027-01-03T18:00:00Z"
-        doc["built_from"] = {"repository": BW.REPOSITORY, "commit": "0" * 40, "dirty": False}
-        self.assertEqual(WS.check_published(doc), [])
+    def test_standing_uses_the_current_margin(self):
+        # Two benchmark runs whose stored run.json verdicts were computed under the 10% provisional margin:
+        # arm N is -15% (stored "less" under 10%), arm K is -8% (stored "not_told_apart" under 10%).
+        first = another(RUN1, "2026-12-01")
+        second = another(RUN1, "2026-12-09")
+        for r in (first, second):
+            r["comparisons"] = [
+                {"arm": "N", "against": "A", "usd": -1.91, "pct": -15.0, "verdict": "less", "margin_pct": 10.0},
+                {"arm": "K", "against": "A", "usd": -1.02, "pct": -8.0, "verdict": "not_told_apart", "margin_pct": 10.0},
+            ]
+        # Under a wider 20.75% margin (the real calibration run): neither -15% nor -8% stands.
+        cal, _ = BW.WR.build(os.path.join(ROOT, "results", "workday", "2027-01-02-openai-api-gpt-6.2-sol"), ROOT)
+        doc_wide = BW.build(self.root([first, second, cal]))
+        self.assertEqual(doc_wide["noise"][0]["margin_pct"], 20.75)
+        self.assertEqual(doc_wide["standing"], [])
+        doc_wide["generated_at"] = "2027-01-02T18:00:00Z"
+        doc_wide["built_from"] = {"repository": BW.REPOSITORY, "commit": "0" * 40, "dirty": False}
+        self.assertEqual(WS.check_published(doc_wide), [])
+        # Under a narrower 5% margin: both -15% and -8% stand as "less" despite K's stored "not_told_apart".
+        narrow = BW.standing([first, second], {1: 5.0})
+        self.assertEqual({(s["arm"], s["against"], s["verdict"]) for s in narrow},
+                         {("N", "A", "less"), ("K", "A", "less")})
+        doc_narrow = copy.deepcopy(doc_wide)
+        doc_narrow["noise"][0]["margin_pct"] = 5.0
+        doc_narrow["standing"] = narrow
+        self.assertEqual(WS.check_published(doc_narrow), [])
 
     def test_check_and_the_stamps(self):
         original = BW.stamps
