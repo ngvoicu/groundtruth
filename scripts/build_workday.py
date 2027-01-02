@@ -8,7 +8,7 @@ results/workday/*/run.json (docs/benchmark/working-day.md, sections 3.5 and 4.1)
 
 The file holds the scenarios whole, the margin per scenario major (the newest pooled calibration: what a run made
 now would get; each run keeps in its record the margin it was made with), one index row per run (newest first, `latest` on
-the newest that counts of its major, route and model), the standing differences (two runs or more on different days,
+the newest benchmark run that counts of its major, route and model), the standing differences (two runs or more on different days,
 beyond the margin, in the same direction) and every run's record, a recall answer cut at 1,000 characters. A plan's
 meter readings are never published, not even as null (the owner, 2026-12-02): no record carries them, and the builder
 drops any that one might.
@@ -132,9 +132,9 @@ def build(root):
         runs.append(_run_for_publication(r))
     runs.sort(key=lambda r: (r["date"], r["id"]), reverse=True)
     latest = {}
-    for r in runs:      # newest first: the first that counts of its major, route and model
+    for r in runs:      # newest first: the first benchmark run that counts of its major, route and model
         key = (major(r["scenario"]["version"]), r["route"]["id"], r["models"]["main"])
-        if r["counts"] and r["kind"] != "pilot" and key not in latest:
+        if r["counts"] and r["kind"] == "benchmark" and key not in latest:
             latest[key] = r["id"]
     index = []
     for r in runs:

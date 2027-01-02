@@ -116,6 +116,38 @@ class Build(unittest.TestCase):
         doc = BW.build(self.root([RUN1, r]))
         self.assertEqual([x["id"] for x in doc["runs"]], [RUN1_ID])
 
+    def test_a_calibration_is_never_latest(self):
+        def make_calibration(date, model, totals):
+            cal = another(RUN1, date)
+            cal["id"] = f"{date}-openai-api-{model}"
+            cal["raw"]["folder"] = f"results/workday/{cal['id']}/"
+            cal["kind"] = "calibration"
+            cal["counts"] = True
+            cal["models"] = {"main": model, "side": "gpt-6-luna"}
+            cal["comparisons"] = []
+            cal["through_provimux"] = None
+            base_arm = cal["arms"][0]
+            cal["arms"] = []
+            for idx, usd in enumerate(totals):
+                arm = copy.deepcopy(base_arm)
+                arm["id"] = "A" if idx == 0 else f"A.{idx + 1}"
+                arm["totals"]["usd"] = usd
+                cal["arms"].append(arm)
+            return cal
+
+        # Both a newer calibration on the same (major, route, model) as RUN1 and a calibration-only model
+        same_cell = make_calibration("2027-01-02", RUN1["models"]["main"], [3.60, 3.65, 3.70, 3.75])
+        cal_only = make_calibration("2027-01-03", "gpt-6.2-sol", [3.62, 3.68, 3.71, 3.66])
+        doc = BW.build(self.root([RUN1, same_cell, cal_only]))
+        by_run = {x["run"]: x for x in doc["index"]}
+        self.assertTrue(by_run[RUN1_ID]["latest"])
+        self.assertFalse(by_run[same_cell["id"]]["latest"])
+        self.assertFalse(by_run[cal_only["id"]]["latest"])
+        self.assertEqual(doc["noise"][0]["basis"], "calibration")
+        doc["generated_at"] = "2027-01-03T18:00:00Z"
+        doc["built_from"] = {"repository": BW.REPOSITORY, "commit": "0" * 40, "dirty": False}
+        self.assertEqual(WS.check_published(doc), [])
+
     def test_check_and_the_stamps(self):
         original = BW.stamps
         self.addCleanup(setattr, BW, "stamps", original)

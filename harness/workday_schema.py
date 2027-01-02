@@ -591,7 +591,8 @@ def check_identity(path):
 
 def check_published(doc):
     """Beyond the shape: every index row names a run in `runs`, one `latest` per scenario major, route and model
-    among the runs that count, every standing difference backed by its runs, a pilot in no index row."""
+    among the benchmark runs that count (never a calibration or pilot), every standing difference backed by its runs,
+    a pilot in no index row."""
     out = check_shape(doc, "workday-1")
     out += [f"{where}: a plan's quota is never published" for where in quota_fields(doc)]
     if out:
@@ -631,13 +632,15 @@ def check_published(doc):
         if x["latest"]:
             if not r["counts"]:
                 out.append(f"index {x['run']}: latest, and does not count")
+            if r["kind"] != "benchmark":
+                out.append(f"index {x['run']}: latest, and is a {r['kind']}")
             key = (x["scenario"].split(".")[0], x["route"], x["model"])
             if key in latest:
                 out.append(f"index {x['run']}: a second latest for {key}")
             latest[key] = x["run"]
     for x in rows:
         r = runs.get(x["run"])
-        if r is None or not r["counts"]:
+        if r is None or not r["counts"] or r["kind"] != "benchmark":
             continue
         key = (x["scenario"].split(".")[0], x["route"], x["model"])
         if key not in latest:

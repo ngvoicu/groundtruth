@@ -639,6 +639,26 @@ class Reference(unittest.TestCase):
                 self.assertEqual(W.find_reference(SMOKE, root), os.path.join(root, reference))
                 self.assertIsNone(W.find_reference(two, root))
 
+    def test_skips_calibration_runs(self):
+        run1 = os.path.basename(RUN1)
+        with tempfile.TemporaryDirectory() as root:
+            cal_id = "2027-01-02-openai-api-gpt-6.2-sol"
+            os.mkdir(os.path.join(root, cal_id))
+            with open(os.path.join(RUN1, "run.json")) as f:
+                cal = json.load(f)
+            cal["id"] = cal_id
+            cal["date"] = "2027-01-02"
+            cal["kind"] = "calibration"
+            cal["counts"] = True
+            with open(os.path.join(root, cal_id, "run.json"), "w") as f:
+                json.dump(cal, f)
+            self.assertIsNone(W.find_reference(DAY1, root))
+            self.assertIsNone(W.find_reference(SMOKE, root))
+            os.mkdir(os.path.join(root, run1))
+            shutil.copy(os.path.join(RUN1, "run.json"), os.path.join(root, run1))
+            self.assertEqual(W.find_reference(DAY1, root), os.path.join(root, run1))
+            self.assertEqual(W.find_reference(SMOKE, root), os.path.join(root, run1))
+
 
 class Estimate(unittest.TestCase):
     """The dry run's price: run 1 replayed per request (section 3.4), whatever run is the newest."""

@@ -276,6 +276,30 @@ class TheMain(unittest.TestCase):
     def test_absent_workday_json_is_valid(self):
         self.assertEqual(WS.validate(os.path.join(HERE, "no-such-workday.json")), [])
 
+    def test_check_published_refuses_latest_on_calibration_and_allows_calibration_only_cell(self):
+        doc = WS.read_json(os.path.join(ROOT, "workday.json"))
+        cal_run = copy.deepcopy(doc["runs"][0])
+        cal_run["id"] = "2027-01-02-openai-api-gpt-6.2-sol"
+        cal_run["date"] = "2027-01-02"
+        cal_run["kind"] = "calibration"
+        cal_run["counts"] = True
+        cal_run["route"] = {"id": "openai-api", "kind": "key", "provider": "openai", "plan": None}
+        cal_run["models"] = {"main": "gpt-6.2-sol", "side": "gpt-6-luna"}
+        cal_run["comparisons"] = []
+        cal_run["through_provimux"] = None
+        cal_run["raw"]["folder"] = f"results/workday/{cal_run['id']}/"
+        cal_row = copy.deepcopy(doc["index"][0])
+        cal_row.update({"run": cal_run["id"], "date": cal_run["date"], "kind": "calibration",
+                        "route": "openai-api", "route_kind": "key", "provider": "openai",
+                        "model": "gpt-6.2-sol", "counts": True, "latest": False,
+                        "through_provimux_holds": None})
+        doc["runs"].insert(0, cal_run)
+        doc["index"].insert(0, cal_row)
+        self.assertEqual(WS.check_published(doc), [])
+        doc["index"][0]["latest"] = True
+        problems = WS.check_published(doc)
+        self.assertTrue(any("latest, and is a calibration" in p for p in problems), problems)
+
 
 if __name__ == "__main__":
     unittest.main()

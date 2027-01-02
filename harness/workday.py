@@ -268,8 +268,9 @@ def guards(args, scenario, plan):
 
 
 def find_reference(scenario, results_root=RESULTS):
-    """The reference run (section 3.4): the newest run of the scenario's major that counts, from its run.json; a
-    smoke scenario takes its day's. None where there is none."""
+    """The reference run (section 3.4): the newest benchmark run of the scenario's major that counts, from its
+    run.json; a smoke scenario takes its day's. Calibration runs are skipped so later dry runs still replay a real
+    day. None where there is none."""
     major = scenario["version"].split(".")[0]
     base = scenario["id"][:-len("-smoke")] if is_smoke(scenario) else scenario["id"]
     best = None
@@ -280,7 +281,8 @@ def find_reference(scenario, results_root=RESULTS):
         with open(path) as f:
             run = json.load(f)
         sc = run.get("scenario") or {}
-        if sc.get("id") == base and str(sc.get("version", "")).split(".")[0] == major and run.get("counts"):
+        if (sc.get("id") == base and str(sc.get("version", "")).split(".")[0] == major
+                and run.get("counts") and run.get("kind") == "benchmark"):
             if best is None or (run["date"], rid) > best[0]:
                 best = ((run["date"], rid), os.path.join(results_root, rid))
     return best and best[1]
