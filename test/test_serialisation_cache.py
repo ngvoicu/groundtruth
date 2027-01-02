@@ -70,7 +70,7 @@ class TestSerialisationCacheRunner(unittest.TestCase):
             day.may_send.return_value = True
             with mock.patch.object(self.mod, "SPENT", spent_file), \
                     mock.patch.object(self.mod, "IN_FLIGHT_USD", 0.0), \
-                    mock.patch.object(self.mod.urllib.request, "urlopen", side_effect=AssertionError("must not send")):
+                    mock.patch.object(self.mod.PORTS, "open_url", side_effect=AssertionError("must not send")):
                 r, why = self.mod.send(day, "sk-fake", {"ok": True}, "gpt-6.2-sol", 0.2)
             self.assertIsNone(r)
             self.assertIn("budget:", why)

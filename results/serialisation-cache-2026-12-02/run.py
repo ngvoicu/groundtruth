@@ -37,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, "harness"))
 import day as DAY  # noqa: E402
+import ports as PORTS  # noqa: E402
 
 URL = "https://api.openai.com/v1/responses"
 WAIT_S = {"A": 18 * 60, "B": 18 * 60, "C": 5 * 60, "D": 18 * 60}
@@ -216,7 +217,7 @@ def send(day, k, b, model, worst_usd):
                                  headers={"Authorization": f"Bearer {k}", "Content-Type": "application/json"})
     t = time.time()
     try:
-        with urllib.request.urlopen(req, timeout=day.timeout(300)) as r:
+        with PORTS.open_url(req, timeout=day.timeout(300)) as r:
             status, ans, hdr = r.status, json.loads(r.read()), dict(r.headers)
     except urllib.error.HTTPError as e:
         status, hdr = e.code, dict(e.headers)
@@ -300,7 +301,7 @@ def main():
         req = urllib.request.Request(URL + "/input_tokens", data=encode(b), method="POST",
                                      headers={"Authorization": f"Bearer {key()}", "Content-Type": "application/json"})
         try:
-            print(urllib.request.urlopen(req, timeout=60).read().decode())
+            print(PORTS.open_url(req, timeout=60).read().decode())
         except urllib.error.HTTPError as e:
             print(e.code, e.read().decode()[:500])
         return
